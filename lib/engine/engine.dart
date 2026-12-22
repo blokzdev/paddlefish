@@ -1,0 +1,68 @@
+/// The one door between the app and PDFium. Each call hops to the PDFium worker, does its work, and comes back.
+library;
+
+import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfDocument;
+
+import 'fonts.dart';
+import 'form_engine.dart' as forms;
+import 'markup.dart';
+import 'markup_engine.dart' as marks;
+import 'native.dart';
+
+export 'fonts.dart' show FontPaths;
+export 'form_engine.dart' show FieldChange, FieldType, FormField;
+export 'markup.dart';
+export 'native.dart' show EngineException;
+
+/// One reversible step: marks that go and marks that arrive. An id in both lists is an update.
+class MarkupChange {
+  const MarkupChange({this.remove = const [], this.add = const []});
+  final List<Markup> remove, add;
+  MarkupChange get inverse => MarkupChange(remove: add, add: remove);
+  Set<int> get pages => {for (final m in remove) m.page, for (final m in add) m.page};
+}
+
+class Engine {
+  const Engine(this.fonts);
+  final FontPaths fonts;
+
+  Future<List<Markup>> readMarkup(PdfDocument doc, int page) async =>
+      onEngine(_readMarkup, (await doc.address, page));
+  static List<Markup> _readMarkup((int, int) m) => marks.readMarkup(docAt(m.$1), m.$2);
+
+  Future<void> applyMarkup(PdfDocument doc, MarkupChange change) async =>
+      onEngine(_applyMarkup, (await doc.address, change.remove, change.add, fonts));
+  static void _applyMarkup((int, List<Markup>, List<Markup>, FontPaths) m) {
+    final (address, remove, add, fonts) = m;
+    final doc = docAt(address);
+    for (final number in {for (final x in remove) x.page, for (final x in add) x.page}) {
+      withPage(doc, number, (page) {
+        final arriving = {for (final x in add) if (x.page == number) x.id};
+        for (final x in remove) {
+          if (x.page == number && !arriving.contains(x.id)) marks.deleteMarkup(page, x.id);
+        }
+        for (final x in add) {
+          if (x.page != number) continue;
+          // A picture read back from the file can be moved but not redrawn.
+          x.isRebuildable ? marks.writeMarkup(doc, page, x, fonts) : marks.placeMarkup(page, x.id, x.rect);
+          if (!x.isRebuildable) marks.commentMarkup(page, x.id, x.text);
+        }
+        settleAppearances(page);
+      });
+    }
+  }
+
+  Future<List<forms.FormField>> readFields(PdfDocument doc) async => onEngine(_readFields, await doc.address);
+  static List<forms.FormField> _readFields(int address) => forms.readFields(docAt(address));
+
+  Future<void> fillField(PdfDocument doc, forms.FormField field, forms.FieldChange change) async =>
+      onEngine(_fillField, (await doc.address, field, change));
+  static void _fillField((int, forms.FormField, forms.FieldChange) m) => forms.fillField(docAt(m.$1), m.$2, m.$3);
+
+  Future<void> flatten(PdfDocument doc) async => onEngine(_flatten, await doc.address);
+  static void _flatten(int address) => forms.flattenDocument(docAt(address));
+
+  /// Writes the document as it stands to [path].
+  Future<void> save(PdfDocument doc, String path) async => onEngine(_save, (await doc.address, path));
+  static void _save((int, String) m) => saveDocument(docAt(m.$1), m.$2);
+}

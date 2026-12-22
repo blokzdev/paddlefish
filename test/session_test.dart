@@ -1,0 +1,128 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:paddlefish/core/files.dart';
+import 'package:paddlefish/core/folders.dart';
+import 'package:paddlefish/engine/engine.dart';
+import 'package:paddlefish/features/document/session.dart';
+
+import 'engine/support.dart';
+
+Markup box(String id, {double left = 100, MarkupType type = MarkupType.rectangle}) =>
+    Markup(id: id, type: type, page: 1, rect: PdfRect(left, 200, left + 50, 150));
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late Folders folders;
+  late File original;
+  final files = DesktopFiles();
+
+  setUpAll(startEngine);
+  setUp(() {
+    final root = Directory.systemTemp.createTempSync('session');
+    folders = Folders('${root.path}/data', '${root.path}/temp');
+    original = File('test/fixtures/report.pdf').copySync('${root.path}/report.pdf');
+  });
+
+  Future<DocumentSession> open(String path, {String? password, String? recovered}) => DocumentSession.open(
+    DocumentSource.file(path),
+    files: files,
+    folders: folders,
+    engine: const Engine(testFonts),
+    askPassword: ({required wrong}) async => wrong ? null : password,
+    recovered: recovered,
+  );
+
+  Future<List<String>> ids(DocumentSession s) async => [for (final m in await s.loadMarks(1)) m.id];
+
+  test('undo and redo walk through marks and snapshots together', () async {
+    final s = await open(original.path);
+    await s.changeMarks('Add', MarkupChange(add: [box('a')]));
+    await s.edit('Flatten', (d) => s.engine.flatten(d));
+    await s.changeMarks('Add', MarkupChange(add: [box('b')]));
+    expect(await ids(s), ['b']);
+    expect(s.isDirty, isTrue);
+
+    await s.undo();
+    expect(await ids(s), isEmpty);
+    await s.undo();
+    expect(s.generation, 1);
+    expect(await ids(s), ['a']);
+    await s.undo();
+    expect(await ids(s), isEmpty);
+    expect(s.isDirty, isFalse);
+    expect(s.canUndo, isFalse);
+
+    await s.redo();
+    await s.redo();
+    await s.redo();
+    expect(await ids(s), ['b']);
+    s.dispose();
+  });
+
+  test('the original is untouched until saved, then holds the change', () async {
+    final before = original.readAsBytesSync();
+    final s = await open(original.path);
+    await s.changeMarks('Add', MarkupChange(add: [box('a')]));
+    expect(original.readAsBytesSync(), before);
+    await s.save();
+    expect(s.isDirty, isFalse);
+    await s.undo();
+    expect(s.isDirty, isTrue);
+    s.dispose();
+
+    final again = await open(original.path);
+    expect(await ids(again), ['a']);
+    again.dispose();
+  });
+
+  test('a failed edit leaves the document as it was', () async {
+    final s = await open(original.path);
+    await s.changeMarks('Add', MarkupChange(add: [box('a')]));
+    await expectLater(
+      s.edit('Break', (d) async {
+        await s.engine.flatten(d);
+        throw const EngineException('no');
+      }),
+      throwsA(isA<EngineException>()),
+    );
+    expect(await ids(s), ['a']);
+    expect(s.undoLabel, 'Add');
+    s.dispose();
+  });
+
+  test('unsaved work can be recovered', () async {
+    final s = await open(original.path);
+    await s.changeMarks('Add', MarkupChange(add: [box('a')]));
+    await s.keepForRecovery();
+    final kept = RecoveredDocument.all(folders).single;
+    expect(kept.source.uri, original.path);
+    final r = await open(original.path, recovered: kept.file.path);
+    expect(await ids(r), ['a']);
+    expect(r.isDirty, isTrue);
+    await s.save();
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(RecoveredDocument.all(folders), isEmpty);
+    r.dispose();
+    s.dispose();
+  });
+
+  test('locked, wrong and damaged files', () async {
+    final s = await open('test/fixtures/locked.pdf', password: 'river');
+    expect(s.pageCount, 1);
+    expect(s.isLocked, isTrue);
+    await s.changeMarks('Add', MarkupChange(add: [box('a')]));
+    await s.edit('Flatten', (d) => s.engine.flatten(d));
+    await s.undo();
+    expect(await ids(s), ['a']);
+    // Saving keeps the password.
+    final out = await s.export();
+    await expectLater(open(out, password: 'nope'), throwsA(isA<PasswordNeeded>()));
+    (await open(out, password: 'river')).dispose();
+    s.dispose();
+
+    final junk = File('${folders.work}/junk.pdf')..writeAsStringSync('hello');
+    await expectLater(open(junk.path), throwsA(isA<EngineException>()));
+    await expectLater(open('/nowhere/a.pdf'), throwsA(isA<FileAccessException>()));
+  });
+}

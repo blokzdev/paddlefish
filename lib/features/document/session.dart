@@ -1,0 +1,409 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:collection/collection.dart';
+import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
+import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
+
+import '../../core/files.dart';
+import '../../core/folders.dart';
+import '../../engine/engine.dart';
+
+/// Asks for a password. [wrong] is true when the last one didn't work. Null means the user gave up.
+typedef AskPassword = Future<String?> Function({required bool wrong});
+
+class PasswordNeeded implements Exception {
+  const PasswordNeeded();
+}
+
+/// One open document: the live PDF, its undo history, and where it is saved.
+///
+/// The PDF held by PDFium is the only copy of the truth. Edits go straight into it, and what we show is read back.
+class DocumentSession extends ChangeNotifier {
+  DocumentSession._(this._files, this._folders, this.engine, this.source, this._document, this._password, this._path);
+
+  static Future<DocumentSession> open(
+    DocumentSource source, {
+    required Files files,
+    required Folders folders,
+    required Engine engine,
+    required AskPassword askPassword,
+    String? recovered,
+  }) async {
+    final path = folders.workFile();
+    if (recovered != null) {
+      await File(recovered).copy(path);
+    } else {
+      await files.fetch(source, path);
+    }
+    final (document, password) = await _load(path, askPassword);
+    final session = DocumentSession._(files, folders, engine, source, document, password, path);
+    if (recovered != null) session._savedAt = -1;
+    session._listen();
+    return session;
+  }
+
+  static Future<(PdfDocument, String?)> _load(String path, AskPassword? askPassword, [String? password]) async {
+    var attempts = 0;
+    String? used = password;
+    try {
+      final doc = await PdfDocument.openFile(
+        path,
+        firstAttemptByEmptyPassword: password == null,
+        passwordProvider: () async {
+          if (password != null) return attempts++ == 0 ? password : null;
+          if (askPassword == null) return null;
+          return used = await askPassword(wrong: attempts++ > 0);
+        },
+      );
+      return (doc, used);
+    } on PdfPasswordException {
+      throw const PasswordNeeded();
+    } on PdfException {
+      throw const EngineException("This file is damaged or isn't really a PDF.");
+    }
+  }
+
+  final Files _files;
+  final Folders _folders;
+  final Engine engine;
+  DocumentSource source;
+  PdfDocument _document;
+  final String? _password;
+  String _path;
+  StreamSubscription<PdfDocumentEvent>? _events;
+
+  PdfDocument get document => _document;
+  int get pageCount => _document.pages.length;
+  bool get isLocked => _password != null || _document.isEncrypted;
+
+  /// Goes up whenever [document] is replaced by another instance, so the viewer knows to start afresh.
+  int get generation => _generation;
+  int _generation = 0;
+
+  /// Goes up on every change to the document.
+  int get revision => _revision;
+  int _revision = 0;
+
+  void _listen() => _events = _document.events.listen((_) => notifyListeners());
+
+  // Marks -------------------------------------------------------------------------------------------------------------
+
+  final _marks = <int, List<Markup>>{};
+  final _loading = <int>{};
+
+  /// Marks on [page], or an empty list while they load. Listeners hear when they arrive.
+  List<Markup> marksOn(int page) {
+    final known = _marks[page];
+    if (known != null) return known;
+    if (_loading.add(page)) unawaited(_readMarks(page));
+    return const [];
+  }
+
+  Future<List<Markup>> loadMarks(int page) async => _marks[page] ?? await _readMarks(page);
+
+  Future<List<Markup>> _readMarks(int page) async {
+    try {
+      final fresh = await engine.readMarkup(_document, page);
+      // Pictures come back without their bytes. Keep the ones we still have.
+      final before = {for (final m in _marks[page] ?? _pictures.values) m.id: m};
+      return _marks[page] = [
+        for (final m in fresh) m.type.isPicture && m.image == null ? _withImage(m, before[m.id] ?? _pictures[m.id]) : m,
+      ];
+    } finally {
+      _loading.remove(page);
+      _notify();
+    }
+  }
+
+  /// Pictures placed in this session, by id, so undo can bring them back.
+  final _pictures = <String, Markup>{};
+  static Markup _withImage(Markup m, Markup? known) => known == null ? m : known.fitInto(m.rect).copyWith(text: m.text);
+
+  Markup? mark(String id) => _marks.values.flattened.firstWhereOrNull((m) => m.id == id);
+
+  // Editing -----------------------------------------------------------------------------------------------------------
+
+  final _undo = <_Step>[], _redo = <_Step>[];
+  int _savedAt = 0, _position = 0, _nextPosition = 1;
+  Future<void> _queue = Future.value();
+  bool _disposed = false;
+
+  bool get canUndo => _undo.isNotEmpty;
+  bool get canRedo => _redo.isNotEmpty;
+  bool get isDirty => _position != _savedAt;
+  String? get undoLabel => _undo.lastOrNull?.label;
+  String? get redoLabel => _redo.lastOrNull?.label;
+
+  /// Edits run one at a time, in order, however fast the user taps.
+  Future<T> _serial<T>(Future<T> Function() body) {
+    final result = _queue.then((_) => body());
+    _queue = result.then((_) {}, onError: (_) {});
+    return result;
+  }
+
+  /// Adds, changes or removes marks. Cheap, and undone without touching anything else.
+  Future<void> changeMarks(String label, MarkupChange change) => _serial(() async {
+    // A mark we can't rebuild needs a snapshot to come back after deletion.
+    final gone = change.remove.where((m) => !change.add.any((a) => a.id == m.id));
+    if (gone.any((m) => !m.isRebuildable)) {
+      await _snapshotEdit(label, () => _applyMarks(change), change.pages);
+      return;
+    }
+    await _applyMarks(change);
+    _push(_MarkStep(label, change));
+  });
+
+  Future<void> _applyMarks(MarkupChange change) async {
+    for (final m in change.add) {
+      if (m.type.isPicture && m.image != null) _pictures[m.id] = m;
+    }
+    await engine.applyMarkup(_document, change);
+    for (final page in change.pages) {
+      await _readMarks(page);
+    }
+    await _refresh(change.pages);
+  }
+
+  /// Any other edit. We keep a copy of the document from before, so it can always be undone.
+  ///
+  /// [pages] are the 1-based pages that look different afterwards; null means all of them.
+  Future<void> edit(String label, Future<void> Function(PdfDocument document) body, {Set<int>? pages}) =>
+      _serial(() => _snapshotEdit(label, () => body(_document), pages));
+
+  Future<void> _snapshotEdit(String label, Future<void> Function() body, Set<int>? pages) async {
+    final before = _folders.workFile();
+    await engine.save(_document, before);
+    try {
+      await body();
+    } catch (_) {
+      // Half-done edits must never survive.
+      await _reopen(before);
+      rethrow;
+    }
+    if (pages == null) {
+      _marks.clear();
+    } else {
+      pages.forEach(_marks.remove);
+    }
+    await _refresh(pages);
+    _push(_SnapshotStep(label, before));
+  }
+
+  Future<void> _refresh(Set<int>? pages) => _document.reloadPages(pageNumbersToReload: pages?.toList());
+
+  void _push(_Step step) {
+    _discard(_redo);
+    _undo.add(step);
+    step.from = _position;
+    _position = _nextPosition++;
+    // Snapshots are whole files. Keep a sensible number and let the oldest history go.
+    if (_undo.whereType<_SnapshotStep>().length > 20) {
+      _discard(_undo, keep: _undo.length - 1 - _undo.indexWhere((s) => s is _SnapshotStep));
+    }
+    _changed();
+  }
+
+  void _discard(List<_Step> steps, {int keep = 0}) {
+    final gone = steps.sublist(0, steps.length - keep);
+    steps.removeRange(0, steps.length - keep);
+    for (final s in gone.whereType<_SnapshotStep>()) {
+      _delete(s.file);
+    }
+  }
+
+  Future<void> undo() => _travel(_undo, _redo);
+  Future<void> redo() => _travel(_redo, _undo);
+
+  Future<void> _travel(List<_Step> from, List<_Step> to) => _serial(() async {
+    if (from.isEmpty) return;
+    final step = from.last;
+    final _Step back;
+    switch (step) {
+      case _MarkStep():
+        await _applyMarks(step.change.inverse);
+        back = _MarkStep(step.label, step.change.inverse);
+      case _SnapshotStep():
+        final here = _folders.workFile();
+        await engine.save(_document, here);
+        await _reopen(step.file);
+        back = _SnapshotStep(step.label, here);
+    }
+    from.removeLast();
+    back.from = _position;
+    _position = step.from;
+    to.add(back);
+    _changed();
+  });
+
+  Future<void> _reopen(String path) async {
+    final (next, _) = await _load(path, null, _password);
+    final old = _document, oldPath = _path;
+    await _events?.cancel();
+    _document = next;
+    _path = path;
+    _marks.clear();
+    _generation++;
+    _listen();
+    _notify();
+    // The viewer may still be drawing from the old one. Let it settle first.
+    unawaited(
+      Future.delayed(const Duration(seconds: 2), () async {
+        await old.dispose();
+        _delete(oldPath);
+      }),
+    );
+  }
+
+  void _changed() {
+    _revision++;
+    _notify();
+    _recoveryTimer?.cancel();
+    if (isDirty) _recoveryTimer = Timer(const Duration(seconds: 15), keepForRecovery);
+  }
+
+  // Saving ------------------------------------------------------------------------------------------------------------
+
+  /// Writes the document to a private file, for sharing, printing and tools.
+  Future<String> export() => _serial(() async {
+    final path = _folders.workFile();
+    await engine.save(_document, path);
+    return path;
+  });
+
+  /// Saves over the original.
+  Future<void> save() async {
+    final position = _position;
+    final path = await export();
+    await _files.store(source, path);
+    _delete(path);
+    _saved(position);
+  }
+
+  /// Saves somewhere new and carries on working there. False if the user backed out.
+  Future<bool> saveAs({String? name}) async {
+    final position = _position;
+    final path = await export();
+    final target = await _files.saveAs(path, name: name ?? '${source.title}.pdf');
+    _delete(path);
+    if (target == null) return false;
+    source = target;
+    _saved(position);
+    return true;
+  }
+
+  void _saved(int position) {
+    _savedAt = position;
+    _recoveryTimer?.cancel();
+    unawaited(_serial(dropRecovery));
+    _notify();
+  }
+
+  // Recovery ----------------------------------------------------------------------------------------------------------
+
+  Timer? _recoveryTimer;
+  late final _recoveryId = p.basenameWithoutExtension(_folders.workFile());
+  File get _recoveryFile => File(p.join(_folders.recovery, '$_recoveryId.pdf'));
+  File get _recoveryNote => File(p.join(_folders.recovery, '$_recoveryId.json'));
+  int _recoveredRevision = -1;
+
+  /// Puts unsaved work somewhere safe, in case the app is closed or crashes.
+  Future<void> keepForRecovery() => _serial(() async {
+    if (_disposed || !isDirty || _recoveredRevision == _revision) return;
+    final revision = _revision;
+    await engine.save(_document, _recoveryFile.path);
+    await _recoveryNote.writeAsString(jsonEncode(source.toJson()));
+    _recoveredRevision = revision;
+  });
+
+  Future<void> dropRecovery() async {
+    _delete(_recoveryFile.path);
+    _delete(_recoveryNote.path);
+    _recoveredRevision = -1;
+  }
+
+  static void _delete(String path) {
+    try {
+      final f = File(path);
+      if (f.existsSync()) f.deleteSync();
+    } on FileSystemException {
+      // Still in use; Folders.sweep clears it on a later start.
+    }
+  }
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  /// Closes the document and throws away unsaved changes.
+  @override
+  void dispose() {
+    _disposed = true;
+    _recoveryTimer?.cancel();
+    _events?.cancel();
+    final steps = [..._undo, ..._redo];
+    unawaited(
+      _queue.then((_) async {
+        await dropRecovery();
+        // Let the viewer finish its last frame with the document.
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+        await _document.dispose();
+        _delete(_path);
+        for (final s in steps.whereType<_SnapshotStep>()) {
+          _delete(s.file);
+        }
+      }),
+    );
+    super.dispose();
+  }
+}
+
+/// Work left behind by a crash or a closed app.
+class RecoveredDocument {
+  const RecoveredDocument(this.file, this.source, this.keptAt);
+  final File file;
+  final DocumentSource source;
+  final DateTime keptAt;
+
+  static List<RecoveredDocument> all(Folders folders) => [
+    for (final note in Directory(folders.recovery).listSync().whereType<File>().where((f) => f.path.endsWith('.json')))
+      ?_read(note),
+  ];
+
+  static RecoveredDocument? _read(File note) {
+    final file = File(p.setExtension(note.path, '.pdf'));
+    try {
+      final source = DocumentSource.fromJson(jsonDecode(note.readAsStringSync()));
+      if (source != null && file.existsSync()) return RecoveredDocument(file, source, file.lastModifiedSync());
+    } on FormatException {
+      // Cut short while writing. Nothing to recover.
+    }
+    return null;
+  }
+
+  void discard() {
+    if (file.existsSync()) file.deleteSync();
+    final note = File(p.setExtension(file.path, '.json'));
+    if (note.existsSync()) note.deleteSync();
+  }
+}
+
+sealed class _Step {
+  _Step(this.label);
+  final String label;
+
+  /// History position to return to when this step is taken.
+  int from = 0;
+}
+
+class _MarkStep extends _Step {
+  _MarkStep(super.label, this.change);
+  final MarkupChange change;
+}
+
+class _SnapshotStep extends _Step {
+  _SnapshotStep(super.label, this.file);
+  final String file;
+}

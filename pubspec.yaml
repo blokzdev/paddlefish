@@ -1,0 +1,76 @@
+name: paddlefish
+description: Read, mark up, sign and edit PDFs. Free, private, and all on your device.
+publish_to: none
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+
+  pdfrx: ^3.8.2
+  pdfrx_engine: ^0.10.9
+  pdfium_dart: ^0.4.5
+  ffi: ^2.2.0
+  path: ^1.9.1
+  path_provider: ^2.1.7
+  shared_preferences: ^2.5.6
+  file_selector: ^1.1.0
+  share_plus: ^13.3.1
+  url_launcher: ^6.3.3
+  crypto: ^3.0.8
+  image: ^4.13.1
+  collection: ^1.19.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  flutter_lints: ^6.0.0
+
+flutter:
+
+  uses-material-design: true
+  assets:
+    - assets/fonts/
+    - assets/brand/
+  fonts:
+    - family: Bricolage Grotesque
+      fonts:
+        - asset: assets/fonts/BricolageGrotesque-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/BricolageGrotesque-Bold.ttf
+          weight: 700
+    - family: Instrument Sans
+      fonts:
+        - asset: assets/fonts/InstrumentSans-Regular.ttf
+        - asset: assets/fonts/InstrumentSans-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/InstrumentSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/InstrumentSans-Bold.ttf
+          weight: 700
+    - family: Noto Sans
+      fonts:
+        - asset: assets/fonts/NotoSans-Regular.ttf
+        - asset: assets/fonts/NotoSans-Bold.ttf
+          weight: 700
+    - family: Noto Serif
+      fonts:
+        - asset: assets/fonts/NotoSerif-Regular.ttf
+    - family: Caveat
+      fonts:
+        - asset: assets/fonts/Caveat-Medium.ttf
+    - family: Dancing Script
+      fonts:
+        - asset: assets/fonts/DancingScript-Medium.ttf
+    - family: Homemade Apple
+      fonts:
+        - asset: assets/fonts/HomemadeApple-Regular.ttf
+    - family: Mrs Saint Delafield
+      fonts:
+        - asset: assets/fonts/MrsSaintDelafield-Regular.ttf

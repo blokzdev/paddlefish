@@ -1,0 +1,166 @@
+package app.paddlefish
+
+import android.content.Intent
+import android.os.Build
+import android.net.Uri
+import android.view.WindowManager
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+import java.util.concurrent.Executors
+
+/** Hosts the app and answers the `app.paddlefish/files` channel. The file work itself is in [DocumentStore]. */
+class MainActivity : FlutterActivity() {
+    private lateinit var channel: MethodChannel
+    private val store by lazy { DocumentStore(applicationContext) }
+    private val worker = Executors.newSingleThreadExecutor()
+
+    /** The picker we are waiting on. Only one can be open at a time. */
+    private var pending: Pending? = null
+
+    private class Pending(val result: MethodChannel.Result, val savePath: String? = null)
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.paddlefish/files")
+        channel.setMethodCallHandler(::handle)
+    }
+
+    override fun onDestroy() {
+        worker.shutdown()
+        super.onDestroy()
+    }
+
+    private fun handle(call: MethodCall, result: MethodChannel.Result) {
+        when (call.method) {
+            "launchedWith" -> {
+                val uris = if (intent.getBooleanExtra(HANDLED, false)) emptyList() else documentsIn(intent)
+                intent.putExtra(HANDLED, true)
+                val writable = intent.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION != 0
+                background(result) { uris.map { store.receive(it, writable) } }
+            }
+            "pick" -> {
+                val mime = call.argument<String>("mime")!!
+                val open = Intent(Intent.ACTION_OPEN_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType(mime)
+                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, call.argument<Boolean>("many") == true)
+                launch(open, REQUEST_OPEN, Pending(result))
+            }
+            "saveAs" -> {
+                val create = Intent(Intent.ACTION_CREATE_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType(call.argument<String>("mime")!!)
+                    .putExtra(Intent.EXTRA_TITLE, call.argument<String>("name"))
+                launch(create, REQUEST_CREATE, Pending(result, call.argument<String>("path")))
+            }
+            "fetch" -> background(result) {
+                store.copyIn(call.argument<String>("uri")!!, call.argument<String>("path")!!)
+                null
+            }
+            "store" -> background(result) {
+                store.copyOut(call.argument<String>("path")!!, call.argument<String>("uri")!!)
+                null
+            }
+            "print" -> {
+                PdfPrintAdapter.print(this, call.argument<String>("path")!!, call.argument<String>("name")!!)
+                result.success(null)
+            }
+            "keepAwake" -> {
+                if (call.arguments == true) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                result.success(null)
+            }
+            else -> result.notImplemented()
+        }
+    }
+
+    private fun launch(intent: Intent, code: Int, next: Pending) {
+        pending?.result?.success(emptyList<Any>())
+        pending = next
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, code)
+        } catch (e: android.content.ActivityNotFoundException) {
+            pending = null
+            next.result.error("no_picker", "This device has no file picker.", null)
+        }
+    }
+
+    @Deprecated("FlutterActivity is not a ComponentActivity, so the newer API is not available.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode != REQUEST_OPEN && requestCode != REQUEST_CREATE) {
+            @Suppress("DEPRECATION")
+            super.onActivityResult(requestCode, resultCode, data)
+            return
+        }
+        val waiting = pending ?: return
+        pending = null
+        if (resultCode != RESULT_OK || data == null) {
+            waiting.result.success(emptyList<Any>())
+            return
+        }
+        val clip = data.clipData
+        val uris = if (clip != null) List(clip.itemCount) { clip.getItemAt(it).uri } else listOfNotNull(data.data)
+        background(waiting.result) {
+            uris.map { uri ->
+                store.keepAccess(uri)
+                waiting.savePath?.let { store.copyOut(it, uri.toString()) }
+                store.describe(uri, writable = true)
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val uris = documentsIn(intent)
+        intent.putExtra(HANDLED, true)
+        if (uris.isEmpty()) return
+        val writable = intent.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION != 0
+        worker.execute {
+            val received = uris.mapNotNull { runCatching { store.receive(it, writable) }.getOrNull() }
+            runOnUiThread { channel.invokeMethod("incoming", received) }
+        }
+    }
+
+    private fun documentsIn(intent: Intent): List<Uri> = when (intent.action) {
+        Intent.ACTION_VIEW -> listOfNotNull(intent.data)
+        Intent.ACTION_SEND -> listOfNotNull(streams(intent).firstOrNull())
+        Intent.ACTION_SEND_MULTIPLE -> streams(intent)
+        else -> emptyList()
+    }.filter { it.scheme == "content" || it.scheme == "file" }
+
+    @Suppress("DEPRECATION")
+    private fun streams(intent: Intent): List<Uri> {
+        val typed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        if (intent.action == Intent.ACTION_SEND) {
+            val one: Uri? = if (typed) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+            else intent.getParcelableExtra(Intent.EXTRA_STREAM)
+            return listOfNotNull(one)
+        }
+        val many: List<Uri>? = if (typed) intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
+        else intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM)
+        return many.orEmpty()
+    }
+
+    /** Runs file work off the main thread and reports back on it. */
+    private fun background(result: MethodChannel.Result, work: () -> Any?) {
+        worker.execute {
+            val outcome = runCatching(work)
+            runOnUiThread {
+                outcome.fold(
+                    onSuccess = { result.success(it) },
+                    onFailure = { result.error("file", store.explain(it), null) },
+                )
+            }
+        }
+    }
+
+    private companion object {
+        const val REQUEST_OPEN = 4101
+        const val REQUEST_CREATE = 4102
+        const val HANDLED = "app.paddlefish.handled"
+    }
+}

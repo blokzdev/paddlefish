@@ -1,0 +1,13 @@
+# Backlog (after v1)
+
+- On-device AI, tiered by phone capability: rewrite and simplify text, summarise, ask the document. Port Mink's
+  grounding check so invented names and numbers are rejected.
+- Encrypted vault with fingerprint unlock.
+- PDF to Word / Excel, and Office to PDF.
+- Certificate-based digital signatures and signature validation.
+- Compare two PDFs.
+- Form creation: add new fields to a page.
+- Paragraph reflow when editing text.
+- Optional sync through the user's own Drive or OneDrive.
+- Languages other than English.
+- iPhone, iPad and Mac.

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- One sheet of paper, folded once along its length, that happens to be a paddlefish. -->
+  <defs>
+    <linearGradient id="belly" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="105">
+      <stop offset="0" stop-color="#E8662A"/><stop offset="1" stop-color="#FF8F57"/>
+    </linearGradient>
+    <clipPath id="above"><path d="M-300 -200 H300 V0 H-300 Z"/></clipPath>
+    <path id="half" d="M226 0 C96 28 76 98 -16 98 C-72 98 -104 62 -122 34 C-142 62 -172 94 -216 112 C-214 66 -200 26 -166 0 Z" stroke-width="8" stroke-linejoin="round"/>
+  </defs>
+  <g transform="translate(260 252) rotate(-42)">
+    <use href="#half" class="belly" fill="url(#belly)" stroke="url(#belly)"/>
+    <g clip-path="url(#above)"><use href="#half" class="back" transform="scale(1 -1)" fill="#FFFFFF" stroke="#FFFFFF"/></g>
+  </g>
+</svg>

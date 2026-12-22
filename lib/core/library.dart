@@ -1,0 +1,151 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
+
+import 'files.dart';
+import 'folders.dart';
+
+@immutable
+class LibraryEntry {
+  const LibraryEntry({
+    required this.source,
+    required this.openedAt,
+    this.page = 1,
+    this.pageCount = 0,
+    this.starred = false,
+    this.bookmarks = const [],
+    this.locked = false,
+  });
+
+  final DocumentSource source;
+  final DateTime openedAt;
+
+  /// Where the reader left off, 1-based.
+  final int page;
+  final int pageCount;
+  final bool starred;
+  final List<int> bookmarks;
+
+  /// Needs a password, so we never keep a picture of it.
+  final bool locked;
+
+  String get id => sha1.convert(utf8.encode(source.uri)).toString();
+
+  LibraryEntry copyWith({
+    DocumentSource? source,
+    DateTime? openedAt,
+    int? page,
+    int? pageCount,
+    bool? starred,
+    List<int>? bookmarks,
+    bool? locked,
+  }) => LibraryEntry(
+    source: source ?? this.source,
+    openedAt: openedAt ?? this.openedAt,
+    page: page ?? this.page,
+    pageCount: pageCount ?? this.pageCount,
+    starred: starred ?? this.starred,
+    bookmarks: bookmarks ?? this.bookmarks,
+    locked: locked ?? this.locked,
+  );
+
+  Map<String, Object?> toJson() => {
+    'source': source.toJson(),
+    'opened': openedAt.millisecondsSinceEpoch,
+    'page': page,
+    'pages': pageCount,
+    'starred': starred,
+    'bookmarks': bookmarks,
+    'locked': locked,
+  };
+
+  static LibraryEntry? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final source = DocumentSource.fromJson(json['source']);
+    if (source == null) return null;
+    return LibraryEntry(
+      source: source,
+      openedAt: DateTime.fromMillisecondsSinceEpoch(json['opened'] as int? ?? 0),
+      page: json['page'] as int? ?? 1,
+      pageCount: json['pages'] as int? ?? 0,
+      starred: json['starred'] == true,
+      bookmarks: (json['bookmarks'] as List?)?.cast<int>() ?? const [],
+      locked: json['locked'] == true,
+    );
+  }
+}
+
+/// Documents the user has opened. We remember where they are, never what is in them, apart from a small cover picture.
+class Library extends ChangeNotifier {
+  Library(this._folders) {
+    try {
+      if (_file.existsSync()) {
+        final json = jsonDecode(_file.readAsStringSync());
+        if (json is List) {
+          for (final item in json) {
+            final e = LibraryEntry.fromJson(item);
+            if (e != null) _entries[e.source.uri] = e;
+          }
+        }
+      }
+    } on FormatException {
+      // A damaged list only costs the recents. Start again rather than refuse to launch.
+      _entries.clear();
+    }
+  }
+
+  static const _limit = 200;
+  final Folders _folders;
+  final _entries = <String, LibraryEntry>{};
+  File get _file => File(p.join(_folders.data, 'library.json'));
+
+  /// Most recent first.
+  List<LibraryEntry> get entries => _entries.values.toList()..sort((a, b) => b.openedAt.compareTo(a.openedAt));
+
+  LibraryEntry? find(DocumentSource source) => _entries[source.uri];
+  File cover(LibraryEntry e) => File(p.join(_folders.covers, '${e.id}.png'));
+
+  void put(LibraryEntry entry) {
+    _entries[entry.source.uri] = entry;
+    if (_entries.length > _limit) {
+      final old = entries.where((e) => !e.starred).lastOrNull;
+      if (old != null) _drop(old);
+    }
+    _save();
+  }
+
+  void update(DocumentSource source, LibraryEntry Function(LibraryEntry e) change) {
+    final e = _entries[source.uri];
+    if (e != null) put(change(e));
+  }
+
+  void remove(LibraryEntry entry) {
+    _drop(entry);
+    _save();
+  }
+
+  void clear() {
+    entries.forEach(_drop);
+    _save();
+  }
+
+  void _drop(LibraryEntry e) {
+    _entries.remove(e.source.uri);
+    final c = cover(e);
+    if (c.existsSync()) c.deleteSync();
+  }
+
+  void saveCover(LibraryEntry e, Uint8List png) {
+    cover(e).writeAsBytesSync(png);
+    notifyListeners();
+  }
+
+  void _save() {
+    final partial = File('${_file.path}.part')..writeAsStringSync(jsonEncode([for (final e in entries) e.toJson()]));
+    partial.renameSync(_file.path);
+    notifyListeners();
+  }
+}
