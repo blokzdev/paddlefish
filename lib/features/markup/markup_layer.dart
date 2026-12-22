@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../engine/engine.dart';
 import '../../ui/tokens.dart';
 import '../viewer/page_spot.dart';
+import '../viewer/page_touch.dart';
 import '../viewer/viewer_model.dart';
 import 'comment_sheet.dart';
 import 'markup_model.dart';
@@ -71,8 +72,7 @@ class _MarkupLayerState extends State<MarkupLayer> {
   );
 }
 
-/// Takes every touch while a tool is in hand. One finger draws, two move the page. Once a stylus has been used, fingers
-/// only ever move the page, so a resting palm can't scribble.
+/// Where the tool in hand does its work.
 class _DrawSurface extends StatefulWidget {
   const _DrawSurface({required this.viewer});
   final ViewerModel viewer;
@@ -82,13 +82,6 @@ class _DrawSurface extends StatefulWidget {
 }
 
 class _DrawSurfaceState extends State<_DrawSurface> {
-  static bool _stylusSeen = false;
-
-  final _down = <int, Offset>{};
-  int? _drawing;
-  PageSpot? _spot;
-  late Offset _from;
-  double _travelled = 0;
   final _points = <PdfPoint>[];
   final _erased = <String>{};
   Offset? _eraserAt;
@@ -96,66 +89,43 @@ class _DrawSurfaceState extends State<_DrawSurface> {
   ViewerModel get viewer => widget.viewer;
   MarkupModel get model => viewer.markup;
 
-  void _start(PointerDownEvent e) {
-    if (e.kind == PointerDeviceKind.mouse && e.buttons != kPrimaryButton) return;
-    if (e.kind == PointerDeviceKind.stylus) _stylusSeen = true;
-    _down[e.pointer] = e.localPosition;
-    if (_down.length > 1) return _cancel();
-    if (_stylusSeen && e.kind == PointerDeviceKind.touch) return;
-    final spot = PageSpot.under(viewer.pdf, e.localPosition);
-    if (spot == null) return;
-    _drawing = e.pointer;
-    _spot = spot;
-    _from = e.localPosition;
-    _travelled = 0;
+  void _start(PageStroke s) {
     _points.clear();
     _erased.clear();
-    if (model.tool!.group == ToolGroup.words) unawaited(model.loadText(spot.number));
-    _draw(e.localPosition);
+    if (model.tool!.group == ToolGroup.words) unawaited(model.loadText(s.spot.number));
+    _draw(s);
   }
 
-  void _move(PointerMoveEvent e) {
-    final before = Map.of(_down);
-    if (!before.containsKey(e.pointer)) return;
-    _down[e.pointer] = e.localPosition;
-    if (e.pointer == _drawing) {
-      _travelled += (e.localPosition - before[e.pointer]!).distance;
-      if (_travelled > 4) model.hideOptions();
-      _draw(e.localPosition);
-    } else {
-      _drag(before);
-    }
+  void _move(PageStroke s) {
+    if (s.travelled > 4) model.hideOptions();
+    _draw(s);
   }
 
-  void _end(PointerEvent e) {
-    _down.remove(e.pointer);
-    if (e.pointer != _drawing) return;
-    _drawing = null;
-    if (e is PointerCancelEvent) return _cancel();
+  void _end(PageStroke s) {
     setState(() => _eraserAt = null);
-    final spot = _spot!, tool = model.tool!, draft = model.draft.value;
+    final spot = s.spot, tool = model.tool!, draft = model.draft.value;
     if (tool.group == ToolGroup.ticks || tool.group == ToolGroup.date) model.hideOptions();
     switch (tool) {
       case MarkTool.eraser:
         break;
       case MarkTool.text:
-        if (_travelled < 12) _startText(spot, e.localPosition);
+        if (s.travelled < 12) _startText(spot, s.at);
       case MarkTool.note:
-        if (_travelled < 12) unawaited(_placeNote(spot, e.localPosition));
+        if (s.travelled < 12) unawaited(_placeNote(spot, s.at));
       case MarkTool.tick || MarkTool.cross || MarkTool.dot:
-        if (_travelled < 12) unawaited(model.add(_tickAt(tool, spot, e.localPosition), label: tool.label));
+        if (s.travelled < 12) unawaited(model.add(_tickAt(tool, spot, s.at), label: tool.label));
       case MarkTool.date:
-        if (_travelled < 12) unawaited(_placeDate(spot, e.localPosition));
+        if (s.travelled < 12) unawaited(_placeDate(spot, s.at));
       case _ when draft == null:
         break;
       case _ when tool.group == ToolGroup.words:
-        draft.quads.isEmpty || _travelled < 4 ? model.draft.value = null : unawaited(model.add(draft));
+        draft.quads.isEmpty || s.travelled < 4 ? model.draft.value = null : unawaited(model.add(draft));
       case MarkTool.pen || MarkTool.marker:
         final stroke = simplifyStroke(_points.toList(), tolerance: 0.35 / spot.zoom);
         _commit(draft.copyWith(strokes: [stroke], rect: boundsOf(stroke)));
       default:
         // A stray tap shouldn't leave a speck behind.
-        _travelled < 6 ? model.draft.value = null : _commit(draft);
+        s.travelled < 6 ? model.draft.value = null : _commit(draft);
     }
   }
 
@@ -165,13 +135,12 @@ class _DrawSurfaceState extends State<_DrawSurface> {
   }
 
   void _cancel() {
-    _drawing = null;
     model.draft.value = null;
     if (_eraserAt != null) setState(() => _eraserAt = null);
   }
 
-  void _draw(Offset to) {
-    final spot = _spot!, tool = model.tool!, at = spot.clamp(to);
+  void _draw(PageStroke s) {
+    final spot = s.spot, tool = model.tool!, at = spot.clamp(s.at), from = s.from;
     switch (tool) {
       case MarkTool.pen || MarkTool.marker:
         _points.add(spot.toPage(at));
@@ -182,15 +151,15 @@ class _DrawSurfaceState extends State<_DrawSurface> {
         final hit = model.markAt(at);
         if (hit != null && _erased.add(hit.id)) unawaited(model.delete([hit]));
       case MarkTool.rectangle || MarkTool.ellipse:
-        final box = spot.boxToPage(Rect.fromPoints(_from, at));
+        final box = spot.boxToPage(Rect.fromPoints(from, at));
         model.draft.value = model.newMark(tool, spot).copyWith(rect: box);
       case MarkTool.line || MarkTool.arrow:
-        final line = [spot.toPage(_from), spot.toPage(at)];
+        final line = [spot.toPage(from), spot.toPage(at)];
         model.draft.value = model.newMark(tool, spot, strokes: [line]).copyWith(rect: boundsOf(line));
       case _ when tool.group != ToolGroup.words:
         break; // These act on a tap, when the finger lifts.
       case _:
-        if (_travelled > 4) model.draft.value = model.markWords(tool, spot, _from, at);
+        if (s.travelled > 4) model.draft.value = model.markWords(tool, spot, from, at);
     }
   }
 
@@ -248,47 +217,20 @@ class _DrawSurfaceState extends State<_DrawSurface> {
     await model.add(model.newMark(MarkTool.note, spot).copyWith(rect: spot.boxToPage(box), text: text));
   }
 
-  /// Moves and zooms the page to follow one or two fingers.
-  void _drag(Map<int, Offset> before) {
-    final pdf = viewer.pdf, ids = _down.keys.take(2).toList();
-    Offset middle(Map<int, Offset> m) => ids.length == 1 ? m[ids[0]]! : (m[ids[0]]! + m[ids[1]]!) / 2;
-    var zoom = pdf.currentZoom;
-    if (ids.length == 2) {
-      final was = (before[ids[0]]! - before[ids[1]]!).distance, now = (_down[ids[0]]! - _down[ids[1]]!).distance;
-      if (was > 10) zoom = (zoom * now / was).clamp(pdf.minScale, 8.0);
-    }
-    final anchor = pdf.localToDocument(middle(before)), to = middle(_down);
-    pdf.value = Matrix4.identity()
-      ..translateByDouble(to.dx - anchor.dx * zoom, to.dy - anchor.dy * zoom, 0, 1)
-      ..scaleByDouble(zoom, zoom, zoom, 1);
-  }
-
   @override
-  Widget build(BuildContext context) => MouseRegion(
+  Widget build(BuildContext context) => PageTouch(
+    pdf: viewer.pdf,
     cursor: switch (model.tool?.group) {
       ToolGroup.words || ToolGroup.text => SystemMouseCursors.text,
       _ => SystemMouseCursors.precise,
     },
-    child: Listener(
-      behavior: HitTestBehavior.translucent,
-      onPointerDown: _start,
-      onPointerMove: _move,
-      onPointerUp: _end,
-      onPointerCancel: _end,
-      // Wins every touch, so the viewer underneath doesn't scroll or select while we draw.
-      child: RawGestureDetector(
-        behavior: HitTestBehavior.translucent,
-        gestures: {
-          EagerGestureRecognizer: GestureRecognizerFactoryWithHandlers<EagerGestureRecognizer>(
-            EagerGestureRecognizer.new,
-            (_) {},
-          ),
-        },
-        child: _eraserAt == null
-            ? const SizedBox.expand()
-            : CustomPaint(size: Size.infinite, painter: _EraserPainter(_eraserAt!, context.palette.roe)),
-      ),
-    ),
+    onStart: _start,
+    onMove: _move,
+    onEnd: _end,
+    onCancel: _cancel,
+    child: _eraserAt == null
+        ? const SizedBox.expand()
+        : CustomPaint(size: Size.infinite, painter: _EraserPainter(_eraserAt!, context.palette.roe)),
   );
 }
 

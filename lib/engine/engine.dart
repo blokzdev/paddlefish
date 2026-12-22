@@ -12,6 +12,7 @@ import 'markup_engine.dart' as marks;
 import 'native.dart';
 import 'page_engine.dart' as pages;
 import 'pictures.dart';
+import 'redact_engine.dart' as redact;
 
 export 'fonts.dart' show FontPaths, textBoxHeight, textBoxPadding;
 export 'form_engine.dart' show FieldChange, FieldType, PdfField;
@@ -19,6 +20,7 @@ export 'markup.dart';
 export 'native.dart' show EngineException;
 export 'page_engine.dart' show PageSlot, PrintPlace, PrintedWords, capHeight, layWords;
 export 'pdf_crypt.dart' show lockPdf;
+export 'redact_engine.dart' show Redaction, RedactionReport;
 
 /// One reversible step: marks that go and marks that arrive. An id in both lists is an update.
 class MarkupChange {
@@ -112,6 +114,16 @@ class Engine {
   Future<int> shrink(String from, String to, {required int dpi, required int quality}) =>
       onEngine(_shrink, (from, to, dpi, quality));
   static int _shrink((String, String, int, int) m) => pages.shrinkFile(m.$1, m.$2, dpi: m.$3, quality: m.$4);
+
+  /// Writes a copy to [to] with everything [what] covers gone for good. See [redact.redactFile].
+  Future<redact.RedactionReport> redactFile({
+    required String from,
+    String? password,
+    required redact.Redaction what,
+    required String to,
+  }) => onEngine(_redact, (from, password, what, to));
+  static redact.RedactionReport _redact((String, String?, redact.Redaction, String) m) =>
+      redact.redactFile(from: m.$1, password: m.$2, what: m.$3, to: m.$4);
 
   /// What the file says about itself, by plain-language label. Leaves out anything blank.
   Future<Map<String, String>> readDetails(PdfDocument doc) async => onEngine(_readDetails, await doc.address);

@@ -2,6 +2,7 @@
 library;
 
 import 'dart:ffi';
+import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -11,6 +12,7 @@ import 'package:image/image.dart' as img;
 import 'fonts.dart';
 import 'image_objects.dart';
 import 'native.dart';
+import 'plain_pdf.dart';
 
 /// One place in a new running order.
 class PageSlot {
@@ -313,94 +315,81 @@ FPDF_PAGEOBJECT? _wordsPath(TextShaper shaper, String text, (double, double) Fun
 }
 
 /// Writes a copy of [from] to [to] with its photos stored more tightly. Leaves alone anything that would lose its
-/// transparency, line art, and pictures used on more than one page. Returns how many changed.
-int shrinkFile(String from, String to, {required int dpi, required int quality}) => withFile(from, (doc) {
-  final changed = _shrinkPictures(doc, dpi: dpi, quality: quality);
-  saveDocument(doc, to);
-  return changed;
-});
-
-int _shrinkPictures(FPDF_DOCUMENT doc, {required int dpi, required int quality}) {
-  final uses = <String, Set<int>>{};
-  void eachPhoto(FPDF_PAGE page, void Function(FPDF_PAGEOBJECT object, FPDF_IMAGEOBJ_METADATA about, int size) body) {
-    using((a) {
-      final about = a<FPDF_IMAGEOBJ_METADATA>();
-      for (var i = 0; i < pdf.FPDFPage_CountObjects(page); i++) {
-        final object = pdf.FPDFPage_GetObject(page, i);
-        if (pdf.FPDFPageObj_GetType(object) != FPDF_PAGEOBJ_IMAGE) continue;
-        if (pdf.FPDFPageObj_HasTransparency(object) != 0) continue;
-        if (pdf.FPDFImageObj_GetImageMetadata(object, page, about) == 0 || about.ref.bits_per_pixel < 8) continue;
-        final size = pdf.FPDFImageObj_GetImageDataRaw(object, nullptr, 0);
-        if (size > 30000) body(object, about.ref, size);
-      }
-    });
-  }
-
-  String fingerprint(FPDF_PAGEOBJECT object, int size) => using((a) {
-    final data = a<Uint8>(size);
-    pdf.FPDFImageObj_GetImageDataRaw(object, data.cast(), size);
-    return md5.convert(data.asTypedList(size)).toString();
+/// transparency, and line art. Returns how many changed.
+///
+/// PDFium could swap the photos too, but then writes the whole page anew and loses gradients and letter spacing on the
+/// way. So it only reads them here, and they are swapped in the finished file.
+int shrinkFile(String from, String to, {required int dpi, required int quality}) {
+  final smaller = withFile(from, (doc) {
+    final smaller = _smallerPhotos(doc, dpi: dpi, quality: quality);
+    saveDocument(doc, to, keepSecurity: false, subsetFonts: false);
+    return smaller;
   });
-
-  final count = pdf.FPDF_GetPageCount(doc);
-  for (var n = 1; n <= count; n++) {
-    withPage(doc, n, (page) {
-      eachPhoto(page, (object, _, size) => uses.putIfAbsent(fingerprint(object, size), () => {}).add(n));
-    });
-  }
-
+  if (smaller.isEmpty) return 0;
+  final file = PlainPdf.parse(File(to).readAsBytesSync());
   var changed = 0;
-  for (var n = 1; n <= count; n++) {
-    withPage(doc, n, (page) {
-      var touched = false;
-      eachPhoto(page, (object, about, size) {
-        if (uses[fingerprint(object, size)]!.length > 1) return;
-        final photo = _pixels(object);
-        if (photo == null) return;
-        final sharpest = max(about.horizontal_dpi, about.vertical_dpi);
-        final small = sharpest > dpi * 1.15
-            ? img.copyResize(
-                photo,
-                width: max(1, (photo.width * dpi / sharpest).round()),
-                interpolation: img.Interpolation.average,
-              )
-            : photo;
-        final jpeg = img.encodeJpg(small, quality: quality, chroma: img.JpegChroma.yuv420);
-        if (jpeg.length > size * 0.9) return;
-        if (!using((a) => loadJpeg(object, a<FPDF_PAGE>()..value = page, jpeg))) return;
-        touched = true;
-        changed++;
-      });
-      if (touched) _generate(page);
-    });
+  for (final data in file.objects.values) {
+    if (data is! PdfData || '${data.dict['/Subtype']}' != '/Image') continue;
+    if (const ['/SMask', '/Mask', '/ImageMask'].any((k) => file.resolve(data.dict[k]) != null)) continue;
+    final photo = smaller[md5.convert(data.bytes).toString()];
+    if (photo == null) continue;
+    data
+      ..dict.addAll(jpegDict(photo.width, photo.height))
+      ..dict.remove('/DecodeParms')
+      ..dict.remove('/Decode')
+      ..bytes = photo.jpeg;
+    changed++;
   }
+  File(to).writeAsBytesSync(file.write(), flush: true);
   return changed;
 }
 
-img.Image? _pixels(FPDF_PAGEOBJECT object) {
-  final bitmap = pdf.FPDFImageObj_GetBitmap(object);
-  if (bitmap == nullptr) return null;
-  try {
-    final w = pdf.FPDFBitmap_GetWidth(bitmap), h = pdf.FPDFBitmap_GetHeight(bitmap);
-    final stride = pdf.FPDFBitmap_GetStride(bitmap),
-        channels = switch (pdf.FPDFBitmap_GetFormat(bitmap)) {
-          FPDFBitmap_Gray => 1,
-          FPDFBitmap_BGR => 3,
-          FPDFBitmap_BGRx => 4,
-          _ => 0,
-        };
-    if (channels == 0 || w == 0 || h == 0) return null;
-    final from = pdf.FPDFBitmap_GetBuffer(bitmap).cast<Uint8>().asTypedList(stride * h);
-    final rgb = Uint8List(w * h * 3);
-    for (var y = 0, o = 0; y < h; y++) {
-      for (var x = 0, i = y * stride; x < w; x++, i += channels, o += 3) {
-        rgb[o] = from[i + (channels == 1 ? 0 : 2)];
-        rgb[o + 1] = from[i + (channels == 1 ? 0 : 1)];
-        rgb[o + 2] = from[i];
-      }
+/// Tighter versions of the photos on every page, by the fingerprint of how they are stored now.
+Map<String, ({Uint8List jpeg, int width, int height})> _smallerPhotos(
+  FPDF_DOCUMENT doc, {
+  required int dpi,
+  required int quality,
+}) => using((a) {
+  final about = a<FPDF_IMAGEOBJ_METADATA>();
+  void eachPhoto(void Function(FPDF_PAGEOBJECT object, String print, double sharpness, int size) body) {
+    for (var n = 1; n <= pdf.FPDF_GetPageCount(doc); n++) {
+      withPage(doc, n, (page) {
+        for (var i = 0; i < pdf.FPDFPage_CountObjects(page); i++) {
+          final object = pdf.FPDFPage_GetObject(page, i);
+          if (pdf.FPDFPageObj_GetType(object) != FPDF_PAGEOBJ_IMAGE) continue;
+          if (pdf.FPDFPageObj_HasTransparency(object) != 0) continue;
+          if (pdf.FPDFImageObj_GetImageMetadata(object, page, about) == 0 || about.ref.bits_per_pixel < 8) continue;
+          final size = pdf.FPDFImageObj_GetImageDataRaw(object, nullptr, 0);
+          if (size <= 30000) continue;
+          final print = using((a) {
+            final data = a<Uint8>(size);
+            pdf.FPDFImageObj_GetImageDataRaw(object, data.cast(), size);
+            return md5.convert(data.asTypedList(size)).toString();
+          });
+          body(object, print, max(about.ref.horizontal_dpi, about.ref.vertical_dpi), size);
+        }
+      });
     }
-    return img.Image.fromBytes(width: w, height: h, bytes: rgb.buffer, numChannels: 3);
-  } finally {
-    pdf.FPDFBitmap_Destroy(bitmap);
   }
-}
+
+  // A photo used in several places must stay sharp enough for the largest.
+  final sharpness = <String, double>{};
+  eachPhoto((_, print, sharp, _) => sharpness[print] = min(sharp, sharpness[print] ?? sharp));
+  final smaller = <String, ({Uint8List jpeg, int width, int height})>{}, seen = <String>{};
+  eachPhoto((object, print, _, size) {
+    if (!seen.add(print)) return;
+    final photo = pixelsOf(object);
+    if (photo == null) return;
+    final sharpest = sharpness[print]!;
+    final small = sharpest > dpi * 1.15
+        ? img.copyResize(
+            photo,
+            width: max(1, (photo.width * dpi / sharpest).round()),
+            interpolation: img.Interpolation.average,
+          )
+        : photo;
+    final jpeg = img.encodeJpg(small, quality: quality, chroma: img.JpegChroma.yuv420);
+    if (jpeg.length <= size * 0.9) smaller[print] = (jpeg: jpeg, width: small.width, height: small.height);
+  });
+  return smaller;
+});

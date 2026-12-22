@@ -282,6 +282,18 @@ class DocumentSession extends ChangeNotifier {
     _push(_SnapshotStep(label, before));
   });
 
+  /// Takes [what] out for good, along with the document's hidden details. See [Engine.redactFile].
+  Future<RedactionReport> redact(Redaction what, {String label = 'Redact'}) => _serial(() async {
+    final before = _folders.workFile(), after = _folders.workFile();
+    await engine.save(_document, before);
+    final report = await engine.redactFile(from: before, password: _password, what: what, to: after);
+    // The new version comes back without its password, so put it on again when saving.
+    if (_password != null) _newLock ??= (password: _password);
+    await _reopen(after);
+    _push(_SnapshotStep(label, before));
+    return report;
+  });
+
   /// Asks for [password] whenever the document is opened from now on. Null takes the password off.
   Future<void> setPassword(String? password) => _serial(() async {
     final before = _newLock;

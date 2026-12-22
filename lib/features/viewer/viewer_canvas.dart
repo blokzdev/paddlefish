@@ -10,6 +10,7 @@ import '../../ui/feedback.dart';
 import '../../ui/tokens.dart';
 import '../fill/form_layer.dart';
 import '../markup/markup_layer.dart';
+import '../redact/redact_layer.dart';
 import 'viewer_model.dart';
 
 /// The pages themselves.
@@ -139,6 +140,7 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
                 children: [
                   Listener(onPointerDown: (e) => _lastTouch = e.localPosition, child: view),
                   FormLayer(viewer: viewer),
+                  RedactLayer(viewer: viewer),
                   MarkupLayer(viewer: viewer),
                 ],
               ),

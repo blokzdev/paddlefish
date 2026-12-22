@@ -4,6 +4,7 @@ import '../../ui/feedback.dart';
 import '../../ui/sheet.dart';
 import '../document/password.dart';
 import '../pages/crop_page.dart';
+import '../redact/redact_dock.dart';
 import '../viewer/viewer_model.dart';
 import 'exports.dart';
 import 'print_sheet.dart';
@@ -23,6 +24,12 @@ Future<void> showTools(BuildContext context, ViewerModel viewer) async {
       session.isLocked
           ? SheetChoice(() => _changeLock(context, viewer), Icons.lock_open_rounded, 'Change or remove password')
           : SheetChoice(() => _setPassword(context, viewer), Icons.lock_outline_rounded, 'Protect with a password'),
+      SheetChoice(
+        () => removeHiddenDetails(context, viewer),
+        Icons.visibility_off_outlined,
+        'Remove hidden details',
+        detail: 'Author, dates, attached files and other things the pages don\'t show',
+      ),
       SheetChoice(
         () => viewer.flatten(context),
         Icons.layers_outlined,

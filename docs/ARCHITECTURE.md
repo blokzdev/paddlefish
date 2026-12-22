@@ -57,6 +57,27 @@ Pages keep their identity where they can, so links and outlines survive. Form fi
 PDFium can open locked files but not make them, so `pdf_crypt.dart` encrypts the finished file (AES-256, revision 6). The
 live document keeps the lock it was opened with; a new password is applied to everything the session writes.
 
+## Redacting
+
+`redactFile` works file to file and refuses to finish unless the result is clean:
+
+1. Marks, links and form fields under a box are removed whole (PDFium).
+2. `cutter.dart` takes covered letters, outlines and image pixels out of the page's own instructions, including drawings
+   nested in it. PDFium says where every letter is; it never writes the page. Holes are bridged with a pen movement, so
+   every other letter stays where it was. Letters hidden beneath others turn up on the next pass, so it repeats until
+   none are left.
+3. Each page is drawn before and after and compared outside the boxes. If anything moved, or something could not be cut,
+   the page becomes a picture with the boxes painted in.
+4. Originals nothing draws any more are dropped. Pages often share one list of pictures, which would keep them alive.
+5. `scrub.dart` removes the author, dates, XMP, thumbnails, attachments, scripts and spoken descriptions.
+6. The finished file is opened again. A single letter under a box fails the whole thing.
+
+Boxes that are only marked live in `RedactModel`, not in the document. Saving, sharing, printing or leaving with some
+still waiting asks first, so nobody sends a file believing they are gone.
+
+`plain_pdf.dart` reads the regular files PDFium saves, for the few things PDFium can't do. It is not a general parser, so
+always save through PDFium before using it.
+
 ## Platform code
 
 One channel, `app.paddlefish/files`, on both platforms. Android: system pickers, "Open with", share sheet, printing.

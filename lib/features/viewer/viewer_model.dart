@@ -10,14 +10,17 @@ import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 import '../../core/services.dart';
 import '../../core/settings.dart';
 import '../../ui/feedback.dart';
+import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
 import '../../engine/engine.dart' show PdfRect;
 import '../document/session.dart';
 import '../fill/fill_model.dart';
 import '../markup/markup_model.dart';
+import '../redact/redact_dock.dart';
+import '../redact/redact_model.dart';
 
 /// What the dock is offering.
-enum ViewerMode { read, markup, fill }
+enum ViewerMode { read, markup, fill, redact }
 
 /// What the screen around the page is doing. The document itself lives in [DocumentSession].
 class ViewerModel extends ChangeNotifier {
@@ -28,6 +31,7 @@ class ViewerModel extends ChangeNotifier {
     searcher = PdfTextSearcher(pdf)..addListener(notifyListeners);
     markup.addListener(_markupChanged);
     form.addListener(notifyListeners);
+    redact.addListener(notifyListeners);
     _keepAwake();
   }
 
@@ -37,6 +41,7 @@ class ViewerModel extends ChangeNotifier {
   late final PdfTextSearcher searcher;
   late final MarkupModel markup = MarkupModel(session, services.settings, pdf);
   late final FillModel form = FillModel(session, pdf, reveal: reveal, onError: (e) => markup.onError?.call(e));
+  late final RedactModel redact = RedactModel(session, markup, pdf);
   bool _disposed = false;
 
   Settings get settings => services.settings;
@@ -294,11 +299,37 @@ class ViewerModel extends ChangeNotifier {
     await form.commit();
   }
 
-  /// Saves over the original, or asks where to if we can't. False if nothing was saved.
-  Future<bool> save(BuildContext context) async {
+  /// Call before the document goes anywhere. Finishes what's half done, and makes sure nobody mistakes boxes that were
+  /// only marked for text that is gone. False means stop.
+  Future<bool> _readyToSend(BuildContext context) async {
     await finishTyping();
     if (!context.mounted) return false;
-    if (!session.source.canWrite) return saveCopy(context);
+    final boxes = redact.spots.length;
+    if (boxes == 0) return true;
+    final now = await showChoices<bool>(
+      context,
+      title: boxes == 1 ? 'One box is not redacted yet' : '$boxes boxes are not redacted yet',
+      choices: const [
+        SheetChoice(true, Icons.verified_outlined, 'Redact first', detail: 'Removes what is under them for good'),
+        SheetChoice(
+          false,
+          Icons.warning_amber_rounded,
+          'Carry on without redacting',
+          detail: 'Everything under the boxes stays in the file',
+        ),
+      ],
+    );
+    if (now == null || !context.mounted) return false;
+    if (!now) return true;
+    // Stop there: the result has things to read, and offers to save.
+    await applyRedactions(context, this);
+    return false;
+  }
+
+  /// Saves over the original, or asks where to if we can't. False if nothing was saved.
+  Future<bool> save(BuildContext context) async {
+    if (!await _readyToSend(context) || !context.mounted) return false;
+    if (!session.source.canWrite) return _saveElsewhere(context);
     final ok = await attemptSlowly(context, 'Saving', () async {
       await session.save();
       return true;
@@ -315,9 +346,10 @@ class ViewerModel extends ChangeNotifier {
     await session.undo();
   }
 
-  Future<bool> saveCopy(BuildContext context) async {
-    await finishTyping();
-    if (!context.mounted) return false;
+  Future<bool> saveCopy(BuildContext context) async =>
+      await _readyToSend(context) && context.mounted && await _saveElsewhere(context);
+
+  Future<bool> _saveElsewhere(BuildContext context) async {
     final before = services.library.find(session.source);
     final ok = await attempt(context, session.saveAs);
     if (ok != true) return false;
@@ -331,8 +363,7 @@ class ViewerModel extends ChangeNotifier {
   }
 
   Future<void> share(BuildContext context) async {
-    await finishTyping();
-    if (!context.mounted) return;
+    if (!await _readyToSend(context) || !context.mounted) return;
     final path = await attemptSlowly(context, 'Getting it ready', session.export);
     if (path != null && context.mounted) {
       await attempt(context, () => services.files.share(path, name: _pdfName));
@@ -340,8 +371,7 @@ class ViewerModel extends ChangeNotifier {
   }
 
   Future<void> print(BuildContext context) async {
-    await finishTyping();
-    if (!context.mounted) return;
+    if (!await _readyToSend(context) || !context.mounted) return;
     final path = await attemptSlowly(context, 'Getting it ready', () => session.export(unlocked: true));
     if (path != null && context.mounted) {
       await attempt(context, () => services.files.print(path, name: _pdfName));
@@ -402,6 +432,7 @@ class ViewerModel extends ChangeNotifier {
     searcher.dispose();
     markup.dispose();
     form.dispose();
+    redact.dispose();
     session.dispose();
     super.dispose();
   }

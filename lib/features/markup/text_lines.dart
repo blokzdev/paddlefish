@@ -40,6 +40,12 @@ int? characterNear(PdfPageText text, PdfPoint at, {double reach = 40}) {
   return least <= reach * 4 ? best : null;
 }
 
+/// The run of characters, start and end, between two points on the page. Null where there is no text nearby.
+(int, int)? wordsBetween(PdfPageText text, PdfPoint from, PdfPoint to) {
+  final a = characterNear(text, from), b = characterNear(text, to);
+  return a == null || b == null ? null : (min(a, b), max(a, b) + 1);
+}
+
 /// The words under [quads], for showing what a highlight covers.
 String wordsUnder(PdfPageText text, List<PdfRect> quads) {
   final out = StringBuffer();
