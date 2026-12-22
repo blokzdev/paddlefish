@@ -315,6 +315,29 @@ class DocumentSession extends ChangeNotifier {
     return report;
   });
 
+  /// Puts text behind scanned pages. Returns how many words that were not there before. See [Engine.addReadings].
+  Future<int> addReadings(List<PageReading> readings) => _serial(() async {
+    final before = _folders.workFile(), after = _folders.workFile();
+    await engine.save(_document, before);
+    final int words;
+    try {
+      words = await engine.addReadings(from: before, password: _password, readings: readings, to: after);
+    } catch (_) {
+      _delete(before);
+      rethrow;
+    }
+    if (words == 0) {
+      _delete(before);
+      _delete(after);
+      return 0;
+    }
+    if (_password != null) _newLock ??= (password: _password);
+    final stay = readings.every((r) => r.turns == _document.pages[r.page - 1].rotation.index);
+    await _reopen(after, pagesStay: stay);
+    _push(_SnapshotStep('Make searchable', before, pagesStay: stay));
+    return words;
+  });
+
   /// Asks for [password] whenever the document is opened from now on. Null takes the password off.
   Future<void> setPassword(String? password) => _serial(() async {
     final before = _newLock;

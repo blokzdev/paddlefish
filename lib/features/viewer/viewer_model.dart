@@ -170,6 +170,12 @@ class ViewerModel extends ChangeNotifier {
     _veilTimer?.cancel();
     _veilTimer = Timer(const Duration(seconds: 2), () => _liftVeil(late: true));
     if (session.document.pages.isNotEmpty) unawaited(_makeCover());
+    // A search goes on in the new document. Without the reset, the same words would not be looked for again.
+    if (searcher.pattern case final words? when _searching) {
+      searcher
+        ..resetTextSearch()
+        ..startTextSearch(words, startPageNumber: _page);
+    }
   }
 
   late PageLayout _layout = settings.layout;

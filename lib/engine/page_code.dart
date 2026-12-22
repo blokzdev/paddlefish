@@ -26,9 +26,10 @@ bool touch(PdfRect a, PdfRect b) => a.left < b.right && b.left < a.right && a.bo
 /// How much of [r] the boxes cover, from 0 to 1. Boxes that overlap count twice, which only errs towards removing.
 double covered(PdfRect r, List<PdfRect> areas) {
   // Lines have no area of their own, so give them a little.
-  final box = PdfRect(r.left - 0.1, r.top + 0.1, r.right + 0.1, r.bottom - 0.1);
+  final box = r.inflate(0.1, 0.1);
   var sum = 0.0;
-  for (final a in areas) {
+  for (var a in areas) {
+    if (min(a.width, a.height) < 0.5) a = a.inflate(0.1, 0.1);
     if (!touch(a, box)) continue;
     sum += (min(a.right, box.right) - max(a.left, box.left)) * (min(a.top, box.top) - max(a.bottom, box.bottom));
   }
@@ -498,6 +499,14 @@ class PageCode {
       kind: <String, Object>{...known, '$prefix$n': value is PdfRef ? value : file.add(value)},
     };
     return '$prefix$n';
+  }
+
+  /// What the page calls [font], which may be on other pages too.
+  String nameOf(PdfRef font) {
+    for (final e in (group('/Font') ?? const <String, Object>{}).entries) {
+      if (e.value case PdfRef(:final number) when number == font.number) return e.key;
+    }
+    return adopt(font, kind: '/Font', prefix: '/Unseen');
   }
 
   final _after = StringBuffer();

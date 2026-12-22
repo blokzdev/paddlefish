@@ -114,7 +114,9 @@ Future<void> exportText(BuildContext context, ViewerModel viewer) async {
   final path = await attemptSlowly(context, 'Reading the text', () async {
     final pages = [for (final page in session.document.pages) (await page.loadStructuredText()).fullText.trim()];
     if (pages.every((t) => t.isEmpty)) {
-      throw const EngineException('There is no text in this document. It may be a scan.');
+      throw const EngineException(
+        'There is no text in this document yet. If it is a scan, choose "Make scans searchable" first.',
+      );
     }
     final path = services.folders.workFile('txt');
     await File(path).writeAsString(pages.join('\n\n'));

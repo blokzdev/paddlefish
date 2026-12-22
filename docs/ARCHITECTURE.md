@@ -95,14 +95,27 @@ On screen, `EditModel` holds what is picked or being typed; blocks are always re
 the viewer opens the new file underneath a picture of the old view (`ViewerModel.veil`), which lifts once the new pages
 have been drawn, so nothing flashes.
 
+## Scans
+
+`looksScanned` picks the pages that are only pictures of text. `drawForReading` draws one in gray at 300 dpi, a
+`TextReader` returns the words with their corners, and `addReadings` puts them behind the page as unseen text, line by
+line, stretched to sit exactly over the picture. Words that overlap real text are left out, and every page must look the
+same afterwards. `scan_reader.dart` tries the other ways up when a reading makes little sense, and the page is then
+turned upright.
+
 ## Platform code
 
-One channel, `app.paddlefish/files`, on both platforms. Android: system pickers, "Open with", share sheet, printing.
+`app.paddlefish/files` handles files on both platforms, and `app.paddlefish/reader` reads the words in one gray picture. Android: system pickers, "Open with", share sheet, printing.
 Windows: file drop and the print dialog; pages are drawn to the printer by `engine/windows_print.dart`.
 
 Android removes the internet permission in its manifest, including any a library adds.
 
+Android also takes out the parts of ML Kit that report usage. The Windows reader works on a thread of its own and hands
+its answer over through a window message, because channels may only be answered on the window's thread.
+
 ## Tests
+
+`integration_test/` runs on a real Android and a real Windows in CI, because the text readers are part of the system.
 
 `flutter test` runs against the real PDFium. `test/fixtures` is built by `tool/make_fixtures.py`. Engine tests write what
 they draw to `build/shots/engine/` so a person can look at it.

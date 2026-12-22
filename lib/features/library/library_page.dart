@@ -11,6 +11,7 @@ import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
 import '../document/document_page.dart';
 import '../document/session.dart';
+import '../scan/camera_scan.dart';
 import '../settings/settings_page.dart';
 import '../tools/combine_page.dart';
 import '../tools/incoming.dart';
@@ -47,20 +48,36 @@ class _LibraryPageState extends State<LibraryPage> {
 
   /// Starts a new document from files the user picks.
   Future<void> _make() async {
-    final kind = await showChoices<FileKind>(
+    final choice = await showChoices<FileKind? Function()>(
       context,
       title: 'Make a PDF',
-      choices: const [
-        SheetChoice(FileKind.pdf, Icons.library_add_outlined, 'Combine PDFs', detail: 'Add pictures too, in any order'),
-        SheetChoice(FileKind.image, Icons.image_outlined, 'From pictures', detail: 'One picture to a page'),
+      choices: [
+        if (context.services.files.canScan)
+          SheetChoice(() => null, Icons.document_scanner_outlined, 'Scan paper', detail: 'With the camera'),
+        SheetChoice(
+          () => FileKind.pdf,
+          Icons.library_add_outlined,
+          'Combine PDFs',
+          detail: 'Add pictures too, in any order',
+        ),
+        SheetChoice(() => FileKind.image, Icons.image_outlined, 'From pictures', detail: 'One picture to a page'),
       ],
     );
-    if (kind == null || !mounted) return;
+    if (choice == null || !mounted) return;
+    final kind = choice();
+    if (kind == null) return _scan();
     final sources = await attempt(context, () => context.services.files.pick(kind, many: true));
     if (sources == null || sources.isEmpty || !mounted) return;
     final files = await attemptSlowly(context, 'Getting files', () => Incoming.takeAll(context, kind, sources));
     if (files == null || files.isEmpty || !mounted) return;
     await Navigator.push(context, CombinePage.route(files));
+  }
+
+  Future<void> _scan() async {
+    final path = await scanPaper(context);
+    if (path == null || !mounted) return;
+    final saved = await saveScan(context, path);
+    if (saved != null) await _open(saved);
   }
 
   void _endSearch() => setState(() {

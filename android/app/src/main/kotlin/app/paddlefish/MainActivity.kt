@@ -4,31 +4,38 @@ import android.content.Intent
 import android.os.Build
 import android.net.Uri
 import android.view.WindowManager
+import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 import java.util.concurrent.Executors
 
 /** Hosts the app and answers the `app.paddlefish/files` channel. The file work itself is in [DocumentStore]. */
 class MainActivity : FlutterActivity() {
     private lateinit var channel: MethodChannel
+    private var reader: TextReader? = null
     private val store by lazy { DocumentStore(applicationContext) }
     private val worker = Executors.newSingleThreadExecutor()
 
     /** The picker we are waiting on. Only one can be open at a time. */
     private var pending: Pending? = null
 
-    private class Pending(val result: MethodChannel.Result, val savePath: String? = null)
+    private class Pending(val result: MethodChannel.Result, val path: String? = null)
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.paddlefish/files")
         channel.setMethodCallHandler(::handle)
+        reader = TextReader(flutterEngine.dartExecutor.binaryMessenger)
     }
 
     override fun onDestroy() {
         worker.shutdown()
+        reader?.close()
         super.onDestroy()
     }
 
@@ -55,6 +62,7 @@ class MainActivity : FlutterActivity() {
                     .putExtra(Intent.EXTRA_TITLE, call.argument<String>("name"))
                 launch(create, REQUEST_CREATE, Pending(result, call.argument<String>("path")))
             }
+            "scan" -> scan(Pending(result, call.arguments as String))
             "fetch" -> background(result) {
                 store.copyIn(call.argument<String>("uri")!!, call.argument<String>("path")!!)
                 null
@@ -76,9 +84,30 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun launch(intent: Intent, code: Int, next: Pending) {
+    /** Only one can wait at a time. An earlier one counts as called off. */
+    private fun waitFor(next: Pending) {
         pending?.result?.success(emptyList<Any>())
         pending = next
+    }
+
+    /** Opens the camera scanner of Google Play services, which runs on the device. Pages end up in `next.path`. */
+    private fun scan(next: Pending) {
+        waitFor(next)
+        val options = GmsDocumentScannerOptions.Builder()
+            .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
+            .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
+            .setGalleryImportAllowed(true)
+            .build()
+        GmsDocumentScanning.getClient(options).getStartScanIntent(this)
+            .addOnSuccessListener { startIntentSenderForResult(it, REQUEST_SCAN, null, 0, 0, 0) }
+            .addOnFailureListener {
+                if (pending === next) pending = null
+                next.result.error("scan", NO_SCANNER, null)
+            }
+    }
+
+    private fun launch(intent: Intent, code: Int, next: Pending) {
+        waitFor(next)
         try {
             @Suppress("DEPRECATION")
             startActivityForResult(intent, code)
@@ -90,7 +119,7 @@ class MainActivity : FlutterActivity() {
 
     @Deprecated("FlutterActivity is not a ComponentActivity, so the newer API is not available.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        if (requestCode != REQUEST_OPEN && requestCode != REQUEST_CREATE) {
+        if (requestCode !in setOf(REQUEST_OPEN, REQUEST_CREATE, REQUEST_SCAN)) {
             @Suppress("DEPRECATION")
             super.onActivityResult(requestCode, resultCode, data)
             return
@@ -101,12 +130,22 @@ class MainActivity : FlutterActivity() {
             waiting.result.success(emptyList<Any>())
             return
         }
+        if (requestCode == REQUEST_SCAN) {
+            val pages = GmsDocumentScanningResult.fromActivityResultIntent(data)?.pages.orEmpty()
+            background(waiting.result) {
+                pages.mapIndexed { i, page ->
+                    File(waiting.path!!, "scan-${System.nanoTime()}-$i.jpg").path
+                        .also { store.copyIn(page.imageUri.toString(), it) }
+                }
+            }
+            return
+        }
         val clip = data.clipData
         val uris = if (clip != null) List(clip.itemCount) { clip.getItemAt(it).uri } else listOfNotNull(data.data)
         background(waiting.result) {
             uris.map { uri ->
                 store.keepAccess(uri)
-                waiting.savePath?.let { store.copyOut(it, uri.toString()) }
+                waiting.path?.let { store.copyOut(it, uri.toString()) }
                 store.describe(uri, writable = true)
             }
         }
@@ -161,6 +200,9 @@ class MainActivity : FlutterActivity() {
     private companion object {
         const val REQUEST_OPEN = 4101
         const val REQUEST_CREATE = 4102
+        const val REQUEST_SCAN = 4103
+        const val NO_SCANNER = "The scanner comes with Google Play services, which isn't ready on this device. " +
+            "Try again in a moment, or make a PDF from pictures instead."
         const val HANDLED = "app.paddlefish.handled"
     }
 }

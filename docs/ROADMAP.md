@@ -43,8 +43,8 @@ Tick an item only when it works end to end and has been looked at on screen.
 - [x] Move, resize, rotate, replace, delete and add images
 
 ## Phase 7 – Scan and OCR
-- [ ] Android camera scanner
-- [ ] Make scans searchable on Android and Windows
+- [x] Android camera scanner
+- [x] Make scans searchable on Android and Windows
 
 ## Phase 8 – Ship
 - [ ] Tablet and desktop layouts, keyboard shortcuts, screen reader pass

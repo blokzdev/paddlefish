@@ -153,28 +153,31 @@ class _OrganizePageState extends State<OrganizePage> {
     _moveTo(gap, {..._picked});
   }
 
+  static Future<List<Incoming>> _noFiles() async => const [];
+
   Future<void> _add() async {
-    final choice = await showChoices<FileKind? Function()>(
+    final choice = await showChoices<Future<List<Incoming>> Function()?>(
       context,
       title: 'Add pages',
       choices: [
-        SheetChoice(() => FileKind.pdf, Icons.picture_as_pdf_outlined, 'From another PDF'),
-        SheetChoice(() => FileKind.image, Icons.image_outlined, 'From pictures'),
-        SheetChoice(() => null, Icons.note_add_outlined, 'Empty page'),
+        if (context.services.files.canScan)
+          SheetChoice(() async => [?await Incoming.scan(context)], Icons.document_scanner_outlined, 'Scan paper'),
+        SheetChoice(() => Incoming.pick(context, FileKind.pdf), Icons.picture_as_pdf_outlined, 'From another PDF'),
+        SheetChoice(() => Incoming.pick(context, FileKind.image), Icons.image_outlined, 'From pictures'),
+        SheetChoice(_noFiles, Icons.note_add_outlined, 'Empty page'),
       ],
     );
     if (choice == null || !mounted) return;
     // New pages follow the last chosen one, or go at the end.
     final last = _leaves.lastIndexWhere((l) => _picked.contains(l.id));
     final at = last < 0 ? _leaves.length : last + 1;
-    final kind = choice();
     final List<_Leaf> added;
-    if (kind == null) {
+    if (choice == _noFiles) {
       final like = _leaves[at - 1].size;
       added = [_Leaf(_nextId++, PageSlot.blank(like.width, like.height), null)];
     } else {
       setState(() => _busy = true);
-      final taken = await attempt(context, () => Incoming.pick(context, kind)) ?? const <Incoming>[];
+      final taken = await attempt(context, choice) ?? const <Incoming>[];
       if (!mounted) {
         for (final g in taken) {
           unawaited(g.dispose());

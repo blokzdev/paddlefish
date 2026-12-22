@@ -27,6 +27,8 @@ bool FlutterWindow::OnCreate() {
   RegisterPlugins(flutter_controller_->engine());
   files_channel_ = std::make_unique<FilesChannel>(
       flutter_controller_->engine()->messenger(), GetHandle());
+  reader_channel_ = std::make_unique<ReaderChannel>(
+      flutter_controller_->engine()->messenger(), GetHandle());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -43,6 +45,7 @@ bool FlutterWindow::OnCreate() {
 
 void FlutterWindow::OnDestroy() {
   files_channel_ = nullptr;
+  reader_channel_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -68,6 +71,11 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     case WM_DROPFILES:
       if (files_channel_) {
         files_channel_->OnDrop(reinterpret_cast<HDROP>(wparam));
+      }
+      return 0;
+    case ReaderChannel::kDone:
+      if (reader_channel_) {
+        reader_channel_->Answer();
       }
       return 0;
     case WM_GETMINMAXINFO: {

@@ -12,8 +12,10 @@ import 'package:paddlefish/core/folders.dart';
 import 'package:paddlefish/core/library.dart';
 import 'package:paddlefish/core/services.dart';
 import 'package:paddlefish/core/settings.dart';
+import 'package:paddlefish/core/text_reader.dart';
 import 'package:paddlefish/engine/engine.dart';
 import 'package:path/path.dart' as p;
+import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfDocument;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../engine/support.dart';
@@ -24,6 +26,9 @@ const phone = Size(393, 852), desktop = Size(1280, 800);
 class StageFiles extends DesktopFiles {
   List<String> nextPick = [];
   String? nextSave;
+
+  /// Pictures the camera will come back with. Null on a device without one.
+  List<String>? nextScan;
   final shared = <String>[];
 
   @override
@@ -32,6 +37,14 @@ class StageFiles extends DesktopFiles {
   @override
   Future<List<DocumentSource>> pick(FileKind kind, {bool many = false}) async => [
     for (final path in nextPick) DocumentSource.file(path),
+  ];
+
+  @override
+  bool get canScan => nextScan != null;
+
+  @override
+  Future<List<String>> scan(String folder) async => [
+    for (final (i, path) in nextScan!.indexed) File(path).copySync('$folder/scan-$i.jpg').path,
   ];
 
   @override
@@ -44,6 +57,16 @@ class StageFiles extends DesktopFiles {
 
   @override
   Future<void> share(String path, {required String name, String mime = 'application/pdf'}) async => shared.add(path);
+}
+
+/// Stands in for the reader on a phone, which a test here can't reach. Knows its pages because it has the original.
+class StageReader extends TextReader {
+  StageReader(this.original);
+  final PdfDocument original;
+
+  @override
+  Future<List<SeenWord>> read(ScanPicture picture) async =>
+      (await readPerfectly(original, picture.page, picture)).words;
 }
 
 /// The real app on real PDFium, in a real-time test window.
@@ -59,6 +82,7 @@ class Stage {
     Size size = phone,
     ThemeMode theme = ThemeMode.light,
     void Function(Folders)? before,
+    TextReader reader = const TextReader(),
   }) async {
     await _loadFonts();
     await startEngine();
@@ -80,6 +104,7 @@ class Stage {
       settings: Settings(await SharedPreferences.getInstance())..theme = theme,
       library: Library(folders),
       engine: const Engine(testFonts),
+      reader: reader,
     );
     final stage = Stage(tester, services, files, root);
     await tester.pumpWidget(RepaintBoundary(child: PaddlefishApp(services: services)));

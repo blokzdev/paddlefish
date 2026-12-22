@@ -9,6 +9,7 @@ import '../../engine/engine.dart';
 import '../../engine/pictures.dart';
 import '../document/password.dart';
 import '../document/session.dart';
+import '../scan/camera_scan.dart';
 
 /// A file brought in to become pages: an unlocked PDF of our own, open for previews.
 class Incoming {
@@ -51,6 +52,12 @@ class Incoming {
     if (picture == null) throw EngineException('"${source.name}" is a kind of picture Paddlefish can\'t read.');
     await services.engine.fromPictures([picture], path);
     return Incoming(source.title, path, await PdfDocument.openFile(path));
+  }
+
+  /// Scans paper with the camera. Null if the user backs out.
+  static Future<Incoming?> scan(BuildContext context) async {
+    final path = await scanPaper(context);
+    return path == null ? null : Incoming('Scan', path, await PdfDocument.openFile(path));
   }
 
   /// Lets the user pick files of [kind] and takes them in.

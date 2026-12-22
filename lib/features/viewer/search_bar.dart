@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../../ui/feedback.dart';
 import '../../ui/tokens.dart';
+import '../scan/scan_reader.dart';
 import 'viewer_model.dart';
 
 /// Takes the place of the top bar while searching.
@@ -14,6 +18,30 @@ class ViewerSearchBar extends StatefulWidget {
 class _ViewerSearchBarState extends State<ViewerSearchBar> {
   final _text = TextEditingController(), _focus = FocusNode();
 
+  bool _offered = false;
+
+  /// A search that finds nothing may just be looking at a scan. Says so, once.
+  Future<void> _offerToRead() async {
+    if (_offered) return;
+    _offered = true;
+    final viewer = context.viewer, session = viewer.session;
+    for (var n = 1; n <= session.pageCount; n++) {
+      if (!mounted) return;
+      if (!await session.engine.looksScanned(session.document, n)) continue;
+      if (!mounted) return;
+      // The offer can outlive the search bar.
+      final page = Scaffold.of(context).context;
+      return say(
+        context,
+        'Some pages are scans, so their words can\'t be found yet.',
+        action: 'Read them',
+        onAction: () {
+          if (page.mounted) makeSearchable(page, viewer);
+        },
+      );
+    }
+  }
+
   @override
   void dispose() {
     _text.dispose();
@@ -25,6 +53,7 @@ class _ViewerSearchBarState extends State<ViewerSearchBar> {
   Widget build(BuildContext context) {
     final viewer = context.viewer, s = viewer.searcher;
     final typed = _text.text.trim().isNotEmpty;
+    if (typed && s.isSearchComplete && s.matches.isEmpty) unawaited(_offerToRead());
     final status = !typed
         ? ''
         : s.matches.isNotEmpty
