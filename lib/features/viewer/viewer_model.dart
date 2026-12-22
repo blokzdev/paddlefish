@@ -11,11 +11,13 @@ import '../../core/services.dart';
 import '../../core/settings.dart';
 import '../../ui/feedback.dart';
 import '../../ui/tokens.dart';
+import '../../engine/engine.dart' show PdfRect;
 import '../document/session.dart';
+import '../fill/fill_model.dart';
 import '../markup/markup_model.dart';
 
 /// What the dock is offering.
-enum ViewerMode { read, markup }
+enum ViewerMode { read, markup, fill }
 
 /// What the screen around the page is doing. The document itself lives in [DocumentSession].
 class ViewerModel extends ChangeNotifier {
@@ -24,7 +26,8 @@ class ViewerModel extends ChangeNotifier {
     session.addListener(_sessionChanged);
     services.settings.addListener(_settingsChanged);
     searcher = PdfTextSearcher(pdf)..addListener(notifyListeners);
-    markup.addListener(notifyListeners);
+    markup.addListener(_markupChanged);
+    form.addListener(notifyListeners);
     _keepAwake();
   }
 
@@ -33,6 +36,7 @@ class ViewerModel extends ChangeNotifier {
   final PdfViewerController pdf = PdfViewerController();
   late final PdfTextSearcher searcher;
   late final MarkupModel markup = MarkupModel(session, services.settings, pdf);
+  late final FillModel form = FillModel(session, pdf, reveal: reveal, onError: (e) => markup.onError?.call(e));
   bool _disposed = false;
 
   Settings get settings => services.settings;
@@ -75,6 +79,28 @@ class ViewerModel extends ChangeNotifier {
     );
   }
 
+  /// Brings part of a page to where it can be read and typed into above a keyboard, zooming in if the text is tiny.
+  void reveal(int page, PdfRect area, {double fontSize = 0}) {
+    if (!pdf.isReady || page > pdf.layout.pageLayouts.length) return;
+    final sheet = pdf.layout.pageLayouts[page - 1], view = pdf.viewSize;
+    final box = area.toRectInDocument(page: pdf.pages[page - 1], pageRect: sheet);
+    var zoom = pdf.currentZoom;
+    if (fontSize > 0) {
+      // Big enough to read and clear of the keyboard already? Then leave the page be.
+      final now = Rect.fromPoints(pdf.documentToLocal(box.topLeft), pdf.documentToLocal(box.bottomRight));
+      final clear = Rect.fromLTRB(0, topInset, view.width, view.height * 0.5);
+      if (fontSize * zoom >= 11 && clear.contains(now.topLeft) && clear.contains(now.bottomRight)) return;
+      final readable = min(15 / fontSize, view.width * 0.7 / max(box.width, 1));
+      zoom = max(zoom, min(readable, 3));
+    }
+    final top = _layout == PageLayout.scroll ? topInset : 0;
+    // Labels usually sit to the left, so show the area at the right edge of the screen when that fits.
+    final left = sheet.width * zoom <= view.width
+        ? sheet.center.dx - view.width / 2 / zoom
+        : min(box.left - Gap.l / zoom, max(sheet.left - Gap.s / zoom, box.right - (view.width - Gap.xl) / zoom));
+    pdf.goToPosition(documentOffset: Offset(left, box.top - (top + 56) / zoom), zoom: zoom, duration: Motion.morph);
+  }
+
   /// Pages stop growing with the window past this zoom.
   static const widestFit = 1.6;
 
@@ -104,6 +130,22 @@ class ViewerModel extends ChangeNotifier {
     WidgetsBinding.instance.scheduleFrame();
   }
 
+  (Matrix4 before, String id)? _typingView;
+
+  /// Leans in while text is typed onto the page, then goes back to how things were.
+  void _markupChanged() {
+    final typing = markup.typing;
+    if (typing != null && _typingView?.$2 != typing.id && pdf.isReady) {
+      _typingView = (_typingView?.$1 ?? pdf.value.clone(), typing.id);
+      reveal(typing.page, typing.rect, fontSize: typing.fontSize);
+    } else if (typing == null && _typingView != null) {
+      final before = _typingView!.$1;
+      _typingView = null;
+      if (pdf.isReady) unawaited(pdf.goTo(before, duration: Motion.morph));
+    }
+    notifyListeners();
+  }
+
   void _sessionChanged() {
     if (session.generation != _generation) {
       _generation = session.generation;
@@ -131,6 +173,7 @@ class ViewerModel extends ChangeNotifier {
 
   void enter(ViewerMode mode) {
     markup.take(null);
+    form.leave();
     unawaited(clearSelection());
     if (_searching) endSearch();
     _mode = mode;
@@ -161,7 +204,8 @@ class ViewerModel extends ChangeNotifier {
   }
 
   /// True when back should leave the document rather than close something.
-  bool get isAtRest => !_searching && _selection.isEmpty && markup.isIdle && _mode == ViewerMode.read;
+  bool get isAtRest =>
+      !_searching && _selection.isEmpty && markup.isIdle && form.current == null && _mode == ViewerMode.read;
 
   /// Closes the most recent thing. False if there was nothing to close.
   bool stepBack() {
@@ -171,6 +215,10 @@ class ViewerModel extends ChangeNotifier {
     }
     if (_searching) {
       endSearch();
+      return true;
+    }
+    if (form.current != null) {
+      form.leave();
       return true;
     }
     if (markup.stepBack()) return true;
@@ -222,9 +270,27 @@ class ViewerModel extends ChangeNotifier {
 
   // Saving and sending ------------------------------------------------------------------------------------------------
 
+  /// Turns marks and form answers into plain page content that can't be changed.
+  Future<void> flatten(BuildContext context) async {
+    await finishTyping();
+    if (!context.mounted) return;
+    markup.select(null);
+    final done = await attemptSlowly(context, 'Flattening', () async {
+      await session.edit('Flatten', session.engine.flatten);
+      return true;
+    });
+    if (done != null && context.mounted) say(context, 'Flattened. Undo brings everything back.');
+  }
+
+  /// Puts down anything half typed, so it counts as part of the document.
+  Future<void> finishTyping() async {
+    await markup.finishText();
+    await form.commit();
+  }
+
   /// Saves over the original, or asks where to if we can't. False if nothing was saved.
   Future<bool> save(BuildContext context) async {
-    await markup.finishText();
+    await finishTyping();
     if (!context.mounted) return false;
     if (!session.source.canWrite) return saveCopy(context);
     final ok = await attemptSlowly(context, 'Saving', () async {
@@ -237,7 +303,15 @@ class ViewerModel extends ChangeNotifier {
     return true;
   }
 
+  /// Undoes the last thing done, counting whatever is half typed as done.
+  Future<void> undo() async {
+    await finishTyping();
+    await session.undo();
+  }
+
   Future<bool> saveCopy(BuildContext context) async {
+    await finishTyping();
+    if (!context.mounted) return false;
     final before = services.library.find(session.source);
     final ok = await attempt(context, session.saveAs);
     if (ok != true) return false;
@@ -251,6 +325,8 @@ class ViewerModel extends ChangeNotifier {
   }
 
   Future<void> share(BuildContext context) async {
+    await finishTyping();
+    if (!context.mounted) return;
     final path = await attemptSlowly(context, 'Getting it ready', session.export);
     if (path != null && context.mounted) {
       await attempt(context, () => services.files.share(path, name: _pdfName));
@@ -258,6 +334,8 @@ class ViewerModel extends ChangeNotifier {
   }
 
   Future<void> print(BuildContext context) async {
+    await finishTyping();
+    if (!context.mounted) return;
     final path = await attemptSlowly(context, 'Getting it ready', () => session.export(unlocked: true));
     if (path != null && context.mounted) {
       await attempt(context, () => services.files.print(path, name: _pdfName));
@@ -306,6 +384,7 @@ class ViewerModel extends ChangeNotifier {
     _keepAwake();
     searcher.dispose();
     markup.dispose();
+    form.dispose();
     session.dispose();
     super.dispose();
   }

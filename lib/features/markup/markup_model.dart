@@ -71,7 +71,7 @@ class MarkupModel extends ChangeNotifier {
 
   /// Restyles whatever is in hand and remembers the choice for next time.
   Future<void> restyle(ToolStyle style) async {
-    final type = styledType, remember = type == null ? null : MarkTool.forType(type);
+    final m = typing ?? selected, remember = m == null ? _tool : MarkTool.forType(m.type);
     if (remember != null) settings.saveStyle(remember.name, style.toJson());
     if (typing case final m?) {
       typing = style.applyTo(m);

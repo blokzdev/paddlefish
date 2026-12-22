@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
@@ -7,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/settings.dart';
 import '../../ui/feedback.dart';
 import '../../ui/tokens.dart';
+import '../fill/form_layer.dart';
 import '../markup/markup_layer.dart';
 import 'viewer_model.dart';
 
@@ -28,11 +30,19 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
   /// The viewer reports every annotation as a link. Only these really go somewhere.
   static bool _isLink(PdfLink link) => link.url != null || link.dest != null;
 
-  /// Picks the mark at [at], or lets go of the one that was picked. False if the tap had nothing to do with marks.
-  static bool _pickMark(ViewerModel viewer, Offset at) {
+  /// Picks the mark or form field at [at], or lets go of the one in hand. False if the tap was on neither.
+  bool _pick(ViewerModel viewer, Offset at) {
     final mark = viewer.markup.markAt(at);
-    if (mark == null && viewer.markup.selected == null) return false;
-    viewer.markup.select(mark);
+    if (mark != null || viewer.markup.selected != null) {
+      viewer.markup.select(mark);
+      return true;
+    }
+    if (viewer.form.fieldAt(at) case final field?) {
+      unawaited(useField(context, viewer, field));
+      return true;
+    }
+    if (viewer.form.current == null) return false;
+    viewer.form.leave();
     return true;
   }
 
@@ -94,7 +104,7 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
               onGeneralTap: (context, controller, details) {
                 if (details.type != PdfViewerGeneralTapType.tap) return false;
                 if (viewer.selection.isNotEmpty) return false;
-                if (_pickMark(viewer, details.localPosition)) return true;
+                if (_pick(viewer, details.localPosition)) return true;
                 viewer.toggleChrome();
                 return true;
               },
@@ -111,7 +121,7 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
                     canvas.drawRect(r.toRectInDocument(page: page, pageRect: pageRect), paint);
                   }
                 },
-                onLinkTap: (link) => _isLink(link) ? _followLink(context, viewer, link) : _pickMark(viewer, _lastTouch),
+                onLinkTap: (link) => _isLink(link) ? _followLink(context, viewer, link) : _pick(viewer, _lastTouch),
               ),
               errorBannerBuilder: (context, error, _, _) =>
                   Notice(icon: Icons.report_gmailerrorred_rounded, title: "This page won't show", body: explain(error)),
@@ -128,6 +138,7 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
                 fit: StackFit.expand,
                 children: [
                   Listener(onPointerDown: (e) => _lastTouch = e.localPosition, child: view),
+                  FormLayer(viewer: viewer),
                   MarkupLayer(viewer: viewer),
                 ],
               ),

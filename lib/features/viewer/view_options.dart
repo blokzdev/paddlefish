@@ -62,6 +62,12 @@ Future<void> showViewerMenu(BuildContext context) async {
       SheetChoice(() => viewer.share(context), Icons.ios_share_rounded, 'Share'),
       if (context.services.files.canPrint) SheetChoice(() => viewer.print(context), Icons.print_outlined, 'Print'),
       SheetChoice(() => viewer.saveCopy(context), Icons.save_as_outlined, 'Save a copy'),
+      SheetChoice(
+        () => viewer.flatten(context),
+        Icons.layers_outlined,
+        'Flatten',
+        detail: "Turn marks and form answers into page content that can't be changed",
+      ),
       SheetChoice(() => _showDetails(context, viewer), Icons.info_outline_rounded, 'Document details'),
     ],
   );

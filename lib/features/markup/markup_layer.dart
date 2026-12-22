@@ -134,6 +134,7 @@ class _DrawSurfaceState extends State<_DrawSurface> {
     if (e is PointerCancelEvent) return _cancel();
     setState(() => _eraserAt = null);
     final spot = _spot!, tool = model.tool!, draft = model.draft.value;
+    if (tool.group == ToolGroup.ticks || tool.group == ToolGroup.date) model.hideOptions();
     switch (tool) {
       case MarkTool.eraser:
         break;
@@ -141,6 +142,10 @@ class _DrawSurfaceState extends State<_DrawSurface> {
         if (_travelled < 12) _startText(spot, e.localPosition);
       case MarkTool.note:
         if (_travelled < 12) unawaited(_placeNote(spot, e.localPosition));
+      case MarkTool.tick || MarkTool.cross || MarkTool.dot:
+        if (_travelled < 12) unawaited(model.add(_tickAt(tool, spot, e.localPosition), label: tool.label));
+      case MarkTool.date:
+        if (_travelled < 12) unawaited(_placeDate(spot, e.localPosition));
       case _ when draft == null:
         break;
       case _ when tool.group == ToolGroup.words:
@@ -182,8 +187,8 @@ class _DrawSurfaceState extends State<_DrawSurface> {
       case MarkTool.line || MarkTool.arrow:
         final line = [spot.toPage(_from), spot.toPage(at)];
         model.draft.value = model.newMark(tool, spot, strokes: [line]).copyWith(rect: boundsOf(line));
-      case MarkTool.text || MarkTool.note:
-        break;
+      case _ when tool.group != ToolGroup.words:
+        break; // These act on a tap, when the finger lifts.
       case _:
         if (_travelled > 4) model.draft.value = model.markWords(tool, spot, _from, at);
     }
@@ -196,6 +201,44 @@ class _DrawSurfaceState extends State<_DrawSurface> {
     final left = min(at.dx, spot.rect.right - 90 * zoom), width = min(240 * zoom, spot.rect.right - left - 8 * zoom);
     final box = Rect.fromLTWH(left - textBoxPadding * zoom, at.dy - height / 2, width, height);
     model.startText(model.newMark(MarkTool.text, spot).copyWith(rect: spot.boxToPage(spot.keepIn(box))));
+  }
+
+  /// Ticks are drawn with the pen, so they stay sharp and can be recoloured.
+  Markup _tickAt(MarkTool tool, PageSpot spot, Offset at) {
+    final r = 6 * spot.zoom;
+    List<PdfPoint> line(List<(double, double)> points) => [
+      for (final (x, y) in points) spot.toPage(at + Offset(x * r, y * r)),
+    ];
+    final strokes = switch (tool) {
+      // Two strokes that share a corner, or smoothing would round it off.
+      MarkTool.tick => [
+        line([(-0.9, 0.05), (-0.25, 0.75)]),
+        line([(-0.25, 0.75), (1, -0.85)]),
+      ],
+      MarkTool.cross => [
+        line([(-0.8, -0.8), (0.8, 0.8)]),
+        line([(0.8, -0.8), (-0.8, 0.8)]),
+      ],
+      _ => [
+        line([(0, 0)]),
+      ],
+    };
+    return model.newMark(tool, spot, strokes: strokes).copyWith(rect: boundsOf(strokes.expand((s) => s)));
+  }
+
+  Future<void> _placeDate(PageSpot spot, Offset at) async {
+    final today = MaterialLocalizations.of(context).formatShortDate(DateTime.now());
+    final zoom = spot.zoom, base = model.newMark(MarkTool.date, spot).copyWith(text: today);
+    final words = TextPainter(
+      text: TextSpan(text: today, style: textStyleOf(base, zoom)),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final size = Size(words.width + (2 * textBoxPadding + 2) * zoom, words.height + 2 * textBoxPadding * zoom);
+    words.dispose();
+    final box = spot.keepIn(
+      Rect.fromLTWH(at.dx - textBoxPadding * zoom, at.dy - size.height / 2, size.width, size.height),
+    );
+    await model.add(await model.fitText(base.copyWith(rect: spot.boxToPage(box))), label: 'Date');
   }
 
   Future<void> _placeNote(PageSpot spot, Offset at) async {

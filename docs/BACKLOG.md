@@ -6,6 +6,7 @@
 - PDF to Word / Excel, and Office to PDF.
 - Certificate-based digital signatures and signature validation.
 - Compare two PDFs.
+- Sums and other calculations that some forms do with scripts.
 - Form creation: add new fields to a page.
 - Paragraph reflow when editing text.
 - Optional sync through the user's own Drive or OneDrive.

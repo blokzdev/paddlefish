@@ -5,8 +5,8 @@ import 'package:pdfrx_engine/pdfrx_engine.dart';
 
 import 'support.dart';
 
-List<FormField> read(int doc) => readFields(docAt(doc));
-void fill(({int doc, FormField field, FieldChange change}) m) => fillField(docAt(m.doc), m.field, m.change);
+List<PdfField> read(int doc) => readFields(docAt(doc));
+void fill(({int doc, PdfField field, FieldChange change}) m) => fillField(docAt(m.doc), m.field, m.change);
 
 void main() {
   setUpAll(startEngine);
@@ -15,7 +15,7 @@ void main() {
     final doc = await PdfDocument.openFile('test/fixtures/form.pdf');
     final at = await doc.address;
     final fields = await onEngine(read, at);
-    FormField f(String name, [int nth = 0]) => fields.where((x) => x.name == name).elementAt(nth);
+    PdfField f(String name, [int nth = 0]) => fields.where((x) => x.name == name).elementAt(nth);
     expect(fields.map((x) => x.type).toSet(), {
       FieldType.text,
       FieldType.checkbox,
@@ -44,7 +44,7 @@ void main() {
     await doc.dispose();
     final again = await PdfDocument.openFile(path);
     final saved = await onEngine(read, await again.address);
-    FormField s(String name, [int nth = 0]) => saved.where((x) => x.name == name).elementAt(nth);
+    PdfField s(String name, [int nth = 0]) => saved.where((x) => x.name == name).elementAt(nth);
     expect(s('name').value, 'Zoë Marchetti');
     expect(s('email').value, '');
     expect(s('notes').value, contains('Second line'));

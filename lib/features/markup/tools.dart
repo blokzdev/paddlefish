@@ -19,7 +19,11 @@ enum MarkTool {
   line(Icons.horizontal_rule_rounded, 'Line', ToolGroup.shapes, MarkupType.line),
   arrow(Icons.north_east_rounded, 'Arrow', ToolGroup.shapes, MarkupType.arrow),
   text(Icons.text_fields_rounded, 'Text', ToolGroup.text, MarkupType.text),
-  note(Icons.sticky_note_2_outlined, 'Note', ToolGroup.note, MarkupType.note);
+  note(Icons.sticky_note_2_outlined, 'Note', ToolGroup.note, MarkupType.note),
+  tick(Icons.check_rounded, 'Tick', ToolGroup.ticks, MarkupType.pen),
+  cross(Icons.close_rounded, 'Cross', ToolGroup.ticks, MarkupType.pen),
+  dot(Icons.circle, 'Dot', ToolGroup.ticks, MarkupType.pen),
+  date(Icons.today_rounded, 'Date', ToolGroup.date, MarkupType.text);
 
   const MarkTool(this.icon, this.label, this.group, this.type);
   final IconData icon;
@@ -38,10 +42,16 @@ enum ToolGroup {
   draw('Draw'),
   shapes('Shapes'),
   text('Text'),
-  note('Note');
+  note('Note'),
+  ticks('Tick'),
+  date('Date');
 
   const ToolGroup(this.label);
   final String label;
+
+  /// The groups offered while marking up. The rest belong to filling in a form.
+  static const markup = [words, draw, shapes, text, note];
+
   List<MarkTool> get tools => MarkTool.values.where((t) => t.group == this).toList();
 }
 
@@ -68,7 +78,9 @@ class ToolStyle {
     MarkTool.underline => const ToolStyle(color: 0x1F7A4D),
     MarkTool.strikeout || MarkTool.squiggly => const ToolStyle(color: 0xD33A2C),
     MarkTool.marker => const ToolStyle(color: 0xFFD84D, width: 14, opacity: 0.5),
-    MarkTool.text => const ToolStyle(color: 0x1B2A30),
+    MarkTool.text || MarkTool.date => const ToolStyle(color: 0x1B2A30, fontSize: 12),
+    MarkTool.tick || MarkTool.cross => const ToolStyle(color: 0x1B2A30, width: 1.8),
+    MarkTool.dot => const ToolStyle(color: 0x1B2A30, width: 8),
     MarkTool.note => const ToolStyle(color: 0xFFD84D),
     MarkTool.pen => const ToolStyle(color: 0x1D5FBF, width: 2.5),
     _ => const ToolStyle(color: 0xD33A2C, width: 2.5),

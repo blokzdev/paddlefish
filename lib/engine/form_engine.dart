@@ -9,8 +9,8 @@ import 'native.dart';
 
 enum FieldType { text, checkbox, radio, dropdown, list, button, signature }
 
-class FormField {
-  const FormField({
+class PdfField {
+  const PdfField({
     required this.page,
     required this.index,
     required this.name,
@@ -85,10 +85,10 @@ R _withFormPage<R>(FPDF_DOCUMENT doc, FPDF_FORMHANDLE form, int number, R Functi
     });
 
 /// Every field in the document, page by page, in the order the form's author laid them out.
-List<FormField> readFields(FPDF_DOCUMENT doc) {
+List<PdfField> readFields(FPDF_DOCUMENT doc) {
   if (pdf.FPDF_GetFormType(doc) == 0) return const [];
   return _withForm(doc, (form) {
-    final fields = <FormField>[];
+    final fields = <PdfField>[];
     for (var number = 1; number <= pdf.FPDF_GetPageCount(doc); number++) {
       _withFormPage(doc, form, number, (page) {
         final origin = PageOrigin.of(page);
@@ -107,53 +107,52 @@ List<FormField> readFields(FPDF_DOCUMENT doc) {
   });
 }
 
-FormField? _readField(FPDF_FORMHANDLE form, FPDF_ANNOTATION annot, int page, int index, PageOrigin origin) =>
-    using((a) {
-      final type = switch (pdf.FPDFAnnot_GetFormFieldType(form, annot)) {
-        FPDF_FORMFIELD_TEXTFIELD => FieldType.text,
-        FPDF_FORMFIELD_CHECKBOX => FieldType.checkbox,
-        FPDF_FORMFIELD_RADIOBUTTON => FieldType.radio,
-        FPDF_FORMFIELD_COMBOBOX => FieldType.dropdown,
-        FPDF_FORMFIELD_LISTBOX => FieldType.list,
-        FPDF_FORMFIELD_PUSHBUTTON => FieldType.button,
-        FPDF_FORMFIELD_SIGNATURE => FieldType.signature,
-        _ => null,
-      };
-      if (type == null) return null;
-      if (pdf.FPDFAnnot_GetFlags(annot) & (FPDF_ANNOT_FLAG_HIDDEN | FPDF_ANNOT_FLAG_NOVIEW) != 0) return null;
-      final flags = pdf.FPDFAnnot_GetFormFieldFlags(form, annot);
-      final r = a<FS_RECTF>();
-      pdf.FPDFAnnot_GetRect(annot, r);
-      if (r.ref.right - r.ref.left < 1 || r.ref.top - r.ref.bottom < 1) return null;
-      final name = readWide((b, n) => pdf.FPDFAnnot_GetFormFieldName(form, annot, b, n));
-      final label = readWide((b, n) => pdf.FPDFAnnot_GetFormFieldAlternateName(form, annot, b, n));
-      final options = [
-        for (var o = 0; o < pdf.FPDFAnnot_GetOptionCount(form, annot); o++)
-          readWide((b, n) => pdf.FPDFAnnot_GetOptionLabel(form, annot, o, b, n)),
-      ];
-      final size = a<Float>();
-      pdf.FPDFAnnot_GetFontSize(form, annot, size);
-      return FormField(
-        page: page,
-        index: index,
-        name: name,
-        label: label.isEmpty ? _humanize(name) : label,
-        type: type,
-        rect: origin.toPage(PdfRect(r.ref.left, r.ref.top, r.ref.right, r.ref.bottom)),
-        value: readWide((b, n) => pdf.FPDFAnnot_GetFormFieldValue(form, annot, b, n)),
-        checked: pdf.FPDFAnnot_IsChecked(form, annot) != 0,
-        options: options,
-        selected: {
-          for (var o = 0; o < options.length; o++)
-            if (pdf.FPDFAnnot_IsOptionSelected(form, annot, o) != 0) o,
-        },
-        readOnly: flags & FPDF_FORMFLAG_READONLY != 0,
-        required: flags & FPDF_FORMFLAG_REQUIRED != 0,
-        multiline: type == FieldType.text && flags & FPDF_FORMFLAG_TEXT_MULTILINE != 0,
-        password: type == FieldType.text && flags & FPDF_FORMFLAG_TEXT_PASSWORD != 0,
-        fontSize: size.value,
-      );
-    });
+PdfField? _readField(FPDF_FORMHANDLE form, FPDF_ANNOTATION annot, int page, int index, PageOrigin origin) => using((a) {
+  final type = switch (pdf.FPDFAnnot_GetFormFieldType(form, annot)) {
+    FPDF_FORMFIELD_TEXTFIELD => FieldType.text,
+    FPDF_FORMFIELD_CHECKBOX => FieldType.checkbox,
+    FPDF_FORMFIELD_RADIOBUTTON => FieldType.radio,
+    FPDF_FORMFIELD_COMBOBOX => FieldType.dropdown,
+    FPDF_FORMFIELD_LISTBOX => FieldType.list,
+    FPDF_FORMFIELD_PUSHBUTTON => FieldType.button,
+    FPDF_FORMFIELD_SIGNATURE => FieldType.signature,
+    _ => null,
+  };
+  if (type == null) return null;
+  if (pdf.FPDFAnnot_GetFlags(annot) & (FPDF_ANNOT_FLAG_HIDDEN | FPDF_ANNOT_FLAG_NOVIEW) != 0) return null;
+  final flags = pdf.FPDFAnnot_GetFormFieldFlags(form, annot);
+  final r = a<FS_RECTF>();
+  pdf.FPDFAnnot_GetRect(annot, r);
+  if (r.ref.right - r.ref.left < 1 || r.ref.top - r.ref.bottom < 1) return null;
+  final name = readWide((b, n) => pdf.FPDFAnnot_GetFormFieldName(form, annot, b, n));
+  final label = readWide((b, n) => pdf.FPDFAnnot_GetFormFieldAlternateName(form, annot, b, n));
+  final options = [
+    for (var o = 0; o < pdf.FPDFAnnot_GetOptionCount(form, annot); o++)
+      readWide((b, n) => pdf.FPDFAnnot_GetOptionLabel(form, annot, o, b, n)),
+  ];
+  final size = a<Float>();
+  pdf.FPDFAnnot_GetFontSize(form, annot, size);
+  return PdfField(
+    page: page,
+    index: index,
+    name: name,
+    label: label.isEmpty ? _humanize(name) : label,
+    type: type,
+    rect: origin.toPage(PdfRect(r.ref.left, r.ref.top, r.ref.right, r.ref.bottom)),
+    value: readWide((b, n) => pdf.FPDFAnnot_GetFormFieldValue(form, annot, b, n)),
+    checked: pdf.FPDFAnnot_IsChecked(form, annot) != 0,
+    options: options,
+    selected: {
+      for (var o = 0; o < options.length; o++)
+        if (pdf.FPDFAnnot_IsOptionSelected(form, annot, o) != 0) o,
+    },
+    readOnly: flags & FPDF_FORMFLAG_READONLY != 0,
+    required: flags & FPDF_FORMFLAG_REQUIRED != 0,
+    multiline: type == FieldType.text && flags & FPDF_FORMFLAG_TEXT_MULTILINE != 0,
+    password: type == FieldType.text && flags & FPDF_FORMFLAG_TEXT_PASSWORD != 0,
+    fontSize: size.value,
+  );
+});
 
 /// `applicant.full_name[0]` reads better as `Full name`.
 String _humanize(String name) {
@@ -167,7 +166,7 @@ String _humanize(String name) {
 }
 
 /// Fills one field. PDFium redraws it, and every copy of it, exactly as the form's author styled it.
-void fillField(FPDF_DOCUMENT doc, FormField field, FieldChange change) => _withForm(
+void fillField(FPDF_DOCUMENT doc, PdfField field, FieldChange change) => _withForm(
   doc,
   (form) => _withFormPage(doc, form, field.page, (page) {
     final annot = _locate(form, page, field);
@@ -199,7 +198,7 @@ void fillField(FPDF_DOCUMENT doc, FormField field, FieldChange change) => _withF
   }),
 );
 
-FPDF_ANNOTATION _locate(FPDF_FORMHANDLE form, FPDF_PAGE page, FormField field) {
+FPDF_ANNOTATION _locate(FPDF_FORMHANDLE form, FPDF_PAGE page, PdfField field) {
   final origin = PageOrigin.of(page);
   return using((a) {
     final r = a<FS_RECTF>();

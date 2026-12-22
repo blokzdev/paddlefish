@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../core/files.dart';
@@ -11,12 +13,13 @@ String explain(Object error) => switch (error) {
 };
 
 void say(BuildContext context, String message, {String? action, VoidCallback? onAction}) {
+  // Clear of the dock, and no wider than reads well.
+  final side = max(Gap.l, (MediaQuery.sizeOf(context).width - 440) / 2);
   final bar = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
   bar.showSnackBar(
     SnackBar(
       content: Text(message),
-      width: context.isWide ? 440 : null,
-      margin: context.isWide ? null : const EdgeInsets.fromLTRB(Gap.l, 0, Gap.l, kDockHeight + Gap.xl),
+      margin: EdgeInsets.fromLTRB(side, 0, side, MediaQuery.paddingOf(context).bottom + kDockHeight + Gap.xl),
       duration: Duration(seconds: action == null ? 4 : 6),
       persist: false,
       action: action == null ? null : SnackBarAction(label: action, onPressed: onAction ?? () {}),

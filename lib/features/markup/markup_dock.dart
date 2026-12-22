@@ -45,7 +45,7 @@ class MarkupDock extends StatelessWidget {
           onPressed: () => viewer.enter(ViewerMode.read),
         ),
         const DockDivider(),
-        for (final group in ToolGroup.values)
+        for (final group in ToolGroup.markup)
           Builder(
             builder: (context) {
               final shown = model.lastIn(group), on = tool?.group == group;
@@ -129,24 +129,24 @@ class MarkupDock extends StatelessWidget {
   }
 }
 
-/// Puts a picture in the middle of what the reader is looking at, [width] points wide, ready to be moved.
-Future<void> placePicture(
-  ViewerModel viewer,
-  Uint8List bytes,
-  Size size, {
-  required double width,
-  MarkupType type = MarkupType.image,
-}) async {
+/// The middle of the page the reader is looking at, for something [width] points wide or as much as fits.
+(PageSpot, Rect)? landingPlace(ViewerModel viewer, double aspect, double width) {
   final spot = PageSpot.of(viewer.pdf, viewer.page);
-  if (spot == null) return;
+  if (spot == null) return null;
   final seen = spot.rect.intersect(Offset.zero & viewer.pdf.viewSize), room = spot.rect.size * 0.8;
-  final scale = min(1.0, min(room.width / (width * spot.zoom), room.height / (width * spot.zoom / size.aspectRatio)));
-  final w = width * spot.zoom * scale;
-  final box = spot.keepIn(Rect.fromCenter(center: seen.center, width: w, height: w / size.aspectRatio));
+  final w = min(width * spot.zoom, min(room.width, room.height * aspect));
+  return (spot, spot.keepIn(Rect.fromCenter(center: seen.center, width: w, height: w / aspect)));
+}
+
+/// Puts a picture in the middle of what the reader is looking at, [width] points wide, ready to be moved.
+Future<void> placePicture(ViewerModel viewer, Uint8List bytes, Size size, {required double width}) async {
+  final landing = landingPlace(viewer, size.aspectRatio, width);
+  if (landing == null) return;
+  final (spot, box) = landing;
   await viewer.markup.add(
     Markup(
       id: Markup.newId(),
-      type: type,
+      type: MarkupType.image,
       page: spot.number,
       rect: spot.boxToPage(box),
       image: bytes,

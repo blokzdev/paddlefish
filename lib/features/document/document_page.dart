@@ -105,7 +105,7 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
 
   /// Offers to save before leaving. False means stay.
   Future<bool> _mayLeave() async {
-    await _viewer?.markup.finishText();
+    await _viewer?.finishTyping();
     final session = _viewer?.session;
     if (session == null || !session.isDirty || !mounted) return true;
     final choice = await showDialog<bool>(

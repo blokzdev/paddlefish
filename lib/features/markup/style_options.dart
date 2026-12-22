@@ -16,6 +16,7 @@ class StyleOptions extends StatelessWidget {
     final type = model.styledType, style = model.style, tool = model.tool;
     final variants = model.typing == null && model.selected == null && tool != null ? tool.group.tools : const [];
     final pale = type == MarkupType.highlight || type == MarkupType.marker || type == MarkupType.note;
+    final sliders = type != null && type.hasStroke && tool?.group != ToolGroup.ticks;
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 420),
       child: Padding(
@@ -43,7 +44,7 @@ class StyleOptions extends StatelessWidget {
                     onTap: () => model.restyle(style.copyWith(color: c)),
                   ),
               ]),
-              if (type.hasStroke)
+              if (sliders)
                 _Slider(
                   label: 'Thickness',
                   value: style.width,
@@ -52,7 +53,7 @@ class StyleOptions extends StatelessWidget {
                   show: '${style.width.toStringAsFixed(style.width < 10 ? 1 : 0)} pt',
                   onChanged: (v) => model.restyle(style.copyWith(width: v)),
                 ),
-              if (type.hasStroke)
+              if (sliders)
                 _Slider(
                   label: 'Opacity',
                   value: style.opacity,
