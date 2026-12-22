@@ -56,6 +56,9 @@ Future<void> showViewerMenu(BuildContext context) async {
     title: session.source.title,
     choices: [
       if (session.isDirty) SheetChoice(() async => viewer.startSearch(), Icons.search_rounded, 'Search in document'),
+      viewer.isBookmarked
+          ? SheetChoice(() async => viewer.toggleBookmark(), Icons.bookmark_rounded, 'Remove bookmark from this page')
+          : SheetChoice(() async => viewer.toggleBookmark(), Icons.bookmark_outline_rounded, 'Bookmark this page'),
       SheetChoice(() => viewer.share(context), Icons.ios_share_rounded, 'Share'),
       if (context.services.files.canPrint) SheetChoice(() => viewer.print(context), Icons.print_outlined, 'Print'),
       SheetChoice(() => viewer.saveCopy(context), Icons.save_as_outlined, 'Save a copy'),

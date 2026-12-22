@@ -12,6 +12,10 @@ import '../../core/settings.dart';
 import '../../ui/feedback.dart';
 import '../../ui/tokens.dart';
 import '../document/session.dart';
+import '../markup/markup_model.dart';
+
+/// What the dock is offering.
+enum ViewerMode { read, markup }
 
 /// What the screen around the page is doing. The document itself lives in [DocumentSession].
 class ViewerModel extends ChangeNotifier {
@@ -20,6 +24,7 @@ class ViewerModel extends ChangeNotifier {
     session.addListener(_sessionChanged);
     services.settings.addListener(_settingsChanged);
     searcher = PdfTextSearcher(pdf)..addListener(notifyListeners);
+    markup.addListener(notifyListeners);
     _keepAwake();
   }
 
@@ -27,6 +32,7 @@ class ViewerModel extends ChangeNotifier {
   final DocumentSession session;
   final PdfViewerController pdf = PdfViewerController();
   late final PdfTextSearcher searcher;
+  late final MarkupModel markup = MarkupModel(session, services.settings, pdf);
   bool _disposed = false;
 
   Settings get settings => services.settings;
@@ -120,6 +126,17 @@ class ViewerModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  ViewerMode _mode = ViewerMode.read;
+  ViewerMode get mode => _mode;
+
+  void enter(ViewerMode mode) {
+    markup.take(null);
+    unawaited(clearSelection());
+    if (_searching) endSearch();
+    _mode = mode;
+    notifyListeners();
+  }
+
   bool _searching = false;
   bool get searching => _searching;
 
@@ -144,7 +161,7 @@ class ViewerModel extends ChangeNotifier {
   }
 
   /// True when back should leave the document rather than close something.
-  bool get isAtRest => !_searching && _selection.isEmpty;
+  bool get isAtRest => !_searching && _selection.isEmpty && markup.isIdle && _mode == ViewerMode.read;
 
   /// Closes the most recent thing. False if there was nothing to close.
   bool stepBack() {
@@ -154,6 +171,11 @@ class ViewerModel extends ChangeNotifier {
     }
     if (_searching) {
       endSearch();
+      return true;
+    }
+    if (markup.stepBack()) return true;
+    if (_mode != ViewerMode.read) {
+      enter(ViewerMode.read);
       return true;
     }
     return false;
@@ -202,6 +224,8 @@ class ViewerModel extends ChangeNotifier {
 
   /// Saves over the original, or asks where to if we can't. False if nothing was saved.
   Future<bool> save(BuildContext context) async {
+    await markup.finishText();
+    if (!context.mounted) return false;
     if (!session.source.canWrite) return saveCopy(context);
     final ok = await attemptSlowly(context, 'Saving', () async {
       await session.save();
@@ -281,6 +305,7 @@ class ViewerModel extends ChangeNotifier {
     settings.removeListener(_settingsChanged);
     _keepAwake();
     searcher.dispose();
+    markup.dispose();
     session.dispose();
     super.dispose();
   }

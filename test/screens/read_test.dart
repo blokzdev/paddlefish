@@ -30,7 +30,7 @@ void main() {
     await stage.shot('selection');
     await stage.tapText('Copy');
     expect(copied, isNotEmpty);
-    expect(find.text('Bookmark'), findsOneWidget);
+    expect(find.text('Mark up'), findsOneWidget);
 
     // A tap clears everything away but the page.
     await tester.tapAt(const Offset(150, 500));
@@ -39,10 +39,11 @@ void main() {
     await tester.tapAt(const Offset(150, 500));
     await stage.settle(900);
 
-    await stage.tapText('Bookmark');
+    await stage.tapTip('More');
+    await stage.tapText('Bookmark this page');
     await stage.tapText('Contents');
     await stage.shot('contents_pages');
-    await stage.tapText('Bookmarks');
+    await stage.tapText('Saved');
     expect(find.text('Page 1'), findsOneWidget);
     await stage.tapText('Outline');
     await stage.shot('contents_outline');

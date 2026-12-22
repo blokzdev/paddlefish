@@ -4,6 +4,7 @@ import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 import '../../ui/feedback.dart';
 import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
+import '../markup/marks_list.dart';
 import 'viewer_model.dart';
 
 /// Contents in a sheet, for narrow screens.
@@ -20,7 +21,7 @@ Future<void> showContentsSheet(BuildContext context) {
   );
 }
 
-enum _Tab { pages, outline, bookmarks }
+enum _Tab { pages, outline, bookmarks, marks }
 
 /// Ways around the document: page pictures, its outline, and the reader's own bookmarks.
 class ContentsPanel extends StatefulWidget {
@@ -45,7 +46,7 @@ class _ContentsPanelState extends State<ContentsPanel> {
       Padding(
         padding: EdgeInsets.fromLTRB(Gap.l, widget.onPicked == null ? Gap.m : 0, Gap.l, Gap.m),
         child: Segments(
-          options: const {_Tab.pages: 'Pages', _Tab.outline: 'Outline', _Tab.bookmarks: 'Bookmarks'},
+          options: const {_Tab.pages: 'Pages', _Tab.outline: 'Outline', _Tab.bookmarks: 'Saved', _Tab.marks: 'Marks'},
           value: _tab,
           onChanged: (v) => setState(() => _tab = v),
         ),
@@ -55,6 +56,7 @@ class _ContentsPanelState extends State<ContentsPanel> {
           _Tab.pages => _Pages(go: _go),
           _Tab.outline => _Outline(go: _go),
           _Tab.bookmarks => _Bookmarks(go: _go),
+          _Tab.marks => MarksList(go: _go),
         },
       ),
     ],
@@ -283,7 +285,7 @@ class _Bookmarks extends StatelessWidget {
       return const Notice(
         icon: Icons.bookmark_outline_rounded,
         title: 'No bookmarks yet',
-        body: 'Tap Bookmark on any page you want to find again.',
+        body: 'Open the menu on any page you want to find again and choose Bookmark.',
       );
     }
     return ListView(

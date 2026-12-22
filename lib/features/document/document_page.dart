@@ -92,7 +92,9 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
         ),
       );
       widget.recovered?.discard();
-      setState(() => _viewer = ViewerModel(_services, session, startPage: known?.page ?? 1));
+      final viewer = ViewerModel(_services, session, startPage: known?.page ?? 1);
+      viewer.markup.onError = (e) => mounted ? say(context, explain(e)) : null;
+      setState(() => _viewer = viewer);
     } on PasswordNeeded {
       if (mounted) Navigator.pop(context);
     } catch (e, stack) {
@@ -103,6 +105,7 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
 
   /// Offers to save before leaving. False means stay.
   Future<bool> _mayLeave() async {
+    await _viewer?.markup.finishText();
     final session = _viewer?.session;
     if (session == null || !session.isDirty || !mounted) return true;
     final choice = await showDialog<bool>(

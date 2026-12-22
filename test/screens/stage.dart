@@ -54,7 +54,12 @@ class Stage {
   final StageFiles files;
   final Directory root;
 
-  static Future<Stage> open(WidgetTester tester, {Size size = phone, ThemeMode theme = ThemeMode.light}) async {
+  static Future<Stage> open(
+    WidgetTester tester, {
+    Size size = phone,
+    ThemeMode theme = ThemeMode.light,
+    void Function(Folders)? before,
+  }) async {
     await _loadFonts();
     await startEngine();
     await tester.binding.setSurfaceSize(size);
@@ -67,6 +72,7 @@ class Stage {
     SharedPreferences.setMockInitialValues({});
     final root = Directory.systemTemp.createTempSync('stage');
     final folders = Folders('${root.path}/data', '${root.path}/temp');
+    before?.call(folders);
     final files = StageFiles();
     final services = Services(
       files: files,
