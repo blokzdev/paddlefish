@@ -53,8 +53,11 @@ class Settings extends ChangeNotifier {
   String get author => _prefs.getString('author') ?? '';
   set author(String v) => _set('author', v.trim());
 
-  double get readerSize => _prefs.getDouble('readerSize') ?? 19;
-  set readerSize(double v) => _set('readerSize', v.clamp(14, 34));
+  static const smallestReader = 14.0, largestReader = 34.0;
+
+  // Early builds could save a whole number here, which `getDouble` refuses to read.
+  double get readerSize => (_prefs.get('readerSize') as num?)?.toDouble() ?? 19;
+  set readerSize(double v) => _set('readerSize', v.clamp(smallestReader, largestReader));
 
   bool get keepAwake => _prefs.getBool('keepAwake') ?? true;
   set keepAwake(bool v) => _set('keepAwake', v);

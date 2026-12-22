@@ -294,3 +294,37 @@ class Notice extends StatelessWidget {
     ),
   );
 }
+
+/// Takes the place of anything that fails to draw, which would otherwise be a blank gray area. It may land outside the
+/// app's own theme, so it leans on nothing.
+class Broken extends StatelessWidget {
+  const Broken({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context), navigator = Navigator.maybeOf(context);
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Material(
+        color: theme.colorScheme.surface,
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(Gap.xl),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text("This couldn't be shown", style: theme.textTheme.titleLarge, textAlign: TextAlign.center),
+                const SizedBox(height: Gap.s),
+                Text('Go back and try again.', style: theme.textTheme.bodyMedium, textAlign: TextAlign.center),
+                if (navigator != null && navigator.canPop()) ...[
+                  const SizedBox(height: Gap.l),
+                  FilledButton(onPressed: navigator.maybePop, child: const Text('Go back')),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
