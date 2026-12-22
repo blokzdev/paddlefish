@@ -69,6 +69,13 @@ Future<void> showViewerMenu(BuildContext context) async {
           ? SheetChoice(() async => viewer.toggleBookmark(), Icons.bookmark_rounded, 'Remove bookmark from this page')
           : SheetChoice(() async => viewer.toggleBookmark(), Icons.bookmark_outline_rounded, 'Bookmark this page'),
       SheetChoice(() => organizePages(context, viewer), Icons.grid_view_rounded, 'Organize pages'),
+      if (!context.isWide)
+        SheetChoice(
+          () async => viewer.enter(ViewerMode.redact),
+          Icons.visibility_off_outlined,
+          'Redact',
+          detail: 'Remove private details for good',
+        ),
       SheetChoice(() => showTools(context, viewer), Icons.construction_rounded, 'Tools', detail: _toolsHint),
       SheetChoice(() => viewer.share(context), Icons.ios_share_rounded, 'Share'),
       if (context.services.files.canPrint) SheetChoice(() => viewer.print(context), Icons.print_outlined, 'Print'),

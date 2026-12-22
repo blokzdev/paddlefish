@@ -34,9 +34,9 @@ Tick an item only when it works end to end and has been looked at on screen.
 - [x] Compress, watermark, page numbers, password protect and unlock, document details
 
 ## Phase 5 – Smart Redact
-- [ ] Find personal details; mark text or an area
-- [ ] Truly remove text, image pixels, marks and hidden metadata
-- [ ] Prove it: re-read the saved file and report
+- [x] Find personal details; mark text or an area
+- [x] Truly remove text, image pixels, marks and hidden metadata
+- [x] Prove it: re-read the saved file and report
 
 ## Phase 6 – Edit
 - [ ] Edit, restyle, move and delete existing text; add text

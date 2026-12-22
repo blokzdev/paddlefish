@@ -7,6 +7,7 @@ import '../../core/library.dart';
 import '../../core/services.dart';
 import '../../ui/feedback.dart';
 import '../../ui/tokens.dart';
+import '../redact/redact_dock.dart' show count;
 import '../viewer/viewer_model.dart';
 import '../viewer/viewer_screen.dart';
 import 'password.dart';
@@ -98,7 +99,19 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
   Future<bool> _mayLeave() async {
     await _viewer?.finishTyping();
     final session = _viewer?.session;
-    if (session == null || !session.isDirty || !mounted) return true;
+    if (session == null || !mounted) return true;
+    final boxes = _viewer!.redact.spots.length;
+    if (boxes > 0) {
+      final leave = await confirm(
+        context,
+        title: 'Leave without redacting?',
+        body: '${count(boxes, 'box is', 'boxes are')} marked, but nothing has been removed yet.',
+        action: 'Leave',
+      );
+      if (!leave || !mounted) return false;
+      _viewer!.redact.clear();
+    }
+    if (!session.isDirty) return true;
     final choice = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -128,7 +141,7 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
       return ListenableBuilder(
         listenable: viewer,
         builder: (context, _) => PopScope(
-          canPop: !viewer.session.isDirty && viewer.isAtRest,
+          canPop: !viewer.session.isDirty && viewer.isAtRest && viewer.redact.spots.isEmpty,
           onPopInvokedWithResult: (popped, _) async {
             if (popped || viewer.stepBack()) return;
             if (await _mayLeave() && context.mounted) Navigator.pop(context);

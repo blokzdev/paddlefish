@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:image/image.dart' as img;
 
 import 'native.dart';
+import 'plain_pdf.dart';
 
 /// Builds an image object from encoded [bytes]. JPEG data goes in untouched; anything else keeps its transparency.
 FPDF_PAGEOBJECT newImageObject(FPDF_DOCUMENT doc, FPDF_PAGE page, Uint8List bytes) => using((a) {
@@ -59,3 +60,47 @@ bool loadJpeg(FPDF_PAGEOBJECT object, Pointer<FPDF_PAGE> pages, Uint8List bytes)
     read.close();
   }
 });
+
+/// How a finished file describes a JPEG.
+Map<String, Object> jpegDict(int width, int height) => {
+  '/Type': const PdfAtom('/XObject'),
+  '/Subtype': const PdfAtom('/Image'),
+  '/Width': PdfAtom('$width'),
+  '/Height': PdfAtom('$height'),
+  '/ColorSpace': const PdfAtom('/DeviceRGB'),
+  '/BitsPerComponent': const PdfAtom('8'),
+  '/Filter': const PdfAtom('/DCTDecode'),
+};
+
+/// The pixels of an image object, without any see-through parts. Null if PDFium can't unpack it.
+img.Image? pixelsOf(FPDF_PAGEOBJECT object) {
+  final bitmap = pdf.FPDFImageObj_GetBitmap(object);
+  if (bitmap == nullptr) return null;
+  try {
+    return readBitmap(bitmap);
+  } finally {
+    pdf.FPDFBitmap_Destroy(bitmap);
+  }
+}
+
+/// Copies a PDFium bitmap as red, green and blue.
+img.Image? readBitmap(FPDF_BITMAP bitmap) {
+  final order = switch (pdf.FPDFBitmap_GetFormat(bitmap)) {
+    FPDFBitmap_Gray => (1, img.ChannelOrder.red),
+    FPDFBitmap_BGR => (3, img.ChannelOrder.bgr),
+    FPDFBitmap_BGRx || FPDFBitmap_BGRA => (4, img.ChannelOrder.bgra),
+    _ => null,
+  };
+  final w = pdf.FPDFBitmap_GetWidth(bitmap), h = pdf.FPDFBitmap_GetHeight(bitmap);
+  if (order == null || w == 0 || h == 0) return null;
+  final stride = pdf.FPDFBitmap_GetStride(bitmap);
+  final bytes = Uint8List.fromList(pdf.FPDFBitmap_GetBuffer(bitmap).cast<Uint8>().asTypedList(stride * h));
+  return img.Image.fromBytes(
+    width: w,
+    height: h,
+    bytes: bytes.buffer,
+    rowStride: stride,
+    numChannels: order.$1,
+    order: order.$2,
+  ).convert(numChannels: 3);
+}

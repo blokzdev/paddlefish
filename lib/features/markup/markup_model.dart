@@ -200,28 +200,33 @@ class MarkupModel extends ChangeNotifier {
   final _text = <int, PdfPageText>{};
   int _textGeneration = 0;
 
+  void _forgetStaleText() {
+    if (_textGeneration == session.generation) return;
+    _text.clear();
+    _textGeneration = session.generation;
+  }
+
   /// The page's text, if it has been read already. Asks for it if not.
   PdfPageText? textOf(int page) {
-    if (_textGeneration != session.generation) {
-      _text.clear();
-      _textGeneration = session.generation;
-    }
+    _forgetStaleText();
     final known = _text[page];
     if (known == null) unawaited(loadText(page));
     return known;
   }
 
-  Future<PdfPageText> loadText(int page) async =>
-      _text[page] ??= await session.document.pages[page - 1].loadStructuredText();
+  Future<PdfPageText> loadText(int page) async {
+    _forgetStaleText();
+    return _text[page] ??= await session.document.pages[page - 1].loadStructuredText();
+  }
 
   /// Marks the words between two points, or the plain box between them where the page is a picture.
   Markup markWords(MarkTool tool, PageSpot spot, Offset from, Offset to) {
     final base = newMark(tool, spot), text = textOf(spot.number);
+    final run = text == null ? null : wordsBetween(text, spot.toPage(from), spot.toPage(to));
     var quads = const <PdfRect>[];
-    if (text != null && text.fullText.trim().isNotEmpty) {
-      final a = characterNear(text, spot.toPage(from)), b = characterNear(text, spot.toPage(to));
-      if (a != null && b != null) quads = lineBoxes(text, min(a, b), max(a, b) + 1);
-    } else if ((to - from).distance > 6) {
+    if (run != null) {
+      quads = lineBoxes(text!, run.$1, run.$2);
+    } else if ((text == null || text.fullText.trim().isEmpty) && (to - from).distance > 6) {
       quads = [spot.boxToPage(Rect.fromPoints(from, to))];
     }
     return base.copyWith(quads: quads, rect: _around(quads));

@@ -14,3 +14,5 @@
 - iPhone, iPad and Mac.
 - Keep the outlines of joined files, and keep forms fillable on copied pages.
 - Start a blank document.
+- Redaction: labels on the boxes ("Private", a legal code), exact cuts in see-through pictures and LZW-packed pages, and
+  finding names without being told them.

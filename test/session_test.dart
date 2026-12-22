@@ -5,6 +5,7 @@ import 'package:paddlefish/core/files.dart';
 import 'package:paddlefish/core/folders.dart';
 import 'package:paddlefish/engine/engine.dart';
 import 'package:paddlefish/features/document/session.dart';
+import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfPageBaseExtensions;
 
 import 'engine/support.dart';
 
@@ -104,6 +105,33 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 100));
     expect(RecoveredDocument.all(folders), isEmpty);
     r.dispose();
+    s.dispose();
+  });
+
+  test('redacting can be undone, and keeps the password', () async {
+    Future<bool> says(DocumentSession s, String words) async =>
+        (await s.document.pages.first.loadStructuredText()).fullText.contains(words);
+
+    final s = await open('test/fixtures/locked.pdf', password: 'river');
+    final text = await s.document.pages.first.loadStructuredText();
+    final word = text.fullText.split(RegExp(r'\s+')).firstWhere((w) => w.length > 4);
+    final at = text.fullText.indexOf(word);
+    final box = text.charRects.sublist(at, at + word.length).reduce((a, b) => a.merge(b));
+    await s.redact(
+      Redaction({
+        1: [box],
+      }),
+    );
+    expect(await says(s, word), isFalse);
+    expect(s.isLocked, isTrue);
+    final out = '${original.parent.path}/redacted.pdf';
+    File(await s.export()).copySync(out);
+    await expectLater(open(out, password: 'nope'), throwsA(isA<PasswordNeeded>()));
+    final again = await open(out, password: 'river');
+    expect(await says(again, word), isFalse);
+    again.dispose();
+    await s.undo();
+    expect(await says(s, word), isTrue);
     s.dispose();
   });
 

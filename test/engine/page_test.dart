@@ -208,6 +208,42 @@ void main() {
     expect(await engine.shrink(small, tempPath('smaller.pdf'), dpi: 150, quality: 75), 0);
   });
 
+  test('shrinks photos without touching anything else on the page', () async {
+    const rich = 'test/fixtures/rich.pdf';
+    final small = tempPath('rich-small.pdf');
+    expect(await engine.shrink(rich, small, dpi: 144, quality: 72), 1);
+    final before = await open('rich'), after = await PdfDocument.openFile(small);
+    final was = await snap(before, 1, 'rich-before'), now = await snap(after, 1, 'rich-small');
+    // The photo sits below the rest, on the right.
+    for (final px in now) {
+      if (px.x > 325 && px.y > 385) continue;
+      expect((px.g - was.getPixel(px.x, px.y).g).abs(), lessThan(3), reason: '${px.x}, ${px.y}');
+    }
+    expect(await heading(after, 1), await heading(before, 1));
+    await before.dispose();
+    await after.dispose();
+  });
+
+  test('prints words and flattens without touching the page beneath', () async {
+    final before = await open('rich'), was = await snap(before, 1, 'rich-before');
+    final live = await open('rich');
+    await engine.print(live, const {1: PrintedWords('Page 1', place: PrintPlace.bottomRight)});
+    await engine.flatten(live);
+    final after = await through(live, 'rich-printed'), now = await snap(after, 1, 'rich-printed');
+    var printed = 0;
+    for (final px in now) {
+      final change = (px.g - was.getPixel(px.x, px.y).g).abs();
+      if (px.y > 720) {
+        if (change > 60) printed++;
+      } else {
+        expect(change, lessThan(3), reason: '${px.x}, ${px.y}');
+      }
+    }
+    expect(printed, greaterThan(20));
+    await before.dispose();
+    await after.dispose();
+  });
+
   test('locks a document so only the password opens it', () async {
     for (final name in ['report', 'form', 'scan', 'odd']) {
       final doc = await open(name), path = tempPath('locked-$name.pdf');

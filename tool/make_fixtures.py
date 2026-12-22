@@ -1,4 +1,4 @@
-"""Builds the PDFs used by the tests. Needs: pip install reportlab pypdf pillow."""
+"""Builds the PDFs used by the tests. Needs: pip install reportlab pypdf pillow fonttools."""
 import io, os
 from reportlab.pdfgen import canvas
 from reportlab.lib.pagesizes import letter
@@ -76,4 +76,73 @@ def scan():
     for i, t in enumerate(['Invoice 2041', 'Riverside Boat Repair', 'Hull patch and repaint', 'Total due: $1,240.00']): d.text((140, 180 + i * 90), t, font=ft, fill=30)
     im.save(os.path.join(out, 'scan.pdf'), resolution=150)
 
-os.makedirs(out, exist_ok=True); report(); form(); odd(); scan()
+def secrets():
+    """One secret, "Otterbein 4471", hidden in every way a PDF can hide something."""
+    from pypdf.generic import (ArrayObject, DecodedStreamObject, DictionaryObject, NameObject, NumberObject, TextStringObject)
+    path = os.path.join(out, 'secrets.pdf'); S = 'Otterbein 4471'
+    c = canvas.Canvas(path, pagesize=letter)
+    c.setTitle('File on ' + S); c.setAuthor(S); c.setSubject('x')
+    # 1: plain, embedded and adjusted text, fake bold, an email link, a photo.
+    c.bookmarkPage('a'); c.addOutlineEntry('Notes on ' + S, 'a')
+    c.setFont('Helvetica', 12); c.drawString(72, 700, f'Patient {S} arrived on Monday morning.')
+    c.setFont('Noto', 12); c.drawString(72, 670, f'Pa\u0165ient {S} \u2013 na\u00efve caf\u00e9.')
+    t = c.beginText(72, 640); t.setFont('Helvetica', 12); t.setCharSpace(1.5); t.setWordSpace(4); t.textOut(f'Spaced {S} out wide.'); c.drawText(t)
+    c.setFont('Helvetica', 12)
+    for dx in (0, 0.3): c.drawString(72 + dx, 610, f'Bold {S} twice.')
+    c.drawString(72, 580, 'Write to them'); c.linkURL(f'mailto:{S.replace(" ", "")}@example.com', (72, 576, 150, 592))
+    photo = Image.new('RGB', (600, 300), '#c9b48a'); d = ImageDraw.Draw(photo)
+    from PIL import ImageFont
+    ft = ImageFont.truetype(os.path.join(root, 'assets/fonts/NotoSerif-Regular.ttf'), 40); d.text((40, 40), S, font=ft, fill='black'); d.text((40, 200), 'Keep this', font=ft, fill='black')
+    buf = io.BytesIO(); photo.save(buf, 'JPEG', quality=90); buf.seek(0); c.drawImage(ImageReader(buf), 72, 380, 300, 150)
+    c.showPage()
+    # 2, turned: text over a panel that must stay, and a word drawn as outlines.
+    c.setFillColor(HexColor('#dfe6e6')); c.rect(60, 560, 480, 180, fill=1, stroke=0); c.setFillColor(HexColor('#000000'))
+    c.setFont('Helvetica', 14); c.drawString(72, 700, f'Panel {S} stays readable.')
+    from fontTools.ttLib import TTFont as Glyphs
+    f = Glyphs(os.path.join(root, 'assets/fonts/NotoSerif-Regular.ttf')); gs = f.getGlyphSet(); cmap = f.getBestCmap(); k = 24 / 1000
+    c.saveState(); c.translate(72, 640); c.scale(k, k); path_ = c.beginPath(); x = 0
+    from fontTools.pens.basePen import BasePen
+    class Out(BasePen):
+        def __init__(self, dx): super().__init__(gs); self.dx = dx
+        def _moveTo(self, p): path_.moveTo(p[0] + self.dx, p[1])
+        def _lineTo(self, p): path_.lineTo(p[0] + self.dx, p[1])
+        def _curveToOne(self, a, b, q): path_.curveTo(a[0] + self.dx, a[1], b[0] + self.dx, b[1], q[0] + self.dx, q[1])
+        def _closePath(self): path_.close()
+    for ch in 'Drawn 4471 end':
+        g = cmap[ord(ch)]; gs[g].draw(Out(x)); x += gs[g].width
+    c.drawPath(path_, fill=1, stroke=0); c.restoreState(); c.showPage()
+    # 3: a scan with invisible text over it.
+    im = Image.new('L', (1224, 1584), 250); d = ImageDraw.Draw(im); d.text((144, 150), f'Scan {S} done', font=ft, fill=20); d.text((144, 300), 'Second line', font=ft, fill=20)
+    buf = io.BytesIO(); im.save(buf, 'JPEG', quality=90); buf.seek(0); c.drawImage(ImageReader(buf), 0, 0, 612, 792)
+    t = c.beginText(72, 700); t.setFont('Helvetica', 20); t.setTextRenderMode(3); t.textOut(f'Scan {S} done'); c.drawText(t)
+    t = c.beginText(72, 625); t.setFont('Helvetica', 20); t.setTextRenderMode(3); t.textOut('Second line'); c.drawText(t); c.showPage()
+    # 4: text inside a nested drawing.
+    c.beginForm('nested'); c.setFont('Helvetica', 12); c.drawString(0, 0, f'Nested {S} here.'); c.endForm()
+    c.saveState(); c.translate(72, 700); c.doForm('nested'); c.restoreState(); c.setFont('Helvetica', 12); c.drawString(72, 660, 'Plain line.'); c.showPage()
+    # 5: nothing marked here, but the name comes up again.
+    c.setFont('Helvetica', 12); c.drawString(72, 700, f'{S} came back.'); c.save()
+    r = PdfReader(path); w = PdfWriter(clone_from=r); w.pages[1].rotate(90)
+    # Spoken text and tags on page 1.
+    p = w.pages[0]; body = p.get_contents().get_data().replace(b'BT', f'/Span <</ActualText ({S})>> BDC BT'.encode(), 1).replace(b'ET', b'ET EMC', 1)
+    s = DecodedStreamObject(); s.set_data(body); p[NameObject('/Contents')] = w._add_object(s)
+    tag = DictionaryObject({NameObject('/Type'): NameObject('/StructElem'), NameObject('/S'): NameObject('/Figure'), NameObject('/Pg'): p.indirect_reference, NameObject('/Alt'): TextStringObject('Photo of ' + S), NameObject('/K'): NumberObject(0)})
+    tree = DictionaryObject({NameObject('/Type'): NameObject('/StructTreeRoot'), NameObject('/K'): ArrayObject([w._add_object(tag)])})
+    w._root_object[NameObject('/StructTreeRoot')] = w._add_object(tree)
+    x = DecodedStreamObject(); x.set_data(f'<x>{S}</x>'.encode()); x[NameObject('/Type')] = NameObject('/Metadata'); x[NameObject('/Subtype')] = NameObject('/XML')
+    w._root_object[NameObject('/Metadata')] = w._add_object(x)
+    w.add_attachment('notes.txt', S.encode()); w.write(path)
+
+def rich():
+    """Everything that is easily lost when a page is written anew: spacing, a gradient, a clip, a see-through photo."""
+    from reportlab.lib.colors import red, blue
+    c = canvas.Canvas(os.path.join(out, 'rich.pdf'), pagesize=letter)
+    t = c.beginText(72, 700); t.setFont('Helvetica', 14); t.setCharSpace(2.5); t.setWordSpace(4); t.setHorizScale(90)
+    t.textOut('Patient '); t.textOut('Otterbein 4471'); t.textOut(' was here'); t.moveCursor(0, 24); t.textOut('Second spaced line'); c.drawText(t)
+    c.saveState(); p = c.beginPath(); p.circle(200, 560, 60); c.clipPath(p, stroke=0); c.linearGradient(120, 500, 280, 620, (red, blue)); c.restoreState()
+    c.setMiterLimit(2); c.setLineWidth(8); p = c.beginPath(); p.moveTo(320, 520); p.lineTo(360, 610); p.lineTo(400, 520); c.drawPath(p)
+    soft = Image.effect_noise((900, 600), 60).convert('RGBA'); soft.putalpha(Image.linear_gradient('L').resize((900, 600)))
+    c.drawImage(ImageReader(soft), 72, 260, 240, 160, mask='auto')
+    photo = Image.effect_noise((900, 600), 60).convert('RGB'); buf = io.BytesIO(); photo.save(buf, 'JPEG', quality=95); buf.seek(0)
+    c.drawImage(ImageReader(buf), 330, 260, 210, 140); c.save()
+
+os.makedirs(out, exist_ok=True); rich(); report(); form(); odd(); scan(); secrets()

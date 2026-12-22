@@ -15,3 +15,6 @@ Append only. To overturn a row, add a new one that says why.
 | 9 | On-device AI rewriting waits until after v1 | Viewing, marking, filling, organising and redacting must be excellent first |
 | 10 | Password protection is our own last pass over the saved file (AES-256 R6), with `pointycastle` for AES | PDFium has no way to write encryption, and it is the only engine (3) |
 | 11 | Tools that make new files never change the open document | Splitting, exporting or shrinking should be safe to try |
+| 12 | Page content that exists is changed in the file's own instructions, never by letting PDFium write the page anew | PDFium's writer drops gradients, patterns, soft masks, letter spacing and Type 3 text. "Make a smaller copy" lost a gradient that way before this rule |
+| 13 | A page that can't be redacted exactly becomes a picture of itself with the boxes painted in | Nothing can hide in a picture. Losing selectable text on one page beats leaking a name |
+| 14 | Redacting always removes hidden details too, and says so | People expect the whole file to be safe, not only what they can see |

@@ -11,6 +11,7 @@ import '../../engine/engine.dart' show FieldType;
 import '../fill/fill_dock.dart';
 import '../markup/markup_dock.dart';
 import '../markup/tools.dart';
+import '../redact/redact_dock.dart';
 import 'contents_panel.dart';
 import 'page_thumb.dart';
 import 'reader_page.dart';
@@ -202,6 +203,14 @@ class _ViewerDock extends StatelessWidget {
               onPressed: () => mark(tool),
             ),
           DockButton(
+            icon: Icons.visibility_off_outlined,
+            label: 'Redact',
+            onPressed: () {
+              viewer.redact.addSelection(viewer.selection);
+              viewer.enter(ViewerMode.redact);
+            },
+          ),
+          DockButton(
             icon: Icons.select_all_rounded,
             label: 'All',
             onPressed: () => viewer.pdf.textSelectionDelegate.selectAllText(),
@@ -210,6 +219,7 @@ class _ViewerDock extends StatelessWidget {
       );
     }
     final markup = viewer.markup;
+    if (viewer.mode == ViewerMode.redact) return const RedactDock();
     if (viewer.mode == ViewerMode.fill && markup.typing == null && markup.selected == null) return const FillDock();
     if (viewer.mode == ViewerMode.markup || !markup.isIdle) return const MarkupDock();
     return Dock(
@@ -223,6 +233,13 @@ class _ViewerDock extends StatelessWidget {
         ),
         DockButton(icon: Icons.draw_outlined, label: 'Mark up', onPressed: () => viewer.enter(ViewerMode.markup)),
         DockButton(icon: Icons.edit_document, label: 'Fill & sign', onPressed: () => viewer.enter(ViewerMode.fill)),
+        // Phones have this in the menu, to keep the dock calm.
+        if (context.isWide)
+          DockButton(
+            icon: Icons.visibility_off_outlined,
+            label: 'Redact',
+            onPressed: () => viewer.enter(ViewerMode.redact),
+          ),
         DockButton(
           icon: Icons.menu_book_rounded,
           label: 'Reader',
