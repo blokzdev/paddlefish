@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
@@ -7,14 +8,43 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/settings.dart';
 import '../../ui/feedback.dart';
 import '../../ui/tokens.dart';
+import '../fill/form_layer.dart';
+import '../markup/markup_layer.dart';
 import 'viewer_model.dart';
 
 /// The pages themselves.
-class ViewerCanvas extends StatelessWidget {
+class ViewerCanvas extends StatefulWidget {
   const ViewerCanvas({super.key, required this.padding});
 
   /// Room taken by the bars, so the first and last lines can always be scrolled clear of them.
   final EdgeInsets padding;
+
+  @override
+  State<ViewerCanvas> createState() => _ViewerCanvasState();
+}
+
+class _ViewerCanvasState extends State<ViewerCanvas> {
+  EdgeInsets get padding => widget.padding;
+  Offset _lastTouch = Offset.zero;
+
+  /// The viewer reports every annotation as a link. Only these really go somewhere.
+  static bool _isLink(PdfLink link) => link.url != null || link.dest != null;
+
+  /// Picks the mark or form field at [at], or lets go of the one in hand. False if the tap was on neither.
+  bool _pick(ViewerModel viewer, Offset at) {
+    final mark = viewer.markup.markAt(at);
+    if (mark != null || viewer.markup.selected != null) {
+      viewer.markup.select(mark);
+      return true;
+    }
+    if (viewer.form.fieldAt(at) case final field?) {
+      unawaited(useField(context, viewer, field));
+      return true;
+    }
+    if (viewer.form.current == null) return false;
+    viewer.form.leave();
+    return true;
+  }
 
   static const _margin = 8.0;
   static const _nightDesk = Color(0xFF07090A);
@@ -23,6 +53,7 @@ class ViewerCanvas extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final viewer = context.viewer, session = viewer.session, settings = viewer.settings;
+    final river = context.palette.river;
     return LayoutBuilder(
       builder: (context, box) => ListenableBuilder(
         listenable: settings,
@@ -73,6 +104,7 @@ class ViewerCanvas extends StatelessWidget {
               onGeneralTap: (context, controller, details) {
                 if (details.type != PdfViewerGeneralTapType.tap) return false;
                 if (viewer.selection.isNotEmpty) return false;
+                if (_pick(viewer, details.localPosition)) return true;
                 viewer.toggleChrome();
                 return true;
               },
@@ -83,8 +115,13 @@ class ViewerCanvas extends StatelessWidget {
               // Selected text gets its actions in the dock, where thumbs already are.
               buildContextMenu: (_, _) => null,
               linkHandlerParams: PdfLinkHandlerParams(
-                linkColor: context.palette.river.withValues(alpha: 0.10),
-                onLinkTap: (link) => _followLink(context, viewer, link),
+                customPainter: (canvas, pageRect, page, links) {
+                  final paint = Paint()..color = river.withValues(alpha: 0.10);
+                  for (final r in links.where(_isLink).expand((l) => l.rects)) {
+                    canvas.drawRect(r.toRectInDocument(page: page, pageRect: pageRect), paint);
+                  }
+                },
+                onLinkTap: (link) => _isLink(link) ? _followLink(context, viewer, link) : _pick(viewer, _lastTouch),
               ),
               errorBannerBuilder: (context, error, _, _) =>
                   Notice(icon: Icons.report_gmailerrorred_rounded, title: "This page won't show", body: explain(error)),
@@ -97,7 +134,14 @@ class ViewerCanvas extends StatelessWidget {
               padding: paged
                   ? EdgeInsets.only(top: padding.top, bottom: MediaQuery.paddingOf(context).bottom)
                   : EdgeInsets.zero,
-              child: view,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Listener(onPointerDown: (e) => _lastTouch = e.localPosition, child: view),
+                  FormLayer(viewer: viewer),
+                  MarkupLayer(viewer: viewer),
+                ],
+              ),
             ),
           );
         },

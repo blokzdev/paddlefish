@@ -111,14 +111,14 @@ class DockButton extends StatelessWidget {
         excludeSemantics: true,
         onTap: onPressed,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 1),
+          padding: const EdgeInsets.symmetric(vertical: 6),
           child: InkWell(
             onTap: onPressed,
             borderRadius: BorderRadius.circular(Corner.m),
             child: AnimatedContainer(
               duration: Motion.quick,
-              constraints: BoxConstraints(minWidth: compact ? 48 : 64, minHeight: 48),
-              padding: const EdgeInsets.symmetric(horizontal: 6),
+              constraints: BoxConstraints(minWidth: compact ? 44 : 52, minHeight: 48),
+              padding: const EdgeInsets.symmetric(horizontal: 3),
               decoration: BoxDecoration(
                 color: selected
                     ? context.colors.primaryContainer
@@ -131,7 +131,6 @@ class DockButton extends StatelessWidget {
                   Icon(icon, size: 22, color: color),
                   if (tint != null)
                     Container(
-                      margin: const EdgeInsets.only(top: 3),
                       width: 20,
                       height: 4,
                       decoration: BoxDecoration(
@@ -139,9 +138,9 @@ class DockButton extends StatelessWidget {
                         borderRadius: BorderRadius.circular(2),
                         border: Border.all(color: context.palette.hairline, width: 0.5),
                       ),
-                    )
-                  else if (!compact) ...[
-                    const SizedBox(height: 2),
+                    ),
+                  if (!compact) ...[
+                    SizedBox(height: tint == null ? 2 : 1),
                     Text(label, maxLines: 1, style: context.text.labelSmall!.copyWith(color: color)),
                   ],
                 ],

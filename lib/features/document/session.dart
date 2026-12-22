@@ -124,6 +124,79 @@ class DocumentSession extends ChangeNotifier {
 
   Markup? mark(String id) => _marks.values.flattened.firstWhereOrNull((m) => m.id == id);
 
+  // Form fields -------------------------------------------------------------------------------------------------------
+
+  List<PdfField> _fields = const [];
+  bool _fieldsStale = true;
+  int _fieldsRead = 0;
+
+  /// The form's fields. While they are being read again this is how they last were, so nothing on screen flickers.
+  /// Listeners hear when fresh ones arrive.
+  List<PdfField> get fields {
+    if (_fieldsStale) unawaited(_readFields());
+    return _fields;
+  }
+
+  Future<void> _readFields() async {
+    _fieldsStale = false;
+    final turn = ++_fieldsRead;
+    List<PdfField> fresh;
+    try {
+      fresh = await engine.readFields(_document);
+    } on EngineException {
+      fresh = const []; // A broken form still leaves a readable document.
+    }
+    if (turn != _fieldsRead) return; // Something changed meanwhile, and a later read has it.
+    _fields = fresh;
+    _notify();
+  }
+
+  /// Fills [field], keeping what was there so it can be put back.
+  Future<void> fill(PdfField field, FieldChange change) => _serial(() async {
+    final label = 'Fill ${field.label.toLowerCase()}';
+    final back = _undoOf(field, change);
+    if (back == null) {
+      await _snapshotEdit(label, () => engine.fillField(_document, field, change), _pagesShowing(field));
+      await _readFields();
+      return;
+    }
+    await _applyFill((field, change));
+    _push(_FieldStep(label, (field, change), back));
+  });
+
+  Future<void> _applyFill((PdfField, FieldChange) fill) async {
+    await engine.fillField(_document, fill.$1, fill.$2);
+    await _refresh(_pagesShowing(fill.$1));
+    await _readFields();
+  }
+
+  /// A field can appear on several pages under one name.
+  Set<int> _pagesShowing(PdfField field) => {
+    field.page,
+    for (final f in fields)
+      if (f.name == field.name) f.page,
+  };
+
+  /// The fill that reverses [change], or null when only a copy of the document can.
+  (PdfField, FieldChange)? _undoOf(PdfField field, FieldChange change) {
+    switch (field.type) {
+      case FieldType.text:
+        return (field, FieldChange.text(field.value));
+      case FieldType.checkbox:
+        return (field, FieldChange.checked(field.checked));
+      case FieldType.radio:
+        final before = fields.firstWhereOrNull((f) => f.name == field.name && f.checked);
+        return before == null ? null : (before, const FieldChange.checked(true));
+      case FieldType.dropdown:
+        return field.selected.isEmpty ? null : (field, FieldChange.option(field.selected.first));
+      case FieldType.list:
+        // Choosing one item can clear others, so remember the lot.
+        return null;
+      case FieldType.button || FieldType.signature:
+        return null;
+    }
+  }
+
   // Editing -----------------------------------------------------------------------------------------------------------
 
   final _undo = <_Step>[], _redo = <_Step>[];
@@ -188,6 +261,7 @@ class DocumentSession extends ChangeNotifier {
     } else {
       pages.forEach(_marks.remove);
     }
+    _fieldsStale = true;
     await _refresh(pages);
     _push(_SnapshotStep(label, before));
   }
@@ -225,6 +299,9 @@ class DocumentSession extends ChangeNotifier {
       case _MarkStep():
         await _applyMarks(step.change.inverse);
         back = _MarkStep(step.label, step.change.inverse);
+      case _FieldStep():
+        await _applyFill(step.undo);
+        back = _FieldStep(step.label, step.undo, step.done);
       case _SnapshotStep():
         final here = _folders.workFile();
         await engine.save(_document, here);
@@ -245,6 +322,7 @@ class DocumentSession extends ChangeNotifier {
     _document = next;
     _path = path;
     _marks.clear();
+    _fieldsStale = true;
     _generation++;
     _listen();
     _notify();
@@ -403,6 +481,11 @@ sealed class _Step {
 class _MarkStep extends _Step {
   _MarkStep(super.label, this.change);
   final MarkupChange change;
+}
+
+class _FieldStep extends _Step {
+  _FieldStep(super.label, this.done, this.undo);
+  final (PdfField, FieldChange) done, undo;
 }
 
 class _SnapshotStep extends _Step {

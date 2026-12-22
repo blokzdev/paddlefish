@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,6 +7,10 @@ import '../../core/services.dart';
 import '../../ui/dock.dart';
 import '../../ui/feedback.dart';
 import '../../ui/tokens.dart';
+import '../../engine/engine.dart' show FieldType;
+import '../fill/fill_dock.dart';
+import '../markup/markup_dock.dart';
+import '../markup/tools.dart';
 import 'contents_panel.dart';
 import 'page_thumb.dart';
 import 'reader_page.dart';
@@ -53,7 +59,7 @@ class ViewerScreen extends StatelessWidget {
         AnimatedPositioned(
           duration: still,
           curve: Motion.curve,
-          bottom: viewer.chrome ? safe.bottom + Gap.m : -140,
+          bottom: viewer.chrome ? max(safe.bottom, MediaQuery.viewInsetsOf(context).bottom) + Gap.m : -140,
           left: Gap.s,
           right: Gap.s,
           child: ExcludeFocus(
@@ -123,7 +129,7 @@ class _TopBar extends StatelessWidget {
                     if (session.canUndo || session.canRedo) ...[
                       IconButton(
                         tooltip: session.canUndo ? 'Undo: ${session.undoLabel!.toLowerCase()}' : 'Undo',
-                        onPressed: session.canUndo ? () => attempt(context, session.undo) : null,
+                        onPressed: session.canUndo ? () => attempt(context, viewer.undo) : null,
                         icon: const Icon(Icons.undo_rounded),
                       ),
                       IconButton(
@@ -171,6 +177,11 @@ class _ViewerDock extends StatelessWidget {
   Widget build(BuildContext context) {
     final viewer = context.viewer;
     if (viewer.selection.isNotEmpty) {
+      Future<void> mark(MarkTool tool) async {
+        await viewer.markup.markSelection(tool, viewer.selection);
+        await viewer.clearSelection();
+      }
+
       return Dock(
         id: 'selection',
         children: [
@@ -183,15 +194,24 @@ class _ViewerDock extends StatelessWidget {
               if (context.mounted) say(context, 'Copied');
             },
           ),
+          for (final tool in const [MarkTool.highlight, MarkTool.underline, MarkTool.strikeout])
+            DockButton(
+              icon: tool.icon,
+              label: tool.label,
+              tint: Color(0xFF000000 | viewer.markup.styleOf(tool).color),
+              onPressed: () => mark(tool),
+            ),
           DockButton(
             icon: Icons.select_all_rounded,
-            label: 'Select all',
+            label: 'All',
             onPressed: () => viewer.pdf.textSelectionDelegate.selectAllText(),
           ),
-          DockButton(icon: Icons.close_rounded, label: 'Clear', onPressed: viewer.clearSelection),
         ],
       );
     }
+    final markup = viewer.markup;
+    if (viewer.mode == ViewerMode.fill && markup.typing == null && markup.selected == null) return const FillDock();
+    if (viewer.mode == ViewerMode.markup || !markup.isIdle) return const MarkupDock();
     return Dock(
       id: 'read',
       children: [
@@ -201,12 +221,8 @@ class _ViewerDock extends StatelessWidget {
           selected: context.isWide && viewer.panel,
           onPressed: () => context.isWide ? viewer.togglePanel() : showContentsSheet(context),
         ),
-        DockButton(
-          icon: viewer.isBookmarked ? Icons.bookmark_rounded : Icons.bookmark_outline_rounded,
-          label: 'Bookmark',
-          selected: viewer.isBookmarked,
-          onPressed: viewer.toggleBookmark,
-        ),
+        DockButton(icon: Icons.draw_outlined, label: 'Mark up', onPressed: () => viewer.enter(ViewerMode.markup)),
+        DockButton(icon: Icons.edit_document, label: 'Fill & sign', onPressed: () => viewer.enter(ViewerMode.fill)),
         DockButton(
           icon: Icons.menu_book_rounded,
           label: 'Reader',
@@ -235,9 +251,17 @@ class _Shortcuts extends StatelessWidget {
           if (session.isDirty) viewer.save(context);
         },
         ctrl(LogicalKeyboardKey.keyS, shift: true): () => viewer.saveCopy(context),
-        ctrl(LogicalKeyboardKey.keyZ): () => attempt(context, session.undo),
-        ctrl(LogicalKeyboardKey.keyZ, shift: true): () => attempt(context, session.redo),
-        ctrl(LogicalKeyboardKey.keyY): () => attempt(context, session.redo),
+        // While typing, these belong to the text field.
+        if (viewer.markup.typing == null && viewer.form.current?.type != FieldType.text) ...{
+          ctrl(LogicalKeyboardKey.keyZ): () => attempt(context, viewer.undo),
+          ctrl(LogicalKeyboardKey.keyZ, shift: true): () => attempt(context, session.redo),
+          ctrl(LogicalKeyboardKey.keyY): () => attempt(context, session.redo),
+        },
+        if (viewer.markup.selected case final picked?) ...{
+          const SingleActivator(LogicalKeyboardKey.delete): () => viewer.markup.delete([picked]),
+          const SingleActivator(LogicalKeyboardKey.backspace): () => viewer.markup.delete([picked]),
+          ctrl(LogicalKeyboardKey.keyD): () => viewer.markup.duplicate(picked),
+        },
         ctrl(LogicalKeyboardKey.keyB): viewer.toggleBookmark,
         if (context.services.files.canPrint) ctrl(LogicalKeyboardKey.keyP): () => viewer.print(context),
         const SingleActivator(LogicalKeyboardKey.escape): viewer.stepBack,

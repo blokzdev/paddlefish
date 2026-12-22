@@ -1,0 +1,163 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+import 'package:material_ui/material_ui.dart';
+import 'package:paddlefish/engine/engine.dart';
+import 'package:pdfrx/pdfrx.dart' show PdfDocument;
+
+import 'dart:io';
+
+import 'stage.dart';
+
+void main() {
+  LiveTestWidgetsFlutterBinding().framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
+
+  Future<void> drag(Stage stage, List<Offset> path) async {
+    final finger = await stage.tester.startGesture(path.first);
+    for (var i = 1; i < path.length; i++) {
+      for (var t = 1; t <= 4; t++) {
+        await finger.moveTo(Offset.lerp(path[i - 1], path[i], t / 4)!);
+        await stage.tester.pump(const Duration(milliseconds: 16));
+      }
+    }
+    await finger.up();
+    await stage.settle(900);
+  }
+
+  Future<List<Markup>> saved(Stage stage, String path, {int page = 1}) async {
+    final doc = await PdfDocument.openFile(path);
+    final marks = await stage.services.engine.readMarkup(doc, page);
+    await doc.dispose();
+    return marks;
+  }
+
+  testWidgets('marks up a page, changes its mind, and saves', (tester) async {
+    final stage = await Stage.open(tester);
+    final path = stage.fixture('report', as: 'Riverside survey report');
+    await stage.openDocument(path);
+    await stage.tapText('Mark up');
+    await stage.shot('markup');
+
+    await stage.tapText('Highlight');
+    await stage.shot('markup_highlight_options');
+    await drag(stage, const [Offset(80, 168), Offset(220, 168), Offset(200, 178)]);
+    await stage.tapText('Draw');
+    await drag(stage, const [Offset(60, 480), Offset(90, 440), Offset(120, 490), Offset(150, 445), Offset(180, 480)]);
+    await stage.tapText('Shapes');
+    await stage.shot('markup_shape_options');
+    await stage.tapText('Arrow');
+    await drag(stage, const [Offset(300, 520), Offset(240, 420)]);
+    await stage.tapText('Text');
+    await tester.tapAt(const Offset(70, 530));
+    await stage.settle();
+    await stage.type('Check this against the 2024 survey before we publish');
+    await stage.shot('markup_typing');
+    await stage.tapText('Done');
+    await stage.settle();
+    await stage.tapText('Note');
+    await tester.tapAt(const Offset(330, 150));
+    await stage.settle();
+    await stage.type('Ask Maya about this');
+    await stage.shot('markup_note');
+    await stage.tapText('Add note');
+    await stage.settle();
+    await stage.shot('markup_done');
+
+    final session = stage.services.library.entries.first;
+    expect(session.source.uri, path);
+    await stage.tap(find.byIcon(Icons.close_rounded));
+
+    // Tap the arrow, drag it, then take the drag back.
+    await tester.tapAt(const Offset(270, 470));
+    await stage.settle();
+    expect(find.text('Delete'), findsOneWidget);
+    await stage.tapText('Style');
+    await stage.shot('markup_picked');
+    await stage.tapText('Style');
+    await drag(stage, const [Offset(270, 470), Offset(300, 440)]);
+    await stage.shot('markup_moved');
+    await tester.tap(find.byTooltip('Undo: move'));
+    await stage.settle();
+    await stage.tapText('Done');
+
+    await stage.tapText('Contents');
+    await stage.tapText('Marks');
+    await stage.settle();
+    await stage.shot('markup_list');
+    expect(find.text('Ask Maya about this'), findsOneWidget);
+    await tester.tapAt(const Offset(200, 40));
+    await stage.settle();
+
+    await stage.tapText('Save');
+    await stage.settle(1200);
+    expect(find.text('Save'), findsNothing);
+    final marks = await saved(stage, path);
+    expect(marks.map((m) => m.type).toSet(), {
+      MarkupType.highlight,
+      MarkupType.pen,
+      MarkupType.arrow,
+      MarkupType.text,
+      MarkupType.note,
+    });
+    expect(marks, hasLength(5));
+    expect(marks.first.quads, hasLength(2));
+  });
+
+  testWidgets('stamps, pictures, erasing, and leaving with unsaved work', (tester) async {
+    final stage = await Stage.open(tester, theme: ThemeMode.dark);
+    final path = stage.fixture('report', as: 'Contract');
+    await stage.openDocument(path);
+    await stage.tapText('Mark up');
+    await stage.tapText('Insert');
+    await stage.tapText('Stamp');
+    await stage.shot('markup_stamps');
+    await stage.tap(find.bySemanticsLabel('Approved'));
+    await stage.settle();
+    await stage.shot('markup_stamped');
+    await stage.tapText('Done');
+
+    final photo = File('${stage.root.path}/photo.jpg')
+      ..writeAsBytesSync(
+        img.encodeJpg(img.fill(img.Image(width: 400, height: 300), color: img.ColorRgb8(20, 120, 140))),
+      );
+    stage.files.nextPick = [photo.path];
+    await stage.tapText('Insert');
+    await stage.tapText('Picture');
+    await stage.settle(1000);
+    await stage.shot('markup_picture');
+    await stage.tapText('Delete');
+    await stage.tap(find.byTooltip('Undo: delete image'));
+    await stage.tap(find.byTooltip('Redo: delete image'));
+
+    await stage.tapText('Draw');
+    await stage.tapText('Eraser');
+    await drag(stage, const [Offset(120, 300), Offset(200, 330), Offset(280, 350)]);
+    await stage.tap(find.byTooltip('Undo: delete image'));
+
+    await stage.tap(find.byIcon(Icons.close_rounded));
+    await stage.tapTip('Back');
+    expect(find.text('Save your changes?'), findsOneWidget);
+    await stage.shot('leave_dark');
+    await stage.tapText('Save');
+    await stage.settle(1500);
+    expect(find.text('Open PDF'), findsOneWidget);
+    expect((await saved(stage, path)).single.type, MarkupType.image);
+  });
+
+  testWidgets('offers back work that was never saved', (tester) async {
+    final stage = await Stage.open(
+      tester,
+      before: (folders) {
+        File('test/fixtures/report.pdf').copySync('${folders.recovery}/lost.pdf');
+        File('${folders.recovery}/lost.json')
+            .writeAsStringSync('{"uri":"/gone/Field notes.pdf","name":"Field notes.pdf"}');
+      },
+    );
+    await stage.shot('recovered');
+    await stage.tapText('Continue');
+    await stage.waitFor(find.text('Save'));
+    expect(find.text('Field notes'), findsOneWidget);
+    await stage.tapTip('Back');
+    await stage.tapText("Don't save");
+    expect(find.text('Continue'), findsNothing);
+  });
+}

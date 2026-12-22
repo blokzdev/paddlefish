@@ -9,8 +9,8 @@ import 'markup.dart';
 import 'markup_engine.dart' as marks;
 import 'native.dart';
 
-export 'fonts.dart' show FontPaths;
-export 'form_engine.dart' show FieldChange, FieldType, FormField;
+export 'fonts.dart' show FontPaths, textBoxHeight, textBoxPadding;
+export 'form_engine.dart' show FieldChange, FieldType, PdfField;
 export 'markup.dart';
 export 'native.dart' show EngineException;
 
@@ -54,13 +54,22 @@ class Engine {
     }
   }
 
-  Future<List<forms.FormField>> readFields(PdfDocument doc) async => onEngine(_readFields, await doc.address);
-  static List<forms.FormField> _readFields(int address) => forms.readFields(docAt(address));
+  /// Height, in points, that text needs when set in a box [width] wide.
+  Future<double> textHeight(Markup m, double width) => onEngine(_textHeight, (m, width, fonts));
+  static double _textHeight((Markup, double, FontPaths) x) {
+    final (m, width, fonts) = x;
+    final lines = TextShaper(fonts.of(m.font), m.fontSize).lay(m.text, width - textBoxPadding * 2);
+    return textBoxHeight(lines.length, m.fontSize);
+  }
 
-  Future<void> fillField(PdfDocument doc, forms.FormField field, forms.FieldChange change) async =>
+  Future<List<forms.PdfField>> readFields(PdfDocument doc) async => onEngine(_readFields, await doc.address);
+  static List<forms.PdfField> _readFields(int address) => forms.readFields(docAt(address));
+
+  Future<void> fillField(PdfDocument doc, forms.PdfField field, forms.FieldChange change) async =>
       onEngine(_fillField, (await doc.address, field, change));
-  static void _fillField((int, forms.FormField, forms.FieldChange) m) => forms.fillField(docAt(m.$1), m.$2, m.$3);
+  static void _fillField((int, forms.PdfField, forms.FieldChange) m) => forms.fillField(docAt(m.$1), m.$2, m.$3);
 
+  /// Turns fields and marks into ordinary page content.
   Future<void> flatten(PdfDocument doc) async => onEngine(_flatten, await doc.address);
   static void _flatten(int address) => forms.flattenDocument(docAt(address));
 

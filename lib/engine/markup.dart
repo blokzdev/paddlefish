@@ -152,6 +152,8 @@ class Markup {
     PdfPoint map(PdfPoint p) => PdfPoint(to.left + (p.x - rect.left) * sx, to.bottom + (p.y - rect.bottom) * sy);
     return copyWith(
       rect: to,
+      // A signature is a picture made of strokes, so its line grows with it.
+      width: type == MarkupType.signature ? width * min(sx, sy) : width,
       strokes: [for (final s in strokes) s.map(map).toList()],
       quads: [
         for (final q in quads)

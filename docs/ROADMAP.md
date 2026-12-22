@@ -17,16 +17,16 @@ Tick an item only when it works end to end and has been looked at on screen.
 - [x] Share and print
 
 ## Phase 2 – Mark up
-- [ ] Highlight, underline, strike, squiggle
-- [ ] Pen, marker, eraser, shapes, line, arrow, text box, note, stamp, image
-- [ ] Select, move, resize, restyle, duplicate, delete
-- [ ] Undo and redo, comments list
-- [ ] Save, save a copy, recovery after a crash
+- [x] Highlight, underline, strike, squiggle
+- [x] Pen, marker, eraser, shapes, line, arrow, text box, note, stamp, image
+- [x] Select, move, resize, restyle, duplicate, delete
+- [x] Undo and redo, comments list
+- [x] Save, save a copy, recovery after a crash
 
 ## Phase 3 – Fill and sign
-- [ ] Text, checkbox, radio, dropdown, list fields; next/previous field
-- [ ] Signatures and initials: draw, type, image; saved on device
-- [ ] Date, tick, cross, dot; flatten
+- [x] Text, checkbox, radio, dropdown, list fields; next/previous field
+- [x] Signatures and initials: draw, type, image; saved on device
+- [x] Date, tick, cross, dot; flatten
 
 ## Phase 4 – Pages and tools
 - [ ] Reorder, rotate, delete, duplicate, insert, extract, crop
