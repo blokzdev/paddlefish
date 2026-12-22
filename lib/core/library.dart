@@ -138,6 +138,17 @@ class Library extends ChangeNotifier {
     if (c.existsSync()) c.deleteSync();
   }
 
+  /// Copies we keep of documents other apps sent us once. Nothing else needs them after the entry has gone.
+  Future<void> sweepReceived() async {
+    final received = Directory(p.join(_folders.data, 'received'));
+    if (!received.existsSync()) return;
+    final wanted = {for (final e in _entries.values) p.dirname(e.source.uri)};
+    final cutoff = DateTime.now().subtract(const Duration(days: 1));
+    await for (final d in received.list()) {
+      if (!wanted.contains(d.path) && (await d.stat()).modified.isBefore(cutoff)) await d.delete(recursive: true);
+    }
+  }
+
   void saveCover(LibraryEntry e, Uint8List png) {
     cover(e).writeAsBytesSync(png);
     notifyListeners();

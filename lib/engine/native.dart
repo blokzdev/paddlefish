@@ -144,11 +144,7 @@ void saveDocument(FPDF_DOCUMENT doc, String path, {bool keepSecurity = true}) =>
   final partial = File('$path.part');
   final sink = partial.openSync(mode: FileMode.write);
   Object? failure;
-  final callback = NativeCallable<_WriteBlock>.isolateLocal((
-    Pointer<FPDF_FILEWRITE> _,
-    Pointer<Void> data,
-    int size,
-  ) {
+  final callback = NativeCallable<_WriteBlock>.isolateLocal((Pointer<FPDF_FILEWRITE> _, Pointer<Void> data, int size) {
     try {
       sink.writeFromSync(data.cast<Uint8>().asTypedList(size));
       return 1;

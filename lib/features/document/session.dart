@@ -267,9 +267,11 @@ class DocumentSession extends ChangeNotifier {
   // Saving ------------------------------------------------------------------------------------------------------------
 
   /// Writes the document to a private file, for sharing, printing and tools.
-  Future<String> export() => _serial(() async {
+  ///
+  /// [unlocked] leaves the password off, for a printer that couldn't ask for it.
+  Future<String> export({bool unlocked = false}) => _serial(() async {
     final path = _folders.workFile();
-    await engine.save(_document, path);
+    await engine.save(_document, path, keepPassword: !unlocked);
     return path;
   });
 

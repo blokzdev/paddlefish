@@ -132,7 +132,15 @@ final systemFontPaths = <String>[
     ])
       '/system/fonts/$n',
   if (Platform.isWindows)
-    for (final n in ['segoeui.ttf', 'seguisym.ttf', 'Nirmala.ttf', 'leelawui.ttf', 'msyh.ttc', 'malgun.ttf', 'msgothic.ttc'])
+    for (final n in [
+      'segoeui.ttf',
+      'seguisym.ttf',
+      'Nirmala.ttf',
+      'leelawui.ttf',
+      'msyh.ttc',
+      'malgun.ttf',
+      'msgothic.ttc',
+    ])
       '${Platform.environment['WINDIR'] ?? r'C:\Windows'}\\Fonts\\$n',
 ];
 

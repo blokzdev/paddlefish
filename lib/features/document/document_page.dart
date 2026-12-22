@@ -1,0 +1,200 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/files.dart';
+import '../../core/library.dart';
+import '../../core/services.dart';
+import '../../ui/feedback.dart';
+import '../../ui/tokens.dart';
+import '../viewer/viewer_model.dart';
+import '../viewer/viewer_screen.dart';
+import 'session.dart';
+
+/// Opens a document and shows it, or says plainly why it can't.
+class DocumentPage extends StatefulWidget {
+  const DocumentPage({super.key, required this.source, this.recovered});
+  final DocumentSource source;
+  final RecoveredDocument? recovered;
+
+  static Route<void> route(DocumentSource source, {RecoveredDocument? recovered}) => PageRouteBuilder(
+    transitionDuration: Motion.morph,
+    reverseTransitionDuration: Motion.quick,
+    pageBuilder: (_, _, _) => DocumentPage(source: source, recovered: recovered),
+    transitionsBuilder: (_, animation, _, child) => FadeTransition(
+      opacity: CurvedAnimation(parent: animation, curve: Motion.curve),
+      child: child,
+    ),
+  );
+
+  @override
+  State<DocumentPage> createState() => _DocumentPageState();
+}
+
+class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver {
+  late final Services _services = context.services;
+  ViewerModel? _viewer;
+  Object? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _services.leaveGuard = _mayLeave;
+    unawaited(_open());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    if (_services.leaveGuard == _mayLeave) _services.leaveGuard = null;
+    _viewer?.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.hidden || state == AppLifecycleState.paused) {
+      unawaited(_viewer?.session.keepForRecovery());
+      _viewer?.rememberPlace();
+    }
+  }
+
+  Future<void> _open() async {
+    setState(() => _error = null);
+    try {
+      final session = await DocumentSession.open(
+        widget.source,
+        files: _services.files,
+        folders: _services.folders,
+        engine: _services.engine,
+        recovered: widget.recovered?.file.path,
+        askPassword: ({required wrong}) async => mounted
+            ? askText(
+                context,
+                title: 'This PDF is locked',
+                body: '"${widget.source.name}" needs a password to open.',
+                error: wrong ? "That password didn't work" : null,
+                hint: 'Password',
+                action: 'Open',
+                secret: true,
+              )
+            : null,
+      );
+      if (!mounted) return session.dispose();
+      final known = _services.library.find(widget.source);
+      _services.library.put(
+        (known ?? LibraryEntry(source: widget.source, openedAt: DateTime.now())).copyWith(
+          source: widget.source,
+          openedAt: DateTime.now(),
+          pageCount: session.pageCount,
+          locked: session.isLocked,
+        ),
+      );
+      widget.recovered?.discard();
+      setState(() => _viewer = ViewerModel(_services, session, startPage: known?.page ?? 1));
+    } on PasswordNeeded {
+      if (mounted) Navigator.pop(context);
+    } catch (e, stack) {
+      debugPrint('$e\n$stack');
+      if (mounted) setState(() => _error = e);
+    }
+  }
+
+  /// Offers to save before leaving. False means stay.
+  Future<bool> _mayLeave() async {
+    final session = _viewer?.session;
+    if (session == null || !session.isDirty || !mounted) return true;
+    final choice = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Save your changes?'),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 400),
+          child: Text('"${session.source.title}" has changes that are not saved yet.'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text("Don't save")),
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(session.source.canWrite ? 'Save' : 'Save a copy'),
+          ),
+        ],
+      ),
+    );
+    if (choice == null || !mounted) return false;
+    return !choice || await _viewer!.save(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final viewer = _viewer;
+    if (viewer != null) {
+      return ListenableBuilder(
+        listenable: viewer,
+        builder: (context, _) => PopScope(
+          canPop: !viewer.session.isDirty && viewer.isAtRest,
+          onPopInvokedWithResult: (popped, _) async {
+            if (popped || viewer.stepBack()) return;
+            if (await _mayLeave() && context.mounted) Navigator.pop(context);
+          },
+          child: ViewerScope(viewer: viewer, child: const ViewerScreen()),
+        ),
+      );
+    }
+    final entry = _services.library.find(widget.source);
+    return Scaffold(
+      backgroundColor: context.palette.desk,
+      appBar: AppBar(backgroundColor: Colors.transparent, title: Text(widget.source.title)),
+      body: _error == null
+          ? const _Opening()
+          : Notice(
+              icon: Icons.report_gmailerrorred_rounded,
+              title: "This document won't open",
+              body: explain(_error!),
+              actions: [
+                if (entry != null)
+                  OutlinedButton(
+                    onPressed: () {
+                      _services.library.remove(entry);
+                      Navigator.pop(context);
+                    },
+                    child: const Text('Remove from the list'),
+                  ),
+                FilledButton(onPressed: _open, child: const Text('Try again')),
+              ],
+            ),
+    );
+  }
+}
+
+/// Most documents open in a blink, so only show a spinner if this one doesn't.
+class _Opening extends StatefulWidget {
+  const _Opening();
+
+  @override
+  State<_Opening> createState() => _OpeningState();
+}
+
+class _OpeningState extends State<_Opening> {
+  bool _slow = false;
+  late final Timer _timer = Timer(const Duration(milliseconds: 350), () => setState(() => _slow = true));
+
+  @override
+  void initState() {
+    super.initState();
+    _timer;
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _slow
+      ? const Center(child: CircularProgressIndicator(semanticsLabel: 'Opening document'))
+      : const SizedBox.shrink();
+}

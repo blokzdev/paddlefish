@@ -25,8 +25,7 @@ class Settings extends ChangeNotifier {
   Settings(this._prefs);
   final SharedPreferences _prefs;
 
-  T _enum<T extends Enum>(String key, List<T> values) =>
-      values.asNameMap()[_prefs.getString(key)] ?? values.first;
+  T _enum<T extends Enum>(String key, List<T> values) => values.asNameMap()[_prefs.getString(key)] ?? values.first;
   void _set(String key, Object value) {
     switch (value) {
       case final String v:

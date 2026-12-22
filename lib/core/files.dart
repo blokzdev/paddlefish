@@ -95,7 +95,10 @@ abstract class Files {
 
   Future<void> shareFile(String path, String name, String mime) async {
     final result = await SharePlus.instance.share(
-      ShareParams(files: [XFile(path, name: name, mimeType: mime)], fileNameOverrides: [name]),
+      ShareParams(
+        files: [XFile(path, name: name, mimeType: mime)],
+        fileNameOverrides: [name],
+      ),
     );
     if (result.status == ShareResultStatus.unavailable) {
       throw const FileAccessException("Sharing isn't available on this device.");
@@ -114,8 +117,7 @@ class AndroidFiles extends Files {
   final _incoming = StreamController<List<DocumentSource>>.broadcast();
 
   static List<DocumentSource> _sources(Object? raw) => [
-    for (final m in (raw as List? ?? const []))
-      ?DocumentSource.fromJson((m as Map).cast<String, Object?>()),
+    for (final m in (raw as List? ?? const [])) ?DocumentSource.fromJson((m as Map).cast<String, Object?>()),
   ];
 
   Future<T?> _call<T>(String method, [Object? arguments]) async {
@@ -187,7 +189,9 @@ class DesktopFiles extends Files {
   Future<List<DocumentSource>> pick(FileKind kind, {bool many = false}) async {
     final files = many
         ? await openFiles(acceptedTypeGroups: [_group(kind)])
-        : [?await openFile(acceptedTypeGroups: [_group(kind)])];
+        : [
+            ?await openFile(acceptedTypeGroups: [_group(kind)]),
+          ];
     return [for (final f in files) DocumentSource.file(f.path)];
   }
 

@@ -24,14 +24,19 @@ Markup make(MarkupType type, PdfRect rect, {int page = 1, int turns = 0}) => Mar
       [PdfPoint(rect.left, rect.bottom), PdfPoint(rect.right, rect.top)],
     ],
     MarkupType.pen || MarkupType.marker || MarkupType.signature => [
-      [for (var i = 0; i <= 24; i++) PdfPoint(rect.left + rect.width * i / 24, rect.center.y + sin(i / 2) * rect.height / 2)],
+      [
+        for (var i = 0; i <= 24; i++)
+          PdfPoint(rect.left + rect.width * i / 24, rect.center.y + sin(i / 2) * rect.height / 2),
+      ],
     ],
     _ => const [],
   },
   text: type == MarkupType.text ? 'A text box that wraps, with Ünïcode, Кириллица and Ελληνικά.' : 'A comment',
   author: 'Ada',
   turns: turns,
-  image: type == MarkupType.image ? img.encodePng(img.Image(width: 8, height: 8, numChannels: 4)..clear(img.ColorRgba8(20, 120, 90, 160))) : null,
+  image: type == MarkupType.image
+      ? img.encodePng(img.Image(width: 8, height: 8, numChannels: 4)..clear(img.ColorRgba8(20, 120, 90, 160)))
+      : null,
 );
 
 void write(({int doc, List<Markup> marks}) m) {
@@ -56,14 +61,11 @@ void main() {
     final marks = [
       for (final t in MarkupType.values)
         if (t != MarkupType.other)
-          make(
-            t,
-            () {
-              final r = PdfRect(300, y, t == MarkupType.note ? 324 : 480, y - (t == MarkupType.text ? 60 : 24));
-              y -= t == MarkupType.text ? 70 : 34;
-              return r;
-            }(),
-          ),
+          make(t, () {
+            final r = PdfRect(300, y, t == MarkupType.note ? 324 : 480, y - (t == MarkupType.text ? 60 : 24));
+            y -= t == MarkupType.text ? 70 : 34;
+            return r;
+          }()),
     ];
     await onEngine(write, (doc: await doc.address, marks: marks));
     await doc.reloadPages(pageNumbersToReload: [1]);
@@ -71,7 +73,10 @@ void main() {
     expect(after.length, isNot(before.length));
 
     final path = tempPath('marks.pdf');
-    await onEngine((({int doc, String path}) m) => saveDocument(docAt(m.doc), m.path), (doc: await doc.address, path: path));
+    await onEngine((({int doc, String path}) m) => saveDocument(docAt(m.doc), m.path), (
+      doc: await doc.address,
+      path: path,
+    ));
     await doc.dispose();
 
     final again = await PdfDocument.openFile(path);
@@ -99,7 +104,12 @@ void main() {
       await onEngine(write, (
         doc: await doc.address,
         marks: [
-          make(MarkupType.text, turns.isOdd ? const PdfRect(100, 300, 160, 120) : const PdfRect(100, 160, 280, 100), page: page, turns: turns),
+          make(
+            MarkupType.text,
+            turns.isOdd ? const PdfRect(100, 300, 160, 120) : const PdfRect(100, 160, 280, 100),
+            page: page,
+            turns: turns,
+          ),
           make(MarkupType.rectangle, const PdfRect(10, 60, 60, 10), page: page),
           make(MarkupType.note, const PdfRect(200, 60, 224, 36), page: page, turns: turns),
           make(MarkupType.image, const PdfRect(250, 60, 290, 20), page: page, turns: turns),

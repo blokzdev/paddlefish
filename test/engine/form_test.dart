@@ -16,7 +16,12 @@ void main() {
     final at = await doc.address;
     final fields = await onEngine(read, at);
     FormField f(String name, [int nth = 0]) => fields.where((x) => x.name == name).elementAt(nth);
-    expect(fields.map((x) => x.type).toSet(), {FieldType.text, FieldType.checkbox, FieldType.radio, FieldType.dropdown});
+    expect(fields.map((x) => x.type).toSet(), {
+      FieldType.text,
+      FieldType.checkbox,
+      FieldType.radio,
+      FieldType.dropdown,
+    });
     expect(f('name').label, 'Full name');
     expect(f('notes').multiline, isTrue);
 
