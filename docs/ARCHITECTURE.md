@@ -46,6 +46,17 @@ PDFium will not report a mark's colour once it has a drawn appearance, so ours i
 
 PDFium's own form filler types into fields, so the author's fonts, formats and linked copies behave.
 
+## Pages and passwords
+
+`arrangePages` does all reordering, joining and extracting, from file to file: copied pages lean on the document they came
+from until the result is saved, so every source stays open until then. The session then swaps in the result. Never subset
+fonts on such a save; PDFium trims letters that copied pages still need.
+
+Pages keep their identity where they can, so links and outlines survive. Form fields on *copied* pages become plain content.
+
+PDFium can open locked files but not make them, so `pdf_crypt.dart` encrypts the finished file (AES-256, revision 6). The
+live document keeps the lock it was opened with; a new password is applied to everything the session writes.
+
 ## Platform code
 
 One channel, `app.paddlefish/files`, on both platforms. Android: system pickers, "Open with", share sheet, printing.

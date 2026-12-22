@@ -38,7 +38,7 @@ class StyleOptions extends StatelessWidget {
               if (type == MarkupType.text) ..._textRows(context, style),
               _Row([
                 for (final c in pale ? highlighterColors : inkColors)
-                  _Swatch(
+                  InkSwatch(
                     color: c,
                     selected: c == style.color,
                     onTap: () => model.restyle(style.copyWith(color: c)),
@@ -131,7 +131,7 @@ class StyleOptions extends StatelessWidget {
       IconButton(
         tooltip: switch (style.align) {
           MarkupAlign.left => 'Aligned left',
-          MarkupAlign.center => 'Centred',
+          MarkupAlign.center => 'Centered',
           MarkupAlign.right => 'Aligned right',
         },
         onPressed: () => model.restyle(
@@ -195,8 +195,8 @@ class _Pill extends StatelessWidget {
   );
 }
 
-class _Swatch extends StatelessWidget {
-  const _Swatch({required this.color, required this.selected, required this.onTap});
+class InkSwatch extends StatelessWidget {
+  const InkSwatch({super.key, required this.color, required this.selected, required this.onTap});
   final int color;
   final bool selected;
   final VoidCallback onTap;

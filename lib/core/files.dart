@@ -53,6 +53,8 @@ class DocumentSource {
 enum FileKind {
   pdf('PDF', 'application/pdf', ['pdf']),
   image('Images', 'image/*', ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'gif', 'tif', 'tiff']),
+  jpeg('JPEG picture', 'image/jpeg', ['jpg']),
+  png('PNG picture', 'image/png', ['png']),
   text('Text', 'text/plain', ['txt']),
   zip('Zip', 'application/zip', ['zip']);
 

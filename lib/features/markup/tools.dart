@@ -166,7 +166,7 @@ const _names = {
   0x1F7A4D: 'Green',
   0xE07B1A: 'Orange',
   0x7A3FB8: 'Purple',
-  0x7B8A90: 'Grey',
+  0x7B8A90: 'Gray',
   0xFFFFFF: 'White',
 };
-String colorName(int color) => _names[color] ?? 'Colour';
+String colorName(int color) => _names[color] ?? 'Color';

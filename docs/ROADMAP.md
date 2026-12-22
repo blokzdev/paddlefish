@@ -29,9 +29,9 @@ Tick an item only when it works end to end and has been looked at on screen.
 - [x] Date, tick, cross, dot; flatten
 
 ## Phase 4 – Pages and tools
-- [ ] Reorder, rotate, delete, duplicate, insert, extract, crop
-- [ ] Merge, split, images to PDF, PDF to images, extract text
-- [ ] Compress, watermark, page numbers, password protect and unlock, document details
+- [x] Reorder, rotate, delete, duplicate, insert, extract, crop
+- [x] Merge, split, images to PDF, PDF to images, extract text
+- [x] Compress, watermark, page numbers, password protect and unlock, document details
 
 ## Phase 5 – Smart Redact
 - [ ] Find personal details; mark text or an area
