@@ -1,0 +1,147 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:paddlefish/app.dart';
+import 'package:paddlefish/core/files.dart';
+import 'package:paddlefish/core/folders.dart';
+import 'package:paddlefish/core/library.dart';
+import 'package:paddlefish/core/services.dart';
+import 'package:paddlefish/core/settings.dart';
+import 'package:paddlefish/engine/engine.dart';
+import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../engine/support.dart';
+
+const phone = Size(393, 852), desktop = Size(1280, 800);
+
+/// Stands in for the system's file dialogs, which a test can't click. Everything else is real.
+class StageFiles extends DesktopFiles {
+  List<String> nextPick = [];
+  String? nextSave;
+  final shared = <String>[];
+
+  @override
+  Future<List<DocumentSource>> launchedWith() async => const [];
+
+  @override
+  Future<List<DocumentSource>> pick(FileKind kind, {bool many = false}) async => [
+    for (final path in nextPick) DocumentSource.file(path),
+  ];
+
+  @override
+  Future<DocumentSource?> saveAs(String path, {required String name, FileKind kind = FileKind.pdf}) async {
+    final to = nextSave;
+    if (to == null) return null;
+    File(path).copySync(to);
+    return DocumentSource.file(to);
+  }
+
+  @override
+  Future<void> share(String path, {required String name, String mime = 'application/pdf'}) async => shared.add(path);
+}
+
+/// The real app on real PDFium, in a real-time test window.
+class Stage {
+  Stage(this.tester, this.services, this.files, this.root);
+  final WidgetTester tester;
+  final Services services;
+  final StageFiles files;
+  final Directory root;
+
+  static Future<Stage> open(WidgetTester tester, {Size size = phone, ThemeMode theme = ThemeMode.light}) async {
+    await _loadFonts();
+    await startEngine();
+    await tester.binding.setSurfaceSize(size);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    // The room a phone's status bar and gesture bar take.
+    final ratio = tester.view.devicePixelRatio;
+    tester.view.physicalSize = size * ratio;
+    if (size.width < 600) tester.view.padding = FakeViewPadding(top: 28 * ratio, bottom: 24 * ratio);
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    final root = Directory.systemTemp.createTempSync('stage');
+    final folders = Folders('${root.path}/data', '${root.path}/temp');
+    final files = StageFiles();
+    final services = Services(
+      files: files,
+      folders: folders,
+      settings: Settings(await SharedPreferences.getInstance())..theme = theme,
+      library: Library(folders),
+      engine: const Engine(testFonts),
+    );
+    final stage = Stage(tester, services, files, root);
+    await tester.pumpWidget(RepaintBoundary(child: PaddlefishApp(services: services)));
+    await stage.settle();
+    return stage;
+  }
+
+  String fixture(String name, {String? as}) =>
+      File('test/fixtures/$name.pdf').copySync(p.join(root.path, '${as ?? name}.pdf')).path;
+
+  /// Lets real work (PDFium, files, animations) finish. Real time, because PDFium runs on a real thread.
+  Future<void> settle([int ms = 700]) async {
+    for (var t = 0; t < ms; t += 50) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+  }
+
+  Future<void> waitFor(Finder finder) async {
+    for (var i = 0; i < 100 && finder.evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(finder, findsWidgets);
+    await settle(400);
+  }
+
+  Future<void> tap(Finder finder) async {
+    await tester.tap(finder);
+    await settle();
+  }
+
+  Future<void> type(String text) async {
+    await tester.enterText(find.byType(TextField).last, text);
+    await settle(200);
+  }
+
+  Future<void> tapText(String text) => tap(find.text(text).last);
+  Future<void> tapTip(String tip) => tap(find.byTooltip(tip).last);
+
+  Future<void> openDocument(String path) async {
+    files.nextPick = [path];
+    await tapText('Open PDF');
+    await waitFor(find.byTooltip('Back'));
+    await settle(900);
+  }
+
+  /// Saves what's on screen to build/shots when SHOTS is set. `tool/shots.sh` does that.
+  Future<void> shot(String name) async {
+    if (!Platform.environment.containsKey('SHOTS')) return;
+    final boundary = tester.renderObject<RenderRepaintBoundary>(find.byType(RepaintBoundary).first);
+    final image = await boundary.toImage(pixelRatio: 1.5);
+    final png = await image.toByteData(format: ui.ImageByteFormat.png);
+    image.dispose();
+    File('build/shots/$name.png')
+      ..createSync(recursive: true)
+      ..writeAsBytesSync(png!.buffer.asUint8List());
+  }
+
+  static bool _fontsLoaded = false;
+  static Future<void> _loadFonts() async {
+    if (_fontsLoaded) return;
+    _fontsLoaded = true;
+    final manifest = jsonDecode(await rootBundle.loadString('FontManifest.json')) as List;
+    for (final family in manifest.cast<Map<String, dynamic>>()) {
+      final loader = FontLoader(family['family'] as String);
+      for (final font in (family['fonts'] as List).cast<Map<String, dynamic>>()) {
+        loader.addFont(rootBundle.load(font['asset'] as String));
+      }
+      await loader.load();
+    }
+  }
+}

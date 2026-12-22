@@ -24,7 +24,9 @@ List<Markup> readMarkup(FPDF_DOCUMENT doc, int number) => withPage(doc, number, 
     if (annot == nullptr) continue;
     try {
       final subtype = pdf.FPDFAnnot_GetSubtype(annot);
-      if (const [0, FPDF_ANNOT_LINK, FPDF_ANNOT_POPUP, FPDF_ANNOT_WIDGET, FPDF_ANNOT_REDACT].contains(subtype)) continue;
+      if (const [0, FPDF_ANNOT_LINK, FPDF_ANNOT_POPUP, FPDF_ANNOT_WIDGET, FPDF_ANNOT_REDACT].contains(subtype)) {
+        continue;
+      }
       if (pdf.FPDFAnnot_GetFlags(annot) & (FPDF_ANNOT_FLAG_HIDDEN | FPDF_ANNOT_FLAG_NOVIEW) != 0) continue;
       result.add(_read(annot, subtype, number, origin));
     } finally {
@@ -127,7 +129,7 @@ Markup _read(FPDF_ANNOTATION annot, int subtype, int page, PageOrigin origin) =>
     strokes: strokes,
     text: str('Contents'),
     author: str('T'),
-    modified: _parseDate(str('M')),
+    modified: parsePdfDate(str('M')),
     font: MarkupFont.values.asNameMap()[extra['n']] ?? MarkupFont.sans,
     fontSize: (extra['s'] as num?)?.toDouble() ?? 14,
     align: MarkupAlign.values.asNameMap()[extra['a']] ?? MarkupAlign.left,
@@ -173,9 +175,7 @@ bool deleteMarkup(FPDF_PAGE page, String id) {
   for (var i = pdf.FPDFPage_GetAnnotCount(page) - 1; i >= 0; i--) {
     final annot = pdf.FPDFPage_GetAnnot(page, i);
     if (annot == nullptr) continue;
-    final match = using(
-      (a) => readWide((b, n) => pdf.FPDFAnnot_GetStringValue(annot, a.bytes('NM'), b, n)) == id,
-    );
+    final match = using((a) => readWide((b, n) => pdf.FPDFAnnot_GetStringValue(annot, a.bytes('NM'), b, n)) == id);
     pdf.FPDFPage_CloseAnnot(annot);
     if (match) return pdf.FPDFPage_RemoveAnnot(page, i) != 0;
   }
@@ -395,7 +395,9 @@ void _drawNote(StringBuffer out, Markup m, Turn t) {
   out
     ..write('${p(5, 21)} m ${p(19, 21)} l ${p(20.7, 21)} ${p(22, 19.7)} ${p(22, 18)} c ')
     ..write('${p(22, 9)} l ${p(22, 7.3)} ${p(20.7, 6)} ${p(19, 6)} c ${p(11, 6)} l ${p(6, 2)} l ${p(6, 6)} l ')
-    ..write('${p(5, 6)} l ${p(3.3, 6)} ${p(2, 7.3)} ${p(2, 9)} c ${p(2, 18)} l ${p(2, 19.7)} ${p(3.3, 21)} ${p(5, 21)} c h f\n')
+    ..write(
+      '${p(5, 6)} l ${p(3.3, 6)} ${p(2, 7.3)} ${p(2, 9)} c ${p(2, 18)} l ${p(2, 19.7)} ${p(3.3, 21)} ${p(5, 21)} c h f\n',
+    )
     ..write('$ink RG ${num2(1.7 * s)} w ${p(7, 15.5)} m ${p(17, 15.5)} l S ${p(7, 11.2)} m ${p(13, 11.2)} l S\n');
 }
 
@@ -486,7 +488,7 @@ String _formatDate(DateTime d) {
   return "D:${p(u.year, 4)}${p(u.month)}${p(u.day)}${p(u.hour)}${p(u.minute)}${p(u.second)}Z";
 }
 
-DateTime? _parseDate(String s) {
+DateTime? parsePdfDate(String s) {
   final m = RegExp(r"^D:(\d{4})(\d{2})?(\d{2})?(\d{2})?(\d{2})?(\d{2})?(Z|[+-]\d{2})?'?(\d{2})?").firstMatch(s);
   if (m == null) return null;
   int g(int i, int or) => int.tryParse(m[i] ?? '') ?? or;

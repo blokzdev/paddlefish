@@ -1,0 +1,166 @@
+import 'dart:math';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../core/settings.dart';
+import '../../ui/feedback.dart';
+import '../../ui/tokens.dart';
+import 'viewer_model.dart';
+
+/// The pages themselves.
+class ViewerCanvas extends StatelessWidget {
+  const ViewerCanvas({super.key, required this.padding});
+
+  /// Room taken by the bars, so the first and last lines can always be scrolled clear of them.
+  final EdgeInsets padding;
+
+  static const _margin = 8.0;
+  static const _nightDesk = Color(0xFF07090A);
+  static const _sepia = ColorFilter.mode(Color(0xFFF3E6CC), BlendMode.multiply);
+
+  @override
+  Widget build(BuildContext context) {
+    final viewer = context.viewer, session = viewer.session, settings = viewer.settings;
+    return LayoutBuilder(
+      builder: (context, box) => ListenableBuilder(
+        listenable: settings,
+        builder: (context, _) {
+          // The viewer measures margins on the page, not the screen, so they shrink as the page does.
+          final widest = session.document.pages.fold(1.0, (w, p) => max(w, p.width)) + 2 * _margin;
+          final fit = min(box.maxWidth / widest, ViewerModel.widestFit);
+          final paged = settings.layout != PageLayout.scroll;
+          final night = settings.tone == PageTone.night;
+          viewer.topInset = padding.top;
+          final view = PdfViewer(
+            PdfDocumentRefDirect(
+              session.document,
+              autoDispose: false,
+              key: PdfDocumentRefKey(session.document.sourceName, [session.generation, identityHashCode(session)]),
+            ),
+            controller: viewer.pdf,
+            initialPageNumber: viewer.page,
+            params: PdfViewerParams(
+              backgroundColor: night ? _nightDesk : context.palette.desk,
+              layoutStrategy: switch (settings.layout) {
+                PageLayout.scroll => const SequentialPagesLayout(spacing: 10, margin: _margin),
+                PageLayout.single => const SequentialPagesLayout(
+                  scrollDirection: Axis.horizontal,
+                  fitMode: PdfFitMode.fit,
+                  margin: 8,
+                ),
+                PageLayout.spread => const FacingPagesLayout(fitMode: PdfFitMode.fit, margin: 6),
+              },
+              sizeDelegateProvider: const PdfViewerSizeDelegateProviderSmart(
+                smartMaxScale: ViewerModel.widestFit,
+                maxPagesVisible: 4,
+              ),
+              paging: paged ? const PdfPaging() : null,
+              boundaryMargin: paged ? EdgeInsets.zero : padding / fit,
+              darkMode: night ? const PdfDarkModeSettings() : null,
+              pageImageColorFilter: settings.tone == PageTone.sepia ? _sepia : null,
+              pageDropShadow: BoxShadow(
+                color: Colors.black.withValues(alpha: context.isDark ? 0.5 : 0.14),
+                blurRadius: 10,
+                offset: const Offset(0, 2),
+              ),
+              matchTextColor: const Color(0x66F2C230),
+              activeMatchTextColor: const Color(0x99FF8A50),
+              pagePaintCallbacks: [viewer.searcher.pageTextMatchPaintCallback],
+              onViewerReady: (_, _) => viewer.ready(),
+              onPageChanged: viewer.pageChanged,
+              onGeneralTap: (context, controller, details) {
+                if (details.type != PdfViewerGeneralTapType.tap) return false;
+                if (viewer.selection.isNotEmpty) return false;
+                viewer.toggleChrome();
+                return true;
+              },
+              textSelectionParams: PdfTextSelectionParams(
+                onTextSelectionChange: viewer.selectionChanged,
+                buildSelectionHandle: _selectionHandle,
+              ),
+              // Selected text gets its actions in the dock, where thumbs already are.
+              buildContextMenu: (_, _) => null,
+              linkHandlerParams: PdfLinkHandlerParams(
+                linkColor: context.palette.river.withValues(alpha: 0.10),
+                onLinkTap: (link) => _followLink(context, viewer, link),
+              ),
+              errorBannerBuilder: (context, error, _, _) =>
+                  Notice(icon: Icons.report_gmailerrorred_rounded, title: "This page won't show", body: explain(error)),
+            ),
+          );
+          // A page shown whole must fit below the bar; pages that scroll can pass beneath it.
+          return ColoredBox(
+            color: night ? _nightDesk : context.palette.desk,
+            child: Padding(
+              padding: paged
+                  ? EdgeInsets.only(top: padding.top, bottom: MediaQuery.paddingOf(context).bottom)
+                  : EdgeInsets.zero,
+              child: view,
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  /// A drop whose point touches the text. The empty space around it makes it easy to grab.
+  static Widget _selectionHandle(
+    BuildContext context,
+    PdfTextSelectionAnchor anchor,
+    PdfViewerTextSelectionAnchorHandleState state,
+  ) {
+    final start = anchor.type == PdfTextSelectionAnchorType.a, ltr = anchor.direction != PdfTextDirection.rtl;
+    const round = Radius.circular(11);
+    final point = switch ((start, ltr)) {
+      (true, true) => Alignment.bottomRight,
+      (true, false) => Alignment.bottomLeft,
+      (false, true) => Alignment.topLeft,
+      (false, false) => Alignment.topRight,
+    };
+    return SizedBox.square(
+      dimension: 44,
+      child: Align(
+        alignment: point,
+        child: Container(
+          width: 22,
+          height: 22,
+          decoration: BoxDecoration(
+            color: context.palette.roe,
+            borderRadius: BorderRadius.only(
+              topLeft: point == Alignment.topLeft ? Radius.zero : round,
+              topRight: point == Alignment.topRight ? Radius.zero : round,
+              bottomLeft: point == Alignment.bottomLeft ? Radius.zero : round,
+              bottomRight: point == Alignment.bottomRight ? Radius.zero : round,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _followLink(BuildContext context, ViewerModel viewer, PdfLink link) async {
+    final url = link.url;
+    if (url == null) {
+      await viewer.pdf.goToDest(link.dest);
+      return;
+    }
+    // Only kinds of link a document has a good reason to hold. Never file: or intent:.
+    if (!const {'http', 'https', 'mailto', 'tel'}.contains(url.scheme)) {
+      say(context, "Paddlefish doesn't open this kind of link.");
+      return;
+    }
+    final go = await confirm(
+      context,
+      title: url.scheme.startsWith('http') ? 'Open ${url.host}?' : 'Open this link?',
+      body: url.toString(),
+      action: 'Open',
+      danger: false,
+    );
+    if (!go) return;
+    if (!await launchUrl(url, mode: LaunchMode.externalApplication) && context.mounted) {
+      say(context, 'No app on this device can open that link.');
+    }
+  }
+}

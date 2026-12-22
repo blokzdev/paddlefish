@@ -57,3 +57,6 @@ Android removes the internet permission in its manifest, including any a library
 
 `flutter test` runs against the real PDFium. `test/fixtures` is built by `tool/make_fixtures.py`. Engine tests write what
 they draw to `build/shots/engine/` so a person can look at it.
+
+`test/screens` drives the whole app, in real time, through `Stage`. Only the system's file dialogs are stood in for.
+`tool/shots.sh` runs the same tests and saves a picture of each screen to `build/shots/`.

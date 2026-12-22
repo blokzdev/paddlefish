@@ -26,8 +26,7 @@ class Engine {
   const Engine(this.fonts);
   final FontPaths fonts;
 
-  Future<List<Markup>> readMarkup(PdfDocument doc, int page) async =>
-      onEngine(_readMarkup, (await doc.address, page));
+  Future<List<Markup>> readMarkup(PdfDocument doc, int page) async => onEngine(_readMarkup, (await doc.address, page));
   static List<Markup> _readMarkup((int, int) m) => marks.readMarkup(docAt(m.$1), m.$2);
 
   Future<void> applyMarkup(PdfDocument doc, MarkupChange change) async =>
@@ -37,7 +36,10 @@ class Engine {
     final doc = docAt(address);
     for (final number in {for (final x in remove) x.page, for (final x in add) x.page}) {
       withPage(doc, number, (page) {
-        final arriving = {for (final x in add) if (x.page == number) x.id};
+        final arriving = {
+          for (final x in add)
+            if (x.page == number) x.id,
+        };
         for (final x in remove) {
           if (x.page == number && !arriving.contains(x.id)) marks.deleteMarkup(page, x.id);
         }
@@ -63,6 +65,28 @@ class Engine {
   static void _flatten(int address) => forms.flattenDocument(docAt(address));
 
   /// Writes the document as it stands to [path].
-  Future<void> save(PdfDocument doc, String path) async => onEngine(_save, (await doc.address, path));
-  static void _save((int, String) m) => saveDocument(docAt(m.$1), m.$2);
+  Future<void> save(PdfDocument doc, String path, {bool keepPassword = true}) async =>
+      onEngine(_save, (await doc.address, path, keepPassword));
+  static void _save((int, String, bool) m) => saveDocument(docAt(m.$1), m.$2, keepSecurity: m.$3);
+
+  /// What the file says about itself, by plain-language label. Leaves out anything blank.
+  Future<Map<String, String>> readDetails(PdfDocument doc) async => onEngine(_readDetails, await doc.address);
+  static Map<String, String> _readDetails(int address) => using((a) {
+    final doc = docAt(address);
+    String meta(String tag) => readWide((b, n) => pdf.FPDF_GetMetaText(doc, a.bytes(tag), b.cast(), n)).trim();
+    String date(String tag) {
+      final d = marks.parsePdfDate(meta(tag));
+      return d == null ? '' : d.toString().substring(0, 16);
+    }
+
+    return {
+      'Title': meta('Title'),
+      'Author': meta('Author'),
+      'Subject': meta('Subject'),
+      'Keywords': meta('Keywords'),
+      'Made with': meta('Creator').isEmpty ? meta('Producer') : meta('Creator'),
+      'Created': date('CreationDate'),
+      'Changed': date('ModDate'),
+    }..removeWhere((_, value) => value.isEmpty);
+  });
 }

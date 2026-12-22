@@ -3,18 +3,18 @@
 Tick an item only when it works end to end and has been looked at on screen.
 
 ## Phase 0 – Foundation
-- [ ] Docs, scaffold, tokens and theme, app icon
-- [ ] GitHub Actions: analyze, test, Android APK, Windows build
+- [x] Docs, scaffold, tokens and theme, app icon
+- [x] GitHub Actions: analyze, test, Android APK, Windows build
 
 ## Phase 1 – Read
-- [ ] Open from picker, "Open with", share sheet, drag and drop, command line
-- [ ] Library: recents with covers, stars, search, remove
-- [ ] Viewer: smooth zoom and scroll, resume where you left off, page scrubber
-- [ ] Search, outline, thumbnails, bookmarks, links, text selection and copy
-- [ ] Layouts: scroll, single page, two pages; paper, sepia and night page colours
-- [ ] Reader view: reflowed text with adjustable size
-- [ ] Password-protected files, damaged files, clear errors
-- [ ] Share and print
+- [x] Open from picker, "Open with", share sheet, drag and drop, command line
+- [x] Library: recents with covers, stars, search, remove
+- [x] Viewer: smooth zoom and scroll, resume where you left off, page scrubber
+- [x] Search, outline, thumbnails, bookmarks, links, text selection and copy
+- [x] Layouts: scroll, single page, two pages; paper, sepia and night page colours
+- [x] Reader view: reflowed text with adjustable size
+- [x] Password-protected files, damaged files, clear errors
+- [x] Share and print
 
 ## Phase 2 – Mark up
 - [ ] Highlight, underline, strike, squiggle

@@ -56,15 +56,46 @@ void _print((int, PrintJob) message) {
   final (address, job) = message;
   final doc = docAt(address), dc = Pointer<Void>.fromAddress(job.dc);
   final gdi = DynamicLibrary.open('gdi32.dll');
-  final startDoc = gdi.lookupFunction<Int32 Function(Pointer<Void>, Pointer<_DocInfo>), int Function(Pointer<Void>, Pointer<_DocInfo>)>('StartDocW');
+  final startDoc = gdi
+      .lookupFunction<Int32 Function(Pointer<Void>, Pointer<_DocInfo>), int Function(Pointer<Void>, Pointer<_DocInfo>)>(
+        'StartDocW',
+      );
   int Function(Pointer<Void>) simple(String name) =>
       gdi.lookupFunction<Int32 Function(Pointer<Void>), int Function(Pointer<Void>)>(name);
   final startPage = simple('StartPage'), endPage = simple('EndPage'), endDoc = simple('EndDoc');
   final abortDoc = simple('AbortDoc'), deleteDc = simple('DeleteDC');
   final stretch = gdi
       .lookupFunction<
-        Int32 Function(Pointer<Void>, Int32, Int32, Int32, Int32, Int32, Int32, Int32, Int32, Pointer<Void>, Pointer<_BitmapInfo>, Uint32, Uint32),
-        int Function(Pointer<Void>, int, int, int, int, int, int, int, int, Pointer<Void>, Pointer<_BitmapInfo>, int, int)
+        Int32 Function(
+          Pointer<Void>,
+          Int32,
+          Int32,
+          Int32,
+          Int32,
+          Int32,
+          Int32,
+          Int32,
+          Int32,
+          Pointer<Void>,
+          Pointer<_BitmapInfo>,
+          Uint32,
+          Uint32,
+        ),
+        int Function(
+          Pointer<Void>,
+          int,
+          int,
+          int,
+          int,
+          int,
+          int,
+          int,
+          int,
+          Pointer<Void>,
+          Pointer<_BitmapInfo>,
+          int,
+          int,
+        )
       >('StretchDIBits');
 
   using((a) {
@@ -102,8 +133,21 @@ void _print((int, PrintJob) message) {
               ..bitCount = 32;
             const srcCopy = 0x00CC0020;
             if (startPage(dc) <= 0) throw const EngineException('The printer stopped responding.');
-            stretch(dc, (job.width - outW) ~/ 2, (job.height - outH) ~/ 2, outW, outH, 0, 0, pxW, pxH,
-                pdf.FPDFBitmap_GetBuffer(bitmap), header, 0, srcCopy);
+            stretch(
+              dc,
+              (job.width - outW) ~/ 2,
+              (job.height - outH) ~/ 2,
+              outW,
+              outH,
+              0,
+              0,
+              pxW,
+              pxH,
+              pdf.FPDFBitmap_GetBuffer(bitmap),
+              header,
+              0,
+              srcCopy,
+            );
             if (endPage(dc) <= 0) throw const EngineException('The printer stopped responding.');
           } finally {
             pdf.FPDFBitmap_Destroy(bitmap);

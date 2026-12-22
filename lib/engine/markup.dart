@@ -176,7 +176,10 @@ class Markup {
     if (turns != 0) 'q': turns,
     if (type == MarkupType.signature && strokes.isNotEmpty)
       'k': [
-        for (final s in strokes) [for (final p in s) ...[_round(p.x), _round(p.y)]],
+        for (final s in strokes)
+          [
+            for (final p in s) ...[_round(p.x), _round(p.y)],
+          ],
       ],
   });
 

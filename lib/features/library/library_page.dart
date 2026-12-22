@@ -1,0 +1,391 @@
+import 'dart:io';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/files.dart';
+import '../../core/library.dart';
+import '../../core/services.dart';
+import '../../ui/feedback.dart';
+import '../../ui/mark.dart';
+import '../../ui/sheet.dart';
+import '../../ui/tokens.dart';
+import '../document/document_page.dart';
+import '../document/session.dart';
+import '../settings/settings_page.dart';
+
+/// Home: the documents you have opened, and a way to open another.
+class LibraryPage extends StatefulWidget {
+  const LibraryPage({super.key});
+
+  @override
+  State<LibraryPage> createState() => _LibraryPageState();
+}
+
+class _LibraryPageState extends State<LibraryPage> {
+  final _query = TextEditingController();
+  bool _searching = false, _starredOnly = false;
+  late List<RecoveredDocument> _recovered = RecoveredDocument.all(context.services.folders);
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pick() async {
+    final picked = await attempt(context, () => context.services.files.pick(FileKind.pdf));
+    if (picked != null && picked.isNotEmpty) await _open(picked.first);
+  }
+
+  Future<void> _open(DocumentSource source, {RecoveredDocument? recovered}) async {
+    if (!mounted) return;
+    await Navigator.push(context, DocumentPage.route(source, recovered: recovered));
+    if (mounted) setState(() => _recovered = RecoveredDocument.all(context.services.folders));
+  }
+
+  void _endSearch() => setState(() {
+    _searching = false;
+    _query.clear();
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final library = context.services.library;
+    return ListenableBuilder(
+      listenable: Listenable.merge([library, _query]),
+      builder: (context, _) {
+        final all = library.entries;
+        final words = _query.text.toLowerCase().trim();
+        final shown = [
+          for (final e in all)
+            if ((!_starredOnly || e.starred) && e.source.name.toLowerCase().contains(words)) e,
+        ];
+        return PopScope(
+          canPop: !_searching,
+          onPopInvokedWithResult: (popped, _) => popped ? null : _endSearch(),
+          child: Scaffold(
+            floatingActionButton: all.isEmpty
+                ? null
+                : FloatingActionButton.extended(
+                    onPressed: _pick,
+                    icon: const Icon(Icons.folder_open_rounded),
+                    label: const Text('Open PDF'),
+                  ),
+            body: SafeArea(
+              bottom: false,
+              child: CustomScrollView(
+                slivers: [
+                  SliverToBoxAdapter(child: _searching ? _searchBar(context) : _header(context, all.isNotEmpty)),
+                  for (final r in _recovered) SliverToBoxAdapter(child: _recoveredCard(context, r)),
+                  if (all.isEmpty)
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Notice(
+                        leading: const PaddlefishMark(size: 112),
+                        title: 'Open your first PDF',
+                        body: 'Read it, mark it up, fill it in and sign it. Everything stays on this device.',
+                        actions: [
+                          FilledButton.icon(
+                            onPressed: _pick,
+                            icon: const Icon(Icons.folder_open_rounded),
+                            label: const Text('Open PDF'),
+                          ),
+                        ],
+                      ),
+                    )
+                  else ...[
+                    SliverToBoxAdapter(child: _filters(context)),
+                    if (shown.isEmpty)
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: Notice(
+                          icon: words.isEmpty ? Icons.star_outline_rounded : Icons.search_off_rounded,
+                          title: words.isEmpty ? 'No starred documents' : 'No matches',
+                          body: words.isEmpty
+                              ? 'Star the ones you come back to. They stay easy to find here.'
+                              : 'Nothing you have opened has "${_query.text.trim()}" in its name.',
+                        ),
+                      )
+                    else
+                      SliverPadding(
+                        padding: EdgeInsets.fromLTRB(
+                          Gap.l,
+                          Gap.s,
+                          Gap.l,
+                          Gap.xxl * 3 + MediaQuery.paddingOf(context).bottom,
+                        ),
+                        sliver: SliverGrid.builder(
+                          gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                            maxCrossAxisExtent: 210,
+                            mainAxisSpacing: Gap.xl,
+                            crossAxisSpacing: Gap.l,
+                            mainAxisExtent: 208 + MediaQuery.textScalerOf(context).scale(58),
+                          ),
+                          itemCount: shown.length,
+                          itemBuilder: (context, i) => DocumentCard(
+                            entry: shown[i],
+                            onOpen: () => _open(shown[i].source),
+                            onMore: () => _more(shown[i]),
+                          ),
+                        ),
+                      ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _header(BuildContext context, bool hasDocuments) => Padding(
+    padding: const EdgeInsets.fromLTRB(Gap.l, Gap.m, Gap.s, Gap.s),
+    child: Row(
+      children: [
+        const PaddlefishMark(size: 34),
+        const SizedBox(width: Gap.s),
+        Expanded(child: Text('Paddlefish', style: context.text.headlineSmall)),
+        if (hasDocuments)
+          IconButton(
+            tooltip: 'Search documents',
+            onPressed: () => setState(() => _searching = true),
+            icon: const Icon(Icons.search_rounded),
+          ),
+        IconButton(
+          tooltip: 'Settings',
+          onPressed: () => Navigator.push(context, SettingsPage.route()),
+          icon: const Icon(Icons.settings_outlined),
+        ),
+      ],
+    ),
+  );
+
+  Widget _searchBar(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(Gap.s, Gap.m, Gap.l, Gap.s),
+    child: Row(
+      children: [
+        IconButton(tooltip: 'Close search', onPressed: _endSearch, icon: const Icon(Icons.arrow_back_rounded)),
+        Expanded(
+          child: TextField(
+            controller: _query,
+            autofocus: true,
+            textInputAction: TextInputAction.search,
+            decoration: const InputDecoration(hintText: 'Search by name', isDense: true),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _filters(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(Gap.l, Gap.s, Gap.l, Gap.s),
+    child: Align(
+      alignment: Alignment.centerLeft,
+      child: SizedBox(
+        width: 260,
+        child: Segments(
+          options: const {false: 'Recent', true: 'Starred'},
+          value: _starredOnly,
+          onChanged: (v) => setState(() => _starredOnly = v),
+        ),
+      ),
+    ),
+  );
+
+  Widget _recoveredCard(BuildContext context, RecoveredDocument r) => Container(
+    margin: const EdgeInsets.fromLTRB(Gap.l, Gap.s, Gap.l, Gap.s),
+    padding: const EdgeInsets.fromLTRB(Gap.l, Gap.m, Gap.s, Gap.s),
+    decoration: BoxDecoration(color: context.colors.secondaryContainer, borderRadius: BorderRadius.circular(Corner.m)),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Unsaved changes to "${r.source.title}" were kept',
+          style: context.text.titleMedium!.copyWith(color: context.colors.onSecondaryContainer),
+        ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            TextButton(
+              onPressed: () async {
+                final sure = await confirm(
+                  context,
+                  title: 'Throw these changes away?',
+                  body: 'The original document stays as it was last saved.',
+                  action: 'Throw away',
+                );
+                if (!sure || !mounted) return;
+                r.discard();
+                setState(() => _recovered.remove(r));
+              },
+              child: const Text('Throw away'),
+            ),
+            TextButton(
+              onPressed: () => _open(r.source, recovered: r),
+              child: const Text('Continue'),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+
+  Future<void> _more(LibraryEntry e) async {
+    final library = context.services.library;
+    final choice = await showChoices<String>(
+      context,
+      title: e.source.title,
+      choices: [
+        e.starred
+            ? const SheetChoice('star', Icons.star_rounded, 'Remove star')
+            : const SheetChoice('star', Icons.star_outline_rounded, 'Star'),
+        const SheetChoice('share', Icons.ios_share_rounded, 'Share'),
+        const SheetChoice(
+          'remove',
+          Icons.visibility_off_outlined,
+          'Remove from this list',
+          detail: 'The file itself is not deleted',
+        ),
+      ],
+    );
+    if (choice == null || !mounted) return;
+    switch (choice) {
+      case 'star':
+        library.update(e.source, (x) => x.copyWith(starred: !x.starred));
+      case 'share':
+        await attempt(context, () async {
+          final path = context.services.folders.workFile();
+          await context.services.files.fetch(e.source, path);
+          if (mounted) await context.services.files.share(path, name: e.source.name);
+        });
+      case 'remove':
+        final cover = library.cover(e);
+        final picture = cover.existsSync() ? cover.readAsBytesSync() : null;
+        library.remove(e);
+        say(
+          context,
+          'Removed from the list',
+          action: 'Undo',
+          onAction: () {
+            library.put(e);
+            if (picture != null) library.saveCover(e, picture);
+          },
+        );
+    }
+  }
+}
+
+class DocumentCard extends StatelessWidget {
+  const DocumentCard({super.key, required this.entry, required this.onOpen, required this.onMore});
+  final LibraryEntry entry;
+  final VoidCallback onOpen, onMore;
+
+  @override
+  Widget build(BuildContext context) {
+    final cover = context.services.library.cover(entry);
+    return MergeSemantics(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Material(
+                  color: context.palette.raised,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(Corner.m),
+                    side: BorderSide(color: context.palette.hairline),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Ink(
+                    decoration: cover.existsSync()
+                        ? BoxDecoration(
+                            image: DecorationImage(
+                              image: FileImage(File(cover.path)),
+                              fit: BoxFit.cover,
+                              alignment: Alignment.topCenter,
+                            ),
+                          )
+                        : null,
+                    child: InkWell(
+                      onTap: onOpen,
+                      onLongPress: onMore,
+                      onSecondaryTap: onMore,
+                      child: cover.existsSync()
+                          ? null
+                          : Icon(
+                              entry.locked ? Icons.lock_outline_rounded : Icons.description_outlined,
+                              size: 36,
+                              color: context.palette.quiet,
+                            ),
+                    ),
+                  ),
+                ),
+                if (entry.pageCount > 1 && entry.page > 1)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: ClipRRect(
+                      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(Corner.m)),
+                      child: LinearProgressIndicator(
+                        value: entry.page / entry.pageCount,
+                        minHeight: 4,
+                        color: context.palette.roe,
+                        backgroundColor: context.palette.hairline,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: Gap.s),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      entry.source.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.text.titleSmall,
+                    ),
+                    Text(
+                      [if (entry.page > 1) 'Page ${entry.page}', _when(entry.openedAt)].join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.text.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              if (entry.starred)
+                Icon(Icons.star_rounded, size: 18, color: context.palette.roe, semanticLabel: 'Starred'),
+              IconButton(
+                tooltip: 'More for ${entry.source.title}',
+                onPressed: onMore,
+                icon: const Icon(Icons.more_vert_rounded, size: 20),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  static String _when(DateTime at) {
+    final now = DateTime.now();
+    final days = DateTime(now.year, now.month, now.day).difference(DateTime(at.year, at.month, at.day)).inDays;
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return switch (days) {
+      <= 0 => 'Today',
+      1 => 'Yesterday',
+      < 7 => '$days days ago',
+      _ => '${at.day} ${months[at.month - 1]}${at.year == now.year ? '' : ' ${at.year}'}',
+    };
+  }
+}

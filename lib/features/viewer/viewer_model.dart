@@ -1,0 +1,296 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:math';
+import 'dart:ui' as ui;
+
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
+
+import '../../core/services.dart';
+import '../../core/settings.dart';
+import '../../ui/feedback.dart';
+import '../../ui/tokens.dart';
+import '../document/session.dart';
+
+/// What the screen around the page is doing. The document itself lives in [DocumentSession].
+class ViewerModel extends ChangeNotifier {
+  ViewerModel(this.services, this.session, {required int startPage})
+    : _page = startPage.clamp(1, max(1, session.pageCount)) {
+    session.addListener(_sessionChanged);
+    services.settings.addListener(_settingsChanged);
+    searcher = PdfTextSearcher(pdf)..addListener(notifyListeners);
+    _keepAwake();
+  }
+
+  final Services services;
+  final DocumentSession session;
+  final PdfViewerController pdf = PdfViewerController();
+  late final PdfTextSearcher searcher;
+  bool _disposed = false;
+
+  Settings get settings => services.settings;
+
+  // Place -------------------------------------------------------------------------------------------------------------
+
+  int _page;
+  int get page => _page;
+
+  void pageChanged(int? number) {
+    if (number == null || number == _page || _disposed) return;
+    _page = number;
+    _placeTimer?.cancel();
+    _placeTimer = Timer(const Duration(seconds: 1), rememberPlace);
+    notifyListeners();
+  }
+
+  Timer? _placeTimer;
+  void rememberPlace() {
+    final page = _page, count = session.pageCount;
+    services.library.update(session.source, (e) => e.copyWith(page: page, pageCount: count));
+  }
+
+  /// Height of the bar the pages scroll beneath. Set by the canvas.
+  double topInset = 0;
+
+  void goTo(int page, {bool fit = false, Duration duration = Motion.morph}) {
+    if (!pdf.isReady) return;
+    final number = page.clamp(1, session.pageCount);
+    if (_layout != PageLayout.scroll) {
+      pdf.goToPage(pageNumber: number, anchor: fit ? PdfPageAnchor.all : null, duration: duration);
+      return;
+    }
+    final rect = pdf.layout.pageLayouts[number - 1], view = pdf.viewSize;
+    final zoom = fit ? min(view.width / pdf.layout.documentSize.width, widestFit) : pdf.currentZoom;
+    pdf.goToPosition(
+      documentOffset: Offset(rect.center.dx - view.width / 2 / zoom, rect.top - (topInset + Gap.s) / zoom),
+      zoom: zoom,
+      duration: duration,
+    );
+  }
+
+  /// Pages stop growing with the window past this zoom.
+  static const widestFit = 1.6;
+
+  /// Where the reader was before the document was swapped for another version of itself.
+  Matrix4? _resumeAt;
+  int _generation = 0;
+
+  void ready() {
+    final at = _resumeAt;
+    _resumeAt = null;
+    at != null ? pdf.value = at : goTo(_page, fit: true, duration: Duration.zero);
+    if (session.document.pages.isNotEmpty) unawaited(_makeCover());
+  }
+
+  late PageLayout _layout = settings.layout;
+  void _settingsChanged() {
+    _keepAwake();
+    if (settings.layout == _layout) return;
+    _layout = settings.layout;
+    final page = _page;
+    // The viewer lays pages out on the next frame; fit the page to its new surroundings after that.
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_disposed) goTo(page, fit: true, duration: Duration.zero);
+      }),
+    );
+    WidgetsBinding.instance.scheduleFrame();
+  }
+
+  void _sessionChanged() {
+    if (session.generation != _generation) {
+      _generation = session.generation;
+      if (pdf.isReady) _resumeAt = pdf.value.clone();
+      _selection = const [];
+      if (_page > session.pageCount) _page = session.pageCount;
+    }
+    notifyListeners();
+  }
+
+  // Bars and panels ---------------------------------------------------------------------------------------------------
+
+  bool _chrome = true;
+
+  /// Whether the bars are showing.
+  bool get chrome => _chrome || !isAtRest;
+
+  void toggleChrome() {
+    _chrome = !_chrome;
+    notifyListeners();
+  }
+
+  bool _searching = false;
+  bool get searching => _searching;
+
+  void startSearch() {
+    _searching = true;
+    notifyListeners();
+  }
+
+  void endSearch() {
+    _searching = false;
+    searcher.resetTextSearch();
+    notifyListeners();
+  }
+
+  bool _panel = false;
+
+  /// The side panel on wide screens.
+  bool get panel => _panel;
+  void togglePanel() {
+    _panel = !_panel;
+    notifyListeners();
+  }
+
+  /// True when back should leave the document rather than close something.
+  bool get isAtRest => !_searching && _selection.isEmpty;
+
+  /// Closes the most recent thing. False if there was nothing to close.
+  bool stepBack() {
+    if (_selection.isNotEmpty) {
+      clearSelection();
+      return true;
+    }
+    if (_searching) {
+      endSearch();
+      return true;
+    }
+    return false;
+  }
+
+  // Selected text -----------------------------------------------------------------------------------------------------
+
+  List<PdfPageTextRange> _selection = const [];
+  List<PdfPageTextRange> get selection => _selection;
+
+  Future<void> selectionChanged(PdfTextSelection selection) async {
+    final ranges = selection.hasSelectedText ? await selection.getSelectedTextRanges() : const <PdfPageTextRange>[];
+    if (_disposed || (ranges.isEmpty && _selection.isEmpty)) return;
+    _selection = [
+      for (final r in ranges)
+        if (r.end > r.start) r,
+    ];
+    notifyListeners();
+  }
+
+  String get selectedText => _selection.map((r) => r.text).join('\n');
+
+  Future<void> clearSelection() async {
+    _selection = const [];
+    notifyListeners();
+    if (pdf.isReady) await pdf.textSelectionDelegate.clearTextSelection();
+  }
+
+  // Bookmarks ---------------------------------------------------------------------------------------------------------
+
+  List<int> get bookmarks => services.library.find(session.source)?.bookmarks ?? const [];
+  bool get isBookmarked => bookmarks.contains(_page);
+
+  void toggleBookmark([int? page]) {
+    final p = page ?? _page;
+    services.library.update(
+      session.source,
+      (e) => e.copyWith(
+        bookmarks: e.bookmarks.contains(p) ? ([...e.bookmarks]..remove(p)) : ([...e.bookmarks, p]..sort()),
+      ),
+    );
+    notifyListeners();
+  }
+
+  // Saving and sending ------------------------------------------------------------------------------------------------
+
+  /// Saves over the original, or asks where to if we can't. False if nothing was saved.
+  Future<bool> save(BuildContext context) async {
+    if (!session.source.canWrite) return saveCopy(context);
+    final ok = await attemptSlowly(context, 'Saving', () async {
+      await session.save();
+      return true;
+    });
+    if (ok == null) return false;
+    unawaited(_makeCover(fresh: true));
+    if (context.mounted) say(context, 'Saved');
+    return true;
+  }
+
+  Future<bool> saveCopy(BuildContext context) async {
+    final before = services.library.find(session.source);
+    final ok = await attempt(context, session.saveAs);
+    if (ok != true) return false;
+    if (before != null) {
+      services.library.put(before.copyWith(source: session.source, openedAt: DateTime.now(), page: _page));
+    }
+    unawaited(_makeCover(fresh: true));
+    if (context.mounted) say(context, 'Saved as "${session.source.name}"');
+    notifyListeners();
+    return true;
+  }
+
+  Future<void> share(BuildContext context) async {
+    final path = await attemptSlowly(context, 'Getting it ready', session.export);
+    if (path != null && context.mounted) {
+      await attempt(context, () => services.files.share(path, name: _pdfName));
+    }
+  }
+
+  Future<void> print(BuildContext context) async {
+    final path = await attemptSlowly(context, 'Getting it ready', () => session.export(unlocked: true));
+    if (path != null && context.mounted) {
+      await attempt(context, () => services.files.print(path, name: _pdfName));
+    }
+  }
+
+  String get _pdfName =>
+      session.source.name.toLowerCase().endsWith('.pdf') ? session.source.name : '${session.source.name}.pdf';
+
+  // Housekeeping ------------------------------------------------------------------------------------------------------
+
+  void _keepAwake() {
+    if (Platform.isAndroid) {
+      const MethodChannel('app.paddlefish/files').invokeMethod<void>('keepAwake', !_disposed && settings.keepAwake);
+    }
+  }
+
+  /// Draws the first page for the library. Locked documents never get one.
+  Future<void> _makeCover({bool fresh = false}) async {
+    final library = services.library, entry = library.find(session.source);
+    if (entry == null || entry.locked || (!fresh && library.cover(entry).existsSync())) return;
+    final page = session.document.pages.first;
+    const width = 420.0;
+    final image = await page.render(
+      fullWidth: width,
+      fullHeight: width * page.height / page.width,
+      backgroundColor: 0xFFFFFFFF,
+    );
+    if (image == null) return;
+    final picture = await image.createImage();
+    image.dispose();
+    final png = await picture.toByteData(format: ui.ImageByteFormat.png);
+    picture.dispose();
+    if (png != null) library.saveCover(entry, png.buffer.asUint8List());
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _placeTimer?.cancel();
+    final library = services.library, source = session.source, page = _page, count = session.pageCount;
+    // The library page listens to this, and nothing may rebuild while widgets are being taken down.
+    scheduleMicrotask(() => library.update(source, (e) => e.copyWith(page: page, pageCount: count)));
+    session.removeListener(_sessionChanged);
+    settings.removeListener(_settingsChanged);
+    _keepAwake();
+    searcher.dispose();
+    session.dispose();
+    super.dispose();
+  }
+}
+
+class ViewerScope extends InheritedNotifier<ViewerModel> {
+  const ViewerScope({super.key, required ViewerModel viewer, required super.child}) : super(notifier: viewer);
+}
+
+extension ViewerOf on BuildContext {
+  /// The open document's viewer. Rebuilds the caller when it changes.
+  ViewerModel get viewer => dependOnInheritedWidgetOfExactType<ViewerScope>()!.notifier!;
+}
