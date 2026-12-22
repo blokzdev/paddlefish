@@ -104,3 +104,43 @@ img.Image? readBitmap(FPDF_BITMAP bitmap) {
     order: order.$2,
   ).convert(numChannels: 3);
 }
+
+/// [bytes] of a JPEG or PNG as a picture in a finished file.
+PdfData pictureData(PlainPdf file, Uint8List bytes) {
+  if (bytes.length > 3 && bytes[0] == 0xFF && bytes[1] == 0xD8) {
+    final info = img.JpegDecoder().startDecode(bytes);
+    // Four inks are stored in ways that readers disagree about, so those are unpacked first.
+    final space = switch (_jpegChannels(bytes)) {
+      1 => '/DeviceGray',
+      3 => '/DeviceRGB',
+      _ => null,
+    };
+    if (info != null && space != null) {
+      return PdfData({...jpegDict(info.width, info.height), '/ColorSpace': PdfAtom(space)}, bytes);
+    }
+  }
+  final decoded = img.decodeImage(bytes);
+  if (decoded == null) throw const EngineException("That image is in a format Paddlefish can't read.");
+  final image = img.bakeOrientation(decoded).convert(numChannels: 4), w = image.width, h = image.height;
+  final pixels = image.getBytes(order: img.ChannelOrder.rgba), colors = Uint8List(w * h * 3), alpha = Uint8List(w * h);
+  for (var i = 0; i < w * h; i++) {
+    colors.setRange(i * 3, i * 3 + 3, pixels, i * 4);
+    alpha[i] = pixels[i * 4 + 3];
+  }
+  Map<String, Object> dict(String space) => {...jpegDict(w, h), '/ColorSpace': PdfAtom(space)}..remove('/Filter');
+  final isClear = alpha.any((a) => a != 255);
+  return PdfData.pack(colors, {
+    ...dict('/DeviceRGB'),
+    if (isClear) '/SMask': file.add(PdfData.pack(alpha, dict('/DeviceGray'))),
+  });
+}
+
+/// How many colors a JPEG mixes: 1, 3 or 4. 0 if it can't be found.
+int _jpegChannels(Uint8List b) {
+  for (var i = 2; i + 9 < b.length && b[i] == 0xFF;) {
+    final kind = b[i + 1];
+    if (kind >= 0xC0 && kind <= 0xCF && kind != 0xC4 && kind != 0xC8 && kind != 0xCC) return b[i + 9];
+    i += 2 + (b[i + 2] << 8 | b[i + 3]);
+  }
+  return 0;
+}

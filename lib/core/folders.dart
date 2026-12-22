@@ -46,20 +46,14 @@ class Folders {
 
   /// Unpacks the fonts used inside documents, which PDFium needs as files.
   Future<FontPaths> unpackFonts() async {
-    Future<String> unpack(String name) async {
-      final file = File(p.join(data, 'fonts', name));
-      final bytes = await rootBundle.load('assets/fonts/$name');
+    final folder = p.join(data, 'fonts');
+    for (final name in FontPaths.files) {
+      final file = File(p.join(folder, name)), bytes = await rootBundle.load('assets/fonts/$name');
       if (!file.existsSync() || file.lengthSync() != bytes.lengthInBytes) {
         await file.create(recursive: true);
         await file.writeAsBytes(bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes));
       }
-      return file.path;
     }
-
-    return FontPaths(
-      sans: await unpack('NotoSans-Regular.ttf'),
-      serif: await unpack('NotoSerif-Regular.ttf'),
-      hand: await unpack('Caveat-Medium.ttf'),
-    );
+    return FontPaths(folder);
   }
 }

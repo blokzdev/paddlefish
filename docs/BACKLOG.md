@@ -8,7 +8,8 @@
 - Compare two PDFs.
 - Sums and other calculations that some forms do with scripts.
 - Form creation: add new fields to a page.
-- Paragraph reflow when editing text.
+- Editing: text and pictures inside nested drawings, scripts that join or run right to left (they can be moved and
+  deleted, not typed), a stand-in font for Chinese, Japanese and Korean, and underlines and links that follow their text.
 - Optional sync through the user's own Drive or OneDrive.
 - Languages other than English.
 - iPhone, iPad and Mac.

@@ -86,6 +86,7 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
       widget.recovered?.discard();
       final viewer = ViewerModel(_services, session, startPage: known?.page ?? 1);
       viewer.markup.onError = (e) => mounted ? say(context, explain(e)) : null;
+      viewer.onNote = (note) => mounted ? say(context, note) : null;
       setState(() => _viewer = viewer);
     } on PasswordNeeded {
       if (mounted) Navigator.pop(context);
@@ -97,7 +98,7 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
 
   /// Offers to save before leaving. False means stay.
   Future<bool> _mayLeave() async {
-    await _viewer?.finishTyping();
+    if (await _viewer?.finishTyping() == false) return false;
     final session = _viewer?.session;
     if (session == null || !mounted) return true;
     final boxes = _viewer!.redact.spots.length;

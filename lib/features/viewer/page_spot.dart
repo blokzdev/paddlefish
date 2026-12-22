@@ -4,6 +4,19 @@ import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 
 import '../../engine/engine.dart';
 
+extension LaidOut on PdfViewerController {
+  /// Whether the pages have places on the screen. The viewer calls itself ready a moment before that, and has no way to
+  /// ask but to try.
+  bool get isLaidOut {
+    if (!isReady) return false;
+    try {
+      return layout.pageLayouts.length == pages.length && !viewSize.isEmpty;
+    } on TypeError {
+      return false;
+    }
+  }
+}
+
 /// Where one page sits on the screen right now, and how to get between the two.
 class PageSpot {
   const PageSpot(this.page, this.rect);
@@ -13,7 +26,7 @@ class PageSpot {
   final Rect rect;
 
   static PageSpot? of(PdfViewerController pdf, int number) {
-    if (!pdf.isReady || number < 1 || number > pdf.layout.pageLayouts.length || number > pdf.pages.length) return null;
+    if (!pdf.isLaidOut || number < 1 || number > pdf.pages.length) return null;
     final r = pdf.layout.pageLayouts[number - 1];
     return PageSpot(
       pdf.pages[number - 1],
@@ -23,7 +36,7 @@ class PageSpot {
 
   /// The page under [at], or the nearest one when [at] is just off a page.
   static PageSpot? under(PdfViewerController pdf, Offset at, {double reach = 0}) {
-    if (!pdf.isReady) return null;
+    if (!pdf.isLaidOut) return null;
     for (var n = 1; n <= pdf.pages.length; n++) {
       final spot = of(pdf, n);
       if (spot != null && spot.rect.inflate(reach).contains(at)) return spot;

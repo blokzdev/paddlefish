@@ -90,6 +90,10 @@ class DocumentSession extends ChangeNotifier {
   int get generation => _generation;
   int _generation = 0;
 
+  /// Goes up whenever pages may have moved, turned or changed size, so that places on them no longer mean the same.
+  int get arrangement => _arrangement;
+  int _arrangement = 0;
+
   /// Goes up on every change to the document.
   int get revision => _revision;
   int _revision = 0;
@@ -294,6 +298,23 @@ class DocumentSession extends ChangeNotifier {
     return report;
   });
 
+  /// Changes the text or a picture of a page. See [Engine.editPage].
+  Future<EditReport> editPage(String label, PageEdit edit) => _serial(() async {
+    final before = _folders.workFile(), after = _folders.workFile();
+    await engine.save(_document, before);
+    final EditReport report;
+    try {
+      report = await engine.editPage(from: before, password: _password, edit: edit, to: after);
+    } catch (_) {
+      _delete(before);
+      rethrow;
+    }
+    if (_password != null) _newLock ??= (password: _password);
+    await _reopen(after, pagesStay: true);
+    _push(_SnapshotStep(label, before, pagesStay: true));
+    return report;
+  });
+
   /// Asks for [password] whenever the document is opened from now on. Null takes the password off.
   Future<void> setPassword(String? password) => _serial(() async {
     final before = _newLock;
@@ -308,9 +329,12 @@ class DocumentSession extends ChangeNotifier {
     _undo.add(step);
     step.from = _position;
     _position = _nextPosition++;
-    // Snapshots are whole files. Keep a sensible number and let the oldest history go.
-    if (_undo.whereType<_SnapshotStep>().length > 20) {
-      _discard(_undo, keep: _undo.length - 1 - _undo.indexWhere((s) => s is _SnapshotStep));
+    // Snapshots are whole files. Keep a sensible number, fewer when they are big, and let the oldest history go.
+    while (true) {
+      final kept = _undo.whereType<_SnapshotStep>().toList();
+      final size = kept.fold(0, (n, s) => n + s.size);
+      if (kept.length <= 3 || kept.length <= 30 && size <= 500 << 20) break;
+      _discard(_undo, keep: _undo.length - 1 - _undo.indexOf(kept.first));
     }
     _changed();
   }
@@ -343,8 +367,8 @@ class DocumentSession extends ChangeNotifier {
       case _SnapshotStep():
         final here = _folders.workFile();
         await engine.save(_document, here);
-        await _reopen(step.file);
-        back = _SnapshotStep(step.label, here);
+        await _reopen(step.file, pagesStay: step.pagesStay);
+        back = _SnapshotStep(step.label, here, pagesStay: step.pagesStay);
     }
     from.removeLast();
     back.from = _position;
@@ -353,7 +377,7 @@ class DocumentSession extends ChangeNotifier {
     _changed();
   });
 
-  Future<void> _reopen(String path) async {
+  Future<void> _reopen(String path, {bool pagesStay = false}) async {
     final (next, _) = await openPdf(path, null, _password);
     final old = _document, oldPath = _path;
     await _events?.cancel();
@@ -362,6 +386,7 @@ class DocumentSession extends ChangeNotifier {
     _marks.clear();
     _fieldsStale = true;
     _generation++;
+    if (!pagesStay) _arrangement++;
     _listen();
     _notify();
     // The viewer may still be drawing from the old one. Let it settle first.
@@ -550,8 +575,12 @@ class _FieldStep extends _Step {
 }
 
 class _SnapshotStep extends _Step {
-  _SnapshotStep(super.label, this.file);
+  _SnapshotStep(super.label, this.file, {this.pagesStay = false});
   final String file;
+
+  /// Whether every page is the same size and in the same place on both sides of this step.
+  final bool pagesStay;
+  late final int size = File(file).existsSync() ? File(file).lengthSync() : 0;
 }
 
 class _LockStep extends _Step {

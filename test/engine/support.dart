@@ -5,11 +5,7 @@ import 'package:image/image.dart' as img;
 import 'package:paddlefish/engine/fonts.dart';
 import 'package:pdfrx_engine/pdfrx_engine.dart';
 
-const testFonts = FontPaths(
-  sans: 'assets/fonts/NotoSans-Regular.ttf',
-  serif: 'assets/fonts/NotoSerif-Regular.ttf',
-  hand: 'assets/fonts/Caveat-Medium.ttf',
-);
+const testFonts = FontPaths('assets/fonts');
 
 final _dir = Directory.systemTemp.createTempSync('paddlefish_test');
 String tempPath(String name) => '${_dir.path}/$name';

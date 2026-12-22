@@ -1,0 +1,558 @@
+/// What on a page can be edited: blocks of text, and pictures.
+///
+/// A PDF only knows letters and where they go. This works out which of them make a line, and which lines make a paragraph.
+library;
+
+import 'dart:ffi';
+import 'dart:math';
+
+import 'package:collection/collection.dart';
+
+import 'fonts.dart';
+import 'markup.dart';
+import 'native.dart';
+import 'page_code.dart';
+
+/// How text looks.
+class TextLook {
+  const TextLook({
+    this.type = Typeface.sans,
+    this.bold = false,
+    this.italic = false,
+    this.size = 12,
+    this.color = 0x000000,
+  });
+
+  final Typeface type;
+  final bool bold, italic;
+
+  /// In points on the page.
+  final double size;
+  final int color;
+
+  TextLook copyWith({Typeface? type, bool? bold, bool? italic, double? size, int? color}) => TextLook(
+    type: type ?? this.type,
+    bold: bold ?? this.bold,
+    italic: italic ?? this.italic,
+    size: size ?? this.size,
+    color: color ?? this.color,
+  );
+
+  bool sameLetters(TextLook o) => type == o.type && bold == o.bold && italic == o.italic;
+
+  @override
+  bool operator ==(Object other) =>
+      other is TextLook && sameLetters(other) && size == other.size && color == other.color;
+  @override
+  int get hashCode => Object.hash(type, bold, italic, size, color);
+}
+
+/// A line or paragraph on a page, in page space.
+class TextBlock {
+  const TextBlock({
+    required this.index,
+    required this.text,
+    required this.rect,
+    required this.lines,
+    required this.look,
+    required this.start,
+    required this.angle,
+    required this.pitch,
+    required this.align,
+    required this.canType,
+  });
+
+  final int index;
+  final String text;
+  final PdfRect rect;
+  final List<PdfRect> lines;
+
+  /// The look most of it has.
+  final TextLook look;
+
+  /// Where the first line starts, on its baseline, and the direction it runs: 0 is to the right, a quarter turn is up.
+  final PdfPoint start;
+  final double angle;
+
+  /// From one baseline to the next.
+  final double pitch;
+  final MarkupAlign align;
+
+  /// Whether we know every letter in it, and can write such letters. If not, it can still be moved and deleted.
+  final bool canType;
+}
+
+/// A picture on a page. [rect] is the part that shows, in page space.
+class PagePicture {
+  const PagePicture({required this.index, required this.rect});
+  final int index;
+  final PdfRect rect;
+}
+
+class PageParts {
+  const PageParts(this.texts, this.pictures);
+  final List<TextBlock> texts;
+  final List<PagePicture> pictures;
+}
+
+PageParts readParts(FPDF_DOCUMENT doc, int number) => withPage(doc, number, (page) {
+  final origin = PageOrigin.of(page), objects = objectsOn(page);
+  final blocks = readBlocks(page, objects, withTextPage(page, lettersOf));
+  return PageParts(
+    [
+      for (final (i, b) in blocks.indexed)
+        if (b.isLegible) b.describe(i, origin),
+    ],
+    [
+      for (final (i, box) in picturesOn(objects).indexed)
+        if (box != null) PagePicture(index: i, rect: origin.toPage(box)),
+    ],
+  );
+});
+
+/// The part of each picture that shows. Null for those with nothing to take hold of.
+List<PdfRect?> picturesOn(List<FPDF_PAGEOBJECT> objects) => [
+  for (final o in objects)
+    if (pdf.FPDFPageObj_GetType(o) == FPDF_PAGEOBJ_IMAGE)
+      () {
+        var box = Matrix.of(o).box(const PdfRect(0, 1, 1, 0));
+        for (final edge in _clipsOf(o)) {
+          if (!touch(box, edge)) return null;
+          box = overlap(box, edge);
+        }
+        return box.width < 3 || box.height < 3 ? null : box;
+      }(),
+];
+
+PdfRect overlap(PdfRect a, PdfRect b) =>
+    PdfRect(max(a.left, b.left), min(a.top, b.top), min(a.right, b.right), max(a.bottom, b.bottom));
+
+List<PdfRect> _clipsOf(FPDF_PAGEOBJECT object) => using((a) {
+  final clip = pdf.FPDFPageObj_GetClipPath(object), x = a<Float>(), y = a<Float>();
+  if (clip == nullptr) return const [];
+  return [
+    for (var i = 0; i < pdf.FPDFClipPath_CountPaths(clip); i++)
+      if (pdf.FPDFClipPath_CountPathSegments(clip, i) > 0)
+        around([
+          for (var k = 0; k < pdf.FPDFClipPath_CountPathSegments(clip, i); k++)
+            () {
+              pdf.FPDFPathSegment_GetPoint(pdf.FPDFClipPath_GetPathSegment(clip, i, k), x, y);
+              return (x.value, y.value);
+            }(),
+        ]),
+  ];
+});
+
+/// Noted in the page with text we write, so it stays one block however short its lines are.
+class OwnText {
+  const OwnText(this.id, this.part, this.align);
+  final int id;
+
+  /// How many line ends the writer typed before it.
+  final int part;
+  final MarkupAlign align;
+
+  String get code => '/PfText <</PfId $id/PfPart $part/PfAlign ${align.index}>> BDC';
+
+  static OwnText? of(FPDF_PAGEOBJECT o) => using((a) {
+    final value = a<Int>();
+    int? read(FPDF_PAGEOBJECTMARK mark, String key) =>
+        pdf.FPDFPageObjMark_GetParamIntValue(mark, key.toNativeUtf8(allocator: a).cast(), value) == 1
+        ? value.value
+        : null;
+    for (var i = 0; i < pdf.FPDFPageObj_CountMarks(o); i++) {
+      final mark = pdf.FPDFPageObj_GetMark(o, i), id = read(mark, 'PfId');
+      if (id == null) continue;
+      final align = read(mark, 'PfAlign') ?? 0;
+      return OwnText(id, read(mark, 'PfPart') ?? 0, MarkupAlign.values.elementAtOrNull(align) ?? MarkupAlign.left);
+    }
+    return null;
+  });
+}
+
+/// How one text object is set.
+class ObjectStyle {
+  ObjectStyle(this.font, this.name, this.look, this.ux, this.uy, this.mirrored, this.own);
+  final FPDF_FONT font;
+  final String name;
+  final TextLook look;
+
+  /// The direction it runs.
+  final double ux, uy;
+  final bool mirrored;
+
+  /// Null for text that came with the document.
+  final OwnText? own;
+
+  static ObjectStyle? of(FPDF_PAGEOBJECT o) => using((a) {
+    final mode = pdf.FPDFTextObj_GetTextRenderMode(o).value;
+    // Hidden text belongs to a scan, and text used as an edge can't be drawn anew.
+    if (mode < 0 || mode > 2) return null;
+    final m = Matrix.of(o), along = sqrt(m.a * m.a + m.b * m.b);
+    if (along == 0 || m.size.abs() < 1e-9) return null;
+    final v = a<Float>();
+    pdf.FPDFTextObj_GetFontSize(o, v);
+    final font = pdf.FPDFTextObj_GetFont(o);
+    final size = v.value.abs() * m.size.abs() / along;
+    final r = a<UnsignedInt>(), g = a<UnsignedInt>(), b = a<UnsignedInt>(), alpha = a<UnsignedInt>();
+    (mode == 1 ? pdf.FPDFPageObj_GetStrokeColor : pdf.FPDFPageObj_GetFillColor)(o, r, g, b, alpha);
+
+    String read(int Function(FPDF_FONT, Pointer<Char>, int) get) {
+      final length = get(font, nullptr, 0);
+      if (length <= 1) return '';
+      final text = a<Char>(length);
+      get(font, text, length);
+      return text.cast<Utf8>().toDartString(length: length - 1);
+    }
+
+    var name = '';
+    try {
+      name = read(pdf.FPDFFont_GetBaseFontName);
+    } on FormatException {
+      // Not a name we can read. The font's own flags will do.
+    }
+    final flags = pdf.FPDFFont_GetFlags(font), plain = name.toLowerCase();
+    final slant = a<Int>();
+    final slanted = pdf.FPDFFont_GetItalicAngle(font, slant) != 0 && slant.value != 0;
+    bool like(String pattern) => RegExp(pattern).hasMatch(plain);
+    // The name of the font means more than its flags, which many apps get wrong.
+    final type = like('courier|mono|consol|cousine|typewriter|cmtt')
+        ? Typeface.mono
+        : like('arimo|sans|arial|helvet|calibri|verdana|tahoma|segoe|roboto|gothic|carlito|aptos|inter')
+        ? Typeface.sans
+        : like('tinos|serif|times|roman|georgia|garamond|cambria|palatino|bookman|minion|century|caladea|cmr|lmr')
+        ? Typeface.serif
+        : flags > 0 && flags & 1 != 0
+        ? Typeface.mono
+        : flags > 0 && flags & 2 != 0
+        ? Typeface.serif
+        : Typeface.sans;
+    return ObjectStyle(
+      font,
+      name,
+      TextLook(
+        type: type,
+        bold: like(r'bold|black|heavy|semibold|demi(?!light)|cmbx') || flags > 0 && flags & (1 << 18) != 0,
+        italic: like('italic|oblique|slanted|cmti') || slanted,
+        size: (size * 100).round() / 100,
+        color: (r.value & 255) << 16 | (g.value & 255) << 8 | b.value & 255,
+      ),
+      m.a / along,
+      m.b / along,
+      m.size < 0,
+      OwnText.of(o),
+    );
+  });
+}
+
+/// One or more letters drawn as one, or an empty stretch between two words.
+class Sign {
+  Sign(this.letter, this.text, this.u, this.v, this.end);
+
+  /// Null for an empty stretch, which has nothing drawn in it.
+  final Letter? letter;
+  String text;
+
+  /// Where it starts and ends along the line, and how high it sits.
+  final double u, v, end;
+
+  bool get isBlank => text.trim().isEmpty;
+}
+
+class _Line {
+  _Line(this.style, this.v);
+  final ObjectStyle style;
+  final signs = <Sign>[];
+
+  /// Its baseline.
+  double v;
+  double left = double.infinity, right = double.negativeInfinity;
+
+  void add(Sign s) {
+    signs.add(s);
+    if (s.isBlank) return;
+    left = min(left, s.u);
+    right = max(right, s.end);
+  }
+
+  String get text => signs.map((s) => s.text).join();
+
+  /// The names of the fonts in it.
+  final fonts = <String>{};
+}
+
+/// Lines that belong together, in directions of their own: u runs along the lines, v up from them.
+class Block {
+  Block(this._lines, this._styles);
+  final List<_Line> _lines;
+  final Map<int, ObjectStyle> _styles;
+
+  ObjectStyle get _main => _lines.first.style;
+  double get ux => _main.ux;
+  double get uy => _main.uy;
+  int get length => _lines.length;
+  List<Sign> signsOf(int line) => _lines[line].signs;
+  double baseline(int line) => _lines[line].v;
+  double left(int line) => _lines[line].left;
+  double get right => _lines.map((l) => l.right).reduce(max);
+
+  /// Where the line that starts furthest back does.
+  double get lowest => _lines.map((l) => l.left).reduce(min);
+
+  /// The look of the object that draws [s].
+  ObjectStyle styleOf(Sign s) => _styles[s.letter!.object]!;
+
+  /// The look most of it has.
+  late final TextLook look = () {
+    final counts = <TextLook, int>{};
+    for (final s in _lines.expand((l) => l.signs)) {
+      if (s.letter != null && !s.isBlank) counts.update(styleOf(s).look, (n) => n + 1, ifAbsent: () => 1);
+    }
+    return counts.entries.reduce((a, b) => b.value > a.value ? b : a).key;
+  }();
+
+  late final double pitch = length < 2 ? look.size * 1.2 : (_lines.first.v - _lines.last.v) / (length - 1 + emptyLines);
+
+  /// Lines with nothing on them, between those with letters.
+  int get emptyLines => [for (var i = 0; i < length; i++) max(0, breaksAfter(i) - 1)].sum;
+
+  MarkupAlign align = MarkupAlign.left;
+
+  /// Whether spaces are stretched so that lines end at the same place.
+  late final bool isJustified = () {
+    if (length < 3 || align != MarkupAlign.left) return false;
+    return _lines.take(length - 1).every((l) => right - l.right < look.size * 0.15);
+  }();
+
+  /// Whether a hyphen at the end of [line] holds two parts of a word together.
+  bool isSplit(int line) =>
+      RegExp(r'\p{L}[-\u00AD\u2010]\s*$', unicode: true).hasMatch(_lines[line].text) &&
+      line + 1 < length &&
+      RegExp(r'^\p{Ll}', unicode: true).hasMatch(_lines[line + 1].text);
+
+  /// How many line ends were typed after [line].
+  int breaksAfter(int line) =>
+      line + 1 < length ? (_lines[line + 1].style.own?.part ?? 0) - (_lines[line].style.own?.part ?? 0) : 0;
+
+  /// What joins [line] to the next.
+  String joinAfter(int line) => line + 1 == length
+      ? ''
+      : breaksAfter(line) > 0
+      ? '\n' * breaksAfter(line)
+      : isSplit(line)
+      ? ''
+      : ' ';
+
+  String get text => [for (var i = 0; i < length; i++) _lines[i].text + joinAfter(i)].join();
+
+  bool get canType =>
+      !_main.mirrored &&
+      _lines.expand((l) => l.signs).every((s) => (s.letter?.readable ?? true) && !s.text.runes.any(needsShaping));
+
+  /// Some fonts hold patterns or shapes to draw with, not letters.
+  bool get isLegible =>
+      _lines.expand((l) => l.signs).any((s) => s.letter != null && !s.isBlank && s.letter!.code >= 0x20);
+
+  (double, double) place(double u, double v) => (u * ux - v * uy, u * uy + v * ux);
+
+  PdfRect box(double left, double right, double bottom, double top) =>
+      around([place(left, bottom), place(right, bottom), place(right, top), place(left, top)]);
+
+  /// The box of one line, tall enough for any letter.
+  PdfRect boxOf(int i) {
+    final l = _lines[i], size = l.style.look.size;
+    return box(l.left, l.right, l.v - size * 0.22, l.v + size * 0.78);
+  }
+
+  PdfRect get area => [for (var i = 0; i < length; i++) boxOf(i)].reduce((a, b) => a.merge(b));
+
+  TextBlock describe(int index, PageOrigin origin) {
+    final (x, y) = place(_lines.first.left, _lines.first.v);
+    return TextBlock(
+      index: index,
+      text: text,
+      rect: origin.toPage(area),
+      lines: [for (var i = 0; i < length; i++) origin.toPage(boxOf(i))],
+      look: look,
+      start: PdfPoint(x - origin.x, y - origin.y),
+      angle: atan2(uy, ux),
+      pitch: pitch,
+      align: align,
+      canType: canType,
+    );
+  }
+}
+
+/// Finds the blocks among [letters]. The same page always gives the same blocks in the same order.
+List<Block> readBlocks(FPDF_PAGE page, List<FPDF_PAGEOBJECT> objects, List<Letter> letters) {
+  final styles = <int, ObjectStyle>{};
+  for (final o in objects) {
+    if (pdf.FPDFPageObj_GetType(o) == FPDF_PAGEOBJ_TEXT) {
+      final style = ObjectStyle.of(o);
+      if (style != null) styles[o.address] = style;
+    }
+  }
+  // From the top down, whatever order the page draws them in.
+  final lines = _mend(_readLines(asDrawn(letters), styles));
+  lines.sort((a, b) => a.v != b.v ? b.v.compareTo(a.v) : a.left.compareTo(b.left));
+  final groups = <List<_Line>>[];
+  for (final l in lines) {
+    final home = groups.reversed.where((g) => _continues(g, l)).firstOrNull;
+    home == null ? groups.add([l]) : home.add(l);
+  }
+  final blocks = <Block>[];
+  for (final g in groups) {
+    // Two lines alone say little about how wide the column is, so they need to be long to count as one paragraph.
+    final isPair =
+        g.length == 2 &&
+        g.first.style.own == null &&
+        g.map((l) => l.right - l.left).reduce(max) < 22 * g.first.style.look.size;
+    blocks.addAll([
+      for (final lines in isPair ? g.map((l) => [l]) : [g]) Block(lines, styles),
+    ]);
+  }
+  for (final b in blocks) {
+    b.align = _alignOf(b, lines);
+  }
+  return blocks;
+}
+
+List<_Line> _readLines(List<Letter> letters, Map<int, ObjectStyle> styles) {
+  final lines = <_Line>[];
+  _Line? line;
+  Letter? last;
+  var lastEnd = 0.0, lastV = 0.0, gap = false;
+  for (final l in letters) {
+    if (l.code == 10 || l.code == 13) continue;
+    if (l.object == 0) {
+      gap = true;
+      continue;
+    }
+    final style = styles[l.object];
+    if (style == null) {
+      line = null;
+      continue;
+    }
+    // Letters drawn as one, such as "ffi", share a place.
+    if (line != null && last!.object == l.object && (last.x - l.x).abs() + (last.y - l.y).abs() < 0.001) {
+      line.signs.last.text += String.fromCharCode(l.code);
+      continue;
+    }
+    final size = style.look.size, u = l.x * style.ux + l.y * style.uy, v = l.y * style.ux - l.x * style.uy;
+    final corners = [
+      (l.box.left, l.box.bottom),
+      (l.box.right, l.box.top),
+      (l.box.left, l.box.top),
+      (l.box.right, l.box.bottom),
+    ];
+    final end = l.isBlank ? u : corners.map((p) => p.$1 * style.ux + p.$2 * style.uy).reduce(max);
+    final sign = Sign(l, l.isBlank ? ' ' : String.fromCharCode(l.code), u, v, end);
+    final joins =
+        line != null &&
+        line.style.own?.id == style.own?.id &&
+        (line.style.ux - style.ux).abs() + (line.style.uy - style.uy).abs() < 0.01 &&
+        (v - lastV).abs() < 0.5 * max(size, line.style.look.size) &&
+        u - lastEnd > -0.5 * size &&
+        u - lastEnd < 1.2 * size;
+    if (!joins) {
+      if (l.isBlank) continue;
+      lines.add(line = _Line(style, v));
+    } else if (gap && !l.isBlank && !line.signs.last.isBlank) {
+      line.add(Sign(null, ' ', lastEnd, v, u));
+    }
+    line
+      ..add(sign)
+      ..fonts.add(style.name);
+    gap = false;
+    last = l;
+    if (!l.isBlank) lastEnd = end;
+    lastV = v;
+  }
+  for (final l in lines) {
+    while (l.signs.last.isBlank) {
+      l.signs.removeLast();
+    }
+    // A small raised number may come first. The baseline is that of the largest letters.
+    final tallest = l.signs
+        .where((s) => s.letter != null)
+        .reduce((a, b) => styles[b.letter!.object]!.look.size > styles[a.letter!.object]!.look.size * 1.05 ? b : a);
+    l.v = tallest.v;
+  }
+  return lines;
+}
+
+/// Joins pieces of one line that the page draws at different times.
+List<_Line> _mend(List<_Line> lines) {
+  final out = <_Line>[];
+  for (final l in lines) {
+    final size = l.style.look.size;
+    _Line? home;
+    for (final o in out.reversed.take(40)) {
+      if ((o.style.ux - l.style.ux).abs() + (o.style.uy - l.style.uy).abs() > 0.01) continue;
+      if ((o.v - l.v).abs() > 0.05 * size || o.style.own?.id != l.style.own?.id) continue;
+      final gap = l.left - o.right;
+      if (gap > -0.1 * size && gap < 0.8 * size) {
+        home = o;
+        break;
+      }
+    }
+    if (home == null) {
+      out.add(l);
+      continue;
+    }
+    if (l.left - home.right > 0.15 * size) home.add(Sign(null, ' ', home.right, l.v, l.left));
+    l.signs.forEach(home.add);
+    home.fonts.addAll(l.fonts);
+  }
+  return out;
+}
+
+/// Whether [next] carries on the paragraph in [lines].
+bool _continues(List<_Line> lines, _Line next) {
+  final last = lines.last, size = last.style.look.size, main = last.style;
+  if (main.own != null || next.style.own != null) return main.own?.id == next.style.own?.id;
+  if ((main.ux - next.style.ux).abs() + (main.uy - next.style.uy).abs() > 0.01) return false;
+  if ((next.style.look.size - size).abs() > size * 0.03 || next.style.look.color != main.look.color) return false;
+  if (!next.fonts.any(last.fonts.contains)) return false;
+  final pitch = last.v - next.v;
+  if (pitch < size * 0.8 || pitch > size * 2) return false;
+  if (lines.length > 1 && ((lines.first.v - last.v) / (lines.length - 1) - pitch).abs() > size * 0.12) return false;
+
+  // Short lines are more likely a list, a table or an address.
+  final right = [...lines, next].map((l) => l.right).reduce(max),
+      left = [...lines, next].map((l) => l.left).reduce(min);
+  if (right - left < size * 14) return false;
+
+  // A paragraph goes on to the next line when the next word doesn't fit, so there can't have been room for it.
+  final word = next.signs.indexWhere((s) => s.isBlank);
+  final wordEnd = word <= 0 ? next.right : next.signs[word - 1].end;
+  final edge = lines.length == 1 ? max(last.right, next.right) : lines.map((l) => l.right).reduce(max);
+  if (last.right + size * 0.2 + (wordEnd - next.left) < edge - size * 0.2) return false;
+  if (next.right > edge + size * 0.6) return false;
+
+  final body = lines.length > 1 ? lines[1].left : null, center = (last.left + last.right) / 2;
+  if (body != null && (next.left - body).abs() < size * 0.15) return true;
+  if (((next.left + next.right) / 2 - center).abs() < size * 0.3 && (next.left - last.left).abs() > size * 0.3) {
+    return true;
+  }
+  // The first line may be indented, or stick out for a bullet or number.
+  if (body == null) return (next.left - last.left).abs() < size * 3;
+  return false;
+}
+
+/// Which edge to hold on to when a line grows: the one it shares with others.
+MarkupAlign _alignOf(Block b, List<_Line> lines) {
+  final first = b._lines.first, size = first.style.look.size, near = size * 0.12;
+  if (first.style.own case final own?) return own.align;
+  double center(_Line l) => (l.left + l.right) / 2;
+  final own = b._lines.toSet();
+  final others = own.length > 1
+      ? [...own.skip(1)]
+      : lines.where((l) => !own.contains(l) && l.style.ux == b.ux).toList();
+  int shared(double Function(_Line) edge) => others.where((l) => (edge(l) - edge(first)).abs() < near).length;
+  final left = shared((l) => l.left), right = shared((l) => l.right), middle = shared(center);
+  if (own.length > 1) return middle == others.length && left == 0 ? MarkupAlign.center : MarkupAlign.left;
+  if (left == 0 && right > 0) return MarkupAlign.right;
+  if (left == 0 && middle > 0) return MarkupAlign.center;
+  return MarkupAlign.left;
+}

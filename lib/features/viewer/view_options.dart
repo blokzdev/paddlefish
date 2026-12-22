@@ -53,8 +53,7 @@ Future<void> showViewOptions(BuildContext context) {
 const _toolsHint = 'Crop, watermark, password, split, export and more';
 
 Future<void> organizePages(BuildContext context, ViewerModel viewer) async {
-  await viewer.finishTyping();
-  if (context.mounted) await Navigator.push(context, OrganizePage.route(viewer));
+  if (await viewer.finishTyping() && context.mounted) await Navigator.push(context, OrganizePage.route(viewer));
 }
 
 /// Everything about the document as a whole.
@@ -69,13 +68,20 @@ Future<void> showViewerMenu(BuildContext context) async {
           ? SheetChoice(() async => viewer.toggleBookmark(), Icons.bookmark_rounded, 'Remove bookmark from this page')
           : SheetChoice(() async => viewer.toggleBookmark(), Icons.bookmark_outline_rounded, 'Bookmark this page'),
       SheetChoice(() => organizePages(context, viewer), Icons.grid_view_rounded, 'Organize pages'),
-      if (!context.isWide)
+      if (!context.isWide) ...[
+        SheetChoice(
+          () async => viewer.enter(ViewerMode.edit),
+          Icons.edit_note_rounded,
+          'Edit text and pictures',
+          detail: 'Change what is on the page',
+        ),
         SheetChoice(
           () async => viewer.enter(ViewerMode.redact),
           Icons.visibility_off_outlined,
           'Redact',
           detail: 'Remove private details for good',
         ),
+      ],
       SheetChoice(() => showTools(context, viewer), Icons.construction_rounded, 'Tools', detail: _toolsHint),
       SheetChoice(() => viewer.share(context), Icons.ios_share_rounded, 'Share'),
       if (context.services.files.canPrint) SheetChoice(() => viewer.print(context), Icons.print_outlined, 'Print'),

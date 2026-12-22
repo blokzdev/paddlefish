@@ -35,7 +35,7 @@ class Findings {
 
 /// Boxes marked for redaction. Nothing leaves the document until they are applied.
 class RedactModel extends ChangeNotifier {
-  RedactModel(this.session, this._markup, this.pdf) : _generation = session.generation {
+  RedactModel(this.session, this._markup, this.pdf) : _arrangement = session.arrangement {
     session.addListener(_sessionChanged);
   }
 
@@ -43,7 +43,7 @@ class RedactModel extends ChangeNotifier {
   final MarkupModel _markup;
   final PdfViewerController pdf;
   final draft = ValueNotifier<RedactSpot?>(null);
-  int _generation;
+  int _arrangement;
   bool _disposed = false;
 
   final _spots = <RedactSpot>[];
@@ -189,8 +189,8 @@ class RedactModel extends ChangeNotifier {
   }
 
   void _sessionChanged() {
-    if (session.generation == _generation) return;
-    _generation = session.generation;
+    if (session.arrangement == _arrangement) return;
+    _arrangement = session.arrangement;
     // Pages may have moved, so boxes could now cover the wrong thing.
     if (_spots.isNotEmpty) clear();
   }

@@ -116,6 +116,9 @@ class SettingsPage extends StatelessWidget {
       'Caveat',
       'Dancing Script',
       'Mrs Saint Delafield',
+      'Arimo',
+      'Tinos',
+      'Cousine',
       'Noto Sans',
       'Noto Serif',
     ], await rootBundle.loadString('assets/fonts/OFL.txt'));

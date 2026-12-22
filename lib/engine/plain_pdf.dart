@@ -154,11 +154,34 @@ class PlainPdf {
     return out.takeBytes();
   }
 
+  int? _next;
+
   /// Adds an object and returns the way to point at it.
   PdfRef add(Object value) {
-    final number = objects.keys.fold(0, max) + 1;
+    final number = _next ??= objects.keys.fold(0, max) + 1;
+    _next = number + 1;
     objects[number] = value;
     return PdfRef(number);
+  }
+
+  /// Copies [value] and all it points at from another file.
+  Object graft(PlainPdf from, Object value) {
+    final moved = <int, PdfRef>{};
+    Object copy(Object v) => switch (v) {
+      final Map<String, Object> m => {for (final e in m.entries) e.key: copy(e.value)},
+      final List<Object> l => <Object>[for (final x in l) copy(x)],
+      PdfData(:final dict, :final bytes) => PdfData(copy(dict) as Map<String, Object>, bytes),
+      PdfRef(:final number) =>
+        moved[number] ??
+            () {
+              // Known before its contents are, as things may point back at each other.
+              final ref = moved[number] = add(const PdfAtom('null'));
+              objects[ref.number] = copy(from.objects[number] ?? const PdfAtom('null'));
+              return ref;
+            }(),
+      _ => v,
+    };
+    return copy(value);
   }
 
   /// Throws away everything the document no longer points at.

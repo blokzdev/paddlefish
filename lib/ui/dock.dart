@@ -22,9 +22,15 @@ class Dock extends StatelessWidget {
       children: [
         AnimatedSwitcher(
           duration: still ? Duration.zero : Motion.quick,
+          // Not a SizeTransition, which would cut off the shadow.
           transitionBuilder: (child, a) => FadeTransition(
             opacity: a,
-            child: SizeTransition(sizeFactor: a, alignment: Alignment.bottomCenter, child: child),
+            child: AnimatedBuilder(
+              animation: a,
+              builder: (context, child) =>
+                  Align(alignment: Alignment.bottomCenter, widthFactor: 1, heightFactor: a.value, child: child),
+              child: child,
+            ),
           ),
           child: above == null
               ? const SizedBox.shrink()

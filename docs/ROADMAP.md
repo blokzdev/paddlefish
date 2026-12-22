@@ -39,8 +39,8 @@ Tick an item only when it works end to end and has been looked at on screen.
 - [x] Prove it: re-read the saved file and report
 
 ## Phase 6 – Edit
-- [ ] Edit, restyle, move and delete existing text; add text
-- [ ] Move, resize, replace and delete images
+- [x] Edit, restyle, move and delete existing text; add text
+- [x] Move, resize, rotate, replace, delete and add images
 
 ## Phase 7 – Scan and OCR
 - [ ] Android camera scanner

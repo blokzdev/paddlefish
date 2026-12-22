@@ -20,7 +20,7 @@ class RedactLayer extends StatelessWidget {
       listenable: Listenable.merge([pdf, model, model.draft]),
       builder: (context, _) {
         final active = viewer.mode == ViewerMode.redact;
-        if (!pdf.isReady || (!active && model.spots.isEmpty)) return const SizedBox.shrink();
+        if (!pdf.isLaidOut || (!active && model.spots.isEmpty)) return const SizedBox.shrink();
         final screen = Offset.zero & pdf.viewSize, draft = model.draft.value;
         return Stack(
           clipBehavior: Clip.hardEdge,

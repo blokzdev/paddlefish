@@ -8,6 +8,7 @@ import '../../ui/dock.dart';
 import '../../ui/feedback.dart';
 import '../../ui/tokens.dart';
 import '../../engine/engine.dart' show FieldType;
+import '../edit/edit_dock.dart';
 import '../fill/fill_dock.dart';
 import '../markup/markup_dock.dart';
 import '../markup/tools.dart';
@@ -220,6 +221,7 @@ class _ViewerDock extends StatelessWidget {
     }
     final markup = viewer.markup;
     if (viewer.mode == ViewerMode.redact) return const RedactDock();
+    if (viewer.mode == ViewerMode.edit) return const EditDock();
     if (viewer.mode == ViewerMode.fill && markup.typing == null && markup.selected == null) return const FillDock();
     if (viewer.mode == ViewerMode.markup || !markup.isIdle) return const MarkupDock();
     return Dock(
@@ -234,12 +236,14 @@ class _ViewerDock extends StatelessWidget {
         DockButton(icon: Icons.draw_outlined, label: 'Mark up', onPressed: () => viewer.enter(ViewerMode.markup)),
         DockButton(icon: Icons.edit_document, label: 'Fill & sign', onPressed: () => viewer.enter(ViewerMode.fill)),
         // Phones have this in the menu, to keep the dock calm.
-        if (context.isWide)
+        if (context.isWide) ...[
+          DockButton(icon: Icons.edit_note_rounded, label: 'Edit', onPressed: () => viewer.enter(ViewerMode.edit)),
           DockButton(
             icon: Icons.visibility_off_outlined,
             label: 'Redact',
             onPressed: () => viewer.enter(ViewerMode.redact),
           ),
+        ],
         DockButton(
           icon: Icons.menu_book_rounded,
           label: 'Reader',
@@ -269,7 +273,9 @@ class _Shortcuts extends StatelessWidget {
         },
         ctrl(LogicalKeyboardKey.keyS, shift: true): () => viewer.saveCopy(context),
         // While typing, these belong to the text field.
-        if (viewer.markup.typing == null && viewer.form.current?.type != FieldType.text) ...{
+        if (viewer.markup.typing == null &&
+            viewer.edit.typing == null &&
+            viewer.form.current?.type != FieldType.text) ...{
           ctrl(LogicalKeyboardKey.keyZ): () => attempt(context, viewer.undo),
           ctrl(LogicalKeyboardKey.keyZ, shift: true): () => attempt(context, session.redo),
           ctrl(LogicalKeyboardKey.keyY): () => attempt(context, session.redo),
@@ -278,6 +284,10 @@ class _Shortcuts extends StatelessWidget {
           const SingleActivator(LogicalKeyboardKey.delete): () => viewer.markup.delete([picked]),
           const SingleActivator(LogicalKeyboardKey.backspace): () => viewer.markup.delete([picked]),
           ctrl(LogicalKeyboardKey.keyD): () => viewer.markup.duplicate(picked),
+        },
+        if (viewer.edit.picked != null && viewer.edit.typing == null) ...{
+          const SingleActivator(LogicalKeyboardKey.delete): viewer.edit.delete,
+          const SingleActivator(LogicalKeyboardKey.backspace): viewer.edit.delete,
         },
         ctrl(LogicalKeyboardKey.keyB): viewer.toggleBookmark,
         if (context.services.files.canPrint) ctrl(LogicalKeyboardKey.keyP): () => viewer.print(context),
