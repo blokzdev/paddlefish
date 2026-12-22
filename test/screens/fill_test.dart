@@ -97,6 +97,7 @@ void main() {
     await stage.tapText('Done');
 
     await stage.tapTip('More');
+    await stage.tapText('Tools');
     await stage.tapText('Flatten');
     await stage.settle(1200);
     expect(find.text('Fields'), findsNothing);

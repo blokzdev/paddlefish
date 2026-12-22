@@ -1,6 +1,8 @@
 /// The one door between the app and PDFium. Each call hops to the PDFium worker, does its work, and comes back.
 library;
 
+import 'dart:ui' show Rect;
+
 import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfDocument;
 
 import 'fonts.dart';
@@ -8,11 +10,15 @@ import 'form_engine.dart' as forms;
 import 'markup.dart';
 import 'markup_engine.dart' as marks;
 import 'native.dart';
+import 'page_engine.dart' as pages;
+import 'pictures.dart';
 
 export 'fonts.dart' show FontPaths, textBoxHeight, textBoxPadding;
 export 'form_engine.dart' show FieldChange, FieldType, PdfField;
 export 'markup.dart';
 export 'native.dart' show EngineException;
+export 'page_engine.dart' show PageSlot, PrintPlace, PrintedWords, capHeight, layWords;
+export 'pdf_crypt.dart' show lockPdf;
 
 /// One reversible step: marks that go and marks that arrive. An id in both lists is an update.
 class MarkupChange {
@@ -77,6 +83,35 @@ class Engine {
   Future<void> save(PdfDocument doc, String path, {bool keepPassword = true}) async =>
       onEngine(_save, (await doc.address, path, keepPassword));
   static void _save((int, String, bool) m) => saveDocument(docAt(m.$1), m.$2, keepSecurity: m.$3);
+
+  /// Writes a document with the pages of [plan] to [to]. See [pages.arrangePages].
+  Future<void> arrange({
+    required String from,
+    String? password,
+    required List<pages.PageSlot> plan,
+    required String to,
+  }) => onEngine(_arrange, (from, password, plan, to));
+  static void _arrange((String, String?, List<pages.PageSlot>, String) m) =>
+      pages.arrangePages(from: m.$1, password: m.$2, plan: m.$3, to: m.$4);
+
+  Future<void> fromPictures(List<Picture> pictures, String path) => onEngine(_fromPictures, (pictures, path));
+  static void _fromPictures((List<Picture>, String) m) => pages.picturesToPdf(m.$1, m.$2);
+
+  /// Trims pages to [area], in fractions of the page as shown, from its top left.
+  Future<void> crop(PdfDocument doc, List<int> numbers, Rect area) async =>
+      onEngine(_crop, (await doc.address, numbers, area.left, area.top, area.right, area.bottom));
+  static void _crop((int, List<int>, double, double, double, double) m) =>
+      pages.cropPages(docAt(m.$1), m.$2, left: m.$3, top: m.$4, right: m.$5, bottom: m.$6);
+
+  /// Prints words on pages, by page number.
+  Future<void> print(PdfDocument doc, Map<int, pages.PrintedWords> words) async =>
+      onEngine(_print, (await doc.address, words, fonts));
+  static void _print((int, Map<int, pages.PrintedWords>, FontPaths) m) => pages.printWords(docAt(m.$1), m.$2, m.$3);
+
+  /// Writes a copy with photos stored more tightly, and returns how many changed.
+  Future<int> shrink(String from, String to, {required int dpi, required int quality}) =>
+      onEngine(_shrink, (from, to, dpi, quality));
+  static int _shrink((String, String, int, int) m) => pages.shrinkFile(m.$1, m.$2, dpi: m.$3, quality: m.$4);
 
   /// What the file says about itself, by plain-language label. Leaves out anything blank.
   Future<Map<String, String>> readDetails(PdfDocument doc) async => onEngine(_readDetails, await doc.address);

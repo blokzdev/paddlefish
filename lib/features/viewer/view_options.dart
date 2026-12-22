@@ -5,6 +5,8 @@ import '../../core/settings.dart';
 import '../../ui/feedback.dart';
 import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
+import '../pages/organize_page.dart';
+import '../tools/tools_sheet.dart';
 import 'viewer_model.dart';
 
 /// How pages look and turn.
@@ -31,7 +33,7 @@ Future<void> showViewOptions(BuildContext context) {
                 onChanged: (v) => settings.layout = v,
               ),
               const SizedBox(height: Gap.xl),
-              Text('Page colour', style: context.text.titleMedium),
+              Text('Page color', style: context.text.titleMedium),
               const SizedBox(height: Gap.s),
               Segments(
                 options: {for (final v in PageTone.values) v: v.label},
@@ -48,6 +50,13 @@ Future<void> showViewOptions(BuildContext context) {
   );
 }
 
+const _toolsHint = 'Crop, watermark, password, split, export and more';
+
+Future<void> organizePages(BuildContext context, ViewerModel viewer) async {
+  await viewer.finishTyping();
+  if (context.mounted) await Navigator.push(context, OrganizePage.route(viewer));
+}
+
 /// Everything about the document as a whole.
 Future<void> showViewerMenu(BuildContext context) async {
   final viewer = context.viewer, session = viewer.session;
@@ -59,15 +68,11 @@ Future<void> showViewerMenu(BuildContext context) async {
       viewer.isBookmarked
           ? SheetChoice(() async => viewer.toggleBookmark(), Icons.bookmark_rounded, 'Remove bookmark from this page')
           : SheetChoice(() async => viewer.toggleBookmark(), Icons.bookmark_outline_rounded, 'Bookmark this page'),
+      SheetChoice(() => organizePages(context, viewer), Icons.grid_view_rounded, 'Organize pages'),
+      SheetChoice(() => showTools(context, viewer), Icons.construction_rounded, 'Tools', detail: _toolsHint),
       SheetChoice(() => viewer.share(context), Icons.ios_share_rounded, 'Share'),
       if (context.services.files.canPrint) SheetChoice(() => viewer.print(context), Icons.print_outlined, 'Print'),
       SheetChoice(() => viewer.saveCopy(context), Icons.save_as_outlined, 'Save a copy'),
-      SheetChoice(
-        () => viewer.flatten(context),
-        Icons.layers_outlined,
-        'Flatten',
-        detail: "Turn marks and form answers into page content that can't be changed",
-      ),
       SheetChoice(() => _showDetails(context, viewer), Icons.info_outline_rounded, 'Document details'),
     ],
   );

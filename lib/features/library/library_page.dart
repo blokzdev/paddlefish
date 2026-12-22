@@ -12,6 +12,8 @@ import '../../ui/tokens.dart';
 import '../document/document_page.dart';
 import '../document/session.dart';
 import '../settings/settings_page.dart';
+import '../tools/combine_page.dart';
+import '../tools/incoming.dart';
 
 /// Home: the documents you have opened, and a way to open another.
 class LibraryPage extends StatefulWidget {
@@ -43,6 +45,24 @@ class _LibraryPageState extends State<LibraryPage> {
     if (mounted) setState(() => _recovered = RecoveredDocument.all(context.services.folders));
   }
 
+  /// Starts a new document from files the user picks.
+  Future<void> _make() async {
+    final kind = await showChoices<FileKind>(
+      context,
+      title: 'Make a PDF',
+      choices: const [
+        SheetChoice(FileKind.pdf, Icons.library_add_outlined, 'Combine PDFs', detail: 'Add pictures too, in any order'),
+        SheetChoice(FileKind.image, Icons.image_outlined, 'From pictures', detail: 'One picture to a page'),
+      ],
+    );
+    if (kind == null || !mounted) return;
+    final sources = await attempt(context, () => context.services.files.pick(kind, many: true));
+    if (sources == null || sources.isEmpty || !mounted) return;
+    final files = await attemptSlowly(context, 'Getting files', () => Incoming.takeAll(context, kind, sources));
+    if (files == null || files.isEmpty || !mounted) return;
+    await Navigator.push(context, CombinePage.route(files));
+  }
+
   void _endSearch() => setState(() {
     _searching = false;
     _query.clear();
@@ -66,10 +86,25 @@ class _LibraryPageState extends State<LibraryPage> {
           child: Scaffold(
             floatingActionButton: all.isEmpty
                 ? null
-                : FloatingActionButton.extended(
-                    onPressed: _pick,
-                    icon: const Icon(Icons.folder_open_rounded),
-                    label: const Text('Open PDF'),
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      FloatingActionButton(
+                        heroTag: 'make',
+                        tooltip: 'Make a PDF',
+                        backgroundColor: context.palette.raised,
+                        foregroundColor: context.colors.primary,
+                        onPressed: _make,
+                        child: const Icon(Icons.add_rounded),
+                      ),
+                      const SizedBox(width: Gap.m),
+                      FloatingActionButton.extended(
+                        heroTag: 'open',
+                        onPressed: _pick,
+                        icon: const Icon(Icons.folder_open_rounded),
+                        label: const Text('Open PDF'),
+                      ),
+                    ],
                   ),
             body: SafeArea(
               bottom: false,
@@ -90,6 +125,7 @@ class _LibraryPageState extends State<LibraryPage> {
                             icon: const Icon(Icons.folder_open_rounded),
                             label: const Text('Open PDF'),
                           ),
+                          TextButton(onPressed: _make, child: const Text('Make a PDF')),
                         ],
                       ),
                     )

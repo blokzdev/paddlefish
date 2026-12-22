@@ -38,14 +38,15 @@ class DocumentSession extends ChangeNotifier {
     } else {
       await files.fetch(source, path);
     }
-    final (document, password) = await _load(path, askPassword);
+    final (document, password) = await openPdf(path, askPassword);
     final session = DocumentSession._(files, folders, engine, source, document, password, path);
     if (recovered != null) session._savedAt = -1;
     session._listen();
     return session;
   }
 
-  static Future<(PdfDocument, String?)> _load(String path, AskPassword? askPassword, [String? password]) async {
+  /// Opens the file at [path], asking for its password if it has one. Gives back the password that worked.
+  static Future<(PdfDocument, String?)> openPdf(String path, AskPassword? askPassword, [String? password]) async {
     var attempts = 0;
     String? used = password;
     try {
@@ -71,13 +72,19 @@ class DocumentSession extends ChangeNotifier {
   final Engine engine;
   DocumentSource source;
   PdfDocument _document;
+
+  /// The password the live document was opened with.
   final String? _password;
   String _path;
   StreamSubscription<PdfDocumentEvent>? _events;
 
   PdfDocument get document => _document;
   int get pageCount => _document.pages.length;
-  bool get isLocked => _password != null || _document.isEncrypted;
+
+  /// A password chosen here, or its removal. It takes effect in what we write; the live document stays as it was.
+  ({String? password})? _newLock;
+
+  bool get isLocked => _newLock == null ? _password != null || _document.isEncrypted : _newLock!.password != null;
 
   /// Goes up whenever [document] is replaced by another instance, so the viewer knows to start afresh.
   int get generation => _generation;
@@ -266,6 +273,22 @@ class DocumentSession extends ChangeNotifier {
     _push(_SnapshotStep(label, before));
   }
 
+  /// Puts the pages in a new order, with some added or left out.
+  Future<void> rearrange(String label, List<PageSlot> plan) => _serial(() async {
+    final before = _folders.workFile(), after = _folders.workFile();
+    await engine.save(_document, before);
+    await engine.arrange(from: before, password: _password, plan: plan, to: after);
+    await _reopen(after);
+    _push(_SnapshotStep(label, before));
+  });
+
+  /// Asks for [password] whenever the document is opened from now on. Null takes the password off.
+  Future<void> setPassword(String? password) => _serial(() async {
+    final before = _newLock;
+    _newLock = (password: password);
+    _push(_LockStep(password == null ? 'Remove password' : 'Set password', before));
+  });
+
   Future<void> _refresh(Set<int>? pages) => _document.reloadPages(pageNumbersToReload: pages?.toList());
 
   void _push(_Step step) {
@@ -302,6 +325,9 @@ class DocumentSession extends ChangeNotifier {
       case _FieldStep():
         await _applyFill(step.undo);
         back = _FieldStep(step.label, step.undo, step.done);
+      case _LockStep():
+        back = _LockStep(step.label, _newLock);
+        _newLock = step.lock;
       case _SnapshotStep():
         final here = _folders.workFile();
         await engine.save(_document, here);
@@ -316,7 +342,7 @@ class DocumentSession extends ChangeNotifier {
   });
 
   Future<void> _reopen(String path) async {
-    final (next, _) = await _load(path, null, _password);
+    final (next, _) = await openPdf(path, null, _password);
     final old = _document, oldPath = _path;
     await _events?.cancel();
     _document = next;
@@ -349,9 +375,32 @@ class DocumentSession extends ChangeNotifier {
   /// [unlocked] leaves the password off, for a printer that couldn't ask for it.
   Future<String> export({bool unlocked = false}) => _serial(() async {
     final path = _folders.workFile();
-    await engine.save(_document, path, keepPassword: !unlocked);
+    await _write(path, unlocked: unlocked);
     return path;
   });
+
+  Future<void> _write(String path, {bool unlocked = false}) async {
+    await engine.save(_document, path, keepPassword: !unlocked && _newLock == null);
+    final password = _newLock?.password;
+    if (password != null && !unlocked) await lockPdf(path, password);
+  }
+
+  /// Makes new files out of this document. [work] gets an unlocked copy and returns the paths it wrote. They come back
+  /// with this document's password on them, if it has one.
+  Future<List<String>> derive(Future<List<String>> Function(String from) work) async {
+    final from = await export(unlocked: true);
+    try {
+      final made = await work(from), password = _newLock == null ? _password : _newLock!.password;
+      if (password != null) {
+        for (final path in made) {
+          await lockPdf(path, password);
+        }
+      }
+      return made;
+    } finally {
+      _delete(from);
+    }
+  }
 
   /// Saves over the original.
   Future<void> save() async {
@@ -393,7 +442,7 @@ class DocumentSession extends ChangeNotifier {
   Future<void> keepForRecovery() => _serial(() async {
     if (_disposed || !isDirty || _recoveredRevision == _revision) return;
     final revision = _revision;
-    await engine.save(_document, _recoveryFile.path);
+    await _write(_recoveryFile.path);
     await _recoveryNote.writeAsString(jsonEncode(source.toJson()));
     _recoveredRevision = revision;
   });
@@ -491,4 +540,11 @@ class _FieldStep extends _Step {
 class _SnapshotStep extends _Step {
   _SnapshotStep(super.label, this.file);
   final String file;
+}
+
+class _LockStep extends _Step {
+  _LockStep(super.label, this.lock);
+
+  /// The choice to go back to.
+  final ({String? password})? lock;
 }

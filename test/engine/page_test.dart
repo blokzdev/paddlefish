@@ -1,0 +1,236 @@
+import 'dart:io';
+import 'dart:math';
+import 'dart:ui' show Rect;
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+import 'package:paddlefish/engine/engine.dart';
+import 'package:pdfrx_engine/pdfrx_engine.dart';
+
+import 'support.dart';
+
+void main() {
+  setUpAll(startEngine);
+  const engine = Engine(testFonts);
+  Future<PdfDocument> open(String name) => PdfDocument.openFile('test/fixtures/$name.pdf');
+  Future<String> heading(PdfDocument d, int n) async => (await d.pages[n - 1].loadStructuredText()).fullText;
+
+  Future<PdfDocument> through(PdfDocument doc, String name) async {
+    final path = tempPath('$name.pdf');
+    await engine.save(doc, path);
+    await doc.dispose();
+    return PdfDocument.openFile(path);
+  }
+
+  test('reorders, repeats, turns, drops and borrows pages', () async {
+    final out = tempPath('arranged.pdf');
+    await engine.arrange(
+      from: 'test/fixtures/report.pdf',
+      plan: const [
+        PageSlot(3),
+        PageSlot(1),
+        PageSlot(1, turns: 1),
+        PageSlot.blank(300, 400),
+        PageSlot(1, file: 'test/fixtures/form.pdf'),
+        PageSlot(2),
+      ],
+      to: out,
+    );
+    final doc = await PdfDocument.openFile(out);
+    expect(doc.pages, hasLength(6));
+    expect(await heading(doc, 1), contains('Chapter 3'));
+    expect(await heading(doc, 2), contains('Chapter 1'));
+    expect(await heading(doc, 3), contains('Chapter 1'));
+    expect(doc.pages[2].width, 792);
+    expect((doc.pages[3].width, doc.pages[3].height), (300, 400));
+    expect(await heading(doc, 5), contains('Volunteer'));
+    expect(await heading(doc, 6), contains('Chapter 2'));
+    // The outline still leads to the right page.
+    final outline = await doc.loadOutline();
+    expect(outline.firstWhere((o) => o.title.contains('3')).dest?.pageNumber, 1);
+    await doc.dispose();
+  });
+
+  test('copies look exactly like the pages they came from', () async {
+    // Saving once trimmed letters out of copied fonts.
+    const report = 'test/fixtures/report.pdf', form = 'test/fixtures/form.pdf';
+    final out = tempPath('copies.pdf');
+    await engine.arrange(
+      from: report,
+      plan: const [
+        PageSlot(1),
+        PageSlot(1),
+        PageSlot(1, file: form),
+      ],
+      to: out,
+    );
+    final doc = await PdfDocument.openFile(out), report_ = await open('report'), form_ = await open('form');
+    final page = await snap(report_, 1, 'source');
+    for (final (n, like) in [(1, page), (2, page), (3, await snap(form_, 1, 'source-form'))]) {
+      final shot = await snap(doc, n, 'copy-$n');
+      // Fields on a copied page become plain drawings, without the tint that says "type here".
+      final off = shot.where((px) => (px.g - like.getPixel(px.x, px.y).g).abs() > 90).length;
+      expect(off, 0, reason: 'page $n lost something');
+    }
+    for (final d in [doc, report_, form_]) {
+      await d.dispose();
+    }
+  });
+
+  test('keeps nothing of a deleted page, not even what was typed on it', () async {
+    final doc = await open('form'), filled = tempPath('filled.pdf'), left = tempPath('left.pdf');
+    final field = (await engine.readFields(doc)).firstWhere((f) => f.type == FieldType.text);
+    await engine.fillField(doc, field, const FieldChange.text('Private Person'));
+    await engine.save(doc, filled);
+    await doc.dispose();
+    bool mentions(String path) => String.fromCharCodes(File(path).readAsBytesSync()).contains('Private Person');
+    expect(mentions(filled), isTrue);
+    final pages = field.page == 1 ? const [PageSlot(1, file: 'test/fixtures/report.pdf')] : const [PageSlot(1)];
+    await engine.arrange(from: filled, plan: pages, to: left);
+    expect(mentions(left), isFalse);
+    // Copying the page elsewhere keeps the answer, as ordinary text.
+    await engine.arrange(
+      from: left,
+      plan: [
+        const PageSlot(1),
+        PageSlot(field.page, file: filled),
+      ],
+      to: tempPath('kept.pdf'),
+    );
+    final kept = await PdfDocument.openFile(tempPath('kept.pdf'));
+    expect((await kept.pages[1].loadStructuredText()).fullText, contains('Private Person'));
+    await kept.dispose();
+  });
+
+  test('crops what the reader sees, however the page is turned', () async {
+    var doc = await open('odd');
+    final sizes = [for (final p in doc.pages) (p.width, p.height)];
+    final whole = [for (final p in doc.pages) await snap(doc, p.pageNumber, 'crop-whole-${p.pageNumber}')];
+    await engine.crop(doc, [for (final p in doc.pages) p.pageNumber], const Rect.fromLTRB(0.1, 0, 0.6, 0.5));
+    doc = await through(doc, 'cropped');
+    for (final (i, p) in doc.pages.indexed) {
+      expect(p.width, closeTo(sizes[i].$1 * 0.5, 0.5));
+      expect(p.height, closeTo(sizes[i].$2 * 0.5, 0.5));
+      final now = await snap(doc, p.pageNumber, 'crop-${p.pageNumber}');
+      final expected = img.copyCrop(
+        whole[i],
+        x: (whole[i].width * 0.1).round(),
+        y: 0,
+        width: now.width,
+        height: now.height,
+      );
+      var off = 0;
+      for (final px in now) {
+        if ((px.g - expected.getPixel(px.x, px.y).g).abs() > 110) off++;
+      }
+      expect(off / (now.width * now.height), lessThan(0.02), reason: 'page ${i + 1} shows the wrong part');
+    }
+    await doc.dispose();
+  });
+
+  test('prints watermarks and page numbers upright on turned pages', () async {
+    var doc = await open('odd');
+    await engine.print(doc, {
+      for (final p in doc.pages)
+        p.pageNumber: const PrintedWords('Confidential', span: 0.6, angle: null, color: 0xC4321F, opacity: 0.25),
+    });
+    await engine.print(doc, {
+      for (final p in doc.pages) p.pageNumber: PrintedWords('Page ${p.pageNumber}', place: PrintPlace.bottomRight),
+    });
+    doc = await through(doc, 'printed');
+    for (final p in doc.pages) {
+      final shot = await snap(doc, p.pageNumber, 'printed-${p.pageNumber}');
+      bool ink(img.Pixel px) => px.r > px.g + 20;
+      expect(shot.where(ink).length, greaterThan(200), reason: 'watermark missing on ${p.pageNumber}');
+      final corner = img.copyCrop(shot, x: shot.width - 80, y: shot.height - 45, width: 60, height: 25);
+      expect(corner.where((px) => px.g < 100).length, greaterThan(20), reason: 'number missing on ${p.pageNumber}');
+    }
+    await doc.dispose();
+  });
+
+  test('joins files and makes pages from pictures', () async {
+    const form = 'test/fixtures/form.pdf', report = 'test/fixtures/report.pdf';
+    final merged = tempPath('merged.pdf'), some = tempPath('some.pdf');
+    await engine.arrange(
+      from: form,
+      plan: const [
+        PageSlot(1),
+        PageSlot(1, file: report),
+        PageSlot(2, file: report),
+      ],
+      to: merged,
+    );
+    final doc = await PdfDocument.openFile(merged);
+    expect(
+      [for (var n = 1; n <= 3; n++) await heading(doc, n)],
+      [contains('Volunteer'), contains('Chapter 1'), contains('Chapter 2')],
+    );
+    expect(await engine.readFields(doc), isNotEmpty);
+    await doc.dispose();
+    await engine.arrange(from: merged, plan: const [PageSlot(3), PageSlot(2)], to: some);
+    final part = await PdfDocument.openFile(some);
+    expect([await heading(part, 1), await heading(part, 2)], [contains('Chapter 2'), contains('Chapter 1')]);
+    await part.dispose();
+
+    final photo = img.encodeJpg(img.fill(img.Image(width: 400, height: 300), color: img.ColorRgb8(200, 60, 20)));
+    await engine.fromPictures([(bytes: photo, width: 400, height: 300)], tempPath('photos.pdf'));
+    final album = await PdfDocument.openFile(tempPath('photos.pdf'));
+    expect(album.pages.single.width / album.pages.single.height, closeTo(4 / 3, 0.01));
+    final shot = await snap(album, 1, 'album');
+    expect(shot.getPixel(5, 5).r, greaterThan(180));
+    expect(shot.getPixel(shot.width - 5, shot.height - 5).r, greaterThan(180));
+    await album.dispose();
+  });
+
+  test('shrinks photos without changing how they look', () async {
+    // A busy photo, far sharper than the page needs.
+    final random = Random(4), photo = img.Image(width: 2400, height: 3200);
+    for (final px in photo) {
+      final wave = 120 + 90 * sin(px.x / 90) * cos(px.y / 130);
+      px.setRgb(wave + random.nextInt(12), 140, 255 - wave);
+    }
+    final big = tempPath('big.pdf'), small = tempPath('small.pdf');
+    await engine.fromPictures([(bytes: img.encodeJpg(photo, quality: 95), width: 2400, height: 3200)], big);
+    final doc = await PdfDocument.openFile(big);
+    final before = await snap(doc, 1, 'big');
+    await doc.dispose();
+    expect(await engine.shrink(big, small, dpi: 150, quality: 75), 1);
+    expect(File(small).lengthSync(), lessThan(File(big).lengthSync() ~/ 5));
+    final again = await PdfDocument.openFile(small);
+    final after = await snap(again, 1, 'small');
+    var drift = 0.0;
+    for (final px in after) {
+      drift += (px.r - before.getPixel(px.x, px.y).r).abs();
+    }
+    expect(drift / (after.width * after.height), lessThan(8));
+    // A second go finds nothing worth doing.
+    await again.dispose();
+    expect(await engine.shrink(small, tempPath('smaller.pdf'), dpi: 150, quality: 75), 0);
+  });
+
+  test('locks a document so only the password opens it', () async {
+    for (final name in ['report', 'form', 'scan', 'odd']) {
+      final doc = await open(name), path = tempPath('locked-$name.pdf');
+      final words = await heading(doc, 1);
+      await engine.save(doc, path, keepPassword: false);
+      await doc.dispose();
+      await lockPdf(path, 'Störsjö 42');
+      expect(String.fromCharCodes(File(path).readAsBytesSync()), isNot(contains('Riverside')));
+      await expectLater(PdfDocument.openFile(path, passwordProvider: () => null), throwsA(isA<PdfPasswordException>()));
+      var asked = 0;
+      final open_ = await PdfDocument.openFile(path, passwordProvider: () => asked++ == 0 ? 'Störsjö 42' : null);
+      expect(await heading(open_, 1), words);
+      await snap(open_, 1, 'locked-$name');
+      if (name == 'form') {
+        expect((await engine.readFields(open_)).first.label, 'Full name');
+      }
+      // And off again.
+      await engine.save(open_, tempPath('unlocked.pdf'), keepPassword: false);
+      await open_.dispose();
+      final free = await PdfDocument.openFile(tempPath('unlocked.pdf'));
+      expect(await heading(free, 1), words);
+      await free.dispose();
+      File(path).copySync('build/shots/engine/locked-$name.pdf');
+    }
+  });
+}

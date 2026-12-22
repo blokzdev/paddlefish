@@ -12,3 +12,5 @@
 - Optional sync through the user's own Drive or OneDrive.
 - Languages other than English.
 - iPhone, iPad and Mac.
+- Keep the outlines of joined files, and keep forms fillable on copied pages.
+- Start a blank document.

@@ -13,3 +13,5 @@ Append only. To overturn a row, add a new one that says why.
 | 7 | Plain `ChangeNotifier` controllers, no state-management package | Few controllers, clear ownership. A package would add ceremony, not clarity |
 | 8 | No network permission needed for any core feature | Privacy we can prove, not just promise |
 | 9 | On-device AI rewriting waits until after v1 | Viewing, marking, filling, organising and redacting must be excellent first |
+| 10 | Password protection is our own last pass over the saved file (AES-256 R6), with `pointycastle` for AES | PDFium has no way to write encryption, and it is the only engine (3) |
+| 11 | Tools that make new files never change the open document | Splitting, exporting or shrinking should be safe to try |

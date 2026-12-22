@@ -9,6 +9,7 @@ import '../../ui/feedback.dart';
 import '../../ui/tokens.dart';
 import '../viewer/viewer_model.dart';
 import '../viewer/viewer_screen.dart';
+import 'password.dart';
 import 'session.dart';
 
 /// Opens a document and shows it, or says plainly why it can't.
@@ -69,17 +70,7 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
         folders: _services.folders,
         engine: _services.engine,
         recovered: widget.recovered?.file.path,
-        askPassword: ({required wrong}) async => mounted
-            ? askText(
-                context,
-                title: 'This PDF is locked',
-                body: '"${widget.source.name}" needs a password to open.',
-                error: wrong ? "That password didn't work" : null,
-                hint: 'Password',
-                action: 'Open',
-                secret: true,
-              )
-            : null,
+        askPassword: ({required wrong}) => askPassword(context, widget.source.name, wrong: wrong),
       );
       if (!mounted) return session.dispose();
       final known = _services.library.find(widget.source);

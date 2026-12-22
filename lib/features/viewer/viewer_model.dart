@@ -108,6 +108,12 @@ class ViewerModel extends ChangeNotifier {
   Matrix4? _resumeAt;
   int _generation = 0;
 
+  /// Shows [page], fitted, once the version of the document that just replaced the old one is ready.
+  void startAfreshAt(int page) {
+    _resumeAt = null;
+    _page = page.clamp(1, session.pageCount);
+  }
+
   void ready() {
     final at = _resumeAt;
     _resumeAt = null;
@@ -298,7 +304,7 @@ class ViewerModel extends ChangeNotifier {
       return true;
     });
     if (ok == null) return false;
-    unawaited(_makeCover(fresh: true));
+    _noteLock();
     if (context.mounted) say(context, 'Saved');
     return true;
   }
@@ -318,7 +324,7 @@ class ViewerModel extends ChangeNotifier {
     if (before != null) {
       services.library.put(before.copyWith(source: session.source, openedAt: DateTime.now(), page: _page));
     }
-    unawaited(_makeCover(fresh: true));
+    _noteLock();
     if (context.mounted) say(context, 'Saved as "${session.source.name}"');
     notifyListeners();
     return true;
@@ -351,6 +357,17 @@ class ViewerModel extends ChangeNotifier {
     if (Platform.isAndroid) {
       const MethodChannel('app.paddlefish/files').invokeMethod<void>('keepAwake', !_disposed && settings.keepAwake);
     }
+  }
+
+  /// Tells the library whether the file as just saved needs a password, and draws its new cover if not.
+  void _noteLock() {
+    final library = services.library, entry = library.find(session.source);
+    if (entry != null && entry.locked != session.isLocked) {
+      library.put(entry.copyWith(locked: session.isLocked));
+      final cover = library.cover(entry);
+      if (session.isLocked && cover.existsSync()) cover.deleteSync();
+    }
+    unawaited(_makeCover(fresh: true));
   }
 
   /// Draws the first page for the library. Locked documents never get one.

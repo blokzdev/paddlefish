@@ -211,36 +211,43 @@ class TextShaper {
 
   /// PDF path operators for one line whose baseline starts at ([x], [y]), after turning by [m].
   void draw(StringBuffer out, List<int> runes, double x, double y, Turn m) {
+    var glyphs = 0;
+    trace(runes, (type, points, closes) {
+      final at = points.map((p) => m.point(x + p.$1, y + p.$2)).join(' ');
+      out.write(switch (type) {
+        FPDF_SEGMENT_MOVETO => '$at m ',
+        FPDF_SEGMENT_LINETO => '$at l ',
+        _ => '$at c ',
+      });
+      if (closes) out.write('h ');
+      glyphs++;
+    });
+    if (glyphs > 0) out.write('f\n');
+  }
+
+  /// Walks the outlines of [runes] from the origin: moves and lines have one point, curves three.
+  void trace(Iterable<int> runes, void Function(int type, List<(double, double)> points, bool closes) visit) {
+    var x = 0.0;
     for (final r in runes) {
       final font = _font(r);
       if (font == null) {
         x += size * 0.5;
         continue;
       }
-      _drawGlyph(out, font.outline(r), x, y, m);
+      var curve = <(double, double)>[];
+      for (final (type, px, py, closes) in font.outline(r)) {
+        final at = (x + px * size, py * size);
+        if (type != FPDF_SEGMENT_BEZIERTO) {
+          visit(type, [at], closes);
+        } else {
+          curve.add(at);
+          if (curve.length < 3) continue;
+          visit(type, curve, closes);
+          curve = [];
+        }
+      }
       x += font.advance(r) * size;
     }
-  }
-
-  void _drawGlyph(StringBuffer out, List<(int, double, double, bool)> path, double x, double y, Turn m) {
-    var pending = <String>[];
-    for (final (type, px, py, closes) in path) {
-      final at = m.point(x + px * size, y + py * size);
-      switch (type) {
-        case FPDF_SEGMENT_MOVETO:
-          out.write('$at m ');
-        case FPDF_SEGMENT_LINETO:
-          out.write('$at l ');
-        case FPDF_SEGMENT_BEZIERTO:
-          pending.add(at);
-          if (pending.length == 3) {
-            out.write('${pending.join(' ')} c ');
-            pending = [];
-          }
-      }
-      if (closes) out.write('h ');
-    }
-    if (path.isNotEmpty) out.write('f\n');
   }
 }
 

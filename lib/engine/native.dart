@@ -6,7 +6,6 @@ library;
 
 import 'dart:ffi';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 import 'package:pdfium_dart/pdfium_dart.dart';
@@ -104,10 +103,9 @@ class PageOrigin {
   PdfRect toRaw(PdfRect page) => page.translate(x, y);
 }
 
-/// Opens an independent copy of a document from bytes for the duration of [body].
-R withBytes<R>(Uint8List bytes, R Function(FPDF_DOCUMENT doc) body, {String? password}) => using((a) {
-  final data = a<Uint8>(bytes.length)..asTypedList(bytes.length).setAll(0, bytes);
-  final doc = pdf.FPDF_LoadMemDocument64(data.cast(), bytes.length, password == null ? nullptr : a.bytes(password));
+/// Opens an independent copy of the document at [path] for the duration of [body].
+R withFile<R>(String path, R Function(FPDF_DOCUMENT doc) body, {String? password}) {
+  final doc = using((a) => pdf.FPDF_LoadDocument(a.bytes(path), password == null ? nullptr : a.bytes(password)));
   if (doc == nullptr) {
     throw EngineException(
       pdf.FPDF_GetLastError() == FPDF_ERR_PASSWORD
@@ -120,10 +118,7 @@ R withBytes<R>(Uint8List bytes, R Function(FPDF_DOCUMENT doc) body, {String? pas
   } finally {
     pdf.FPDF_CloseDocument(doc);
   }
-});
-
-R withFile<R>(String path, R Function(FPDF_DOCUMENT doc) body, {String? password}) =>
-    withBytes(File(path).readAsBytesSync(), body, password: password);
+}
 
 R withNewDocument<R>(R Function(FPDF_DOCUMENT doc) body) {
   final doc = pdf.FPDF_CreateNewDocument();
@@ -139,8 +134,11 @@ typedef _WriteBlock = Int Function(Pointer<FPDF_FILEWRITE>, Pointer<Void>, Unsig
 
 /// Writes [doc] to [path], replacing it only once the whole file is written.
 ///
+/// [subsetFonts] trims fonts we added to the letters used. Turn it off after copying pages between documents: PDFium
+/// counts their fonts as new and trims away letters that are needed.
+///
 /// [keepSecurity] false strips the password, which requires that the document was opened with it.
-void saveDocument(FPDF_DOCUMENT doc, String path, {bool keepSecurity = true}) => using((a) {
+void saveDocument(FPDF_DOCUMENT doc, String path, {bool keepSecurity = true, bool subsetFonts = true}) => using((a) {
   final partial = File('$path.part');
   final sink = partial.openSync(mode: FileMode.write);
   Object? failure;
@@ -154,7 +152,8 @@ void saveDocument(FPDF_DOCUMENT doc, String path, {bool keepSecurity = true}) =>
     }
   }, exceptionalReturn: 0);
   try {
-    final flags = (keepSecurity ? FPDF_NO_INCREMENTAL : FPDF_REMOVE_SECURITY) | FPDF_SUBSET_NEW_FONTS;
+    final flags =
+        (keepSecurity ? FPDF_NO_INCREMENTAL : FPDF_REMOVE_SECURITY) | (subsetFonts ? FPDF_SUBSET_NEW_FONTS : 0);
     final writer = a<FPDF_FILEWRITE>();
     writer.ref.version = 1;
     writer.ref.WriteBlock = callback.nativeFunction.cast();

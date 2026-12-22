@@ -1,0 +1,67 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../ui/feedback.dart';
+import '../../ui/sheet.dart';
+import '../document/password.dart';
+import '../pages/crop_page.dart';
+import '../viewer/viewer_model.dart';
+import 'exports.dart';
+import 'print_sheet.dart';
+
+/// Jobs for the document as a whole.
+Future<void> showTools(BuildContext context, ViewerModel viewer) async {
+  final session = viewer.session;
+  await viewer.finishTyping();
+  if (!context.mounted) return;
+  final choice = await showChoices<Future<void> Function()>(
+    context,
+    title: 'Tools',
+    choices: [
+      SheetChoice(() => Navigator.push(context, CropPage.route(viewer)), Icons.crop_rounded, 'Crop'),
+      SheetChoice(() => addPageNumbers(context, viewer), Icons.tag_rounded, 'Page numbers'),
+      SheetChoice(() => addWatermark(context, viewer), Icons.branding_watermark_outlined, 'Watermark'),
+      session.isLocked
+          ? SheetChoice(() => _changeLock(context, viewer), Icons.lock_open_rounded, 'Change or remove password')
+          : SheetChoice(() => _setPassword(context, viewer), Icons.lock_outline_rounded, 'Protect with a password'),
+      SheetChoice(
+        () => viewer.flatten(context),
+        Icons.layers_outlined,
+        'Flatten',
+        detail: "Turn marks and form answers into page content that can't be changed",
+      ),
+      if (session.pageCount > 1)
+        SheetChoice(() => splitDocument(context, viewer), Icons.call_split_rounded, 'Split into several PDFs'),
+      SheetChoice(() => makeSmaller(context, viewer), Icons.compress_rounded, 'Make a smaller copy'),
+      SheetChoice(() => exportPictures(context, viewer), Icons.image_outlined, 'Save as pictures'),
+      SheetChoice(() => exportText(context, viewer), Icons.notes_rounded, 'Save as text'),
+    ],
+  );
+  if (choice != null && context.mounted) await choice();
+}
+
+Future<void> _setPassword(BuildContext context, ViewerModel viewer) async {
+  final password = await askNewPassword(context);
+  if (password == null) return;
+  await viewer.session.setPassword(password);
+  if (context.mounted) say(context, 'Password set. Save to lock the file.');
+}
+
+Future<void> _changeLock(BuildContext context, ViewerModel viewer) async {
+  final remove = await showChoices<bool>(
+    context,
+    title: 'Password',
+    choices: const [
+      SheetChoice(false, Icons.password_rounded, 'Change password'),
+      SheetChoice(
+        true,
+        Icons.lock_open_rounded,
+        'Remove password',
+        detail: 'Anyone with the file will be able to open it',
+      ),
+    ],
+  );
+  if (remove == null || !context.mounted) return;
+  if (!remove) return _setPassword(context, viewer);
+  await viewer.session.setPassword(null);
+  if (context.mounted) say(context, 'Password removed. Save to unlock the file.');
+}
