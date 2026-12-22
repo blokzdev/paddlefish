@@ -53,12 +53,12 @@ class _ReaderPageState extends State<ReaderPage> {
             actions: [
               IconButton(
                 tooltip: 'Smaller text',
-                onPressed: settings.readerSize <= 14 ? null : () => settings.readerSize -= 1.5,
+                onPressed: settings.readerSize <= Settings.smallestReader ? null : () => settings.readerSize -= 1.5,
                 icon: const Icon(Icons.text_decrease_rounded),
               ),
               IconButton(
                 tooltip: 'Larger text',
-                onPressed: settings.readerSize >= 34 ? null : () => settings.readerSize += 1.5,
+                onPressed: settings.readerSize >= Settings.largestReader ? null : () => settings.readerSize += 1.5,
                 icon: const Icon(Icons.text_increase_rounded),
               ),
               const SizedBox(width: Gap.xs),
