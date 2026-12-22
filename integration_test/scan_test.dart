@@ -135,8 +135,10 @@ void main() {
   });
 
   testWidgets('reads and searches a scan in the app', (tester) async {
-    final file = File('${services.folders.data}/Letter.pdf');
+    // Where Android keeps documents that other apps sent. It opens nothing else from the app's own files.
+    final file = File('${services.folders.data}/received/test/Letter.pdf');
     await tester.runAsync(() async {
+      await file.parent.create(recursive: true);
       final (picture, _) = await _photograph(0.01);
       final path = services.folders.workFile();
       await services.engine.fromPictures([picture], path);
@@ -169,6 +171,6 @@ void main() {
     await tester.tap(find.text('Read them'));
     await waitFor(find.text('1 of 1'));
     expect(tester.takeException(), isNull);
-    await file.delete();
+    await file.parent.delete(recursive: true);
   });
 }
