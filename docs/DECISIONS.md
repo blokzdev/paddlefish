@@ -18,3 +18,6 @@ Append only. To overturn a row, add a new one that says why.
 | 12 | Page content that exists is changed in the file's own instructions, never by letting PDFium write the page anew | PDFium's writer drops gradients, patterns, soft masks, letter spacing and Type 3 text. "Make a smaller copy" lost a gradient that way before this rule |
 | 13 | A page that can't be redacted exactly becomes a picture of itself with the boxes painted in | Nothing can hide in a picture. Losing selectable text on one page beats leaking a name |
 | 14 | Redacting always removes hidden details too, and says so | People expect the whole file to be safe, not only what they can see |
+| 15 | Edited text keeps the document's own font wherever that font has the letters; otherwise Arimo, Tinos or Cousine stand in, and the app says so | The page should look untouched. These three match the widths of Arial, Times New Roman and Courier New, which most documents use |
+| 16 | An edit that would change anything else on the page is refused | Every edit draws the page before and after and compares the rest. A clear "can't change this part" beats quiet damage |
+| 17 | Each edit makes a new copy of the file, and undo goes back to the old one | Edits rewrite the page's instructions, which can't be done inside PDFium's open document. History is capped by size |

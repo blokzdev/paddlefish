@@ -78,6 +78,23 @@ still waiting asks first, so nobody sends a file believing they are gone.
 `plain_pdf.dart` reads the regular files PDFium saves, for the few things PDFium can't do. It is not a general parser, so
 always save through PDFium before using it.
 
+## Editing the page
+
+`readParts` finds the text and pictures on a page and groups letters into lines and paragraphs. `editPage` works file to
+file, like redacting:
+
+1. `page_code.dart` reads the page's own instructions and pairs them with what PDFium sees, letter by letter. If the two
+   can't be matched beyond doubt, the edit is refused.
+2. Old letters are struck out. New ones are written in the same font when it has them (`page_fonts.dart`), and only words
+   from the change onward are laid out again, so untouched lines keep their exact places.
+3. The page is drawn before and after, and compared everywhere but where the edit was. Any other difference refuses it.
+
+Text we write carries a `/PfText` note with its line breaks and alignment, so it is still one block the next time.
+
+On screen, `EditModel` holds what is picked or being typed; blocks are always read fresh from the document. After an edit
+the viewer opens the new file underneath a picture of the old view (`ViewerModel.veil`), which lifts once the new pages
+have been drawn, so nothing flashes.
+
 ## Platform code
 
 One channel, `app.paddlefish/files`, on both platforms. Android: system pickers, "Open with", share sheet, printing.
@@ -92,3 +109,6 @@ they draw to `build/shots/engine/` so a person can look at it.
 
 `test/screens` drives the whole app, in real time, through `Stage`. Only the system's file dialogs are stood in for.
 `tool/shots.sh` runs the same tests and saves a picture of each screen to `build/shots/`.
+
+`CORPUS=<folder> flutter test test/corpus_test.dart` rewrites text and pictures in every PDF in a folder without changing
+them, and reports each page that comes out different. Run it after touching the edit or redaction engine.

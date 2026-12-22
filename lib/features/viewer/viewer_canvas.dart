@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 import 'package:url_launcher/url_launcher.dart';
@@ -8,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/settings.dart';
 import '../../ui/feedback.dart';
 import '../../ui/tokens.dart';
+import '../edit/edit_layer.dart';
 import '../fill/form_layer.dart';
 import '../markup/markup_layer.dart';
 import '../redact/redact_layer.dart';
@@ -27,12 +31,24 @@ class ViewerCanvas extends StatefulWidget {
 class _ViewerCanvasState extends State<ViewerCanvas> {
   EdgeInsets get padding => widget.padding;
   Offset _lastTouch = Offset.zero;
+  final _pages = GlobalKey(), _everything = GlobalKey();
+
+  ui.Image? _takeLook({bool overlays = false}) {
+    final box = (overlays ? _everything : _pages).currentContext?.findRenderObject() as RenderRepaintBoundary?;
+    // In debug builds Flutter refuses to copy what is about to be painted again.
+    if (!mounted || box == null || !box.hasSize || kDebugMode && box.debugNeedsPaint) return null;
+    return box.toImageSync(pixelRatio: MediaQuery.devicePixelRatioOf(context));
+  }
 
   /// The viewer reports every annotation as a link. Only these really go somewhere.
   static bool _isLink(PdfLink link) => link.url != null || link.dest != null;
 
   /// Picks the mark or form field at [at], or lets go of the one in hand. False if the tap was on neither.
   bool _pick(ViewerModel viewer, Offset at) {
+    if (viewer.mode == ViewerMode.edit) {
+      viewer.edit.tapAt(at);
+      return true;
+    }
     final mark = viewer.markup.markAt(at);
     if (mark != null || viewer.markup.selected != null) {
       viewer.markup.select(mark);
@@ -55,6 +71,7 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
   Widget build(BuildContext context) {
     final viewer = context.viewer, session = viewer.session, settings = viewer.settings;
     final river = context.palette.river;
+    viewer.takeLook = _takeLook;
     return LayoutBuilder(
       builder: (context, box) => ListenableBuilder(
         listenable: settings,
@@ -110,6 +127,7 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
                 return true;
               },
               textSelectionParams: PdfTextSelectionParams(
+                enabled: viewer.mode != ViewerMode.edit,
                 onTextSelectionChange: viewer.selectionChanged,
                 buildSelectionHandle: _selectionHandle,
               ),
@@ -122,7 +140,9 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
                     canvas.drawRect(r.toRectInDocument(page: page, pageRect: pageRect), paint);
                   }
                 },
-                onLinkTap: (link) => _isLink(link) ? _followLink(context, viewer, link) : _pick(viewer, _lastTouch),
+                onLinkTap: (link) => _isLink(link) && viewer.mode != ViewerMode.edit
+                    ? _followLink(context, viewer, link)
+                    : _pick(viewer, _lastTouch),
               ),
               errorBannerBuilder: (context, error, _, _) =>
                   Notice(icon: Icons.report_gmailerrorred_rounded, title: "This page won't show", body: explain(error)),
@@ -138,10 +158,23 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Listener(onPointerDown: (e) => _lastTouch = e.localPosition, child: view),
-                  FormLayer(viewer: viewer),
-                  RedactLayer(viewer: viewer),
-                  MarkupLayer(viewer: viewer),
+                  RepaintBoundary(
+                    key: _everything,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Listener(
+                          onPointerDown: (e) => _lastTouch = e.localPosition,
+                          child: RepaintBoundary(key: _pages, child: view),
+                        ),
+                        if (viewer.mode != ViewerMode.edit) FormLayer(viewer: viewer),
+                        RedactLayer(viewer: viewer),
+                        MarkupLayer(viewer: viewer),
+                        EditLayer(viewer: viewer),
+                      ],
+                    ),
+                  ),
+                  _Veil(viewer.veil),
                 ],
               ),
             ),
@@ -209,4 +242,29 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
       say(context, 'No app on this device can open that link.');
     }
   }
+}
+
+/// Keeps showing how the pages looked while another version of the document is being drawn, then fades away.
+class _Veil extends StatelessWidget {
+  const _Veil(this.look);
+  final ValueListenable<ui.Image?> look;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: ExcludeSemantics(
+      child: ValueListenableBuilder(
+        valueListenable: look,
+        builder: (context, image, _) => AnimatedSwitcher(
+          duration: Duration.zero,
+          reverseDuration: Motion.quick,
+          child: image == null
+              ? const SizedBox.shrink()
+              : SizedBox.expand(
+                  key: ObjectKey(image),
+                  child: RawImage(image: image, fit: BoxFit.fill),
+                ),
+        ),
+      ),
+    ),
+  );
 }

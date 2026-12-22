@@ -2,13 +2,14 @@ import 'dart:async';
 import 'dart:math';
 import 'dart:ui' as ui;
 
-import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pdfrx/pdfrx.dart' show PdfViewerController;
 
 import '../../engine/engine.dart';
 import '../../ui/tokens.dart';
 import '../viewer/page_spot.dart';
 import '../viewer/page_touch.dart';
+import '../viewer/pick_frame.dart';
 import '../viewer/viewer_model.dart';
 import 'comment_sheet.dart';
 import 'markup_model.dart';
@@ -49,7 +50,7 @@ class _MarkupLayerState extends State<MarkupLayer> {
     listenable: Listenable.merge([widget.viewer.pdf, model, model.draft]),
     builder: (context, _) {
       final pdf = widget.viewer.pdf;
-      if (!pdf.isReady) return const SizedBox.shrink();
+      if (!pdf.isLaidOut) return const SizedBox.shrink();
       final draft = model.draft.value, picked = model.selected, typing = model.typing;
       final draftSpot = draft == null ? null : PageSpot.of(pdf, draft.page);
       final pickedSpot = picked == null ? null : PageSpot.of(pdf, picked.page);
@@ -323,49 +324,17 @@ class _PickedFrameState extends State<_PickedFrame> {
 
   @override
   Widget build(BuildContext context) {
-    final m = _moving ?? mark, roe = context.palette.roe;
+    final m = _moving ?? mark;
     final box = spot.box(m.rect).inflate(m.type.hasStroke && !m.type.isShape ? m.width * spot.zoom / 2 + 4 : 4);
 
-    Widget handle(Offset at, String label, void Function(DragUpdateDetails) drag) => Positioned.fromRect(
-      rect: Rect.fromCenter(center: at, width: 44, height: 44),
-      child: Semantics(
-        label: label,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          dragStartBehavior: DragStartBehavior.down,
-          onPanStart: (_) => _begin(),
-          onPanUpdate: drag,
-          onPanEnd: (_) => _land(),
-          child: Center(
-            child: Container(
-              width: 16,
-              height: 16,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-                border: Border.all(color: roe, width: 3),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
+    Widget handle(Offset at, String label, void Function(DragUpdateDetails) drag) =>
+        PickHandle(at: at, label: label, onStart: _begin, onDrag: drag, onEnd: _land);
 
     // Keep a finger-sized area to grab, however small the mark is.
     final grab = Rect.fromCenter(center: box.center, width: max(44, box.width), height: max(44, box.height));
     return Stack(
       children: [
-        Positioned.fromRect(
-          rect: box,
-          child: IgnorePointer(
-            child: Container(
-              decoration: BoxDecoration(
-                border: Border.all(color: roe, width: 1.5),
-                borderRadius: BorderRadius.circular(3),
-              ),
-            ),
-          ),
-        ),
+        PickBorder(box),
         if (m.type.canMove)
           Positioned.fromRect(
             rect: grab,
@@ -404,39 +373,16 @@ class _TextEditor extends StatefulWidget {
   State<_TextEditor> createState() => _TextEditorState();
 }
 
-class _TextEditorState extends State<_TextEditor> with WidgetsBindingObserver {
+class _TextEditorState extends State<_TextEditor> with WidgetsBindingObserver, AboveKeyboard {
   late final _text = TextEditingController(text: widget.mark.text);
-  final _box = GlobalKey();
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
+  PdfViewerController get pdf => widget.viewer.pdf;
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     _text.dispose();
     super.dispose();
-  }
-
-  /// The keyboard slid in. Lift the page if it would cover what's being typed.
-  @override
-  void didChangeMetrics() => WidgetsBinding.instance.addPostFrameCallback((_) => _clearKeyboard());
-
-  void _clearKeyboard() {
-    final box = _box.currentContext?.findRenderObject() as RenderBox?;
-    if (!mounted || box == null) return;
-    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
-    if (keyboard == 0) return;
-    final bottom = box.localToGlobal(Offset(0, box.size.height)).dy;
-    // Room for the dock with its options above the keyboard.
-    final hidden = bottom - (MediaQuery.sizeOf(context).height - keyboard - 230);
-    if (hidden > 0) {
-      final pdf = widget.viewer.pdf;
-      pdf.value = pdf.value.clone()..setTranslationRaw(pdf.value.storage[12], pdf.value.storage[13] - hidden, 0);
-    }
   }
 
   @override
@@ -447,7 +393,7 @@ class _TextEditorState extends State<_TextEditor> with WidgetsBindingObserver {
       top: box.top - 1.5,
       width: box.width + 3,
       child: Container(
-        key: _box,
+        key: typingBox,
         decoration: BoxDecoration(
           // Dark ink on paper, white ink on slate: whatever the colour, it can be read while typing.
           color: (Color(0xFF000000 | m.color).computeLuminance() > 0.6 ? const Color(0xFF45555B) : Colors.white)

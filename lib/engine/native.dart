@@ -11,7 +11,7 @@ import 'package:ffi/ffi.dart';
 import 'package:pdfium_dart/pdfium_dart.dart';
 import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfDocument, PdfRect, Pdfrx, PdfrxEntryFunctions;
 
-export 'package:ffi/ffi.dart' show Arena, using, calloc, malloc, Utf8, StringUtf8Pointer;
+export 'package:ffi/ffi.dart' show Arena, using, calloc, malloc, Utf8, StringUtf8Pointer, Utf8Pointer;
 export 'package:pdfium_dart/pdfium_dart.dart';
 
 PDFium? _bindings;
@@ -26,8 +26,20 @@ class EngineException implements Exception {
 }
 
 /// Runs [work] on the PDFium worker. [work] must be a static or top-level function.
-Future<R> onEngine<M, R>(R Function(M message) work, M message) =>
-    PdfrxEntryFunctions.instance.compute<M, R>(work, message);
+Future<R> onEngine<M, R>(R Function(M message) work, M message) async {
+  final (failure, result) = await PdfrxEntryFunctions.instance.compute(_run<M, R>, (work, message));
+  if (failure != null) throw failure;
+  return result as R;
+}
+
+/// The worker turns errors into a kind of its own. Ours are written for people to read, so they come back as they are.
+(EngineException?, R?) _run<M, R>((R Function(M), M) job) {
+  try {
+    return (null, job.$1(job.$2));
+  } on EngineException catch (e) {
+    return (e, null);
+  }
+}
 
 extension NativeHandle on PdfDocument {
   /// Address of the live `FPDF_DOCUMENT`. Valid until the document is disposed.

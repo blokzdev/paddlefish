@@ -19,7 +19,7 @@ class FormLayer extends StatelessWidget {
     listenable: Listenable.merge([viewer.pdf, viewer.form]),
     builder: (context, _) {
       final pdf = viewer.pdf, form = viewer.form;
-      if (!pdf.isReady || !form.hasFields) return const SizedBox.shrink();
+      if (!pdf.isLaidOut || !form.hasFields) return const SizedBox.shrink();
       final screen = Offset.zero & pdf.viewSize, spots = <int, PageSpot?>{};
       final shown = <(PdfField, Rect, double)>[];
       for (final f in viewer.session.fields.where((f) => f.isFillable)) {

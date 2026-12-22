@@ -116,18 +116,24 @@ class MarkupDock extends StatelessWidget {
       await placePicture(viewer, drawn.bytes, drawn.size, width: drawn.size.aspectRatio * 40);
       return;
     }
-    await attempt(context, () async {
-      final services = context.services;
-      final sources = await services.files.pick(FileKind.image);
-      if (sources.isEmpty) return;
-      final path = services.folders.workFile();
-      await services.files.fetch(sources.first, path);
-      final picture = await preparePicture(await File(path).readAsBytes());
-      if (picture == null) throw const EngineException("Paddlefish can't read this kind of picture.");
-      await placePicture(viewer, picture.bytes, Size(picture.width.toDouble(), picture.height.toDouble()), width: 220);
-    });
+    final picture = await choosePicture(context);
+    if (picture == null || !context.mounted) return;
+    final size = Size(picture.width.toDouble(), picture.height.toDouble());
+    await attempt(context, () => placePicture(viewer, picture.bytes, size, width: 220));
   }
 }
+
+/// Asks for a picture from this device. Null if the user backed out or it can't be read, which they've been told.
+Future<Picture?> choosePicture(BuildContext context) => attempt<Picture?>(context, () async {
+  final services = context.services;
+  final sources = await services.files.pick(FileKind.image);
+  if (sources.isEmpty) return null;
+  final path = services.folders.workFile();
+  await services.files.fetch(sources.first, path);
+  final picture = await preparePicture(await File(path).readAsBytes());
+  if (picture == null) throw const EngineException("Paddlefish can't read this kind of picture.");
+  return picture;
+});
 
 /// The middle of the page the reader is looking at, for something [width] points wide or as much as fits.
 (PageSpot, Rect)? landingPlace(ViewerModel viewer, double aspect, double width) {

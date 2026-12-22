@@ -5,20 +5,25 @@ import 'dart:ui' show Rect;
 
 import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfDocument;
 
+import 'edit_engine.dart' as edits;
 import 'fonts.dart';
 import 'form_engine.dart' as forms;
 import 'markup.dart';
 import 'markup_engine.dart' as marks;
 import 'native.dart';
 import 'page_engine.dart' as pages;
+import 'page_parts.dart' as parts;
 import 'pictures.dart';
 import 'redact_engine.dart' as redact;
 
-export 'fonts.dart' show FontPaths, textBoxHeight, textBoxPadding;
+export 'edit_engine.dart'
+    show AddPicture, AddText, ChangePicture, ChangeText, EditReport, PageEdit, RemovePicture, RemoveText, SwapPicture;
+export 'fonts.dart' show FontPaths, Typeface, textBoxHeight, textBoxPadding;
 export 'form_engine.dart' show FieldChange, FieldType, PdfField;
 export 'markup.dart';
 export 'native.dart' show EngineException;
 export 'page_engine.dart' show PageSlot, PrintPlace, PrintedWords, capHeight, layWords;
+export 'page_parts.dart' show PagePicture, PageParts, TextBlock, TextLook;
 export 'pdf_crypt.dart' show lockPdf;
 export 'redact_engine.dart' show Redaction, RedactionReport;
 
@@ -124,6 +129,20 @@ class Engine {
   }) => onEngine(_redact, (from, password, what, to));
   static redact.RedactionReport _redact((String, String?, redact.Redaction, String) m) =>
       redact.redactFile(from: m.$1, password: m.$2, what: m.$3, to: m.$4);
+
+  /// What can be edited on a page.
+  Future<parts.PageParts> readParts(PdfDocument doc, int page) async => onEngine(_readParts, (await doc.address, page));
+  static parts.PageParts _readParts((int, int) m) => parts.readParts(docAt(m.$1), m.$2);
+
+  /// Writes a copy to [to] with one change made to a page. See [edits.editPage].
+  Future<edits.EditReport> editPage({
+    required String from,
+    String? password,
+    required edits.PageEdit edit,
+    required String to,
+  }) => onEngine(_edit, (from, password, edit, to, fonts));
+  static edits.EditReport _edit((String, String?, edits.PageEdit, String, FontPaths) m) =>
+      edits.editPage(from: m.$1, password: m.$2, edit: m.$3, to: m.$4, fonts: m.$5);
 
   /// What the file says about itself, by plain-language label. Leaves out anything blank.
   Future<Map<String, String>> readDetails(PdfDocument doc) async => onEngine(_readDetails, await doc.address);

@@ -144,16 +144,54 @@ final systemFontPaths = <String>[
       '${Platform.environment['WINDIR'] ?? r'C:\Windows'}\\Fonts\\$n',
 ];
 
-/// Where the bundled document fonts were unpacked. Set once at start-up and sent along with each request.
+/// The kinds of letters documents are set in. The bundled fonts match the letter widths of Arial, Times New Roman and
+/// Courier New, so changed text takes the room the old text did.
+enum Typeface {
+  sans('Arimo'),
+  serif('Tinos'),
+  mono('Cousine');
+
+  const Typeface(this.family);
+  final String family;
+}
+
+/// The folder the bundled document fonts were unpacked to. Set once at start-up and sent along with each request.
 class FontPaths {
-  const FontPaths({required this.sans, required this.serif, required this.hand});
-  final String sans, serif, hand;
+  const FontPaths(this.folder);
+  final String folder;
+
+  static const sansFile = 'NotoSans-Regular.ttf', serifFile = 'NotoSerif-Regular.ttf', handFile = 'Caveat-Medium.ttf';
+  static final files = [
+    sansFile,
+    serifFile,
+    handFile,
+    'NotoSans-Bold.ttf',
+    for (final t in Typeface.values)
+      for (final style in const ['Regular', 'Bold', 'Italic', 'BoldItalic']) '${t.family}-$style.ttf',
+  ];
+
+  String get sans => '$folder/$sansFile';
+  String get serif => '$folder/$serifFile';
+  String get hand => '$folder/$handFile';
 
   List<String> of(MarkupFont font) => switch (font) {
     MarkupFont.sans => [sans, serif],
     MarkupFont.serif => [serif, sans],
     MarkupFont.hand => [hand, sans],
   };
+
+  /// Where to look for letters of this style, best first.
+  List<String> face(Typeface type, {required bool bold, required bool italic}) => [
+    '$folder/${type.family}-${switch ((bold, italic)) {
+      (true, true) => 'BoldItalic',
+      (true, false) => 'Bold',
+      (false, true) => 'Italic',
+      _ => 'Regular',
+    }}.ttf',
+    if (bold) '$folder/NotoSans-Bold.ttf',
+    type == Typeface.serif ? serif : sans,
+    sans,
+  ];
 }
 
 class TextLine {

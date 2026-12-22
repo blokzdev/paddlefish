@@ -16,8 +16,8 @@ quiet, smooth, streamlined, with the tool appearing exactly when it is needed.
 ## Layout
 - The document is the interface. Tap the page to hide everything else.
 - **The dock**: one floating bar at the bottom centre, on every screen size. In reading mode it offers the modes
-  (Mark up, Fill & sign, Edit; on wide screens Redact too, which phones keep in the menu). Entering a mode morphs the dock into that mode's tools, with a close
-  button to get back. There is never a second toolbar.
+  (Mark up, Fill & sign; on wide screens Edit and Redact too, which phones keep in the menu). Entering a mode morphs the
+  dock into that mode's tools, with a close button to get back. There is never a second toolbar.
 - **Style popover**: colour, thickness and opacity appear above the dock only when the active tool uses them.
 - **Side content** (thumbnails, outline, bookmarks, comments) is a bottom sheet on phones and a side panel from 900 dp.
 
