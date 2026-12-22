@@ -2,6 +2,8 @@
 
 Tick an item only when it works end to end and has been looked at on screen.
 
+# Building
+
 ## Phase 0 – Foundation
 - [x] Docs, scaffold, tokens and theme, app icon
 - [x] GitHub Actions: analyze, test, Android APK, Windows build
@@ -11,7 +13,7 @@ Tick an item only when it works end to end and has been looked at on screen.
 - [x] Library: recents with covers, stars, search, remove
 - [x] Viewer: smooth zoom and scroll, resume where you left off, page scrubber
 - [x] Search, outline, thumbnails, bookmarks, links, text selection and copy
-- [x] Layouts: scroll, single page, two pages; paper, sepia and night page colours
+- [x] Layouts: scroll, single page, two pages; paper, sepia and night page colors
 - [x] Reader view: reflowed text with adjustable size
 - [x] Password-protected files, damaged files, clear errors
 - [x] Share and print
@@ -43,10 +45,48 @@ Tick an item only when it works end to end and has been looked at on screen.
 - [x] Move, resize, rotate, replace, delete and add images
 
 ## Phase 7 – Scan and OCR
-- [ ] Android camera scanner
-- [ ] Make scans searchable on Android and Windows
+- [x] Android camera scanner
+- [x] Make scans searchable on Android and Windows
 
-## Phase 8 – Ship
-- [ ] Tablet and desktop layouts, keyboard shortcuts, screen reader pass
+# Refining
+
+Phases 8 to 14 go over the app again in the order it was built, to make it calmer, quicker and more of a piece. No new
+features: ideas go to the backlog. Each of these phases does the same six things to its part of the app:
+
+1. **Look.** Picture every screen and state. Count the controls on it and the taps each common task takes.
+2. **Take away.** Cut, merge, or tuck away what isn't needed at that moment. What is left is what most people came for.
+3. **Settle.** Same words, icons, spacing, order and behavior for the same thing everywhere.
+4. **Polish.** Hierarchy, rhythm, motion, and every loading, empty, error and undo state.
+5. **Fit.** Phone, tablet, desktop, light, dark, large text, keyboard and screen reader.
+6. **Compare.** Before and after, side by side. Fewer controls, no more taps than before.
+
+## Phase 8 – Refine: shared parts and reading
+- [ ] Dock, sheets, menus, dialogs, messages, buttons, type, icons and motion settled as one set
+- [ ] First run, library, opening, the viewer, contents, search, reader view, view options, settings
+- [x] Keyboard shortcuts on desktop
+
+## Phase 9 – Refine: marking up
+- [ ] Choosing a tool, its options, picking and changing a mark, stamps and pictures, the list of comments
+
+## Phase 10 – Refine: filling and signing
+- [ ] Moving through a form, choices, making and placing a signature, dates and ticks
+
+## Phase 11 – Refine: pages and tools
+- [ ] Organize, crop, combine, split; the Tools list; saving, sharing, printing and exporting
+
+## Phase 12 – Refine: redacting
+- [ ] Finding, marking, checking and applying; the report afterwards
+
+## Phase 13 – Refine: editing
+- [ ] Text and picture editing, styles, and what is said when something can't be changed
+
+## Phase 14 – Refine: scanning, and the app as a whole
+- [ ] Scan to saved document in as few steps as possible
+- [ ] Walk through the ten most common tasks from start to finish, on a phone and on a desktop
+
+# Shipping
+
+## Phase 15 – Ship
 - [ ] Stress test on awkward real-world PDFs
+- [ ] Start-up time and memory on a modest phone and laptop
 - [ ] Privacy policy, store listing, signed release builds

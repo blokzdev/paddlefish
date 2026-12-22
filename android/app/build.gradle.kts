@@ -51,6 +51,13 @@ kotlin {
     }
 }
 
+dependencies {
+    // Reads text on the device. The model is inside the app, so it works without a connection from the first start.
+    implementation("com.google.mlkit:text-recognition:16.0.1")
+    // The camera scanner of Google Play services, so Paddlefish doesn't need the camera permission.
+    implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0")
+}
+
 flutter {
     source = "../.."
 }

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart' show PdfViewerController;
 
 import '../../engine/engine.dart';
+import '../../ui/takes_focus.dart';
 import '../../ui/tokens.dart';
 import '../viewer/page_spot.dart';
 import '../viewer/page_touch.dart';
@@ -402,24 +403,26 @@ class _TextEditorState extends State<_TextEditor> with WidgetsBindingObserver, A
           borderRadius: BorderRadius.circular(3),
         ),
         padding: EdgeInsets.all(textBoxPadding * zoom),
-        child: TextField(
-          controller: _text,
-          autofocus: true,
-          maxLines: null,
-          textCapitalization: TextCapitalization.sentences,
-          keyboardType: TextInputType.multiline,
-          textAlign: TextAlign.values.byName(m.align.name),
-          cursorColor: context.palette.roe,
-          style: textStyleOf(m, zoom),
-          decoration: const InputDecoration(
-            isCollapsed: true,
-            filled: false,
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-            contentPadding: EdgeInsets.zero,
+        child: TakesFocus(
+          builder: (focus) => TextField(
+            controller: _text,
+            focusNode: focus,
+            maxLines: null,
+            textCapitalization: TextCapitalization.sentences,
+            keyboardType: TextInputType.multiline,
+            textAlign: TextAlign.values.byName(m.align.name),
+            cursorColor: context.palette.roe,
+            style: textStyleOf(m, zoom),
+            decoration: const InputDecoration(
+              isCollapsed: true,
+              filled: false,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              contentPadding: EdgeInsets.zero,
+            ),
+            onChanged: widget.viewer.markup.typed,
           ),
-          onChanged: widget.viewer.markup.typed,
         ),
       ),
     );

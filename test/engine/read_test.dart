@@ -1,0 +1,125 @@
+import 'dart:io';
+import 'dart:math';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:paddlefish/engine/engine.dart';
+import 'package:paddlefish/features/markup/text_lines.dart';
+import 'package:paddlefish/features/redact/finder.dart';
+import 'package:pdfrx/pdfrx.dart';
+
+import 'support.dart';
+
+void main() {
+  setUpAll(startEngine);
+  const engine = Engine(testFonts);
+
+  String squeeze(String s) => s.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).join(' ');
+
+  test('scans can be searched, and look the same', () async {
+    final real = await PdfDocument.openFile('test/fixtures/report.pdf');
+    final from = await scanOf(real, 2), doc = await PdfDocument.openFile(from);
+    expect(await engine.looksScanned(real, 1), isFalse);
+    expect(await engine.looksScanned(doc, 1), isTrue);
+    expect((await doc.pages.first.loadStructuredText()).fullText.trim(), isEmpty);
+
+    final to = tempPath('read.pdf'), readings = <PageReading>[];
+    for (var n = 1; n <= 2; n++) {
+      final picture = await engine.drawForReading(doc, n);
+      expect(max(picture.width, picture.height), inInclusiveRange(3000, 3600));
+      readings.add(await readPerfectly(real, n, picture));
+    }
+    final added = await engine.addReadings(from: from, readings: readings, to: to);
+    expect(added, readings.fold(0, (n, r) => n + r.words.length));
+
+    final after = await PdfDocument.openFile(to);
+    expect(await engine.looksScanned(after, 1), isFalse);
+    for (var n = 1; n <= 2; n++) {
+      final want = await real.pages[n - 1].loadStructuredText(), got = await after.pages[n - 1].loadStructuredText();
+      expect(squeeze(got.fullText), squeeze(want.fullText));
+      // What can be selected sits where the words are.
+      final k = after.pages[n - 1].width / real.pages[n - 1].width;
+      final at = want.fullText.indexOf(RegExp(r'\w{5,}')), there = got.fullText.indexOf(RegExp(r'\w{5,}'));
+      final a = want.charRects.sublist(at, at + 5).reduce((a, b) => a.merge(b));
+      final b = got.charRects.sublist(there, there + 5).reduce((a, b) => a.merge(b));
+      expect(b.left, closeTo(a.left * k, 3));
+      expect(b.bottom, closeTo(a.bottom * k, 3));
+      expect(b.height, greaterThan(a.height * k * 0.8));
+    }
+    // Reading it again adds nothing on top.
+    final again = await engine.addReadings(
+      from: to,
+      readings: [await readPerfectly(real, 1, await engine.drawForReading(after, 1))],
+      to: tempPath('twice.pdf'),
+    );
+    expect(again, 0);
+    File(to).copySync('build/shots/engine/read.pdf');
+  });
+
+  test('words on tilted and turned pages end up in the right place', () async {
+    final real = await PdfDocument.openFile('test/fixtures/report.pdf');
+    const tilt = 0.02;
+    final flat = await scanOf(real, 1, tilt: tilt), turned = tempPath('turned.pdf'), to = tempPath('turned-read.pdf');
+    await engine.arrange(from: flat, plan: const [PageSlot(1, turns: 1)], to: turned);
+    final doc = await PdfDocument.openFile(turned);
+    // The page is shown on its side, so it takes three more quarters to read it.
+    final picture = await engine.drawForReading(doc, 1, turns: 3);
+    expect(picture.height, greaterThan(picture.width));
+    final reading = await readPerfectly(real, 1, picture, tilt: tilt);
+    await engine.addReadings(from: turned, readings: [reading], to: to);
+    final after = await PdfDocument.openFile(to);
+    expect(after.pages.first.height, greaterThan(after.pages.first.width), reason: 'It is upright now');
+    final got = await after.pages.first.loadStructuredText(), want = await real.pages.first.loadStructuredText();
+    expect(squeeze(got.fullText), squeeze(want.fullText));
+  });
+
+  test('redacting a scan that was read removes the words and the picture of them', () async {
+    final real = await PdfDocument.openFile('test/fixtures/report.pdf');
+    final from = await scanOf(real, 1), doc = await PdfDocument.openFile(from), read = tempPath('read-1.pdf');
+    final reading = await readPerfectly(real, 1, await engine.drawForReading(doc, 1));
+    await engine.addReadings(from: from, readings: [reading], to: read);
+    final text = await (await PdfDocument.openFile(read)).pages.first.loadStructuredText();
+    final details = [
+      for (final f in findDetails(text.fullText)) (f.start, f.end),
+      ...findWords(text.fullText, 'Maya Lindqvist'),
+    ];
+    final words = {for (final (start, end) in details) text.fullText.substring(start, end)};
+    expect(words, {
+      'maya.lindqvist@example.com',
+      '(415) 555-0132',
+      '536-90-4399',
+      '4111 1111 1111 1111',
+      '04/12/1986',
+      'Maya Lindqvist',
+    });
+    final spots = [for (final (start, end) in details) ...lineBoxes(text, start, end)];
+    final to = tempPath('read-redacted.pdf');
+    final report = await engine.redactFile(
+      from: read,
+      what: Redaction({1: spots}, words: words),
+      to: to,
+    );
+    expect(report.pictured, isEmpty);
+    expect(report.elsewhere, isEmpty);
+    final after = await PdfDocument.openFile(to);
+    final left = (await after.pages.first.loadStructuredText()).fullText;
+    for (final w in words) {
+      expect(left, isNot(contains(w)));
+    }
+    expect(left, contains('The river was low'));
+    // The picture is black there too, not just covered.
+    final page = await snap(after, 1, 'read-redacted', scale: 1.5);
+    final truth = await real.pages.first.loadStructuredText(),
+        k = after.pages.first.width / real.pages.first.width * 1.5;
+    for (final w in words) {
+      final at = truth.fullText.indexOf(w);
+      for (final r in lineBoxes(truth, at, at + w.length)) {
+        for (final x in [r.left, r.center.x, r.right]) {
+          for (final y in [r.top, r.center.y, r.bottom]) {
+            final dot = page.getPixel((x * k).round(), ((real.pages.first.height - y) * k).round());
+            expect(dot.r + dot.g + dot.b, lessThan(60), reason: '$w shows at $x, $y');
+          }
+        }
+      }
+    }
+  });
+}

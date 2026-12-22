@@ -81,6 +81,12 @@ abstract class Files {
 
   Future<List<DocumentSource>> pick(FileKind kind, {bool many = false});
 
+  /// Whether paper can be scanned with a camera.
+  bool get canScan => false;
+
+  /// Lets the user scan paper. The pages arrive as pictures in [folder]. Empty if they back out.
+  Future<List<String>> scan(String folder) async => const [];
+
   /// Copies the document to [path], which must be inside the app's own folders.
   Future<void> fetch(DocumentSource source, String path);
 
@@ -139,6 +145,12 @@ class AndroidFiles extends Files {
   @override
   Future<List<DocumentSource>> pick(FileKind kind, {bool many = false}) async =>
       _sources(await _call<Object>('pick', {'mime': kind.mime, 'many': many}));
+
+  @override
+  bool get canScan => true;
+
+  @override
+  Future<List<String>> scan(String folder) async => (await _call<List<Object?>>('scan', folder) ?? const []).cast();
 
   @override
   Future<void> fetch(DocumentSource source, String path) => _call<void>('fetch', {'uri': source.uri, 'path': path});

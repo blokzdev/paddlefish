@@ -14,6 +14,7 @@ import 'native.dart';
 import 'page_engine.dart' as pages;
 import 'page_parts.dart' as parts;
 import 'pictures.dart';
+import 'read_engine.dart' as scans;
 import 'redact_engine.dart' as redact;
 
 export 'edit_engine.dart'
@@ -25,6 +26,7 @@ export 'native.dart' show EngineException;
 export 'page_engine.dart' show PageSlot, PrintPlace, PrintedWords, capHeight, layWords;
 export 'page_parts.dart' show PagePicture, PageParts, TextBlock, TextLook;
 export 'pdf_crypt.dart' show lockPdf;
+export 'read_engine.dart' show PageReading, ScanPicture, SeenWord;
 export 'redact_engine.dart' show Redaction, RedactionReport;
 
 /// One reversible step: marks that go and marks that arrive. An id in both lists is an update.
@@ -143,6 +145,25 @@ class Engine {
   }) => onEngine(_edit, (from, password, edit, to, fonts));
   static edits.EditReport _edit((String, String?, edits.PageEdit, String, FontPaths) m) =>
       edits.editPage(from: m.$1, password: m.$2, edit: m.$3, to: m.$4, fonts: m.$5);
+
+  /// Whether [page] is a picture of words rather than text.
+  Future<bool> looksScanned(PdfDocument doc, int page) async => onEngine(_looksScanned, (await doc.address, page));
+  static bool _looksScanned((int, int) m) => withPage(docAt(m.$1), m.$2, scans.looksScanned);
+
+  /// Draws [page] for a text reader, turned [turns] quarters further than it is shown.
+  Future<scans.ScanPicture> drawForReading(PdfDocument doc, int page, {int turns = 0}) async =>
+      onEngine(_drawForReading, (await doc.address, page, turns));
+  static scans.ScanPicture _drawForReading((int, int, int) m) => scans.drawForReading(docAt(m.$1), m.$2, turns: m.$3);
+
+  /// Writes a copy to [to] in which the words of [readings] can be searched. See [scans.addReadings].
+  Future<int> addReadings({
+    required String from,
+    String? password,
+    required List<scans.PageReading> readings,
+    required String to,
+  }) => onEngine(_addReadings, (from, password, readings, to));
+  static int _addReadings((String, String?, List<scans.PageReading>, String) m) =>
+      scans.addReadings(from: m.$1, password: m.$2, readings: m.$3, to: m.$4);
 
   /// What the file says about itself, by plain-language label. Leaves out anything blank.
   Future<Map<String, String>> readDetails(PdfDocument doc) async => onEngine(_readDetails, await doc.address);

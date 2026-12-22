@@ -26,11 +26,11 @@ enum RedactTool { text, area }
 
 /// What Find turned up.
 class Findings {
-  Findings(this.byKind, this.hasText);
+  Findings(this.byKind, this.unread);
   final Map<Detail, List<RedactSpot>> byKind;
 
-  /// False for a scan, which is only pictures of text.
-  final bool hasText;
+  /// How many pages have nothing to search, such as scans.
+  final int unread;
 }
 
 /// Boxes marked for redaction. Nothing leaves the document until they are applied.
@@ -152,16 +152,18 @@ class RedactModel extends ChangeNotifier {
   /// Looks for personal details on every page. [onPage] hears how far it is.
   Future<Findings> findAll({void Function(int page)? onPage}) async {
     final byKind = <Detail, List<RedactSpot>>{};
-    var hasText = false;
+    var unread = 0;
+    for (var n = 1; n <= session.pageCount && !_disposed; n++) {
+      if (await session.engine.looksScanned(session.document, n)) unread++;
+    }
     await for (final (page, text, spot) in _reading()) {
       onPage?.call(page);
-      hasText |= text.trim().isNotEmpty;
       for (final f in findDetails(text)) {
         final s = spot(f.start, f.end);
         if (s.boxes.isNotEmpty) (byKind[f.kind] ??= []).add(s);
       }
     }
-    return Findings(byKind, hasText);
+    return Findings(byKind, unread);
   }
 
   Future<List<RedactSpot>> findEvery(String words) async => [

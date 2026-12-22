@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart' show PdfViewerController;
 
 import '../../engine/engine.dart';
+import '../../ui/takes_focus.dart';
 import '../../ui/tokens.dart';
 import '../viewer/page_spot.dart';
 import '../viewer/pick_frame.dart';
@@ -375,26 +376,28 @@ class _TypeOverState extends State<_TypeOver> with WidgetsBindingObserver, Above
                 border: Border.all(color: context.palette.roe, width: 1.5, strokeAlign: BorderSide.strokeAlignOutside),
                 borderRadius: BorderRadius.circular(3),
               ),
-              child: TextField(
-                controller: _text,
-                autofocus: true,
-                readOnly: model.isBusy,
-                maxLines: null,
-                textCapitalization: TextCapitalization.sentences,
-                keyboardType: TextInputType.multiline,
-                textAlign: level ? TextAlign.values.byName(align.name) : TextAlign.left,
-                cursorColor: context.palette.roe,
-                style: style,
-                strutStyle: StrutStyle.disabled,
-                decoration: const InputDecoration(
-                  isCollapsed: true,
-                  filled: false,
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  contentPadding: EdgeInsets.zero,
+              child: TakesFocus(
+                builder: (focus) => TextField(
+                  controller: _text,
+                  focusNode: focus,
+                  readOnly: model.isBusy,
+                  maxLines: null,
+                  textCapitalization: TextCapitalization.sentences,
+                  keyboardType: TextInputType.multiline,
+                  textAlign: level ? TextAlign.values.byName(align.name) : TextAlign.left,
+                  cursorColor: context.palette.roe,
+                  style: style,
+                  strutStyle: StrutStyle.disabled,
+                  decoration: const InputDecoration(
+                    isCollapsed: true,
+                    filled: false,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                  onChanged: (v) => t.text = v,
                 ),
-                onChanged: (v) => t.text = v,
               ),
             ),
           ),

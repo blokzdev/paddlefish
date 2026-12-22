@@ -5,6 +5,7 @@ import 'files.dart';
 import 'folders.dart';
 import 'library.dart';
 import 'settings.dart';
+import 'text_reader.dart';
 
 /// Everything a screen may need, created once at start-up.
 class Services {
@@ -14,6 +15,7 @@ class Services {
     required this.settings,
     required this.library,
     required this.engine,
+    this.reader = const TextReader(),
   });
 
   final Files files;
@@ -21,6 +23,7 @@ class Services {
   final Settings settings;
   final Library library;
   final Engine engine;
+  final TextReader reader;
 
   /// Set by an open document. Answers whether it is fine to leave, after offering to save.
   Future<bool> Function()? leaveGuard;

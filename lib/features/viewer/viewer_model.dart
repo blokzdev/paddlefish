@@ -12,7 +12,7 @@ import '../../core/settings.dart';
 import '../../ui/feedback.dart';
 import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
-import '../../engine/engine.dart' show PdfRect;
+import '../../engine/engine.dart' show FieldType, PdfRect;
 import '../document/session.dart';
 import '../edit/edit_model.dart';
 import '../fill/fill_model.dart';
@@ -96,6 +96,34 @@ class ViewerModel extends ChangeNotifier {
     );
   }
 
+  /// Moves by a number of small steps, for the arrow keys. Pages shown whole are turned instead.
+  void scroll({int down = 0, int right = 0}) {
+    if (!pdf.isLaidOut) return;
+    if (_showsWholePages) return goTo(_page + (down + right).sign);
+    _shift(Offset(right * 60, down * 60));
+  }
+
+  /// Moves by [screens] full screens, keeping a little of the old one in sight.
+  void turn(int screens) {
+    if (!pdf.isLaidOut) return;
+    if (_showsWholePages) return goTo(_page + screens);
+    _shift(Offset(0, screens * (pdf.viewSize.height - topInset) * 0.85), duration: Motion.quick);
+  }
+
+  /// Zooms in or out one step around the middle of the view.
+  void zoom(int step) {
+    if (pdf.isLaidOut) step > 0 ? pdf.zoomUp() : pdf.zoomDown();
+  }
+
+  bool get _showsWholePages => _layout != PageLayout.scroll && pdf.currentZoom < pdf.minScale * 1.01;
+
+  void _shift(Offset by, {Duration duration = Duration.zero}) {
+    final to = pdf.value.clone()
+      ..xZoomed -= by.dx
+      ..yZoomed -= by.dy;
+    pdf.goTo(pdf.makeMatrixInSafeRange(to, forceClamp: true), duration: duration);
+  }
+
   /// Brings part of a page to where it can be read and typed into above a keyboard, zooming in if the text is tiny.
   /// With [toLeft] the area goes to the left edge of the screen, to leave room for lines to grow.
   void reveal(int page, PdfRect area, {double fontSize = 0, bool toLeft = false}) {
@@ -170,6 +198,12 @@ class ViewerModel extends ChangeNotifier {
     _veilTimer?.cancel();
     _veilTimer = Timer(const Duration(seconds: 2), () => _liftVeil(late: true));
     if (session.document.pages.isNotEmpty) unawaited(_makeCover());
+    // A search goes on in the new document. Without the reset, the same words would not be looked for again.
+    if (searcher.pattern case final words? when _searching) {
+      searcher
+        ..resetTextSearch()
+        ..startTextSearch(words, startPageNumber: _page);
+    }
   }
 
   late PageLayout _layout = settings.layout;
@@ -277,6 +311,10 @@ class ViewerModel extends ChangeNotifier {
   bool get isAtRest =>
       !_searching && _selection.isEmpty && markup.isIdle && form.current == null && _mode == ViewerMode.read;
 
+  /// Whether keys belong to a text field right now.
+  bool get isTyping =>
+      _searching || markup.typing != null || edit.typing != null || form.current?.type == FieldType.text;
+
   /// Closes the most recent thing. False if there was nothing to close.
   bool stepBack() {
     if (_selection.isNotEmpty) {
@@ -315,6 +353,12 @@ class ViewerModel extends ChangeNotifier {
   }
 
   String get selectedText => _selection.map((r) => r.text).join('\n');
+
+  Future<void> copySelection(BuildContext context) async {
+    await Clipboard.setData(ClipboardData(text: selectedText));
+    await clearSelection();
+    if (context.mounted) say(context, 'Copied');
+  }
 
   Future<void> clearSelection() async {
     _selection = const [];

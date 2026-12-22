@@ -11,6 +11,7 @@ import 'dart:ffi';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:collection/collection.dart';
 import 'package:image/image.dart' as img;
 import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfRect;
 
@@ -52,7 +53,7 @@ RedactionReport redactFile({required String from, String? password, required Red
       what.areas.forEach((number, rects) {
         withPage(doc, number, (page) {
           final origin = PageOrigin.of(page);
-          _removeMarks(page, areas[number] = [for (final r in rects) origin.toRaw(r)]);
+          _removeMarks(page, areas[number] = _wholeScannedWords(page, [for (final r in rects) origin.toRaw(r)]));
         });
       });
       saveDocument(doc, work, keepSecurity: false, subsetFonts: false);
@@ -112,6 +113,31 @@ RedactionReport redactFile({required String from, String? password, required Red
     if (File(work).existsSync()) File(work).deleteSync();
   }
 }
+
+/// [areas], with every word they touch on a scan added whole. Behind a scan is unseen text, whose letters are only roughly
+/// where the picture shows them, so a box around some of them could leave the edge of one in sight.
+List<PdfRect> _wholeScannedWords(FPDF_PAGE page, List<PdfRect> areas) => withTextPage(page, (text) {
+  final modes = <int, int>{};
+  bool isUnseen(Letter l) =>
+      l.object != 0 &&
+      !l.isBlank &&
+      (modes[l.object] ??= pdf.FPDFTextObj_GetTextRenderMode(Pointer.fromAddress(l.object)).value) == 3;
+  bool isApart(Letter a, Letter b) => (a.x - b.x).abs() + (a.y - b.y).abs() > b.box.height * 3;
+  final words = lettersOf(text).splitBetween((a, b) => !isUnseen(a) || !isUnseen(b) || isApart(a, b));
+  final out = [...areas];
+  for (final area in areas) {
+    PdfRect? last;
+    for (final w in words) {
+      if (!isUnseen(w.first) || !w.any((l) => l.isUnder([area]))) continue;
+      final box = w.map((l) => l.box).reduce((a, b) => a.merge(b)), more = min(box.width, box.height) * 0.12;
+      final grown = box.inflate(more, more);
+      // Words side by side under one box stay under one box.
+      final isNext = last != null && (box.center.y - last.center.y).abs() < more && box.left - last.right < box.height;
+      isNext ? out.last = last = last.merge(grown) : out.add(last = grown);
+    }
+  }
+  return out;
+});
 
 /// Marks, links and form fields that touch a box go completely, with whatever they say.
 void _removeMarks(FPDF_PAGE page, List<PdfRect> areas) => using((a) {

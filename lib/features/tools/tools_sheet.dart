@@ -5,6 +5,7 @@ import '../../ui/sheet.dart';
 import '../document/password.dart';
 import '../pages/crop_page.dart';
 import '../redact/redact_dock.dart';
+import '../scan/scan_reader.dart';
 import '../viewer/viewer_model.dart';
 import 'exports.dart';
 import 'print_sheet.dart';
@@ -18,6 +19,12 @@ Future<void> showTools(BuildContext context, ViewerModel viewer) async {
     context,
     title: 'Tools',
     choices: [
+      SheetChoice(
+        () => makeSearchable(context, viewer),
+        Icons.document_scanner_outlined,
+        'Make scans searchable',
+        detail: 'Read the words in scanned pages, so you can search, copy and redact them',
+      ),
       SheetChoice(() => Navigator.push(context, CropPage.route(viewer)), Icons.crop_rounded, 'Crop'),
       SheetChoice(() => addPageNumbers(context, viewer), Icons.tag_rounded, 'Page numbers'),
       SheetChoice(() => addWatermark(context, viewer), Icons.branding_watermark_outlined, 'Watermark'),

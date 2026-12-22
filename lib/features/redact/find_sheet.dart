@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../ui/feedback.dart';
 import '../../ui/tokens.dart';
+import '../scan/scan_reader.dart';
 import '../viewer/viewer_model.dart';
 import 'finder.dart';
 import 'redact_dock.dart' show count;
@@ -67,6 +68,14 @@ class _FindSheetState extends State<_FindSheet> {
     }
   }
 
+  /// Turns scanned pages into text, then looks again.
+  Future<void> _read() async {
+    if (!await makeSearchable(context, widget.viewer) || !mounted) return;
+    setState(() => _found = null);
+    await _look();
+    if (_words.text.trim().isNotEmpty) _typed(_words.text);
+  }
+
   void _typed(String words) {
     _pause?.cancel();
     _pause = Timer(const Duration(milliseconds: 250), () async {
@@ -122,15 +131,28 @@ class _FindSheetState extends State<_FindSheet> {
                           Text('Reading page $_page of ${model.session.pageCount}', style: quiet),
                         ],
                       )
-                    else if (!found.hasText)
-                      Text(
-                        "This looks like a scan, so there's no text to search. Use Area to cover parts of it.",
-                        style: quiet,
-                      )
-                    else if (found.byKind.isEmpty)
-                      Text('No emails, phone numbers or other personal details found.', style: quiet)
-                    else
-                      Text('Personal details', style: context.text.titleSmall),
+                    else ...[
+                      if (found.unread > 0) ...[
+                        Text(
+                          '${found.unread == model.session.pageCount ? 'This document has' : '${count(found.unread, 'page')} '
+                                    '${found.unread == 1 ? 'has' : 'have'}'} no text to search. '
+                          'If it was scanned, Paddlefish can read it first.',
+                          style: quiet,
+                        ),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton(
+                            style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                            onPressed: _read,
+                            child: const Text('Read the scan'),
+                          ),
+                        ),
+                      ],
+                      if (found.byKind.isNotEmpty)
+                        Text('Personal details', style: context.text.titleSmall)
+                      else if (found.unread < model.session.pageCount)
+                        Text('No emails, phone numbers or other personal details found.', style: quiet),
+                    ],
                   ],
                 ),
               ),
@@ -155,7 +177,10 @@ class _FindSheetState extends State<_FindSheet> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (found != null && found.byKind.isNotEmpty) ...[
-                      Text('Paddlefish can miss things. Look through the pages before you share them.', style: quiet),
+                      Text(
+                        'Paddlefish can miss things, such as words in photos. Look through the pages before you share them.',
+                        style: quiet,
+                      ),
                       const SizedBox(height: Gap.l),
                     ],
                     FilledButton(

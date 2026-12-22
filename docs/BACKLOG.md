@@ -17,3 +17,5 @@
 - Start a blank document.
 - Redaction: labels on the boxes ("Private", a legal code), exact cuts in see-through pictures and LZW-packed pages, and
   finding names without being told them.
+- Scans: scripts other than Latin on Android (each adds a model to the app), a language choice on Windows, and finding
+  words inside photos on pages that also have real text.
