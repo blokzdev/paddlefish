@@ -135,8 +135,10 @@ class Stage {
     await settle();
   }
 
+  /// Types into the field that has the keyboard, and fails if there is none. A person can't type without one either.
   Future<void> type(String text) async {
-    await tester.enterText(find.byType(TextField).last, text);
+    expect(tester.testTextInput.hasAnyClients, isTrue, reason: 'No keyboard to type "$text" with');
+    tester.testTextInput.enterText(text);
     await settle(200);
   }
 

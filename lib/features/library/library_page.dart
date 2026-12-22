@@ -9,6 +9,7 @@ import '../../core/services.dart';
 import '../../ui/feedback.dart';
 import '../../ui/mark.dart';
 import '../../ui/sheet.dart';
+import '../../ui/takes_focus.dart';
 import '../../ui/tokens.dart';
 import '../document/document_page.dart';
 import '../document/session.dart';
@@ -234,11 +235,13 @@ class _LibraryPageState extends State<LibraryPage> {
       children: [
         IconButton(tooltip: 'Close search', onPressed: _endSearch, icon: const Icon(Icons.arrow_back_rounded)),
         Expanded(
-          child: TextField(
-            controller: _query,
-            autofocus: true,
-            textInputAction: TextInputAction.search,
-            decoration: const InputDecoration(hintText: 'Search by name', isDense: true),
+          child: TakesFocus(
+            builder: (focus) => TextField(
+              controller: _query,
+              focusNode: focus,
+              textInputAction: TextInputAction.search,
+              decoration: const InputDecoration(hintText: 'Search by name', isDense: true),
+            ),
           ),
         ),
       ],
@@ -412,22 +415,30 @@ class DocumentCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      entry.source.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.text.titleSmall,
-                    ),
-                    Text(
-                      [if (entry.page > 1) 'Page ${entry.page}', _when(entry.openedAt)].join(' · '),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.text.bodySmall,
-                    ),
-                  ],
+                // The name opens the document as well as the cover does.
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  excludeFromSemantics: true,
+                  onTap: onOpen,
+                  onLongPress: onMore,
+                  onSecondaryTap: onMore,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        entry.source.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.text.titleSmall,
+                      ),
+                      Text(
+                        [if (entry.page > 1) 'Page ${entry.page}', _when(entry.openedAt)].join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.text.bodySmall,
+                      ),
+                    ],
+                  ),
                 ),
               ),
               if (entry.starred)

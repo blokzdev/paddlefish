@@ -27,6 +27,7 @@ void main() {
 
     await stage.tapText('Find');
     await stage.waitFor(find.textContaining('Email addresses'));
+    await stage.tap(find.byType(TextField));
     await stage.type('maya lindqvist');
     await stage.settle();
     expect(find.text('1 found'), findsOneWidget);

@@ -128,6 +128,9 @@ void main() {
     await stage.shot('wide_single_night');
     await stage.tapTip('Back');
     await stage.shot('wide_library_dark');
+    // The name opens it, not only the cover.
+    await stage.tapText('Riverside survey report');
+    await stage.waitFor(find.byTooltip('Back'));
   });
 
   testWidgets('everything can be reached from the keyboard', (tester) async {

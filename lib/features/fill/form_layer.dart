@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../engine/engine.dart';
 import '../../ui/feedback.dart';
 import '../../ui/sheet.dart';
+import '../../ui/takes_focus.dart';
 import '../../ui/tokens.dart';
 import '../viewer/page_spot.dart';
 import '../viewer/viewer_model.dart';
@@ -161,27 +162,29 @@ class _FieldEditor extends StatelessWidget {
       alignment: many ? Alignment.topLeft : Alignment.centerLeft,
       child: Semantics(
         label: field.label,
-        child: TextField(
-          controller: form.text,
-          autofocus: true,
-          obscureText: field.password,
-          maxLines: many ? null : 1,
-          expands: many,
-          textAlignVertical: many ? TextAlignVertical.top : null,
-          keyboardType: many ? TextInputType.multiline : null,
-          textInputAction: many ? TextInputAction.newline : TextInputAction.next,
-          // Next moves on and takes the keyboard with it.
-          onEditingComplete: () {},
-          onSubmitted: many ? null : (_) => form.step(1),
-          cursorColor: context.palette.roe,
-          style: TextStyle(fontFamily: 'Noto Sans', fontSize: size, height: 1.2, color: const Color(0xFF1B2A30)),
-          decoration: const InputDecoration(
-            isCollapsed: true,
-            filled: false,
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-            contentPadding: EdgeInsets.zero,
+        child: TakesFocus(
+          builder: (focus) => TextField(
+            controller: form.text,
+            focusNode: focus,
+            obscureText: field.password,
+            maxLines: many ? null : 1,
+            expands: many,
+            textAlignVertical: many ? TextAlignVertical.top : null,
+            keyboardType: many ? TextInputType.multiline : null,
+            textInputAction: many ? TextInputAction.newline : TextInputAction.next,
+            // Next moves on and takes the keyboard with it.
+            onEditingComplete: () {},
+            onSubmitted: many ? null : (_) => form.step(1),
+            cursorColor: context.palette.roe,
+            style: TextStyle(fontFamily: 'Noto Sans', fontSize: size, height: 1.2, color: const Color(0xFF1B2A30)),
+            decoration: const InputDecoration(
+              isCollapsed: true,
+              filled: false,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              contentPadding: EdgeInsets.zero,
+            ),
           ),
         ),
       ),

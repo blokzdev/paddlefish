@@ -16,7 +16,10 @@ class ViewerSearchBar extends StatefulWidget {
 }
 
 class _ViewerSearchBarState extends State<ViewerSearchBar> {
-  final _text = TextEditingController(), _focus = FocusNode();
+  final _text = TextEditingController();
+
+  // Takes the keys from the page, which `autofocus` would not.
+  final _focus = FocusNode()..requestFocus();
 
   bool _offered = false;
 
@@ -69,7 +72,6 @@ class _ViewerSearchBarState extends State<ViewerSearchBar> {
           child: TextField(
             controller: _text,
             focusNode: _focus,
-            autofocus: true,
             textInputAction: TextInputAction.search,
             decoration: const InputDecoration(
               hintText: 'Search in document',
