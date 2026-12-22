@@ -7,7 +7,6 @@ import '../../core/services.dart';
 import '../../ui/dock.dart';
 import '../../ui/feedback.dart';
 import '../../ui/tokens.dart';
-import '../../engine/engine.dart' show FieldType;
 import '../edit/edit_dock.dart';
 import '../fill/fill_dock.dart';
 import '../markup/markup_dock.dart';
@@ -36,8 +35,10 @@ class ViewerScreen extends StatelessWidget {
     final page = Stack(
       children: [
         Positioned.fill(
-          child: ViewerCanvas(
-            padding: EdgeInsets.only(top: safe.top + barHeight, bottom: safe.bottom + kDockHeight + Gap.xl),
+          child: _PageKeys(
+            child: ViewerCanvas(
+              padding: EdgeInsets.only(top: safe.top + barHeight, bottom: safe.bottom + kDockHeight + Gap.xl),
+            ),
           ),
         ),
         Positioned.fill(
@@ -187,15 +188,7 @@ class _ViewerDock extends StatelessWidget {
       return Dock(
         id: 'selection',
         children: [
-          DockButton(
-            icon: Icons.copy_rounded,
-            label: 'Copy',
-            onPressed: () async {
-              await Clipboard.setData(ClipboardData(text: viewer.selectedText));
-              await viewer.clearSelection();
-              if (context.mounted) say(context, 'Copied');
-            },
-          ),
+          DockButton(icon: Icons.copy_rounded, label: 'Copy', onPressed: () => viewer.copySelection(context)),
           for (final tool in const [MarkTool.highlight, MarkTool.underline, MarkTool.strikeout])
             DockButton(
               icon: tool.icon,
@@ -255,43 +248,87 @@ class _ViewerDock extends StatelessWidget {
   }
 }
 
-/// Keyboard shortcuts for desktop, and for tablets with a keyboard.
+/// Keyboard shortcuts for desktop, and for tablets with a keyboard. `showShortcuts` in settings lists them.
 class _Shortcuts extends StatelessWidget {
   const _Shortcuts({required this.child});
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final viewer = context.viewer, session = viewer.session;
+    final viewer = context.viewer, session = viewer.session, searcher = viewer.searcher;
+    SingleActivator key(LogicalKeyboardKey key, {bool shift = false}) => SingleActivator(key, shift: shift);
     SingleActivator ctrl(LogicalKeyboardKey key, {bool shift = false}) =>
         SingleActivator(key, control: true, shift: shift);
     return CallbackShortcuts(
       bindings: {
         ctrl(LogicalKeyboardKey.keyF): viewer.startSearch,
+        if (searcher.matches.isNotEmpty) ...{
+          key(LogicalKeyboardKey.f3): searcher.goToNextMatch,
+          key(LogicalKeyboardKey.f3, shift: true): searcher.goToPrevMatch,
+        },
+        ctrl(LogicalKeyboardKey.keyG): () => askPage(context, viewer),
         ctrl(LogicalKeyboardKey.keyS): () {
           if (session.isDirty) viewer.save(context);
         },
         ctrl(LogicalKeyboardKey.keyS, shift: true): () => viewer.saveCopy(context),
+        ctrl(LogicalKeyboardKey.keyW): () => Navigator.maybePop(context),
+        ctrl(LogicalKeyboardKey.keyB): viewer.toggleBookmark,
+        if (context.services.files.canPrint) ctrl(LogicalKeyboardKey.keyP): () => viewer.print(context),
+        for (final plus in const [LogicalKeyboardKey.equal, LogicalKeyboardKey.add, LogicalKeyboardKey.numpadAdd])
+          ctrl(plus): () => viewer.zoom(1),
+        for (final minus in const [LogicalKeyboardKey.minus, LogicalKeyboardKey.numpadSubtract])
+          ctrl(minus): () => viewer.zoom(-1),
+        for (final zero in const [LogicalKeyboardKey.digit0, LogicalKeyboardKey.numpad0])
+          ctrl(zero): () => viewer.goTo(viewer.page, fit: true),
+        key(LogicalKeyboardKey.escape): viewer.stepBack,
         // While typing, these belong to the text field.
-        if (viewer.markup.typing == null &&
-            viewer.edit.typing == null &&
-            viewer.form.current?.type != FieldType.text) ...{
+        if (!viewer.isTyping) ...{
           ctrl(LogicalKeyboardKey.keyZ): () => attempt(context, viewer.undo),
           ctrl(LogicalKeyboardKey.keyZ, shift: true): () => attempt(context, session.redo),
           ctrl(LogicalKeyboardKey.keyY): () => attempt(context, session.redo),
+          if (viewer.mode == ViewerMode.read) ...{
+            ctrl(LogicalKeyboardKey.keyA): () => viewer.pdf.textSelectionDelegate.selectAllText(),
+            if (viewer.selection.isNotEmpty) ctrl(LogicalKeyboardKey.keyC): () => viewer.copySelection(context),
+          },
+          if (viewer.markup.selected case final picked?) ...{
+            key(LogicalKeyboardKey.delete): () => viewer.markup.delete([picked]),
+            key(LogicalKeyboardKey.backspace): () => viewer.markup.delete([picked]),
+            ctrl(LogicalKeyboardKey.keyD): () => viewer.markup.duplicate(picked),
+          },
+          if (viewer.edit.picked != null) ...{
+            key(LogicalKeyboardKey.delete): viewer.edit.delete,
+            key(LogicalKeyboardKey.backspace): viewer.edit.delete,
+          },
         },
-        if (viewer.markup.selected case final picked?) ...{
-          const SingleActivator(LogicalKeyboardKey.delete): () => viewer.markup.delete([picked]),
-          const SingleActivator(LogicalKeyboardKey.backspace): () => viewer.markup.delete([picked]),
-          ctrl(LogicalKeyboardKey.keyD): () => viewer.markup.duplicate(picked),
+      },
+      child: child,
+    );
+  }
+}
+
+/// Keys that move the pages. Only while the pages have the focus, because buttons and lists use the same keys.
+class _PageKeys extends StatelessWidget {
+  const _PageKeys({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final viewer = context.viewer;
+    SingleActivator key(LogicalKeyboardKey key, {bool shift = false}) => SingleActivator(key, shift: shift);
+    return CallbackShortcuts(
+      bindings: {
+        if (!viewer.isTyping) ...{
+          key(LogicalKeyboardKey.arrowDown): () => viewer.scroll(down: 1),
+          key(LogicalKeyboardKey.arrowUp): () => viewer.scroll(down: -1),
+          key(LogicalKeyboardKey.arrowRight): () => viewer.scroll(right: 1),
+          key(LogicalKeyboardKey.arrowLeft): () => viewer.scroll(right: -1),
+          key(LogicalKeyboardKey.pageDown): () => viewer.turn(1),
+          key(LogicalKeyboardKey.pageUp): () => viewer.turn(-1),
+          key(LogicalKeyboardKey.space): () => viewer.turn(1),
+          key(LogicalKeyboardKey.space, shift: true): () => viewer.turn(-1),
+          key(LogicalKeyboardKey.home): () => viewer.goTo(1),
+          key(LogicalKeyboardKey.end): () => viewer.goTo(viewer.session.pageCount),
         },
-        if (viewer.edit.picked != null && viewer.edit.typing == null) ...{
-          const SingleActivator(LogicalKeyboardKey.delete): viewer.edit.delete,
-          const SingleActivator(LogicalKeyboardKey.backspace): viewer.edit.delete,
-        },
-        ctrl(LogicalKeyboardKey.keyB): viewer.toggleBookmark,
-        if (context.services.files.canPrint) ctrl(LogicalKeyboardKey.keyP): () => viewer.print(context),
-        const SingleActivator(LogicalKeyboardKey.escape): viewer.stepBack,
       },
       child: Focus(autofocus: true, child: child),
     );

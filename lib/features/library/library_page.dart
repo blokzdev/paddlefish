@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/files.dart';
@@ -100,90 +101,103 @@ class _LibraryPageState extends State<LibraryPage> {
         return PopScope(
           canPop: !_searching,
           onPopInvokedWithResult: (popped, _) => popped ? null : _endSearch(),
-          child: Scaffold(
-            floatingActionButton: all.isEmpty
-                ? null
-                : Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      FloatingActionButton(
-                        heroTag: 'make',
-                        tooltip: 'Make a PDF',
-                        backgroundColor: context.palette.raised,
-                        foregroundColor: context.colors.primary,
-                        onPressed: _make,
-                        child: const Icon(Icons.add_rounded),
-                      ),
-                      const SizedBox(width: Gap.m),
-                      FloatingActionButton.extended(
-                        heroTag: 'open',
-                        onPressed: _pick,
-                        icon: const Icon(Icons.folder_open_rounded),
-                        label: const Text('Open PDF'),
-                      ),
-                    ],
-                  ),
-            body: SafeArea(
-              bottom: false,
-              child: CustomScrollView(
-                slivers: [
-                  SliverToBoxAdapter(child: _searching ? _searchBar(context) : _header(context, all.isNotEmpty)),
-                  for (final r in _recovered) SliverToBoxAdapter(child: _recoveredCard(context, r)),
-                  if (all.isEmpty)
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: Notice(
-                        leading: const PaddlefishMark(size: 112),
-                        title: 'Open your first PDF',
-                        body: 'Read it, mark it up, fill it in and sign it. Everything stays on this device.',
-                        actions: [
-                          FilledButton.icon(
+          child: CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.keyO, control: true): _pick,
+              const SingleActivator(LogicalKeyboardKey.keyN, control: true): _make,
+              if (all.isNotEmpty)
+                const SingleActivator(LogicalKeyboardKey.keyF, control: true): () => setState(() => _searching = true),
+              if (_searching) const SingleActivator(LogicalKeyboardKey.escape): _endSearch,
+            },
+            child: Focus(
+              autofocus: true,
+              skipTraversal: true,
+              child: Scaffold(
+                floatingActionButton: all.isEmpty
+                    ? null
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          FloatingActionButton(
+                            heroTag: 'make',
+                            tooltip: 'Make a PDF',
+                            backgroundColor: context.palette.raised,
+                            foregroundColor: context.colors.primary,
+                            onPressed: _make,
+                            child: const Icon(Icons.add_rounded),
+                          ),
+                          const SizedBox(width: Gap.m),
+                          FloatingActionButton.extended(
+                            heroTag: 'open',
                             onPressed: _pick,
                             icon: const Icon(Icons.folder_open_rounded),
                             label: const Text('Open PDF'),
                           ),
-                          TextButton(onPressed: _make, child: const Text('Make a PDF')),
                         ],
                       ),
-                    )
-                  else ...[
-                    SliverToBoxAdapter(child: _filters(context)),
-                    if (shown.isEmpty)
-                      SliverFillRemaining(
-                        hasScrollBody: false,
-                        child: Notice(
-                          icon: words.isEmpty ? Icons.star_outline_rounded : Icons.search_off_rounded,
-                          title: words.isEmpty ? 'No starred documents' : 'No matches',
-                          body: words.isEmpty
-                              ? 'Star the ones you come back to. They stay easy to find here.'
-                              : 'Nothing you have opened has "${_query.text.trim()}" in its name.',
-                        ),
-                      )
-                    else
-                      SliverPadding(
-                        padding: EdgeInsets.fromLTRB(
-                          Gap.l,
-                          Gap.s,
-                          Gap.l,
-                          Gap.xxl * 3 + MediaQuery.paddingOf(context).bottom,
-                        ),
-                        sliver: SliverGrid.builder(
-                          gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                            maxCrossAxisExtent: 210,
-                            mainAxisSpacing: Gap.xl,
-                            crossAxisSpacing: Gap.l,
-                            mainAxisExtent: 208 + MediaQuery.textScalerOf(context).scale(58),
+                body: SafeArea(
+                  bottom: false,
+                  child: CustomScrollView(
+                    slivers: [
+                      SliverToBoxAdapter(child: _searching ? _searchBar(context) : _header(context, all.isNotEmpty)),
+                      for (final r in _recovered) SliverToBoxAdapter(child: _recoveredCard(context, r)),
+                      if (all.isEmpty)
+                        SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: Notice(
+                            leading: const PaddlefishMark(size: 112),
+                            title: 'Open your first PDF',
+                            body: 'Read it, mark it up, fill it in and sign it. Everything stays on this device.',
+                            actions: [
+                              FilledButton.icon(
+                                onPressed: _pick,
+                                icon: const Icon(Icons.folder_open_rounded),
+                                label: const Text('Open PDF'),
+                              ),
+                              TextButton(onPressed: _make, child: const Text('Make a PDF')),
+                            ],
                           ),
-                          itemCount: shown.length,
-                          itemBuilder: (context, i) => DocumentCard(
-                            entry: shown[i],
-                            onOpen: () => _open(shown[i].source),
-                            onMore: () => _more(shown[i]),
+                        )
+                      else ...[
+                        SliverToBoxAdapter(child: _filters(context)),
+                        if (shown.isEmpty)
+                          SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: Notice(
+                              icon: words.isEmpty ? Icons.star_outline_rounded : Icons.search_off_rounded,
+                              title: words.isEmpty ? 'No starred documents' : 'No matches',
+                              body: words.isEmpty
+                                  ? 'Star the ones you come back to. They stay easy to find here.'
+                                  : 'Nothing you have opened has "${_query.text.trim()}" in its name.',
+                            ),
+                          )
+                        else
+                          SliverPadding(
+                            padding: EdgeInsets.fromLTRB(
+                              Gap.l,
+                              Gap.s,
+                              Gap.l,
+                              Gap.xxl * 3 + MediaQuery.paddingOf(context).bottom,
+                            ),
+                            sliver: SliverGrid.builder(
+                              gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                                maxCrossAxisExtent: 210,
+                                mainAxisSpacing: Gap.xl,
+                                crossAxisSpacing: Gap.l,
+                                mainAxisExtent: 208 + MediaQuery.textScalerOf(context).scale(58),
+                              ),
+                              itemCount: shown.length,
+                              itemBuilder: (context, i) => DocumentCard(
+                                entry: shown[i],
+                                onOpen: () => _open(shown[i].source),
+                                onMore: () => _more(shown[i]),
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
-                  ],
-                ],
+                      ],
+                    ],
+                  ),
+                ),
               ),
             ),
           ),

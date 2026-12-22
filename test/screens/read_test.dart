@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paddlefish/core/settings.dart';
+import 'package:pdfrx/pdfrx.dart' show PdfViewer;
 
 import 'stage.dart';
 
@@ -127,5 +128,67 @@ void main() {
     await stage.shot('wide_single_night');
     await stage.tapTip('Back');
     await stage.shot('wide_library_dark');
+  });
+
+  testWidgets('everything can be reached from the keyboard', (tester) async {
+    final stage = await Stage.open(tester, size: desktop);
+    final viewer = find.byType(PdfViewer);
+    double top() => tester.widget<PdfViewer>(viewer).controller!.visibleRect.top;
+    double zoom() => tester.widget<PdfViewer>(viewer).controller!.currentZoom;
+    Future<void> press(LogicalKeyboardKey key, {bool ctrl = false, bool shift = false}) async {
+      if (ctrl) await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      if (shift) await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(key);
+      if (shift) await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      if (ctrl) await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await stage.settle(500);
+    }
+
+    stage.files.nextPick = [stage.fixture('report', as: 'Riverside survey report')];
+    await press(LogicalKeyboardKey.keyO, ctrl: true);
+    await stage.waitFor(viewer);
+    await stage.settle(900);
+
+    final start = top();
+    await press(LogicalKeyboardKey.arrowDown);
+    expect(top(), greaterThan(start));
+    final line = top();
+    await press(LogicalKeyboardKey.space);
+    expect(top(), greaterThan(line + 300));
+    await press(LogicalKeyboardKey.space, shift: true);
+    expect(top(), closeTo(line, 1));
+    await press(LogicalKeyboardKey.end);
+    expect(find.text('8 / 8'), findsOneWidget);
+    await press(LogicalKeyboardKey.home);
+    expect(find.text('1 / 8'), findsOneWidget);
+
+    final fit = zoom();
+    await press(LogicalKeyboardKey.equal, ctrl: true);
+    expect(zoom(), greaterThan(fit));
+    await press(LogicalKeyboardKey.digit0, ctrl: true);
+    expect(zoom(), closeTo(fit, 0.01));
+
+    await press(LogicalKeyboardKey.keyG, ctrl: true);
+    await stage.type('5');
+    await stage.tapText('Go');
+    expect(find.text('5 / 8'), findsOneWidget);
+
+    await press(LogicalKeyboardKey.keyF, ctrl: true);
+    await stage.type('chapter');
+    await stage.waitFor(find.textContaining('of 8'));
+    final found = tester.widget<Text>(find.textContaining('of 8').first).data;
+    await press(LogicalKeyboardKey.f3);
+    expect(tester.widget<Text>(find.textContaining('of 8').first).data, isNot(found));
+    await press(LogicalKeyboardKey.escape);
+    // The pages have the keys again.
+    await press(LogicalKeyboardKey.home);
+    expect(find.text('1 / 8'), findsOneWidget);
+
+    await press(LogicalKeyboardKey.keyW, ctrl: true);
+    await stage.waitFor(find.text('Recent'));
+    await stage.tapTip('Settings');
+    await stage.tapText('Keyboard shortcuts');
+    await stage.shot('shortcuts');
+    expect(tester.takeException(), isNull);
   });
 }

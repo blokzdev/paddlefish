@@ -9,6 +9,7 @@ import '../../ui/feedback.dart';
 import '../../ui/mark.dart';
 import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
+import 'shortcuts_sheet.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -67,6 +68,12 @@ class SettingsPage extends StatelessWidget {
                     value: settings.keepAwake,
                     onChanged: (v) => settings.keepAwake = v,
                   ),
+                if (!Platform.isAndroid)
+                  ListTile(
+                    contentPadding: inset,
+                    title: const Text('Keyboard shortcuts'),
+                    onTap: () => showShortcuts(context),
+                  ),
                 heading('Privacy'),
                 const ListTile(
                   contentPadding: inset,
@@ -93,7 +100,7 @@ class SettingsPage extends StatelessWidget {
                   contentPadding: inset,
                   leading: const PaddlefishMark(size: 40),
                   title: const Text('Paddlefish'),
-                  subtitle: const Text('Version 1.0.0. Open source licences'),
+                  subtitle: const Text('Version 1.0.0. Open source licenses'),
                   onTap: () => showLicensePage(
                     context: context,
                     applicationName: 'Paddlefish',
@@ -108,7 +115,7 @@ class SettingsPage extends StatelessWidget {
     );
   }
 
-  /// Fonts are bundled as assets, so their licences need adding by hand.
+  /// Fonts are bundled as assets, so their licenses need adding by hand.
   static void registerLicenses() => LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(const [
       'Bricolage Grotesque',

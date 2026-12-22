@@ -117,6 +117,8 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
               matchTextColor: const Color(0x66F2C230),
               activeMatchTextColor: const Color(0x99FF8A50),
               pagePaintCallbacks: [viewer.searcher.pageTextMatchPaintCallback],
+              // Keys are handled in one place, for the whole screen: see `_Shortcuts`.
+              onKey: (_, _, _) => false,
               onViewerReady: (_, _) => viewer.ready(),
               onPageChanged: viewer.pageChanged,
               onGeneralTap: (context, controller, details) {

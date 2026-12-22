@@ -46,7 +46,7 @@ class _PageThumbState extends State<PageThumb> {
                 excludeSemantics: true,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: () => _askPage(context, viewer),
+                  onTap: () => askPage(context, viewer),
                   onVerticalDragStart: (_) => setState(() => _drag = at),
                   onVerticalDragUpdate: (d) {
                     setState(() => _drag = (_drag! + d.delta.dy / travel).clamp(0.0, 1.0));
@@ -82,20 +82,21 @@ class _PageThumbState extends State<PageThumb> {
       },
     );
   }
+}
 
-  Future<void> _askPage(BuildContext context, ViewerModel viewer) async {
-    final typed = await askText(
-      context,
-      title: 'Go to page',
-      hint: '1 to ${viewer.session.pageCount}',
-      action: 'Go',
-      keyboard: TextInputType.number,
-    );
-    final number = int.tryParse(typed?.trim() ?? '');
-    if (number != null) {
-      viewer.goTo(number);
-    } else if (typed != null && context.mounted) {
-      say(context, 'Type a page number from 1 to ${viewer.session.pageCount}.');
-    }
+/// Asks for a page number and goes there.
+Future<void> askPage(BuildContext context, ViewerModel viewer) async {
+  final typed = await askText(
+    context,
+    title: 'Go to page',
+    hint: '1 to ${viewer.session.pageCount}',
+    action: 'Go',
+    keyboard: TextInputType.number,
+  );
+  final number = int.tryParse(typed?.trim() ?? '');
+  if (number != null) {
+    viewer.goTo(number);
+  } else if (typed != null && context.mounted) {
+    say(context, 'Type a page number from 1 to ${viewer.session.pageCount}.');
   }
 }

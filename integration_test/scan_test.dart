@@ -142,7 +142,10 @@ void main() {
       await services.engine.fromPictures([picture], path);
       await File(path).copy(file.path);
     });
-    final source = DocumentSource.file(file.path);
+    // Android hands documents over as addresses, never as bare paths.
+    final source = Platform.isAndroid
+        ? DocumentSource(uri: file.uri.toString(), name: 'Letter.pdf')
+        : DocumentSource.file(file.path);
     services.library.put(LibraryEntry(source: source, openedAt: DateTime.now()));
 
     Future<void> waitFor(Finder finder) async {
