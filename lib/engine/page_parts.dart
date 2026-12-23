@@ -277,7 +277,9 @@ class Sign {
 
 class _Line {
   _Line(this.style, this.v);
-  final ObjectStyle style;
+
+  /// How most of it looks. A line may start with a small raised number or a blank of another size.
+  ObjectStyle style;
   final signs = <Sign>[];
 
   /// Its baseline.
@@ -318,6 +320,16 @@ class _Line {
 
   /// The names of the fonts in it.
   final fonts = <String>{};
+
+  void settle(Map<int, ObjectStyle> styles) {
+    final widths = <TextLook, (ObjectStyle, double)>{};
+    for (final s in signs) {
+      if (s.isBlank || s.letter == null) continue;
+      final own = styles[s.letter!.object]!;
+      widths.update(own.look, (w) => (w.$1, w.$2 + s.end - s.u), ifAbsent: () => (own, s.end - s.u));
+    }
+    if (widths.isNotEmpty) style = widths.values.reduce((a, b) => b.$2 > a.$2 ? b : a).$1;
+  }
 }
 
 /// Lines that belong together, in directions of their own: u runs along the lines, v up from them.
@@ -461,7 +473,7 @@ List<Block> readBlocks(FPDF_PAGE page, List<FPDF_PAGEOBJECT> objects, List<Lette
     }
   }
   // From the top down, whatever order the page draws them in.
-  final lines = _mend(_readLines(asDrawn(letters), styles));
+  final lines = _mend(_readLines(asDrawn(letters), styles), styles);
   lines.sort((a, b) => a.v != b.v ? b.v.compareTo(a.v) : a.left.compareTo(b.left));
   final groups = <List<_Line>>[];
   for (final l in lines) {
@@ -597,12 +609,13 @@ List<_Line> _readLines(List<Letter> letters, Map<int, ObjectStyle> styles) {
         .where((s) => s.letter != null)
         .reduce((a, b) => styles[b.letter!.object]!.look.size > styles[a.letter!.object]!.look.size * 1.05 ? b : a);
     l.v = tallest.v;
+    l.settle(styles);
   }
   return lines;
 }
 
 /// Joins pieces of one line that the page draws at different times.
-List<_Line> _mend(List<_Line> lines) {
+List<_Line> _mend(List<_Line> lines, Map<int, ObjectStyle> styles) {
   final out = <_Line>[];
   for (final l in lines) {
     final size = l.style.look.size;
@@ -623,6 +636,7 @@ List<_Line> _mend(List<_Line> lines) {
     if (l.left - home.right > 0.15 * size) home.add(Sign(null, ' ', home.right, l.v, l.left));
     l.signs.forEach(home.add);
     home.fonts.addAll(l.fonts);
+    home.settle(styles);
   }
   return out;
 }

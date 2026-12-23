@@ -171,9 +171,41 @@ void main() {
     foot = await desk.text('Riverside Boat Repair, 12');
     expect(foot.text, 'Riverside Boat Repair, 12 Slipway Lane\nOpen all winter');
     for (final l in foot.lines) {
-      expect((l.left + l.right) / 2, closeTo(middle, 1));
+      expect((l.left + l.right) / 2, closeTo(middle, 0.3));
     }
     await desk.shot('edit_breaks');
+  });
+
+  test('leaves text where it is when nothing about it changes', () async {
+    // Lines that end at the same place, one that starts with a tiny blank, and one that starts with a small star.
+    final desk = Desk(
+      written('''
+BT /F1 12 Tf 1 0 0 1 443.31 700 Tm (Total: 21) Tj ET
+BT /F1 12 Tf 1 0 0 1 433.97 680 Tm (All of it: 31) Tj ET
+BT /F1 3 Tf 1 0 0 1 72 600 Tm ( ) Tj /F1 40 Tf (Pencil) Tj ET
+BT /F1 40 Tf 1 0 0 1 72 550 Tm (Smiley) Tj ET
+BT /F1 6 Tf 1 0 0 1 72 404 Tm (*) Tj /F1 12 Tf 1 0 0 1 75 400 Tm (Equal shares) Tj ET
+'''),
+    );
+    final parts = await desk.parts(), start = desk.path, before = await desk.shot('edit_same_before');
+    expect(parts.texts, hasLength(5));
+    expect(parts.texts.take(2).map((t) => t.align), everyElement(MarkupAlign.right));
+    // How large most of it is, not how large the first sign is.
+    expect(parts.texts[2].rect.height, closeTo(40, 1));
+    expect(parts.texts[4].look.size, 12);
+    expect(parts.texts[4].rect.height, closeTo(12, 0.5));
+    for (final t in parts.texts) {
+      desk.path = start;
+      final report = await desk.make(ChangeText(1, t));
+      expect(report.madeRoom, isFalse, reason: t.text);
+      final after = await desk.shot('edit_same_after');
+      expect(after.every((p) => (p.g - before.getPixel(p.x, p.y).g).abs() <= 24), isTrue, reason: t.text);
+    }
+    // One digit for another of the same width moves nothing.
+    desk.path = start;
+    await desk.make(ChangeText(1, parts.texts.first, text: 'Total: 31'));
+    final total = await desk.text('Total');
+    expect(total.rect.left, closeTo(parts.texts.first.rect.left, 0.1));
   });
 
   test('makes room for a paragraph that gets longer', () async {

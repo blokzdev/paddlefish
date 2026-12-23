@@ -12,6 +12,31 @@ const testFonts = FontPaths('assets/fonts');
 final _dir = Directory.systemTemp.createTempSync('paddlefish_test');
 String tempPath(String name) => '${_dir.path}/$name';
 
+/// The path of a page with [code] on it, written in Helvetica, which it calls F1.
+String written(String code) {
+  final parts = [
+    '<</Type/Catalog/Pages 2 0 R>>',
+    '<</Type/Pages/Kids[3 0 R]/Count 1>>',
+    '<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>',
+    '<</Length ${code.length}>>stream\n$code\nendstream',
+    '<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>',
+  ];
+  final out = StringBuffer('%PDF-1.7\n'), places = <int>[];
+  for (final (i, p) in parts.indexed) {
+    places.add(out.length);
+    out.write('${i + 1} 0 obj$p\nendobj\n');
+  }
+  final table = out.length;
+  out.write('xref\n0 ${parts.length + 1}\n0000000000 65535 f \n');
+  for (final p in places) {
+    out.write('${'$p'.padLeft(10, '0')} 00000 n \n');
+  }
+  out.write('trailer<</Size ${parts.length + 1}/Root 1 0 R>>\nstartxref\n$table\n%%EOF');
+  final path = tempPath('written.pdf');
+  File(path).writeAsStringSync('$out');
+  return path;
+}
+
 Future<void> startEngine() => pdfrxInitialize(tmpPath: _dir.path);
 
 /// Renders a page to `build/shots/engine/<name>.png` so a person can look at it, and returns the pixels.

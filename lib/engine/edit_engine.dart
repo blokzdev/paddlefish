@@ -429,7 +429,7 @@ class _Editor {
         if (l != null) places[l] = (i, n);
       }
     }
-    final old = <_Unit>[], gone = <Letter>{};
+    final old = <_Unit>[], gone = <Letter>{}, k = change.size / was.look.size;
     for (var i = 0; i < block.length; i++) {
       final signs = block.signsOf(i);
       for (final (n, s) in signs.indexed) {
@@ -440,7 +440,7 @@ class _Editor {
           glyph = _glyphAt(at.$1, at.$2, s, block, was.look, change);
           gone.add(l);
         }
-        final advance = n + 1 < signs.length ? signs[n + 1].u - s.u : glyph?.pen ?? 0;
+        final advance = n + 1 < signs.length ? signs[n + 1].u - s.u : (glyph?.pen ?? 0) / k;
         old.add(_Unit(s.text, glyph, advance, rise: s.v - block.baseline(i), u: s.u, line: i, starts: n == 0));
       }
       if (i + 1 < block.length) {
@@ -470,7 +470,6 @@ class _Editor {
     if (text.isEmpty) return (const [], [before.inflate(margin, margin)]);
 
     // Write it again.
-    final k = change.size / was.look.size;
     final rows = _arrange(block, old, text, k, edit.width, reface: !change.sameLetters(was.look));
     final area = _areaOf(rows, block).translate(edit.dx, edit.dy);
     final spot = _spotFor(anchor.pen, anchor.blockEnd, before.merge(area).inflate(1, 1));
@@ -587,8 +586,16 @@ class _Editor {
       units = _matchWords(units);
     }
 
+    if (!changed && !reface && k == 1 && width == null) {
+      return [for (var i = 0; i < block.length; i++) _rowOf(block, units, i, block.baseline(i))];
+    }
     final isAlone = block.length == 1 && width == null && !text.contains('\n');
-    final (low, high) = block.room;
+    // The blank edge of a last letter reaches a little past what can be seen of the line.
+    final edge = [
+      for (final (i, u) in old.indexed)
+        if (u.line >= 0 && (i + 1 == old.length || old[i + 1].line != u.line)) u.u + u.advance - block.right,
+    ].fold(0.0, max);
+    final low = block.room.$1, high = block.room.$2 + edge;
     final last = block.length - 1, pitch = block.pitch * k;
     final top = block.baseline(0) - (last > 0 ? (k - 1) * 0.78 * block.look.size : 0);
     double baseline(int row) => k != 1 || block.emptyLines > 0
@@ -596,7 +603,7 @@ class _Editor {
         : row <= last
         ? block.baseline(row)
         : block.baseline(last) - (row - last) * pitch;
-    var (first, left, right) = block.isLoose ? (low, low, high) : (block.left(0), block.left(1), block.right);
+    var (first, left, right) = block.isLoose ? (low, low, high) : (block.left(0), block.left(1), block.right + edge);
     if (width != null) {
       final middle = (block.lowest + block.right) / 2;
       (first, left, right) = switch (block.align) {
@@ -626,9 +633,6 @@ class _Editor {
         ];
       }
       return _flow(units, block, low, low, high, baseline, 0, pitch);
-    }
-    if (!changed && !reface && k == 1 && width == null) {
-      return [for (var i = 0; i < block.length; i++) _rowOf(block, units, i, block.baseline(i))];
     }
     // Lines before the change stay. The one just above may take a word that has become shorter.
     final whole = reface || k != 1 || width != null || block.emptyLines > 0;
