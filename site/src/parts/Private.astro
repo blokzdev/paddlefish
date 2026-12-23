@@ -2,22 +2,17 @@
 // The part below the surface. A fish comes to see who is there: src/play/follow.ts
 import Fish from './Fish.astro';
 import Pocket from './Pocket.astro';
-const none = ['Sign-in screens', 'Ads', 'Tracking', 'Upload bars', '“Start your free trial”'];
 ---
 <section class="private" aria-labelledby="private" data-deep>
   <Fish on="deep" />
   <div class="wrap">
     <div class="words">
       <h2 id="private">We never see your files</h2>
-      <p>With most free PDF websites, you have to upload your file first. Paddlefish opens it on your own phone or PC, and that’s where it stays.</p>
+      <p>Most PDF websites want you to upload your file first. Paddlefish opens it on your own phone or PC, and that’s where it stays.</p>
       <p>On Android, the app doesn’t even have permission to go online. You can check that in your phone’s settings. This website is no different: what you write in the document above stays in your browser.</p>
       <a href="/privacy">How we handle privacy<span aria-hidden="true"> →</span></a>
     </div>
     <Pocket />
-  </div>
-  <div class="wrap none">
-    <h3>What you won’t run into</h3>
-    <ul>{none.map((n) => <li><span>{n}</span></li>)}</ul>
   </div>
   <svg class="bed" viewBox="0 0 2000 200" preserveAspectRatio="none" aria-hidden="true"><path class="back" d="M0 90Q180 30 420 74T900 92T1420 40T2000 86V200H0Z" /><path d="M0 132Q300 92 640 128T1300 120T2000 138V200H0Z" /></svg>
 </section>
@@ -27,7 +22,7 @@ const none = ['Sign-in screens', 'Ads', 'Tracking', 'Upload bars', '“Start you
 </script>
 <style>
   .private { position: relative; isolation: isolate; overflow-x: clip; background: var(--deep); color: #dcebed; padding-block: clamp(2.5rem, 5vw, 4.5rem) clamp(7rem, 13vw, 12rem) }
-  .private > .wrap { display: grid; gap: 3rem } @media (min-width: 900px) { .private > .wrap:not(.none) { grid-template-columns: 1fr minmax(0, 24rem); gap: 5rem; align-items: center } }
+  .private > .wrap { display: grid; gap: 3rem } @media (min-width: 900px) { .private > .wrap { grid-template-columns: 1fr minmax(0, 24rem); gap: 5rem; align-items: center } }
   .words { display: grid; gap: 1.2rem; font-size: clamp(1.13rem, 1.05rem + .4vw, 1.3rem); line-height: 1.5 } h2 { color: #fff; font-size: clamp(2.3rem, 1.6rem + 3vw, 4rem) }
   .words a { color: #fff; justify-self: start; padding: .5rem 0 }
 
@@ -35,9 +30,4 @@ const none = ['Sign-in screens', 'Ads', 'Tracking', 'Upload bars', '“Start you
   :global(.bubble) { position: absolute; z-index: 2; border: 2px solid #ffffffb0; border-radius: 50%; pointer-events: none }
 
   .bed { position: absolute; z-index: -1; left: 0; bottom: -1px; width: 100%; height: clamp(70px, 11vw, 170px); fill: var(--surface) } .bed .back { fill: light-dark(#a9c2c5, #16262b) }
-  .none { margin-top: clamp(4rem, 8vw, 7rem); gap: 1rem !important } .none h3 { color: #a9cdd2; font: 600 1.13rem/1.4 var(--body); letter-spacing: 0 }
-  .none ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .1em 1.1em; font: 700 clamp(1.8rem, 1.2rem + 3vw, 3.7rem)/1.25 var(--head); letter-spacing: -.025em; color: #fff }
-  .none span { position: relative } .none span::after { content: ''; position: absolute; left: -.08em; right: -.08em; top: 56%; height: .08em; border-radius: .04em; background: #ff8f57; transform-origin: 0 50% }
-  @media (prefers-reduced-motion: no-preference) { @supports (animation-timeline: view()) { .none span::after { animation: strike linear both; animation-timeline: view(); animation-range: cover 18% cover 42% } } }
-  @keyframes strike { from { scale: 0 1 } }
 </style>

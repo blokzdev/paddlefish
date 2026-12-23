@@ -10,9 +10,9 @@ const windows = release?.files.windows, android = release?.files.android, older 
 const files = release ? Object.values(release.files) : [];
 const lead = !release
   ? 'The first version is nearly ready. This page will have it the moment it’s out.'
-  : `Version ${release.version}, from ${day(release.date)}. Free, with nothing to sign up for.`;
+  : `Version ${release.version}, from ${day(release.date)}. It’s free.`;
 ---
-<Base title="Download Paddlefish for Windows and Android" description="Get Paddlefish, the free PDF editor for Windows 10, Windows 11 and Android. It has no ads, and you don’t need an account.">
+<Base title="Download Paddlefish for Windows and Android" description="Get Paddlefish, the free PDF editor for Windows 10, Windows 11 and Android. It installs in seconds and works without the internet.">
   <Head title="Get Paddlefish" {lead} />
   <div class="wrap cards">
     <section class="windows" id="windows" aria-labelledby="for-windows">

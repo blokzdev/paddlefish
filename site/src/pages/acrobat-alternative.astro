@@ -7,21 +7,21 @@ import Get from '../parts/Get.astro';
 import Prose from '../parts/Prose.astro';
 const read = 'December 23, 2026';
 const rows: [string, string, string, string?][] = [
-  ['Read, highlight and comment', 'Free', 'Free', 'mark-up-a-pdf'],
-  ['Fill in a form and sign it', 'Free', 'Free', 'sign-a-pdf'],
-  ['Change text and pictures', 'Standard', 'Free', 'edit-a-pdf'],
-  ['Merge files, put pages in order', 'Standard', 'Free', 'combine-pdfs'],
-  ['Lock it with a password', 'Standard', 'Free', 'lock-a-pdf'],
-  ['Black out details for good', 'Pro', 'Free', 'redact-a-pdf'],
-  ['Make a scan searchable and edit it', 'Pro', 'Free', 'scan-to-pdf'],
+  ['Read, highlight and comment', 'Free', 'Included', 'mark-up-a-pdf'],
+  ['Fill in a form and sign it', 'Free', 'Included', 'sign-a-pdf'],
+  ['Change text and pictures', 'Standard', 'Included', 'edit-a-pdf'],
+  ['Merge files, put pages in order', 'Standard', 'Included', 'combine-pdfs'],
+  ['Lock it with a password', 'Standard', 'Included', 'lock-a-pdf'],
+  ['Black out details for good', 'Pro', 'Included', 'redact-a-pdf'],
+  ['Make a scan searchable and edit it', 'Pro', 'Included', 'scan-to-pdf'],
   ['Turn a PDF into Word or Excel', 'Standard', 'No'],
   ['Send it to others to sign', 'Standard', 'No'],
   ['Compare two versions', 'Pro', 'No'],
   ['Runs on', 'Windows, Mac, Android, iPhone and in the browser', 'Windows and Android'],
 ];
-const sort = (what: string) => ({ Free: 'free', No: 'no', Standard: 'paid', Pro: 'paid' })[what];
+const sort = (what: string) => ({ Free: 'free', Included: 'free', No: 'no', Standard: 'paid', Pro: 'paid' })[what];
 ---
-<Base title="A free Acrobat alternative for Windows and Android: Paddlefish" description="What Adobe Acrobat charges for, what Paddlefish does for free, and when you’re better off with Acrobat. An honest comparison.">
+<Base title="A free Acrobat alternative for Windows and Android: Paddlefish" description="What Adobe Acrobat charges for, what comes with Paddlefish, and when you’re better off with Acrobat. An honest comparison.">
   <Head title="Paddlefish or Acrobat?" lead="Acrobat has been around for more than thirty years, and it does more than we do. But you may not need the rest, and that’s the part you pay for." />
   <div class="wrap page">
     <table>
@@ -45,9 +45,9 @@ const sort = (what: string) => ({ Free: 'free', No: 'no', Standard: 'paid', Pro:
         <li>You work on a Mac or an iPhone. We aren’t there yet.</li>
       </ul>
       <h2>When you can do without</h2>
-      <p>A lease to sign, a typo to fix, a card number to black out, a stack of paper to scan: Paddlefish is enough for all of that. You don’t need an account, and your documents stay on your device.</p>
+      <p>A lease to sign, a typo to fix, a card number to black out, a stack of paper to scan: Paddlefish is enough for all of that, and your documents stay on your device while you do it.</p>
       <h2>Can you use both?</h2>
-      <p>Yes. The highlights, comments and answers you make in Paddlefish show up in Acrobat, and the other way round. So trying it costs you nothing, and you don’t have to give anything up.</p>
+      <p>Yes. The highlights, comments and answers you make in Paddlefish show up in Acrobat, and the other way round. So you can try Paddlefish without giving anything up.</p>
     </Prose>
     <Get />
     <p class="small note">Adobe and Acrobat are trademarks of Adobe. This comparison is ours. Adobe has nothing to do with it.</p>

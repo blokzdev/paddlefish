@@ -2,7 +2,7 @@
 order: 8
 name: Pictures and PDFs
 title: How to turn pictures into a PDF, and a PDF into pictures
-description: Make one PDF out of your JPG and PNG pictures, or save the pages of a PDF as pictures. Free on Android and Windows, with nothing uploaded.
+description: Make one PDF out of your JPG and PNG pictures, or save the pages of a PDF as pictures. It works on Android and Windows, with nothing uploaded.
 lead: Five photos of receipts are easier to send as one PDF. And some forms on the web only take a picture.
 screens: [phone-combine]
 alt: ["A photo of a recipe and two PDFs in a list, about to become one PDF with 8 pages"]

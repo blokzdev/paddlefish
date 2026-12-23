@@ -62,7 +62,10 @@ fish. Everything is flat cut paper, moved by scrolling or by hand.
 **How it talks.** Like someone who made a useful thing and tells a friend about it.
 
 - Start from what the reader is doing ("Open the form, fill it in, sign it"), then say what the app does there.
-- Lead with what you get. What the app leaves out (accounts, ads, trials) is said once, in its own section.
+- Lead with the hard jobs: text changed right on the page, even in a scan, and details blacked out for good, on phone and PC.
+- "Free" goes where people decide: the titles search engines show, the download page, and one answer in the help. Never in a
+  store listing. No lists of what the app doesn't have.
+- Privacy is a fact about today, in the present tense ("that's where it stays"), next to a way to check it.
 - Whole, ordinary sentences with "you" and "we". Contractions are fine.
 - Say it once and stop. No line that sums up the one before, no "It isn't X. It's Y.", no "No this, no that, no other".
 - No threats and no drama. A plain fact ("the words underneath can still be copied") does more.

@@ -2,7 +2,7 @@
 order: 10
 name: Number the pages
 title: How to add page numbers or a watermark to a PDF
-description: Put page numbers or a watermark like “Draft” on every page of a PDF, and change or remove them later. Free on Android and Windows.
+description: Put page numbers or a watermark like “Draft” on every page of a PDF, and change or remove them later. It works on Android and Windows.
 lead: Before someone drops the printout on the floor.
 screens: [phone-numbers]
 alt: ["Choosing where the page numbers go, with a preview of the page they’ll be on"]

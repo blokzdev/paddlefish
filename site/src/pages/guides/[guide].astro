@@ -24,7 +24,7 @@ const data = {
 };
 ---
 <Base title={`${title.replace(' in Paddlefish', '')}: Paddlefish`} {description} {data}>
-  <Head {title} {lead}><a slot="before" class="up" href="/guides">All guides</a></Head>
+  <Head title={title.replace(' for free', '')} {lead}><a slot="before" class="up" href="/guides">All guides</a></Head>
   <div class:list={['wrap', 'body', { plain: !screens.length }]}>
     {screens.length > 0 && (
       <div class="screens">

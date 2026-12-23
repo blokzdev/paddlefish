@@ -2,7 +2,7 @@
 order: 6
 name: Scan paper
 title: How to scan paper to a PDF you can search
-description: Turn paper into a searchable PDF with your Android phone, or run OCR on an old scan on a PC. It’s free, and it happens on your device.
+description: Turn paper into a searchable PDF with your Android phone, or run OCR on an old scan on a PC. The words are recognized on your own device.
 lead: Turn that pile of paper into a PDF you can search, copy from and sign.
 screens: [phone-scan]
 alt: ["An old typed recipe, scanned. A search has found the word butter in it twice"]

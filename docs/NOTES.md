@@ -144,6 +144,8 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   line too, or it scrolls the page.
 - `<picture media>` and `<meta media>` only know what the system wants. When the page has its own light and dark, a script
   has to change their `media` too (`sky.ts`).
+- Run `site/check.js` by itself. With a second one or other browser work next to it, the home page takes longer than the 16
+  seconds the check allows for the phone to finish a scene, and it says "can't be used".
 - During a view transition an element with its own `view-transition-name` changes at once instead of with the circle.
   Take its name away for that moment, with a rule stronger than Astro's scoped one.
 - A script without `import` or `export` shares its names with all others for the type checker. `moduleDetection: force`.
