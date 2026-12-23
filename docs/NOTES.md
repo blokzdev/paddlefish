@@ -96,6 +96,13 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 - Don't rebuild it while testers are running: they share the build.
 - Typing with nothing focused presses keys on the page, and a space turns the page.
 
+## The release builds in CI
+
+- `tool/smoke/` prints its figures in the logs of `on-android` and `windows`. In December 2026: Android starts in 1.0 to
+  1.6 s and uses 73 MB, 86 with a document; Windows starts in 0.7 s and uses about 190 MB.
+- Look at the pictures too (`pictures-android`, `pictures-windows`). The Windows machine has a screen of 1024 × 768, and
+  that is how we saw that our window was larger than a small laptop's screen. The script checks that now.
+
 ## Real files
 
 - Real files find what fixtures don't. The source packages of pypdf, pikepdf and PyMuPDF carry hundreds of odd PDFs in

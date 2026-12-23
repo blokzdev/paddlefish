@@ -92,6 +92,7 @@ features: ideas go to the backlog. Each of these phases does the same six things
 # Shipping
 
 ## Phase 15 – Ship
-- [ ] Stress test on awkward real-world PDFs
-- [ ] Start-up time and memory on a modest phone and laptop
-- [ ] Privacy policy, store listing, signed release builds
+- [x] Stress test on awkward real-world PDFs: 373 of them, through the engine and every part of the app
+- [x] Start-up time and memory, on every push (`tool/smoke/`). CI's machines stand in for a modest phone and laptop
+- [x] Privacy policy, store listing and its pictures
+- [ ] Signed release builds. CI is ready for them and waits for the owner's key, see `docs/RELEASE.md`

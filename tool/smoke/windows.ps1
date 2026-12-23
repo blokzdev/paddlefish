@@ -1,11 +1,15 @@
 # Starts the release build with a PDF, the way a double click would. Says how long that took and what it uses, and fails
-# if the app ended or can't be closed. Pictures: build/smoke/.
+# if the app ended, can't be closed or reaches past the screen. Pictures: build/smoke/.
 #
 #   flutter build windows --release; tool/smoke/windows.ps1
 $ErrorActionPreference = 'Stop'
 Set-Location "$PSScriptRoot/../.."
 New-Item -ItemType Directory -Force build/smoke | Out-Null
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type -Namespace Smoke -Name Window -MemberDefinition @'
+public struct Box { public int Left, Top, Right, Bottom; }
+[DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out Box box);
+'@
 $exe = 'build/windows/x64/runner/Release/paddlefish.exe'
 $document = (Resolve-Path test/fixtures/report.pdf).Path
 
@@ -28,6 +32,13 @@ foreach ($run in 'first', 'second', 'third') {
     $picture = [Drawing.Bitmap]::new($screen.Width, $screen.Height)
     [Drawing.Graphics]::FromImage($picture).CopyFromScreen($screen.Location, [Drawing.Point]::Empty, $screen.Size)
     $picture.Save("$PWD/build/smoke/windows-$run.png")
+
+    $box = [Smoke.Window+Box]::new()
+    [Smoke.Window]::GetWindowRect($app.MainWindowHandle, [ref]$box) | Out-Null
+    $room = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+    if ($box.Left -lt $room.Left -or $box.Top -lt $room.Top -or $box.Right -gt $room.Right -or $box.Bottom -gt $room.Bottom) {
+        throw "The window ($($box.Left), $($box.Top) to $($box.Right), $($box.Bottom)) reaches past the screen ($room)."
+    }
 
     $app.CloseMainWindow() | Out-Null
     if (-not $app.WaitForExit(10000)) { throw 'It did not close.' }

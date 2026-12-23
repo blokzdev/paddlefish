@@ -3,6 +3,8 @@
 #include <dwmapi.h>
 #include <flutter_windows.h>
 
+#include <algorithm>
+
 #include "resource.h"
 
 namespace {
@@ -134,11 +136,22 @@ bool Win32Window::Create(const std::wstring& title,
   UINT dpi = FlutterDesktopGetDpiForMonitor(monitor);
   double scale_factor = dpi / 96.0;
 
+  int left = Scale(origin.x, scale_factor), top = Scale(origin.y, scale_factor);
+  int width = Scale(size.width, scale_factor);
+  int height = Scale(size.height, scale_factor);
+  // A window that reaches past a small screen would hide its own tools.
+  MONITORINFO screen = {sizeof(MONITORINFO)};
+  if (GetMonitorInfo(monitor, &screen)) {
+    const RECT& room = screen.rcWork;
+    width = std::min(width, static_cast<int>(room.right - room.left));
+    height = std::min(height, static_cast<int>(room.bottom - room.top));
+    left = std::min(left, static_cast<int>(room.right) - width);
+    top = std::min(top, static_cast<int>(room.bottom) - height);
+  }
+
   HWND window = CreateWindow(
-      window_class, title.c_str(), WS_OVERLAPPEDWINDOW,
-      Scale(origin.x, scale_factor), Scale(origin.y, scale_factor),
-      Scale(size.width, scale_factor), Scale(size.height, scale_factor),
-      nullptr, nullptr, GetModuleHandle(nullptr), this);
+      window_class, title.c_str(), WS_OVERLAPPEDWINDOW, left, top, width,
+      height, nullptr, nullptr, GetModuleHandle(nullptr), this);
 
   if (!window) {
     return false;
