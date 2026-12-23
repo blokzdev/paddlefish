@@ -45,6 +45,8 @@ page carries `turns`.
 "One page" and "Two pages" turn like photos: sideways by finger, up and down by wheel. `SidewaysSpreadLayout` keeps each
 pair in the middle of its slot, or the next page would peek in.
 
+While scrolling, `ColumnLayout` shrinks pages that are wider than most, so one map doesn't make the letters tiny.
+
 `reflow.dart` turns a page's letters into headings and paragraphs for the reader view. It finds columns by the gaps
 between lines, so it needs no tags in the file.
 
@@ -83,7 +85,16 @@ it stands in a field, and `uncoverSignatures` keeps the field from hiding it.
 from until the result is saved, so every source stays open until then. The session then swaps in the result. Never subset
 fonts on such a save; PDFium trims letters that copied pages still need.
 
-Pages keep their identity where they can, so links and outlines survive. Form fields on *copied* pages become plain content.
+Pages keep their identity where they can, so links survive. `chapters.dart` then mends the outline: a chapter whose first
+page went leads to the next one it still has. Form fields on *copied* pages become plain content.
+
+A crop is only a smaller window on the page. `cropPages` counts from the whole page every time, so it can be widened again.
+
+`printFile` puts page numbers and watermarks on as outlines, each in a drawing of its own that carries a `/PfKind` note.
+Printing again drops the old ones first. It never touches the page's own instructions.
+
+Everything that makes new files ends in `_handOver` (`exports.dart`): save them, all to one folder if there are several, or
+share them. PDFs saved this way join the library.
 
 PDFium can open locked files but not make them, so `pdf_crypt.dart` encrypts the finished file (AES-256, revision 6). The
 live document keeps the lock it was opened with; a new password is applied to everything the session writes.
@@ -97,11 +108,12 @@ live document keeps the lock it was opened with; a new password is applied to ev
    nested in it. PDFium says where every letter is; it never writes the page. Holes are bridged with a pen movement, so
    every other letter stays where it was. Letters hidden beneath others turn up on the next pass, so it repeats until
    none are left.
-3. Each page is drawn before and after and compared outside the boxes. If anything moved, or something could not be cut,
+3. The same is done to whatever lies beyond the visible edges of any page, and the page then becomes as small as it looks.
+4. Each page is drawn before and after and compared outside the boxes. If anything moved, or something could not be cut,
    the page becomes a picture with the boxes painted in.
-4. Originals nothing draws any more are dropped. Pages often share one list of pictures, which would keep them alive.
-5. `scrub.dart` removes the author, dates, XMP, thumbnails, attachments, scripts and spoken descriptions.
-6. The finished file is opened again. A single letter under a box fails the whole thing.
+5. Originals nothing draws any more are dropped. Pages often share one list of pictures, which would keep them alive.
+6. `scrub.dart` removes the author, dates, XMP, thumbnails, attachments, scripts and spoken descriptions.
+7. The finished file is opened again. A single letter under a box fails the whole thing.
 
 Boxes that are only marked live in `RedactModel`, not in the document. Saving, sharing, printing or leaving with some
 still waiting asks first, so nobody sends a file believing they are gone.
@@ -159,4 +171,5 @@ Tester agents use it, with `tool/try/TESTERS.md` as their brief. The system's di
 in for.
 
 `CORPUS=<folder> flutter test test/corpus_test.dart` rewrites text and pictures in every PDF in a folder without changing
-them, and reports each page that comes out different. Run it after touching the edit or redaction engine.
+them, prints on the pages and takes that off again, and picks out pages. It reports each page that comes out different.
+Run it after touching the engine.

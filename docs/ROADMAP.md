@@ -74,7 +74,7 @@ features: ideas go to the backlog. Each of these phases does the same six things
 - [x] Moving through a form, choices, making and placing a signature, dates and ticks
 
 ## Phase 11 – Refine: pages and tools
-- [ ] Organize, crop, combine, split; the Tools list; saving, sharing, printing and exporting
+- [x] Organize, crop, combine, split; the Tools list; saving, sharing, printing and exporting
 
 ## Phase 12 – Refine: redacting
 - [ ] Finding, marking, checking and applying; the report afterwards
