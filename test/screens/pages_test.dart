@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:archive/archive.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
@@ -103,6 +105,39 @@ void main() {
     await stage.tapText('Throw away');
     expect(find.text('Contents'), findsOneWidget);
     expect(find.text('Save'), findsNothing);
+  });
+
+  testWidgets('picks a range with Shift and drags it with the mouse at once', (tester) async {
+    final stage = await Stage.open(tester, size: desktop);
+    final path = stage.fixture('report', as: 'River report');
+    await stage.openDocument(path);
+    await stage.tapTip('More');
+    await stage.tapText('Organize pages');
+    await tester.tap(page(5), kind: PointerDeviceKind.mouse);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.tap(page(7), kind: PointerDeviceKind.mouse);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await stage.settle();
+    expect(find.text('3 selected'), findsOneWidget);
+
+    final mouse = await tester.startGesture(tester.getCenter(page(6)), kind: PointerDeviceKind.mouse);
+    final target = tester.getRect(page(1));
+    await mouse.moveTo(target.center);
+    await stage.settle(50);
+    await mouse.moveTo(target.centerLeft + const Offset(12, 0));
+    await stage.settle(100);
+    await mouse.up();
+    await stage.settle();
+    await stage.shot('pages_range');
+    await stage.tapText('Done');
+    await stage.settle(1200);
+    await stage.tapText('Save');
+    await stage.settle(1000);
+    final now = await texts(path);
+    expect(now, hasLength(8));
+    for (final (i, chapter) in [5, 6, 7, 1, 2, 3, 4, 8].indexed) {
+      expect(now[i], contains('Chapter $chapter'));
+    }
   });
 
   testWidgets('crops, numbers, watermarks, locks and exports', (tester) async {

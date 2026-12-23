@@ -5,6 +5,7 @@
 #   tool/try/try.sh start NAME phone|tablet|desktop [dark] [text=1.6] [file.pdf]
 #   tool/try/try.sh NAME shot [picture.png]                   prints the path of the picture
 #   tool/try/try.sh NAME tap X Y | double X Y | hold X Y | drag X1 Y1 X2 Y2 | wheel X Y up|down [N]
+#   tool/try/try.sh NAME shift X Y | ctrl X Y | right X Y        clicks with a key held, or the right button
 #   tool/try/try.sh NAME type "text" | key ctrl+f | wait SECONDS
 #   tool/try/try.sh NAME stop
 #
@@ -69,6 +70,8 @@ case $does in
     echo "$to"
     ;;
   tap) xdotool mousemove "$1" "$2" sleep 0.05 mousedown 1 sleep 0.06 mouseup 1; settle ;;
+  shift | ctrl) xdotool mousemove "$1" "$2" sleep 0.05 keydown "$does" sleep 0.05 click 1 sleep 0.05 keyup "$does"; settle ;;
+  right) xdotool mousemove "$1" "$2" sleep 0.05 click 3; settle ;;
   double) xdotool mousemove "$1" "$2" sleep 0.05 click --repeat 2 --delay 120 1; settle ;;
   hold) xdotool mousemove "$1" "$2" sleep 0.05 mousedown 1 sleep 0.9 mouseup 1; settle ;;
   drag)

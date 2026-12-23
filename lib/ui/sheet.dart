@@ -244,7 +244,15 @@ Future<T?> showChoices<T>(
     flush: true,
     children: [
       ?header,
-      for (final c in choices)
+      for (final c in choices) ...[
+        if (c.heading != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Gap.xl, Gap.m, Gap.xl, Gap.xs),
+            child: Semantics(
+              header: true,
+              child: Text(c.heading!, style: context.text.labelMedium!.copyWith(color: context.palette.quiet)),
+            ),
+          ),
         ListTile(
           contentPadding: const EdgeInsets.symmetric(horizontal: Gap.xl),
           minVerticalPadding: context.isWide ? Gap.s : null,
@@ -253,17 +261,21 @@ Future<T?> showChoices<T>(
           subtitle: c.detail == null ? null : Text(c.detail!),
           onTap: () => Navigator.pop(context, c.value),
         ),
+      ],
     ],
   ),
 );
 
 class SheetChoice<T> {
-  const SheetChoice(this.value, this.icon, this.label, {this.detail, this.danger = false});
+  const SheetChoice(this.value, this.icon, this.label, {this.detail, this.danger = false, this.heading});
   final T value;
   final IconData icon;
   final String label;
   final String? detail;
   final bool danger;
+
+  /// Starts a group with this name.
+  final String? heading;
 }
 
 /// Two to four options where exactly one is on. In a row if the labels fit, else in more rows.

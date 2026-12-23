@@ -54,6 +54,9 @@ class Letter {
   /// Unicode has many kinds of space.
   late final bool isBlank = String.fromCharCode(code).trim().isEmpty;
   bool isUnder(List<PdfRect> areas) => object != 0 && !isBlank && covered(box, areas) > 0.2;
+
+  /// Whether nothing of it can be seen when [areas] are what lies outside the page.
+  bool isBeyond(List<PdfRect> areas) => object != 0 && !isBlank && covered(box, areas) > 0.95;
 }
 
 List<Letter> lettersOf(FPDF_TEXTPAGE text) => using((a) {

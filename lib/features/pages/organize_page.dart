@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:material_ui/material_ui.dart';
@@ -60,6 +61,9 @@ class _OrganizePageState extends State<OrganizePage> {
   late final _original = _leaves;
   final _past = <List<_Leaf>>[], _future = <List<_Leaf>>[];
   final _picked = <int>{};
+
+  /// The page a range starts from when Shift is held.
+  int? _anchor;
   final _guests = <Incoming>[];
   var _nextId = 0;
   bool _busy = false;
@@ -69,6 +73,13 @@ class _OrganizePageState extends State<OrganizePage> {
     for (final l in _leaves)
       if (_picked.contains(l.id)) l,
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    // Opens where the reader was.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _show(widget.viewer.page - 1, glide: false));
+  }
 
   @override
   void dispose() {
@@ -261,14 +272,12 @@ class _OrganizePageState extends State<OrganizePage> {
   int _columns = 1;
   double _row = 1;
 
-  void _show(int index) {
+  void _show(int index, {bool glide = true}) {
     if (!_scroll.hasClients) return;
     final at = _scroll.position, top = (index ~/ _columns) * _row;
-    _scroll.animateTo(
-      (top - at.viewportDimension / 3).clamp(0, at.maxScrollExtent),
-      duration: Motion.morph,
-      curve: Motion.curve,
-    );
+    final to = (top - at.viewportDimension / 3).clamp(0.0, at.maxScrollExtent);
+    if (!glide) return _scroll.jumpTo(to);
+    _scroll.animateTo(to, duration: Motion.morph, curve: Motion.curve);
   }
 
   /// Rolls the table along when a page is held near its top or bottom.
@@ -298,7 +307,17 @@ class _OrganizePageState extends State<OrganizePage> {
 
   // Screen ------------------------------------------------------------------------------------------------------------
 
-  void _toggle(int id) => setState(() => _picked.contains(id) ? _picked.remove(id) : _picked.add(id));
+  void _tap(int id) {
+    final from = _leaves.indexWhere((l) => l.id == _anchor), to = _leaves.indexWhere((l) => l.id == id);
+    setState(() {
+      if (HardwareKeyboard.instance.isShiftPressed && from >= 0) {
+        _picked.addAll([for (var i = min(from, to); i <= max(from, to); i++) _leaves[i].id]);
+      } else {
+        _picked.contains(id) ? _picked.remove(id) : _picked.add(id);
+        _anchor = id;
+      }
+    });
+  }
 
   void _pickAll() =>
       setState(() => _picked.length == _leaves.length ? _picked.clear() : _picked.addAll(_leaves.map((l) => l.id)));
@@ -418,7 +437,7 @@ class _OrganizePageState extends State<OrganizePage> {
 
   Widget _place(int i, Size size) {
     final leaf = _leaves[i], picked = _picked.contains(leaf.id);
-    final tile = _Tile(leaf: leaf, number: i + 1, picked: picked, onTap: () => _toggle(leaf.id));
+    final tile = _Tile(leaf: leaf, number: i + 1, picked: picked, onTap: () => _tap(leaf.id));
     return DragTarget<int>(
       key: ValueKey(leaf.id),
       onMove: (d) {
@@ -439,9 +458,8 @@ class _OrganizePageState extends State<OrganizePage> {
                 if (i < _leaves.length - 1)
                   const CustomSemanticsAction(label: 'Move later'): () => _moveTo(i + 2, {leaf.id}),
               },
-              child: LongPressDraggable<int>(
+              child: _PageDraggable(
                 data: leaf.id,
-                delay: const Duration(milliseconds: 220),
                 dragAnchorStrategy: (_, _, _) => Offset(size.width / 2, size.height / 2),
                 onDragStarted: () => setState(() => _dragging = picked ? {..._picked} : {leaf.id}),
                 onDragUpdate: _dragged,
@@ -473,6 +491,43 @@ class _OrganizePageState extends State<OrganizePage> {
         ],
       ),
     );
+  }
+}
+
+/// A finger has to hold a page before it moves, or the table couldn't be scrolled. A mouse takes it along right away.
+class _PageDraggable extends LongPressDraggable<int> {
+  const _PageDraggable({
+    required super.data,
+    required super.feedback,
+    required super.child,
+    super.dragAnchorStrategy,
+    super.onDragStarted,
+    super.onDragUpdate,
+    super.onDragEnd,
+  }) : super(delay: const Duration(milliseconds: 220));
+
+  @override
+  DelayedMultiDragGestureRecognizer createRecognizer(GestureMultiDragStartCallback onStart) =>
+      _PageDragRecognizer(delay: delay)
+        ..onStart = (position) {
+          final drag = onStart(position);
+          if (drag != null) HapticFeedback.selectionClick();
+          return drag;
+        };
+}
+
+class _PageDragRecognizer extends DelayedMultiDragGestureRecognizer {
+  _PageDragRecognizer({super.delay});
+  final _atOnce = ImmediateMultiDragGestureRecognizer();
+
+  @override
+  MultiDragPointerState createNewPointerState(PointerDownEvent event) =>
+      event.kind == PointerDeviceKind.mouse ? _atOnce.createNewPointerState(event) : super.createNewPointerState(event);
+
+  @override
+  void dispose() {
+    _atOnce.dispose();
+    super.dispose();
   }
 }
 

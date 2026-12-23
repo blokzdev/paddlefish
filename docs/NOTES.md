@@ -43,6 +43,8 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 
 - `tool/make_fixtures.py` rewrites every fixture, and not to the same bytes. Keep the one you meant to change and
   `git restore` the rest. The step for `secrets.pdf` needs fontTools.
+- Letters come out wrong in one line of an old form? Look for `CID TrueType`, `Identity-H`, not embedded, in `pdffonts`.
+  Such a file names letters by their number in the author's own Arial, so no viewer without that font gets them right.
 
 ## Tests
 

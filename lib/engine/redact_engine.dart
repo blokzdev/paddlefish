@@ -31,10 +31,18 @@ class Redaction {
 }
 
 class RedactionReport {
-  const RedactionReport({required this.pictured, required this.elsewhere, required this.attachments});
+  const RedactionReport({
+    required this.pictured,
+    required this.trimmed,
+    required this.elsewhere,
+    required this.attachments,
+  });
 
   /// Pages that had to become pictures.
   final List<int> pictured;
+
+  /// Pages that held something beyond their edges, such as what was cropped away.
+  final List<int> trimmed;
 
   /// Redacted words that also appear where nobody marked them, with the pages they are on.
   final Map<String, List<int>> elsewhere;
@@ -43,9 +51,10 @@ class RedactionReport {
   final int attachments;
 }
 
-/// Writes a copy of [from] to [to] without anything [what] covers, and without hidden details. The copy has no password.
+/// Writes a copy of [from] to [to] without anything [what] covers, and without hidden details, which includes what lies
+/// beyond the edges of the pages. The copy has no password.
 RedactionReport redactFile({required String from, String? password, required Redaction what, required String to}) {
-  final work = '$to.cut';
+  final work = '$to.cut', trimmed = <int>[];
   try {
     // First whatever lies on top of the pages, which PDFium handles well. The rest needs the file as plain data.
     final areas = <int, List<PdfRect>>{};
@@ -56,6 +65,9 @@ RedactionReport redactFile({required String from, String? password, required Red
           _removeMarks(page, areas[number] = _wholeScannedWords(page, [for (final r in rects) origin.toRaw(r)]));
         });
       });
+      for (var n = 1; n <= pdf.FPDF_GetPageCount(doc); n++) {
+        withPage(doc, n, (page) => _removeMarks(page, beyond(_sheet(page)), edges: true));
+      }
       saveDocument(doc, work, keepSecurity: false, subsetFonts: false);
       return max(0, pdf.FPDFDoc_GetAttachmentCount(doc));
     });
@@ -67,45 +79,88 @@ RedactionReport redactFile({required String from, String? password, required Red
     final boxes = {
       for (final MapEntry(:key, :value) in areas.entries) key: [...value],
     };
-    final failed = <int>{}, replaced = <int>{}, left = areas.keys.toSet();
-    for (var pass = 0; left.isNotEmpty; pass++) {
-      if (pass > 6) {
-        failed.addAll(left);
-        break;
-      }
-      withFile(work, (doc) {
-        for (final n in left.toList()) {
-          final cut = withPage(
-            doc,
-            n,
-            (page) => cutPage(file, pageOf(n), page, areas[n]!, boxes[n]!, first: pass == 0, replaced: replaced),
-          );
-          if (cut == null) failed.add(n);
-          if (cut == null || cut == 0) left.remove(n);
+    final failed = <int>{}, replaced = <int>{};
+    void cutUntilGone(Set<int> left, int? Function(int number, FPDF_PAGE page, bool first) cut) {
+      for (var pass = 0; left.isNotEmpty; pass++) {
+        if (pass > 6) {
+          failed.addAll(left);
+          break;
         }
-      });
-      File(work).writeAsBytesSync(file.write(), flush: true);
+        withFile(work, (doc) {
+          for (final n in left.toList()) {
+            final count = withPage(doc, n, (page) => cut(n, page, pass == 0));
+            if (count == null) failed.add(n);
+            if (count == null || count == 0) left.remove(n);
+          }
+        });
+        File(work).writeAsBytesSync(file.write(), flush: true);
+      }
     }
 
+    cutUntilGone(
+      areas.keys.toSet(),
+      (n, page, first) => cutPage(file, pageOf(n), page, areas[n]!, boxes[n]!, first: first, replaced: replaced),
+    );
+
+    // The same for whatever is beyond the edges, where nothing has to be covered up.
+    final cropped = <int, PdfRect>{};
+    withFile(work, (doc) {
+      for (var n = 1; n <= pages.length; n++) {
+        withPage(doc, n, (page) {
+          final sheet = _sheet(page), media = _mediaBox(file, pageOf(n));
+          if (media != null && covered(media, [sheet]) < 0.998) cropped[n] = sheet;
+          if (cropped.containsKey(n) || _hasBeyond(page, beyond(sheet))) trimmed.add(n);
+        });
+      }
+    });
+    cutUntilGone(
+      trimmed.toSet()..removeAll(failed),
+      (n, page, first) => cutPage(
+        file,
+        pageOf(n),
+        page,
+        beyond(_sheet(page)),
+        [],
+        first: first,
+        replaced: replaced,
+        edges: true,
+        bleed: !cropped.containsKey(n),
+      ),
+    );
+
     withFile(from, password: password, (original) {
+      final changed = {...areas.keys, ...trimmed};
       withFile(work, (doc) {
-        for (final n in areas.keys) {
-          if (!failed.contains(n) && !looksTheSame(doc, original, n, boxes[n]!)) failed.add(n);
+        for (final n in changed) {
+          if (failed.contains(n)) continue;
+          // A letter with only a sliver in sight went too, so the very edge may differ.
+          final edges = trimmed.contains(n) ? beyond(withPage(doc, n, _sheet)) : const <PdfRect>[];
+          if (!looksTheSame(doc, original, n, [...?boxes[n], ...edges])) failed.add(n);
         }
       });
-      for (final n in areas.keys) {
+      for (final n in changed) {
         if (failed.contains(n)) {
           final used = file.dictOf(file.dictOf(file.inherited(pageOf(n), '/Resources'))?['/XObject']);
           replaced.addAll(used?.values.whereType<PdfRef>().map((r) => r.number) ?? const []);
-          _picture(file, pageOf(n), original, n, boxes[n]!);
+          _picture(file, pageOf(n), original, n, boxes[n] ?? const []);
         }
-        coverPage(file, pageOf(n), boxes[n]!);
+        if (boxes[n] case final painted?) coverPage(file, pageOf(n), painted);
       }
+    });
+    // With nothing left beyond them, the edges of the page are its real size.
+    cropped.forEach((n, sheet) {
+      final page = pageOf(n)..removeWhere((key, _) => const {'/BleedBox', '/TrimBox', '/ArtBox'}.contains(key));
+      page['/MediaBox'] = page['/CropBox'] = <Object>[sheet.left, sheet.bottom, sheet.right, sheet.top];
     });
     dropReplaced(file, replaced);
     scrub(file, pages: areas.keys.toSet(), words: what.words);
     File(to).writeAsBytesSync(file.write(), flush: true);
-    return RedactionReport(pictured: failed.toList()..sort(), elsewhere: _prove(to, what), attachments: attachments);
+    return RedactionReport(
+      pictured: failed.toList()..sort(),
+      trimmed: trimmed,
+      elsewhere: _prove(to, what),
+      attachments: attachments,
+    );
   } catch (_) {
     if (File(to).existsSync()) File(to).deleteSync();
     rethrow;
@@ -139,8 +194,35 @@ List<PdfRect> _wholeScannedWords(FPDF_PAGE page, List<PdfRect> areas) => withTex
   return out;
 });
 
-/// Marks, links and form fields that touch a box go completely, with whatever they say.
-void _removeMarks(FPDF_PAGE page, List<PdfRect> areas) => using((a) {
+/// The part of the paper that shows.
+PdfRect _sheet(FPDF_PAGE page) {
+  final o = PageOrigin.of(page);
+  return PdfRect(o.x, o.y + o.height, o.x + o.width, o.y);
+}
+
+PdfRect? _mediaBox(PlainPdf file, Map<String, Object> page) {
+  final box = file.inherited(page, '/MediaBox');
+  if (box is! List<Object> || box.length != 4) return null;
+  final v = [for (final v in box) asNumber(file.resolve(v))];
+  return PdfRect(min(v[0], v[2]), max(v[1], v[3]), max(v[0], v[2]), min(v[1], v[3]));
+}
+
+/// Whether anything on [page] is wholly within [areas], where it can't be seen.
+bool _hasBeyond(FPDF_PAGE page, List<PdfRect> areas) =>
+    withTextPage(page, (text) => lettersOf(text).any((l) => l.isBeyond(areas))) ||
+    using((a) {
+      final l = a<Float>(), b = a<Float>(), r = a<Float>(), t = a<Float>();
+      return objectsOn(page).any(
+        (o) =>
+            pdf.FPDFPageObj_GetType(o) != FPDF_PAGEOBJ_TEXT &&
+            pdf.FPDFPageObj_GetBounds(o, l, b, r, t) != 0 &&
+            covered(PdfRect(l.value, t.value, r.value, b.value), areas) > 0.999,
+      );
+    });
+
+/// Marks, links and form fields that touch a box go completely, with whatever they say. At the [edges] of the page only
+/// those that can't be seen at all.
+void _removeMarks(FPDF_PAGE page, List<PdfRect> areas, {bool edges = false}) => using((a) {
   final r = a<FS_RECTF>();
   for (var i = pdf.FPDFPage_GetAnnotCount(page) - 1; i >= 0; i--) {
     final annot = pdf.FPDFPage_GetAnnot(page, i);
@@ -154,7 +236,10 @@ void _removeMarks(FPDF_PAGE page, List<PdfRect> areas) => using((a) {
           max(r.ref.left, r.ref.right),
           min(r.ref.top, r.ref.bottom),
         );
-        gone = areas.any((area) => touch(area, box));
+        // The note that belongs to a mark is often parked beside the page. It says nothing the mark doesn't.
+        gone = edges
+            ? covered(box, areas) > 0.95 && pdf.FPDFAnnot_GetSubtype(annot) != FPDF_ANNOT_POPUP
+            : areas.any((area) => touch(area, box));
       }
       if (gone && pdf.FPDFAnnot_GetSubtype(annot) == FPDF_ANNOT_WIDGET) {
         // The form keeps its own list of fields, which would keep the answer and the drawing of it.
@@ -194,6 +279,12 @@ Map<String, List<int>> _prove(String path, Redaction what) => withFile(path, (do
         final letters = lettersOf(text);
         if (letters.any((l) => l.isUnder(areas))) {
           throw EngineException('Something on page $number could not be removed, so nothing was changed.');
+        }
+        final outside = beyond(_sheet(page));
+        if (letters.any((l) => l.isBeyond(outside))) {
+          throw EngineException(
+            'Something beyond the edge of page $number could not be removed, so nothing was changed.',
+          );
         }
         final all = _squash(String.fromCharCodes([for (final l in letters) l.code]));
         words.forEach((word, squashed) {

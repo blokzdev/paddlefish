@@ -21,14 +21,19 @@ Future<void> showTools(BuildContext context, ViewerModel viewer, {Rect? from}) a
     title: 'Tools',
     choices: [
       SheetChoice(
+        () => Navigator.push(context, CropPage.route(viewer)),
+        Icons.crop_rounded,
+        'Crop',
+        heading: 'Change this document',
+      ),
+      SheetChoice(() => addPageNumbers(context, viewer), Icons.tag_rounded, 'Page numbers'),
+      SheetChoice(() => addWatermark(context, viewer), Icons.branding_watermark_outlined, 'Watermark'),
+      SheetChoice(
         () => makeSearchable(context, viewer),
         Icons.document_scanner_outlined,
         'Make scans searchable',
         detail: 'Read the words in scanned pages, so you can search, copy and redact them',
       ),
-      SheetChoice(() => Navigator.push(context, CropPage.route(viewer)), Icons.crop_rounded, 'Crop'),
-      SheetChoice(() => addPageNumbers(context, viewer), Icons.tag_rounded, 'Page numbers'),
-      SheetChoice(() => addWatermark(context, viewer), Icons.branding_watermark_outlined, 'Watermark'),
       session.isLocked
           ? SheetChoice(() => _changeLock(context, viewer), Icons.lock_open_rounded, 'Change or remove password')
           : SheetChoice(() => _setPassword(context, viewer), Icons.lock_outline_rounded, 'Protect with a password'),
@@ -51,9 +56,14 @@ Future<void> showTools(BuildContext context, ViewerModel viewer, {Rect? from}) a
           'Clear form',
           detail: 'Empty every field and start over',
         ),
+      SheetChoice(
+        () => makeSmaller(context, viewer),
+        Icons.compress_rounded,
+        'Make a smaller copy',
+        heading: 'Make a new file',
+      ),
       if (session.pageCount > 1)
         SheetChoice(() => splitDocument(context, viewer), Icons.call_split_rounded, 'Split into several PDFs'),
-      SheetChoice(() => makeSmaller(context, viewer), Icons.compress_rounded, 'Make a smaller copy'),
       SheetChoice(() => exportPictures(context, viewer), Icons.image_outlined, 'Save as pictures'),
       SheetChoice(() => exportText(context, viewer), Icons.notes_rounded, 'Save as text'),
     ],
