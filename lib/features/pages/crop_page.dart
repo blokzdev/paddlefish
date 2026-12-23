@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
@@ -36,6 +35,9 @@ class _CropPageState extends State<CropPage> {
   /// What shows now, and what is to show, as fractions of the whole page.
   Rect _before = _whole, _frame = _whole;
   _Which _which = _Which.this_;
+
+  /// True while the frame is as "Trim margins" made it.
+  bool _isFitted = false;
 
   /// Which sides are being pulled: -1 for left or top, 1 for right or bottom. Both zero moves the whole frame.
   (int, int)? _grip;
@@ -92,6 +94,7 @@ class _CropPageState extends State<CropPage> {
     if (grip == null) return;
     final dx = by.dx / size.width, dy = by.dy / size.height, f = _frame;
     setState(() {
+      _isFitted = false;
       if (grip == (0, 0)) {
         _frame = f.translate(dx.clamp(-f.left, 1 - f.right), dy.clamp(-f.top, 1 - f.bottom));
       } else {
@@ -105,37 +108,37 @@ class _CropPageState extends State<CropPage> {
     });
   }
 
-  /// Closes the frame around whatever is printed on the page.
-  Future<void> _fit() async {
-    final page = _copy!.pages.single;
-    final small = 500 / max(page.width, page.height);
-    final image = await page.render(
-      fullWidth: page.width * small,
-      fullHeight: page.height * small,
-      backgroundColor: 0xFFFFFFFF,
-    );
-    if (image == null) return;
-    final found = await compute(_inkIn, (image.pixels, image.width, image.height));
-    image.dispose();
-    if (!mounted) return;
-    if (found == null) return say(context, 'This page is empty.');
-    setState(() => _frame = found.inflate(0.02).intersect(_whole));
+  /// Closes the frame around whatever is printed on the pages it is for. False if that came to nothing.
+  Future<bool> _fit() async {
+    final count = _session.pageCount, forAll = _which == _Which.all && count > 1;
+    final found = forAll
+        ? await attemptInSteps(context, 'Looking at all pages', (progress) async {
+            final found = await _session.findPrint([for (var n = 1; n <= count; n++) n], (page) {
+              if (!progress.isStopped) progress.value = 'Page $page of $count';
+              return !progress.isStopped;
+            });
+            return progress.isStopped ? null : (found,);
+          })
+        : await attempt(context, () async => (await _session.findPrint([_number], (_) => true),));
+    if (found == null || !mounted) return false;
+    final part = found.$1?.inflate(0.02).intersect(_whole);
+    if (part == null) {
+      say(context, forAll ? 'These pages are empty.' : 'This page is empty.');
+    } else if (_isWhole(part)) {
+      say(context, forAll ? 'Some pages have no margins to trim.' : 'This page has no margins to trim.');
+    }
+    setState(() {
+      _frame = part ?? _whole;
+      _isFitted = true;
+    });
+    return true;
   }
 
-  static Rect? _inkIn((Uint8List, int, int) m) {
-    final (pixels, width, height) = m;
-    var left = width, top = height, right = -1, bottom = -1;
-    for (var y = 0, i = 0; y < height; y++) {
-      for (var x = 0; x < width; x++, i += 4) {
-        if (pixels[i] > 240 && pixels[i + 1] > 240 && pixels[i + 2] > 240) continue;
-        left = min(left, x);
-        right = max(right, x);
-        top = min(top, y);
-        bottom = max(bottom, y);
-      }
-    }
-    if (right < 0) return null;
-    return Rect.fromLTRB(left / width, top / height, (right + 1) / width, (bottom + 1) / height);
+  /// Applies the frame to [which] pages. One that was fitted to other pages is fitted again, so that it hides nothing.
+  Future<void> _choose(_Which which) async {
+    final before = _which;
+    setState(() => _which = which);
+    if (_isFitted && !await _fit() && mounted) setState(() => _which = before);
   }
 
   Future<void> _crop() async {
@@ -254,7 +257,7 @@ class _CropPageState extends State<CropPage> {
                           Segments(
                             options: const {_Which.this_: 'This page', _Which.all: 'All pages'},
                             value: _which,
-                            onChanged: (v) => setState(() => _which = v),
+                            onChanged: _choose,
                           ),
                           const SizedBox(height: Gap.s),
                         ],
@@ -263,14 +266,17 @@ class _CropPageState extends State<CropPage> {
                           spacing: Gap.s,
                           children: [
                             TextButton.icon(
-                              onPressed: copy == null ? null : () => attempt(context, _fit),
+                              onPressed: copy == null ? null : _fit,
                               icon: const Icon(Icons.fit_screen_outlined),
                               label: const Text('Trim margins'),
                             ),
                             TextButton.icon(
                               onPressed: copy == null || _frame == _whole
                                   ? null
-                                  : () => setState(() => _frame = _whole),
+                                  : () => setState(() {
+                                      _frame = _whole;
+                                      _isFitted = false;
+                                    }),
                               icon: const Icon(Icons.crop_free_rounded),
                               label: const Text('Whole page'),
                             ),

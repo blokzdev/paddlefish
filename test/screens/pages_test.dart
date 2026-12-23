@@ -283,6 +283,17 @@ void main() {
     await stage.settle();
     expect((viewer.page, bars()), (5, true));
 
+    await tool(stage, 'Crop');
+    await stage.tapText('Trim margins');
+    await stage.settle();
+    await stage.tapText('All pages');
+    await stage.settle(1500);
+    await stage.shot('crop_all');
+    await stage.tap(find.widgetWithText(FilledButton, 'Crop'));
+    await stage.settle();
+    expect(tall(), lessThan(whole * 0.95));
+    expect({for (final p in viewer.session.document.pages) p.height}, hasLength(1));
+
     stage.files.nextSave = '${stage.root.path}/copy.pdf';
     await stage.tapTip('More');
     await stage.tapText('Save a copy');

@@ -143,18 +143,28 @@ class Engine {
   static void _fromPictures((List<Picture>, String) m) => pages.picturesToPdf(m.$1, m.$2);
 
   /// Shows only [area] of each page, in fractions of the whole page as shown, from its top left.
-  Future<void> crop(PdfDocument doc, List<int> numbers, Rect area) async =>
-      onEngine(_crop, (await doc.address, numbers, area.left, area.top, area.right, area.bottom));
-  static void _crop((int, List<int>, double, double, double, double) m) =>
-      pages.cropPages(docAt(m.$1), m.$2, left: m.$3, top: m.$4, right: m.$5, bottom: m.$6);
+  Future<void> crop(PdfDocument doc, List<int> numbers, Rect area) async => onEngine(_crop, (
+    await doc.address,
+    numbers,
+    (left: area.left, top: area.top, right: area.right, bottom: area.bottom),
+  ));
+  static void _crop((int, List<int>, pages.PagePart) m) => pages.cropPages(docAt(m.$1), m.$2, m.$3);
 
   /// Writes just one page to [to], uncropped, and returns the part of it that shows now. See [pages.wholePage].
   Future<Rect> wholePage({required String from, String? password, required int page, required String to}) =>
       onEngine(_wholePage, (from, password, page, to));
-  static Rect _wholePage((String, String?, int, String) m) {
-    final part = pages.wholePage(from: m.$1, password: m.$2, number: m.$3, to: m.$4);
-    return Rect.fromLTRB(part.left, part.top, part.right, part.bottom);
-  }
+  static Rect _wholePage((String, String?, int, String) m) =>
+      _rect(pages.wholePage(from: m.$1, password: m.$2, number: m.$3, to: m.$4));
+
+  /// Where the pages with [numbers] have anything on them, as an area for [crop]. Null if they are empty.
+  Future<Rect?> printedPart({required String from, String? password, required List<int> numbers}) =>
+      onEngine(_printedPart, (from, password, numbers));
+  static Rect? _printedPart((String, String?, List<int>) m) =>
+      switch (pages.printedPart(from: m.$1, password: m.$2, pages: m.$3)) {
+        final part? => _rect(part),
+        null => null,
+      };
+  static Rect _rect(pages.PagePart p) => Rect.fromLTRB(p.left, p.top, p.right, p.bottom);
 
   /// Writes a copy with words printed on its pages. See [prints.printFile].
   Future<void> print({

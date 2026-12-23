@@ -212,6 +212,16 @@ void main() {
       }
       expect(off / (now.width * now.height), lessThan(0.02), reason: 'page ${i + 1} shows the wrong part');
     }
+    // What was cropped off still counts when looking for the margins.
+    final cropped = tempPath('cropped-now.pdf');
+    await engine.save(doc, cropped);
+    final any = await engine.printedPart(from: odd, numbers: [for (var n = 1; n <= sizes.length; n++) n]);
+    for (var n = 1; n <= sizes.length; n++) {
+      final was = await engine.printedPart(from: odd, numbers: [n]);
+      expect(any!.expandToInclude(was!), any, reason: 'something on page $n would be lost');
+      final now = await engine.printedPart(from: cropped, numbers: [n]);
+      expect(now!.width * now.height, closeTo(was.width * was.height, 0.01));
+    }
     await engine.crop(doc, [for (final p in doc.pages) p.pageNumber], const Rect.fromLTRB(0, 0, 1, 1));
     doc = await through(doc, 'uncropped');
     for (final (i, p) in doc.pages.indexed) {

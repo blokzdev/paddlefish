@@ -8,10 +8,12 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:image/image.dart' as img;
+import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfRect;
 
 import 'chapters.dart';
 import 'image_objects.dart';
 import 'native.dart';
+import 'page_look.dart';
 import 'plain_pdf.dart';
 
 /// One place in a new running order.
@@ -199,6 +201,21 @@ class ShownPage {
   };
 }
 
+/// Part of a page in fractions of the whole page as shown, uncropped, measured from its top left.
+typedef PagePart = ({double left, double top, double right, double bottom});
+
+/// How much of [whole] the raw box [b] takes up.
+PagePart _partOf(ShownPage whole, PdfRect b) {
+  final (ax, ay) = whole.shown(b.left, b.bottom);
+  final (bx, by) = whole.shown(b.right, b.top);
+  return (
+    left: (min(ax, bx) / whole.width).clamp(0.0, 1.0),
+    top: (1 - max(ay, by) / whole.height).clamp(0.0, 1.0),
+    right: (max(ax, bx) / whole.width).clamp(0.0, 1.0),
+    bottom: (1 - min(ay, by) / whole.height).clamp(0.0, 1.0),
+  );
+}
+
 /// Shows all of page [number], whatever was cropped off it, and gives it back that way.
 ShownPage _uncrop(FPDF_DOCUMENT doc, int number) {
   // PDFium keeps this within the paper, which it knows better than we do: pages can inherit their size.
@@ -206,16 +223,9 @@ ShownPage _uncrop(FPDF_DOCUMENT doc, int number) {
   return withPage(doc, number, ShownPage.new);
 }
 
-/// Shows only a part of each page. The edges are fractions of the whole page as shown, measured from its top left, and
-/// count from there however it was cropped before.
-void cropPages(
-  FPDF_DOCUMENT doc,
-  List<int> pages, {
-  required double left,
-  required double top,
-  required double right,
-  required double bottom,
-}) {
+/// Shows only [part] of each page, which counts from the whole page however it was cropped before.
+void cropPages(FPDF_DOCUMENT doc, List<int> pages, PagePart part) {
+  final (:left, :top, :right, :bottom) = part;
   for (final n in pages) {
     final s = _uncrop(doc, n);
     final (ax, ay) = s.raw(left * s.width, (1 - bottom) * s.height);
@@ -224,27 +234,52 @@ void cropPages(
   }
 }
 
-/// Writes a document to [to] with just page [number] of [from], uncropped. Returns the part that shows now, the way
-/// [cropPages] takes it.
-({double left, double top, double right, double bottom}) wholePage({
-  required String from,
-  String? password,
-  required int number,
-  required String to,
-}) {
+/// The part of the paper that has something on it on any of [pages], also where it was cropped off. Null if they are empty.
+PagePart? printedPart({required String from, String? password, required List<int> pages}) =>
+    withFile(from, password: password, (doc) {
+      PagePart? all;
+      for (final n in pages) {
+        final whole = _uncrop(doc, n), scale = 500 / max(whole.width, whole.height);
+        final look = drawPage(doc, n, scale, marks: true), light = look.getBytes(order: img.ChannelOrder.rgb);
+        var left = look.width, top = look.height, right = -1, bottom = -1;
+        for (var y = 0, i = 0; y < look.height; y++) {
+          for (var x = 0; x < look.width; x++, i += 3) {
+            if (light[i] > 240 && light[i + 1] > 240 && light[i + 2] > 240) continue;
+            left = min(left, x);
+            right = max(right, x);
+            top = min(top, y);
+            bottom = max(bottom, y);
+          }
+        }
+        if (right < 0) continue;
+        final box = whole.box, across = box.width / look.width, down = box.height / look.height;
+        final part = _partOf(
+          whole,
+          PdfRect(
+            box.x + left * across,
+            box.y + box.height - top * down,
+            box.x + (right + 1) * across,
+            box.y + box.height - (bottom + 1) * down,
+          ),
+        );
+        all = (
+          left: min(part.left, all?.left ?? 1),
+          top: min(part.top, all?.top ?? 1),
+          right: max(part.right, all?.right ?? 0),
+          bottom: max(part.bottom, all?.bottom ?? 0),
+        );
+      }
+      return all;
+    });
+
+/// Writes a document to [to] with just page [number] of [from], uncropped. Returns the part that shows now.
+PagePart wholePage({required String from, String? password, required int number, required String to}) {
   arrangePages(from: from, password: password, plan: [PageSlot(number)], to: to);
   final work = '$to.whole';
   final part = withFile(to, password: password, (doc) {
     final now = withPage(doc, 1, ShownPage.new).box, whole = _uncrop(doc, 1);
-    final (ax, ay) = whole.shown(now.x, now.y);
-    final (bx, by) = whole.shown(now.x + now.width, now.y + now.height);
     saveDocument(doc, work, keepSecurity: false, subsetFonts: false);
-    return (
-      left: (min(ax, bx) / whole.width).clamp(0.0, 1.0),
-      top: (1 - max(ay, by) / whole.height).clamp(0.0, 1.0),
-      right: (max(ax, bx) / whole.width).clamp(0.0, 1.0),
-      bottom: (1 - min(ay, by) / whole.height).clamp(0.0, 1.0),
-    );
+    return _partOf(whole, PdfRect(now.x, now.y + now.height, now.x + now.width, now.y));
   });
   File(work).renameSync(to);
   return part;

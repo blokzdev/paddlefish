@@ -446,6 +446,24 @@ class DocumentSession extends ChangeNotifier {
     }
   });
 
+  /// Where any of [pages] has something on it, as an area for [Engine.crop]. Null if there is nothing, or if [goOn],
+  /// which hears which page is next, said to stop.
+  Future<Rect?> findPrint(List<int> pages, bool Function(int page) goOn) => _serial(() async {
+    final from = _folders.workFile();
+    try {
+      await engine.save(_document, from);
+      Rect? found;
+      for (final some in pages.slices(20)) {
+        if (!goOn(some.first)) return null;
+        final more = await engine.printedPart(from: from, password: _password, numbers: some);
+        found = more == null ? found : found?.expandToInclude(more) ?? more;
+      }
+      return found;
+    } finally {
+      _delete(from);
+    }
+  });
+
   /// Asks for [password] whenever the document is opened from now on. Null takes the password off.
   Future<void> setPassword(String? password) => _serial(() async {
     final before = _newLock;
