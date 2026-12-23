@@ -80,8 +80,9 @@ PRIVATE BY DESIGN
 
 ### Other languages
 
-[`store/translations.txt`](../store/translations.txt) has the name and both descriptions in ten more: Spanish (Latin America
-and Spain), Portuguese (Brazil), French, German, Italian, Dutch, Polish, Indonesian and Turkish. In the store listing, choose
+[`store/translations.txt`](../store/translations.txt) has the name and both descriptions in Spanish, Portuguese, French,
+German, Italian, Dutch, Polish, Indonesian and Turkish. The build adds the other kinds of English, and Spanish for the United
+States, and puts them all into one file, `5 Translations.txt`. In the store listing, choose
 **Import translations with AI**, upload the file, and compare what Google filled in with the file before saving. Change it
 whenever the English text changes; the build stops if a point is missing or a text is too long. The pictures stay English.
 

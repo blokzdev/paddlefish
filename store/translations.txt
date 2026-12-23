@@ -156,6 +156,58 @@ PRIVADO DESDE O INÍCIO
 
 Por enquanto, o app está em inglês.
 
+=== Português (Portugal), pt-PT ===
+
+App name:
+Paddlefish: editar PDF
+
+Short description:
+Leia, assine, edite, digitalize e rasure PDF, tudo no seu próprio dispositivo.
+
+Full description:
+Toque num PDF e ele abre. Leia-o, assine-o, corrija uma gralha ou rasure o que mais ninguém deve ver.
+
+O Paddlefish traz para o seu telemóvel o que esperaria de um grande programa de computador. E sem enviar nada: a aplicação para Android nem sequer tem permissão para aceder à Internet.
+
+LER
+• Deslocamento suave, páginas lado a lado, papel em tom quente e noturno
+• O modo de leitura transforma a página numa coluna de texto confortável
+• Pesquisa, capítulos, marcadores e um caminho de volta depois de cada salto
+
+ANOTAR
+• Realce, sublinhe, desenhe, comente e adicione formas, carimbos e imagens
+• Tudo pode ser alterado ou anulado, e aparece noutras aplicações de PDF
+
+PREENCHER E ASSINAR
+• Preencha formulários, com datas e somas calculadas por si
+• Desenhe a sua assinatura, escreva-a ou tire-a de uma fotografia do papel
+• Torne o formulário definitivo antes de o enviar
+
+EDITAR
+• Toque numa linha e escreva. Os parágrafos ajustam-se, e as listas e tabelas mantêm as margens
+• Troque, mova, redimensione e rode imagens
+• Até as palavras de uma digitalização
+
+RASURAR A SÉRIO
+• Encontra por si endereços de e-mail e números de telefone, de cartão e de conta bancária
+• O que rasura é eliminado do ficheiro, não fica apenas tapado
+
+DIGITALIZAR
+• Transforme papel num PDF limpo
+• O texto é reconhecido no seu dispositivo, para poder pesquisar e copiar o que digitalizou
+
+PÁGINAS E FERRAMENTAS
+• Reordene, rode, recorte, adicione, retire e separe páginas
+• Junte ficheiros, faça uma cópia mais pequena, adicione números de página ou uma marca de água
+• Proteja com palavra-passe, remova dados ocultos, guarde páginas como imagens
+
+PRIVADO DE RAIZ
+• Os seus documentos ficam no seu dispositivo até os enviar para algum lado
+• Tudo funciona sem Internet e sem conta
+• Qualquer pessoa pode ler o código
+
+Por enquanto, a aplicação está em inglês.
+
 === Français (France), fr-FR ===
 
 App name:
@@ -207,6 +259,58 @@ PRIVÉ PAR CONCEPTION
 • Le code peut être lu par tout le monde
 
 Pour l'instant, l'appli est en anglais.
+
+=== Français (Canada), fr-CA ===
+
+App name:
+Paddlefish : éditeur de PDF
+
+Short description:
+Lisez, signez, modifiez, numérisez et caviardez vos PDF, sur votre appareil.
+
+Full description:
+Touchez un PDF, il s'ouvre. Lisez-le, signez-le, corrigez une faute ou noircissez ce que personne d'autre ne doit voir.
+
+Paddlefish apporte à votre téléphone ce que vous attendez d'un grand logiciel de bureau. Rien n'est envoyé pour cela : l'application Android n'a même pas l'autorisation d'aller en ligne.
+
+LIRE
+• Défilement fluide, pages côte à côte, papier chaud ou de nuit
+• Le mode lecture transforme une page en une colonne de texte confortable
+• Recherche, chapitres, signets, et un retour possible après chaque saut
+
+ANNOTER
+• Surlignez, soulignez, dessinez, commentez, ajoutez formes, tampons et images
+• Tout peut être modifié ou annulé, et s'affiche dans les autres applications PDF
+
+REMPLIR ET SIGNER
+• Remplissez des formulaires, avec dates et totaux calculés pour vous
+• Dessinez votre signature, tapez-la ou reprenez-la d'une photo sur papier
+• Rendez un formulaire définitif avant de l'envoyer
+
+MODIFIER
+• Touchez une ligne et écrivez. Les paragraphes suivent, listes et tableaux gardent leurs marges
+• Remplacez, déplacez, redimensionnez et tournez les images
+• Même les mots d'un document numérisé
+
+CAVIARDER POUR DE BON
+• Trouve pour vous adresses courriel, numéros de téléphone, de carte et de compte bancaire
+• Ce que vous noircissez est supprimé du fichier, pas seulement recouvert
+
+NUMÉRISER
+• Transformez le papier en PDF bien net
+• Le texte est reconnu sur votre appareil : vos numérisations peuvent être fouillées et copiées
+
+PAGES ET OUTILS
+• Réorganisez, tournez, rognez, ajoutez, retirez et séparez des pages
+• Fusionnez des fichiers, faites une copie plus légère, ajoutez numéros de page ou filigrane
+• Protégez par mot de passe, retirez les informations cachées, enregistrez des pages en images
+
+PRIVÉ PAR CONCEPTION
+• Vos documents restent sur votre appareil jusqu'à ce que vous les envoyiez
+• Tout fonctionne sans Internet et sans compte
+• Le code peut être lu par tout le monde
+
+Pour l'instant, l'application est en anglais.
 
 === Deutsch, de-DE ===
 
