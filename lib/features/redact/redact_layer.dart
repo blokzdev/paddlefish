@@ -206,25 +206,19 @@ class _BoxFrameState extends State<_BoxFrame> with WidgetsBindingObserver, Above
   @override
   Widget build(BuildContext context) {
     final box = (_now ?? _box).inflate(4);
-    // Keep a finger-sized area to grab, however small the box is.
     final grab = Rect.fromCenter(center: box.center, width: max(44, box.width), height: max(44, box.height));
     Widget handle(Offset at, Alignment corner) =>
         PickHandle(at: at, label: 'Resize', onStart: _begin, onDrag: (d) => _resize(corner, d), onEnd: _land);
     return Stack(
       children: [
         PickBorder(box),
-        Positioned.fromRect(
-          rect: grab,
-          child: MouseRegion(
-            cursor: SystemMouseCursors.move,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onPanStart: (_) => _begin(),
-              onPanUpdate: _move,
-              onPanEnd: (_) => _land(),
-              onTap: () => model.pick(null),
-            ),
-          ),
+        PickGrab(
+          viewer: viewer,
+          box: box,
+          onStart: (_) => _begin(),
+          onDrag: _move,
+          onEnd: _land,
+          onTap: (_) => model.pick(null),
         ),
         // Handles on every corner would bury something small, so one stands beside it.
         if (_box.inflate(4).shortestSide < 44)

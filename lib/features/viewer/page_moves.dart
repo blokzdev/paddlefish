@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 
 import '../../engine/engine.dart' show PdfPoint, PdfRect;
+import '../../ui/keys.dart';
 import '../../ui/tokens.dart';
 import 'page_spot.dart';
 
@@ -271,17 +272,22 @@ class PageMoves extends ChangeNotifier {
     pdf.goTo(pdf.makeMatrixInSafeRange(to, forceClamp: true), duration: duration);
   }
 
-  /// Brings part of a page to where it can be read and typed into above a keyboard, zooming in if the text is tiny.
-  /// With [toLeft] the area goes to the left edge of the screen, to leave room for lines to grow.
-  void reveal(int page, PdfRect area, {double fontSize = 0, bool toLeft = false}) {
+  /// Brings part of a page to where it can be read and typed into above a keyboard, zooming in if the text is tiny and
+  /// out if it is too large to fit. With [toLeft] the area goes to the left edge of the screen, to leave room for lines
+  /// to grow. If the area is a line [of] something larger, that is shown from its top as long as the line stays in reach.
+  void reveal(int page, PdfRect area, {double fontSize = 0, bool toLeft = false, PdfRect? of}) {
     if (!pdf.isLaidOut || page > pdf.layout.pageLayouts.length) return;
+    // With a real keyboard nothing will cover the page. Then whatever can be read is best left where it is.
+    if (fontSize > 0 && hasKeyboard) return show(page, area);
     final sheet = pdf.layout.pageLayouts[page - 1], view = pdf.viewSize;
     final box = area.toRectInDocument(page: pdf.pages[page - 1], pageRect: sheet);
     var zoom = pdf.currentZoom;
     if (fontSize > 0) {
       // Big enough to read and clear of the keyboard already? Then leave the page be.
       final clear = Rect.fromLTRB(0, covered.top, view.width, view.height * 0.5);
-      if (fontSize * zoom >= 12 && _shows(clear, box)) return;
+      final most = max(18 / fontSize, view.width * 0.9 / max(box.width, 1));
+      if (fontSize * zoom >= 12 && zoom <= most && _shows(clear, box)) return;
+      zoom = min(zoom, most);
       // Leave room for what is printed beside it, but not at the price of text too small to read.
       final easy = min(15 / fontSize, view.width * 0.62 / max(box.width, 1));
       zoom = max(zoom, min(max(easy, 12 / fontSize), 3));
@@ -292,7 +298,9 @@ class PageMoves extends ChangeNotifier {
         : toLeft
         ? min(box.left - Gap.l / zoom, sheet.right - (view.width - Gap.s) / zoom)
         : min(box.left - Gap.l / zoom, max(sheet.left - Gap.s / zoom, box.right - (view.width - Gap.xl) / zoom));
-    unawaited(_travel(_matrix(Offset(left, box.top - (covered.top + 56) / zoom), zoom), page, Motion.morph));
+    final start = of?.toRectInDocument(page: pdf.pages[page - 1], pageRect: sheet).top ?? box.top;
+    final top = (box.bottom - start) * zoom < view.height * 0.5 - covered.top - 56 ? start : box.top;
+    unawaited(_travel(_matrix(Offset(left, top - (covered.top + 56) / zoom), zoom), page, Motion.morph));
   }
 
   /// Brings words into the clear part of the screen, moving no more than that takes and zooming in only if they are too
@@ -493,8 +501,20 @@ class PageMoves extends ChangeNotifier {
 }
 
 /// The column of text that [at] is in or next to: the line there, and those above and below that line up with it.
-PdfRect? columnAt(Iterable<PdfRect> pieces, PdfPoint at) {
-  final lines = pieces.where((r) => r.width > 0 && r.height > 0).toList()..sort((a, b) => b.top.compareTo(a.top));
+/// [words] come in the order they are read.
+PdfRect? columnAt(Iterable<PdfRect> words, PdfPoint at) {
+  final lines = <PdfRect>[];
+  for (final r in words) {
+    if (r.width <= 0 || r.height <= 0) continue;
+    final last = lines.lastOrNull;
+    final goesOn =
+        last != null &&
+        min(r.top, last.top) - max(r.bottom, last.bottom) > min(r.height, last.height) * 0.5 &&
+        r.left - last.right < max(r.height, last.height) * 1.2 &&
+        r.right > last.right;
+    goesOn ? lines.last = last.merge(r) : lines.add(r);
+  }
+  lines.sort((a, b) => b.top.compareTo(a.top));
   double away(PdfRect r) =>
       max(0, max(r.left - at.x, at.x - r.right)) + 2 * max(0, max(r.bottom - at.y, at.y - r.top)).toDouble();
   if (lines.isEmpty) return null;

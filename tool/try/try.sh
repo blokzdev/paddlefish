@@ -70,7 +70,7 @@ case $does in
     echo "$to"
     ;;
   tap) xdotool mousemove "$1" "$2" sleep 0.05 mousedown 1 sleep 0.06 mouseup 1; settle ;;
-  shift | ctrl) xdotool mousemove "$1" "$2" sleep 0.05 keydown "$does" sleep 0.05 click 1 sleep 0.05 keyup "$does"; settle ;;
+  shift | ctrl) xdotool mousemove "$1" "$2" sleep 0.2 keydown "$does" sleep 0.2 click 1 sleep 0.2 keyup "$does"; settle ;;
   right) xdotool mousemove "$1" "$2" sleep 0.05 click 3; settle ;;
   double) xdotool mousemove "$1" "$2" sleep 0.05 click --repeat 2 --delay 120 1; settle ;;
   hold) xdotool mousemove "$1" "$2" sleep 0.05 mousedown 1 sleep 0.9 mouseup 1; settle ;;

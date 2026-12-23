@@ -101,7 +101,7 @@ class Stage {
     void Function(Folders)? before,
     TextReader reader = const TextReader(),
   }) async {
-    await _loadFonts();
+    await loadFonts();
     await startEngine();
     await tester.binding.setSurfaceSize(size);
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -189,7 +189,9 @@ class Stage {
   }
 
   static bool _fontsLoaded = false;
-  static Future<void> _loadFonts() async {
+
+  /// The app's own fonts, which tests don't have by themselves.
+  static Future<void> loadFonts() async {
     if (_fontsLoaded) return;
     _fontsLoaded = true;
     final manifest = jsonDecode(await rootBundle.loadString('FontManifest.json')) as List;

@@ -185,4 +185,28 @@ def rich():
     photo = Image.effect_noise((900, 600), 60).convert('RGB'); buf = io.BytesIO(); photo.save(buf, 'JPEG', quality=95); buf.seek(0)
     c.drawImage(ImageReader(buf), 330, 260, 210, 140); c.save()
 
-os.makedirs(out, exist_ok=True); rich(); report(); form(); claim(); odd(); scan(); secrets()
+def news():
+    """Page 1 has two columns, a photo with a caption, a link and a list. Page 2 has a table of prices."""
+    from reportlab.lib import colors
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.platypus import BaseDocTemplate, Frame, Image as Photo, NextPageTemplate, PageBreak, PageTemplate, Paragraph, Table
+    photo = Image.new('RGB', (900, 500), '#7fa9b8'); d = ImageDraw.Draw(photo); d.rectangle((0, 320, 900, 500), fill='#24606e'); d.polygon([(400, 330), (460, 90), (520, 330)], fill='#f6f0e4')
+    buf = io.BytesIO(); photo.save(buf, 'JPEG', quality=88); buf.seek(0)
+    def head(c, _):
+        c.setFillColorRGB(.06, .3, .36); c.rect(0, 680, 612, 112, fill=1, stroke=0); c.setFillColorRGB(1, 1, 1)
+        c.setFont('Times-BoldItalic', 34); c.drawString(54, 718, 'Harbor News'); c.setFont('Helvetica', 11); c.drawRightString(558, 718, 'Issue 12, Autumn 2026')
+        c.setFillColorRGB(.4, .4, .4); c.setFont('Helvetica', 9); c.drawCentredString(306, 36, 'Page 1')
+    b = ParagraphStyle('b', fontName='Times-Roman', fontSize=11, leading=14.5, alignment=4, spaceAfter=7)
+    h = ParagraphStyle('h', fontName='Helvetica-Bold', fontSize=14, leading=18, spaceBefore=6, spaceAfter=4, textColor=colors.HexColor('#0f4d5c'))
+    crane = 'The old crane at the north pier will be taken down in November. The city council agreed on it last week, after two years of talks. Its parts will be sold, and the money goes to the new playground beside the lighthouse. Neighbors who want a piece of it can write to the harbor office until October 15.'
+    boats = 'On a clear morning in September, eleven boats set out for the island and came back with more fish than anyone had room for. The club thanks everyone who helped to clean the nets afterwards, and apologizes to the people of Alder Street for the smell.'
+    P = Paragraph
+    first = [P('The crane goes', h), P(crane, b), P(f'<a href="https://example.com/fish">{boats}</a>', b), Photo(buf, 235, 130), P('Photo: M. Kessler', ParagraphStyle('c', fontName='Helvetica-Oblique', fontSize=8.5, leading=12, spaceAfter=8)), P('Eleven boats', h), P(crane, b), P(boats, b), P(crane, b), P('Dates', h),
+             P('October 3: Open day at the lighthouse<br/>October 15: Last day for crane parts<br/>November 7: Club dinner, 7 pm', b), P('Club dinner', h), P(boats, b)]
+    rows = [('Work', 'Time', 'Price'), ('Oil change', '30 min', '$49.00'), ('Brake pads, front', '1 h', '$189.00'), ('Brake pads, rear', '1 h', '$179.00'), ('Windshield', '2 h', '$320.00'), ('Small dent', '45 min', '$95.00'), ('Battery', '20 min', '$139.00')]
+    t = Table(rows, colWidths=[270, 100, 90]); t.setStyle([('FONTSIZE', (0, 0), (-1, -1), 11), ('GRID', (0, 0), (-1, -1), .4, colors.grey), ('ALIGN', (2, 0), (2, -1), 'RIGHT')])
+    doc = BaseDocTemplate(os.path.join(out, 'news.pdf'), pagesize=letter)
+    doc.addPageTemplates([PageTemplate('news', [Frame(54, 60, 245, 600, id='a'), Frame(313, 60, 245, 600, id='b')], onPage=head), PageTemplate('prices', [Frame(72, 72, 468, 648)])])
+    doc.build([NextPageTemplate('prices'), *first, PageBreak(), P('Harbor Body Works', h), t, P('Work that costs more than $300 is paid half in advance. Please call before you come, so that we have time for you.', b)])
+
+os.makedirs(out, exist_ok=True); rich(); report(); form(); claim(); odd(); scan(); secrets(); news()

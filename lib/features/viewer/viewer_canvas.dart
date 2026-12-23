@@ -4,15 +4,18 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
-import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+import 'package:flutter/rendering.dart' show BoxHitTestResult, RenderRepaintBoundary;
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/settings.dart';
 import '../../ui/feedback.dart';
+import '../../ui/keys.dart';
 import '../../ui/tokens.dart';
 import '../edit/edit_layer.dart';
+import '../edit/edit_menu.dart';
 import '../fill/form_layer.dart';
 import '../markup/markup_layer.dart';
 import '../redact/redact_layer.dart';
@@ -37,7 +40,7 @@ class ViewerCanvas extends StatefulWidget {
 class _ViewerCanvasState extends State<ViewerCanvas> {
   EdgeInsets get padding => widget.padding;
   Offset _lastTouch = Offset.zero;
-  bool _byMouse = false;
+  bool _byMouse = false, _adds = false;
   final _pages = GlobalKey(), _everything = GlobalKey();
 
   ui.Image? _takeLook({bool overlays = false}) {
@@ -47,13 +50,23 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
     return box.toImageSync(pixelRatio: MediaQuery.devicePixelRatioOf(context));
   }
 
+  void _passOn(PointerEvent event) {
+    final pages = _pages.currentContext?.findRenderObject() as RenderBox?;
+    if (pages == null) return;
+    final hit = BoxHitTestResult();
+    pages.hitTest(hit, position: pages.globalToLocal(event.position));
+    for (final entry in hit.path) {
+      entry.target.handleEvent(event.transformed(entry.transform), entry);
+    }
+  }
+
   /// The viewer reports every annotation as a link. Only these really go somewhere.
   static bool _isLink(PdfLink link) => link.url != null || link.dest != null;
 
   /// Picks the mark or form field at [at], or lets go of the one in hand. False if the tap was on neither.
   bool _pick(ViewerModel viewer, Offset at) {
     if (viewer.mode == ViewerMode.edit) {
-      viewer.edit.tapAt(at);
+      unawaited(viewer.edit.tapAt(at, opens: _byMouse, adds: _adds));
       return true;
     }
     final mark = viewer.markup.markAt(at);
@@ -78,16 +91,23 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
         // With a mouse there are better ways to make room, and clicking on a page should not do anything drastic.
         if (!_byMouse || viewer.tucked) viewer.toggleBars();
         return true;
-      case PdfViewerGeneralTapType.doubleTap when viewer.mode != ViewerMode.edit:
+      case PdfViewerGeneralTapType.doubleTap when viewer.mode == ViewerMode.edit:
+        unawaited(viewer.edit.tapAt(tap.localPosition, opens: true));
+        return true;
+      case PdfViewerGeneralTapType.longPress when viewer.mode == ViewerMode.edit:
+        HapticFeedback.selectionClick();
+        unawaited(viewer.edit.tapAt(tap.localPosition, adds: true));
+        return true;
+      case PdfViewerGeneralTapType.doubleTap:
         unawaited(
           _byMouse
               ? viewer.pdf.textSelectionDelegate.selectWord(tap.documentPosition)
               : viewer.moves.zoomAt(tap.documentPosition),
         );
         return true;
-      case PdfViewerGeneralTapType.secondaryTap when viewer.mode != ViewerMode.edit:
-        final box = context.findRenderObject()! as RenderBox;
-        unawaited(showPageMenu(viewer, box.localToGlobal(tap.localPosition)));
+      case PdfViewerGeneralTapType.secondaryTap:
+        final box = context.findRenderObject()! as RenderBox, at = box.localToGlobal(tap.localPosition);
+        unawaited(viewer.mode == ViewerMode.edit ? showEditMenu(viewer, at) : showPageMenu(viewer, at));
         return true;
       default:
         return false;
@@ -108,7 +128,9 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
   Widget build(BuildContext context) {
     final viewer = context.viewer, session = viewer.session, settings = viewer.settings;
     final river = context.palette.river;
-    viewer.takeLook = _takeLook;
+    viewer
+      ..takeLook = _takeLook
+      ..passOn = _passOn;
     return LayoutBuilder(
       builder: (context, box) => ListenableBuilder(
         listenable: settings,
@@ -221,13 +243,23 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
                           onPointerDown: (e) {
                             _lastTouch = e.localPosition;
                             _byMouse = e.kind == PointerDeviceKind.mouse;
+                            // By the time a tap is known not to be a double tap, the key may be up again.
+                            _adds = addsToPicks;
                           },
                           child: RepaintBoundary(key: _pages, child: view),
                         ),
-                        if (viewer.mode != ViewerMode.edit) FormLayer(viewer: viewer),
-                        RedactLayer(viewer: viewer),
-                        MarkupLayer(viewer: viewer),
-                        EditLayer(viewer: viewer),
+                        // What is written on a page has the page's size, whatever size the phone writes in.
+                        MediaQuery.withNoTextScaling(
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              if (viewer.mode != ViewerMode.edit) FormLayer(viewer: viewer),
+                              RedactLayer(viewer: viewer),
+                              MarkupLayer(viewer: viewer),
+                              EditLayer(viewer: viewer),
+                            ],
+                          ),
+                        ),
                       ],
                     ),
                   ),

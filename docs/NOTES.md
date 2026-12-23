@@ -18,6 +18,10 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   `controller.value` can't go past that.
 - Anything laid over the pages swallows the wheel and the touchpad. Pass them on with `handlePointerSignalEvent` and
   `handlePointerPanZoomEvent`, as `PageTouch` does.
+- `loadStructuredText` gives one fragment per word, not per line, with the spaces in between as fragments of their own.
+- It takes the keyboard focus with every tap and drag. A field that people go on typing in needs `TakesFocus(keeps: true)`.
+- It waits out a double tap before it reports a tap. By then a held Shift may be up, so remember it when the pointer goes down.
+- An area laid over the pages that only lets taps through (`translucent`) makes those wait too. `PickGrab` takes them itself.
 - `normalizeMatrix` sees every change to the view and replaces the built-in limits, so it must do the limiting too.
 - A layout may show each page at its own scale. Whatever lies over the pages is told the scaled size.
 - `loadOutline` never ends when a file's outline goes in circles, and real files have those. Use `engine.readChapters`.
@@ -44,6 +48,10 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   same key doesn't replace the first.
 - Widgets come from `material_ui`, but `flutter_test` knows only the framework's own. `find.byTooltip` misses a tip with
   `excludeFromSemantics`; `Stage.tip` finds it.
+- A drag starts only after 18 pixels for a finger. `MediaQuery.gestureSettings` changes that for what is below it.
+- `onPanCancel` also fires after every plain tap. An accepted drag always ends with `onPanEnd`.
+- Where a cursor is on the screen goes stale as soon as the page moves. Ask the `RenderEditable` each time.
+- Fields laid over a page take on the phone's text size. `ViewerCanvas` switches that off for all of its layers.
 - A text field that isn't in a scroll view can't bring its cursor into sight. `FollowsCaret` reports it instead.
 
 ## Test documents
@@ -71,13 +79,23 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 - `tool/try/try.sh` runs a release build for Linux, so `defaultTargetPlatform` stays Linux even as a phone. Only
   `standInKeyboard` tells the app that a phone has no keyboard.
 - `try.sh NAME wait` takes seconds.
+- `xdotool` is faster than any hand. A held key needs 0.2 seconds before the click, or the app hasn't seen it yet.
 - Don't rebuild it while testers are running: they share the build.
 - Typing with nothing focused presses keys on the page, and a space turns the page.
 
 ## Real files
 
 - Real files find what fixtures don't. The source packages of pypdf, pikepdf and PyMuPDF carry hundreds of odd PDFs in
-  their tests. `CORPUS=<folder> flutter test test/corpus_test.dart` runs over them; `pdftoppm` gives a second opinion.
+  their tests. `CORPUS=<folder> flutter test test/corpus_test.dart` runs over them; `pdftoppm` gives a second opinion. Pick
+  one pass with `--plain-name redacts`, and set `SHOTS=<folder>` to see pages that came out different.
+- A Type 3 font may claim that every letter is as tall as the page (`test_3362.pdf` of PyMuPDF). Boxes around its words are
+  then far too big. They cover too much, never too little.
+- `DIFFERS` in the `rewrites` pass has to be looked at, one by one: the edit it tries changes nothing, so neither should
+  the page. Scans and bitmap fonts may land a fraction of a pixel elsewhere, which nobody can see. Letters that moved are
+  a bug.
+- What can be seen of a line ends before its last letter does: every letter has a blank edge, wide for a "1". Compare ink
+  with ink and widths with widths, or lines look as if they didn't fit by a point or two.
+- A line may start with a star, a raised number or a blank of another size. Never take its size from its first letter.
 
 ## Git and GitHub
 

@@ -153,12 +153,6 @@ Future<void> showViewerMenu(BuildContext context, {Rect? from, bool crowded = fa
       SheetChoice(() => organizePages(context, viewer), Icons.grid_view_rounded, 'Organize pages'),
       if (!context.isWide) ...[
         SheetChoice(
-          () async => viewer.enter(ViewerMode.edit),
-          Icons.edit_note_rounded,
-          'Edit text and pictures',
-          detail: 'Change what is on the page',
-        ),
-        SheetChoice(
           () async => viewer.enter(ViewerMode.redact),
           Icons.visibility_off_outlined,
           'Redact',

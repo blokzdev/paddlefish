@@ -17,9 +17,8 @@ quiet, smooth, streamlined, with the tool appearing exactly when it is needed.
 - The document is the interface. Reading on tucks the bars away, scrolling back or a tap brings them out. On wide
   screens only the dock goes, and near the bottom edge the mouse brings it back. With a screen reader nothing hides.
 - **The dock**: one floating bar at the bottom centre, on every screen size. In reading mode it offers the modes
-  (Mark up, Fill & sign; on wide screens Edit and Redact too, which phones keep in the menu, and Redact at the end of
-  Mark up as well). Entering a mode morphs the
-  dock into that mode's tools, with a close button to get back. There is never a second toolbar.
+  (Mark up, Fill & sign, Edit; on wide screens Redact too, which phones keep in the menu and at the end of Mark up).
+  Entering a mode morphs the dock into that mode's tools, with a close button to get back. There is never a second toolbar.
 - **Style popover**: colour, thickness and opacity appear above the dock only when the active tool uses them.
 - **Side content** (chapters, pages, bookmarks, marks, search matches) is a bottom sheet on phones and a side panel from
   900 dp. It follows the page being read.
@@ -37,5 +36,9 @@ quiet, smooth, streamlined, with the tool appearing exactly when it is needed.
   can't be read elsewhere.
 - Long file names keep their end in sight ("Doctor… (redacted)"), because that is where copies differ.
 - Notes appear above the dock and its options, never over them, and stay longer the more there is to read.
+- What is written on a page has the page's size. Only the app's own words follow the text size of the phone.
+- With a mouse: what is under it lights up, one click acts, a drag moves, Shift or Ctrl adds, a right-click offers what else
+  there is. With a finger: a tap picks, another opens, holding adds.
+- A hint is there until the reader has done it once, and again when something they tried can't work. Then it says why.
 - Tooltips name the key that does the same, wherever there is a keyboard.
 - Minimum target 48 dp. Text contrast at least 4.5:1 in both themes.

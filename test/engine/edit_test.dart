@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:paddlefish/engine/engine.dart';
+import 'package:paddlefish/engine/pictures.dart';
 import 'package:pdfrx_engine/pdfrx_engine.dart' hide PdfPoint;
 
 import 'support.dart';
@@ -170,9 +171,141 @@ void main() {
     foot = await desk.text('Riverside Boat Repair, 12');
     expect(foot.text, 'Riverside Boat Repair, 12 Slipway Lane\nOpen all winter');
     for (final l in foot.lines) {
-      expect((l.left + l.right) / 2, closeTo(middle, 1));
+      expect((l.left + l.right) / 2, closeTo(middle, 0.3));
     }
     await desk.shot('edit_breaks');
+  });
+
+  test('leaves text where it is when nothing about it changes', () async {
+    // Lines that end at the same place, one that starts with a tiny blank, and one that starts with a small star.
+    final desk = Desk(
+      written('''
+BT /F1 12 Tf 1 0 0 1 443.31 700 Tm (Total: 21) Tj ET
+BT /F1 12 Tf 1 0 0 1 433.97 680 Tm (All of it: 31) Tj ET
+BT /F1 3 Tf 1 0 0 1 72 600 Tm ( ) Tj /F1 40 Tf (Pencil) Tj ET
+BT /F1 40 Tf 1 0 0 1 72 550 Tm (Smiley) Tj ET
+BT /F1 6 Tf 1 0 0 1 72 404 Tm (*) Tj /F1 12 Tf 1 0 0 1 75 400 Tm (Equal shares) Tj ET
+'''),
+    );
+    final parts = await desk.parts(), start = desk.path, before = await desk.shot('edit_same_before');
+    expect(parts.texts, hasLength(5));
+    expect(parts.texts.take(2).map((t) => t.align), everyElement(MarkupAlign.right));
+    // How large most of it is, not how large the first sign is.
+    expect(parts.texts[2].rect.height, closeTo(40, 1));
+    expect(parts.texts[4].look.size, 12);
+    expect(parts.texts[4].rect.height, closeTo(12, 0.5));
+    for (final t in parts.texts) {
+      desk.path = start;
+      final report = await desk.make(ChangeText(1, t));
+      expect(report.madeRoom, isFalse, reason: t.text);
+      final after = await desk.shot('edit_same_after');
+      expect(after.every((p) => (p.g - before.getPixel(p.x, p.y).g).abs() <= 24), isTrue, reason: t.text);
+    }
+    // One digit for another of the same width moves nothing.
+    desk.path = start;
+    await desk.make(ChangeText(1, parts.texts.first, text: 'Total: 31'));
+    final total = await desk.text('Total');
+    expect(total.rect.left, closeTo(parts.texts.first.rect.left, 0.1));
+  });
+
+  test('makes room for a paragraph that gets longer', () async {
+    final desk = Desk('test/fixtures/news.pdf');
+    final before = await desk.parts(), crane = before.texts.firstWhere((t) => t.text.startsWith('The old crane'));
+    Future<List<double>> links() async {
+      final doc = await desk.open(), links = await doc.pages.first.loadLinks();
+      await doc.dispose();
+      return [for (final l in links) l.rects.first.top]..sort();
+    }
+
+    final linksBefore = await links();
+    expect(linksBefore, hasLength(5));
+    final report = await desk.make(ChangeText(1, crane, text: '${crane.text} Nobody was hurt, and the tea was good.'));
+    expect(report.madeRoom, isTrue);
+    expect(report.runsInto, isFalse);
+    final after = await desk.parts();
+    expect(after.texts.firstWhere((t) => t.text.startsWith('The old crane')).lines.length, crane.lines.length + 1);
+    PdfRect at(PageParts p, String start, [int which = 0]) =>
+        p.texts.where((t) => t.text.startsWith(start)).elementAt(which).rect;
+    for (final (start, which) in [('On a clear', 0), ('Photo:', 0), ('Eleven boats', 0)]) {
+      expect(at(after, start, which).top, closeTo(at(before, start, which).top - 14.5, 0.3), reason: start);
+    }
+    expect(after.pictures.single.rect.top, closeTo(before.pictures.single.rect.top - 14.5, 0.3));
+    // The other column and the page number stay where they are.
+    expect(at(after, 'Dates').top, closeTo(at(before, 'Dates').top, 0.1));
+    expect(at(after, 'Page 1').top, closeTo(at(before, 'Page 1').top, 0.1));
+    expect(await links(), [for (final top in linksBefore) closeTo(top - 14.5, 0.3)]);
+    await desk.shot('edit_room');
+  });
+
+  test('says so when there is no room to make', () async {
+    final desk = Desk('test/fixtures/news.pdf');
+    final cell = await desk.text('Brake pads, front', 2);
+    final report = await desk.make(
+      ChangeText(2, cell, text: 'Brake pads, front ${'and all that belongs to them ' * 4}'),
+    );
+    expect(report.madeRoom, isFalse);
+    expect(report.runsInto, isTrue);
+    await desk.shot('edit_no_room', 2);
+  });
+
+  test('knows a list, the edge prices line up on, and how wide a column is', () async {
+    final desk = Desk('test/fixtures/news.pdf'), texts = (await desk.parts()).texts;
+    TextBlock text(String start) => texts.firstWhere((t) => t.text.startsWith(start));
+    expect(text('October 3:').text, 'October 3: Open day at the lighthouse');
+    expect(text('November 7:').text, 'November 7: Club dinner, 7 pm');
+    expect(text('Issue 12').align, MarkupAlign.right);
+    expect(text('Page 1').align, MarkupAlign.center);
+    final column = text('On a clear').rect;
+    expect(text('Eleven boats').rect.right + text('Eleven boats').roomAfter, closeTo(column.right, 0.5));
+
+    // A line that gets longer stays within its column.
+    await desk.make(
+      ChangeText(1, text('October 3:'), text: 'October 3: Open day at the lighthouse, 2 pm, with tea and cake for all'),
+    );
+    final longer = await desk.text('October 3:');
+    expect(longer.lines.length, 2);
+    expect(longer.rect.right, lessThan(column.right + 262));
+    expect((await desk.text('October 15:')).text, 'October 15: Last day for crane parts');
+
+    for (final price in [r'$139.00', r'$189.00']) {
+      final before = await desk.text(price, 2);
+      expect(before.align, MarkupAlign.right);
+      await desk.make(ChangeText(2, before, text: '\$1,${price.substring(1)}'));
+      final after = await desk.text('\$1,${price.substring(1)}', 2);
+      expect(after.rect.right, closeTo(before.rect.right, 0.2));
+    }
+    expect((await desk.text('Small dent', 2)).align, MarkupAlign.left);
+    await desk.shot('edit_list');
+    await desk.shot('edit_prices', 2);
+  });
+
+  test('moves and removes several at once', () async {
+    final desk = Desk('test/fixtures/news.pdf'), before = await desk.parts();
+    final photo = before.pictures.single, caption = before.texts.firstWhere((t) => t.text.startsWith('Photo'));
+    final to = photo.rect.translate(0, -6);
+    final report = await desk.make(Several(1, [ChangePicture(1, photo, to: to), ChangeText(1, caption, dy: -6)]));
+    expect(report.areas.length, 2);
+    final after = await desk.parts();
+    expect(after.pictures.single.rect.top, closeTo(to.top, 0.1));
+    expect((await desk.text('Photo')).rect.top, closeTo(caption.rect.top - 6, 0.1));
+
+    final row = [
+      for (final start in ['Windshield', '2 h', r'$320.00']) await desk.text(start, 2),
+    ];
+    await desk.make(Several(2, [for (final t in row) RemoveText(2, t)]));
+    expect(await desk.words(2), allOf(isNot(contains('Windshield')), isNot(contains('320')), contains('Small dent')));
+  });
+
+  test('takes pictures with 16 bits to a color', () async {
+    final picture = img.Image(width: 40, height: 30, format: img.Format.uint16, numChannels: 4);
+    for (final p in picture) {
+      p.setRgba(65535, 32768, 0, 65535);
+    }
+    final desk = Desk('test/fixtures/letter.pdf'), made = (await preparePicture(img.encodePng(picture)))!;
+    await desk.make(AddPicture(1, made, const PdfRect(100, 200, 140, 170)));
+    final page = await desk.shot('edit_16bit', 1, 2);
+    final at = page.getPixel(240, page.height - 370);
+    expect([at.r, at.g, at.b].map((v) => (v / 32).round()), [8, 4, 0]);
   });
 
   test('moves, turns, swaps, adds and removes pictures', () async {
@@ -181,7 +314,7 @@ void main() {
     final round = parts.pictures[0], r = round.rect;
     final to = PdfRect(r.left + 60, r.top - 130, r.left + 60 + r.width * 1.5, r.top - 130 - r.height * 1.5);
     final report = await desk.make(ChangePicture(1, round, to: to));
-    expect(report.area!.left, closeTo(to.left, 0.1));
+    expect(report.areas.single.left, closeTo(to.left, 0.1));
     parts = await desk.parts();
     expect(parts.pictures.length, 2);
     final shot = await desk.shot('edit_pictures1');

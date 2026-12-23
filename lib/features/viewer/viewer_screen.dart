@@ -195,8 +195,7 @@ class _TopBar extends StatelessWidget {
 
   /// Whether the bar has room for everything. A phone's hasn't while there are changes to undo and save, so the menu
   /// takes some of it.
-  static bool hasRoom(BuildContext context, ViewerModel viewer) =>
-      context.isWide || !viewer.session.isDirty && !viewer.canUndo;
+  static bool hasRoom(BuildContext context, ViewerModel viewer) => context.isWide || !viewer.canSave && !viewer.canUndo;
 
   @override
   Widget build(BuildContext context) {
@@ -239,7 +238,7 @@ class _TopBar extends StatelessWidget {
                         onPressed: viewer.canRedo ? () => attempt(context, viewer.redo) : null,
                         icon: const Icon(Icons.redo_rounded),
                       ),
-                    if (session.isDirty)
+                    if (viewer.canSave)
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: Gap.xs),
                         child: Tooltip(
@@ -309,6 +308,7 @@ class _ViewerDock extends StatelessWidget {
             label: 'Comment',
             onPressed: () => viewer.commentSelection(context),
           ),
+          DockButton(icon: Icons.edit_note_rounded, label: 'Edit', onPressed: viewer.editSelection),
           DockButton(
             icon: Icons.select_all_rounded,
             label: 'All',
@@ -333,15 +333,14 @@ class _ViewerDock extends StatelessWidget {
         ),
         DockButton(icon: Icons.draw_outlined, label: 'Mark up', onPressed: () => viewer.enter(ViewerMode.markup)),
         DockButton(icon: Icons.edit_document, label: 'Fill & sign', onPressed: () => viewer.enter(ViewerMode.fill)),
+        DockButton(icon: Icons.edit_note_rounded, label: 'Edit', onPressed: () => viewer.enter(ViewerMode.edit)),
         // Phones have this in the menu, to keep the dock calm.
-        if (context.isWide) ...[
-          DockButton(icon: Icons.edit_note_rounded, label: 'Edit', onPressed: () => viewer.enter(ViewerMode.edit)),
+        if (context.isWide)
           DockButton(
             icon: Icons.visibility_off_outlined,
             label: 'Redact',
             onPressed: () => viewer.enter(ViewerMode.redact),
           ),
-        ],
         DockButton(
           icon: Icons.format_size_rounded,
           label: 'View',
@@ -359,7 +358,7 @@ class _Shortcuts extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final viewer = context.viewer, session = viewer.session, search = viewer.search, moves = viewer.moves;
+    final viewer = context.viewer, search = viewer.search, moves = viewer.moves;
     SingleActivator key(LogicalKeyboardKey key, {bool shift = false}) => SingleActivator(key, shift: shift);
     SingleActivator ctrl(LogicalKeyboardKey key, {bool shift = false}) =>
         SingleActivator(key, control: true, shift: shift);
@@ -373,11 +372,15 @@ class _Shortcuts extends StatelessWidget {
         ctrl(LogicalKeyboardKey.keyO): () => viewer.onOpenAnother?.call(),
         ctrl(LogicalKeyboardKey.keyG): () => askPage(context, viewer),
         ctrl(LogicalKeyboardKey.keyS): () {
-          if (session.isDirty) viewer.save(context);
+          if (viewer.canSave) viewer.save(context);
         },
         ctrl(LogicalKeyboardKey.keyS, shift: true): () => viewer.saveCopy(context),
         ctrl(LogicalKeyboardKey.keyW): () => viewer.onClose?.call(),
-        ctrl(LogicalKeyboardKey.keyB): viewer.toggleBookmark,
+        if (viewer.edit.look case final look?) ...{
+          ctrl(LogicalKeyboardKey.keyB): () => viewer.edit.restyle(look.copyWith(bold: !look.bold)),
+          ctrl(LogicalKeyboardKey.keyI): () => viewer.edit.restyle(look.copyWith(italic: !look.italic)),
+        } else
+          ctrl(LogicalKeyboardKey.keyB): viewer.toggleBookmark,
         if (context.services.files.canPrint) ctrl(LogicalKeyboardKey.keyP): () => viewer.print(context),
         // Some keyboards need Shift for a plus.
         for (final plus in const [LogicalKeyboardKey.equal, LogicalKeyboardKey.add, LogicalKeyboardKey.numpadAdd]) ...{
@@ -417,7 +420,7 @@ class _Shortcuts extends StatelessWidget {
           if (viewer.redact.picked case final box?)
             for (final away in const [LogicalKeyboardKey.delete, LogicalKeyboardKey.backspace])
               key(away): () => viewer.redact.remove(box),
-          if (viewer.edit.picked != null) ...{
+          if (viewer.edit.picks.isNotEmpty) ...{
             key(LogicalKeyboardKey.delete): viewer.edit.delete,
             key(LogicalKeyboardKey.backspace): viewer.edit.delete,
           },
@@ -464,11 +467,12 @@ class _PageKeysState extends State<_PageKeys> {
 
   @override
   Widget build(BuildContext context) {
-    final viewer = context.viewer, moves = viewer.moves, marks = viewer.markup, form = viewer.form;
+    final viewer = context.viewer, moves = viewer.moves, marks = viewer.markup, form = viewer.form, edit = viewer.edit;
     final field = form.current;
     SingleActivator key(LogicalKeyboardKey key, {bool shift = false}) => SingleActivator(key, shift: shift);
     // Arrows move the picked mark if it is in sight, else the page.
     void arrow(Offset by, {double step = 1}) {
+      if (edit.nudge(by * step)) return;
       final picked = marks.selected;
       if (picked != null && moves.sees(picked.page, picked.rect) && marks.nudge(by * step)) return;
       if (form.choose((by.dx + by.dy).toInt())) return;
@@ -489,7 +493,7 @@ class _PageKeysState extends State<_PageKeys> {
             (LogicalKeyboardKey.arrowLeft, Offset(-1, 0)),
           ]) ...{
             key(arrowKey): () => arrow(by),
-            if (marks.selected != null) key(arrowKey, shift: true): () => arrow(by, step: 10),
+            if (marks.selected != null || edit.picks.isNotEmpty) key(arrowKey, shift: true): () => arrow(by, step: 10),
           },
           key(LogicalKeyboardKey.pageDown): () => moves.turn(1),
           key(LogicalKeyboardKey.pageUp): () => moves.turn(-1),
@@ -506,6 +510,12 @@ class _PageKeysState extends State<_PageKeys> {
               key(act): () => actOn(context, viewer, field),
           key(LogicalKeyboardKey.home): () => moves.jump(() => moves.goTo(1)),
           key(LogicalKeyboardKey.end): () => moves.jump(() => moves.goTo(viewer.session.pageCount, down: 1)),
+        },
+        if (edit.picks.isNotEmpty && edit.typing == null) ...{
+          key(LogicalKeyboardKey.tab): () => edit.step(1),
+          key(LogicalKeyboardKey.tab, shift: true): () => edit.step(-1),
+          for (final enter in const [LogicalKeyboardKey.enter, LogicalKeyboardKey.numpadEnter])
+            key(enter): edit.startTyping,
         },
         // In a form Tab goes from field to field, as on paper, and not to the buttons around it. Escape gives it back.
         if (viewer.mode == ViewerMode.fill && form.hasFields && marks.typing == null && marks.selected == null)

@@ -54,18 +54,26 @@ class TextBlock {
     required this.text,
     required this.rect,
     required this.lines,
+    required this.starts,
     required this.look,
     required this.start,
     required this.angle,
     required this.pitch,
     required this.align,
     required this.canType,
+    required this.length,
+    this.isJustified = false,
+    this.roomBefore = 0,
+    this.roomAfter = 0,
   });
 
   final int index;
   final String text;
   final PdfRect rect;
   final List<PdfRect> lines;
+
+  /// Where in [text] each line starts.
+  final List<int> starts;
 
   /// The look most of it has.
   final TextLook look;
@@ -80,6 +88,14 @@ class TextBlock {
 
   /// Whether we know every letter in it, and can write such letters. If not, it can still be moved and deleted.
   final bool canType;
+
+  /// How far lines may still grow past either end of [rect]. Nothing for a paragraph, which keeps its width.
+  final double roomBefore, roomAfter;
+
+  /// Whether its spaces are stretched so that lines end at the same place, and how long all of its words would be on one
+  /// line without that.
+  final bool isJustified;
+  final double length;
 }
 
 /// A picture on a page. [rect] is the part that shows, in page space.
@@ -261,7 +277,9 @@ class Sign {
 
 class _Line {
   _Line(this.style, this.v);
-  final ObjectStyle style;
+
+  /// How most of it looks. A line may start with a small raised number or a blank of another size.
+  ObjectStyle style;
   final signs = <Sign>[];
 
   /// Its baseline.
@@ -277,8 +295,41 @@ class _Line {
 
   String get text => signs.map((s) => s.text).join();
 
+  /// How wide its first word is.
+  double get firstWord {
+    final space = signs.indexWhere((s) => s.isBlank);
+    return (space <= 0 ? right : signs[space - 1].end) - left;
+  }
+
+  /// How far its words are apart.
+  List<double> get gaps {
+    final gaps = <double>[];
+    double? end;
+    var isNew = false;
+    for (final s in signs) {
+      if (s.isBlank) {
+        isNew = true;
+        continue;
+      }
+      if (isNew && end != null) gaps.add(s.u - end);
+      isNew = false;
+      end = s.end;
+    }
+    return gaps;
+  }
+
   /// The names of the fonts in it.
   final fonts = <String>{};
+
+  void settle(Map<int, ObjectStyle> styles) {
+    final widths = <TextLook, (ObjectStyle, double)>{};
+    for (final s in signs) {
+      if (s.isBlank || s.letter == null) continue;
+      final own = styles[s.letter!.object]!;
+      widths.update(own.look, (w) => (w.$1, w.$2 + s.end - s.u), ifAbsent: () => (own, s.end - s.u));
+    }
+    if (widths.isNotEmpty) style = widths.values.reduce((a, b) => b.$2 > a.$2 ? b : a).$1;
+  }
 }
 
 /// Lines that belong together, in directions of their own: u runs along the lines, v up from them.
@@ -318,11 +369,31 @@ class Block {
 
   MarkupAlign align = MarkupAlign.left;
 
+  /// How far its lines may run, from where to where.
+  late (double, double) room = (lowest, right);
+
+  /// Whether its lines only end where someone ended them, so that they say nothing about its width.
+  late final bool isLoose = length == 1 || [for (var i = 0; i + 1 < length; i++) breaksAfter(i)].every((n) => n > 0);
+
   /// Whether spaces are stretched so that lines end at the same place.
   late final bool isJustified = () {
     if (length < 3 || align != MarkupAlign.left) return false;
     return _lines.take(length - 1).every((l) => right - l.right < look.size * 0.15);
   }();
+
+  /// How long all of its words would be on one line, with none of the spaces stretched.
+  double get _length {
+    // The last line of a stretched paragraph is the one that shows how wide its spaces really are.
+    final gaps = _lines.last.gaps..sort();
+    final space = gaps.isEmpty ? look.size * 0.26 : gaps[gaps.length ~/ 2];
+    var length = 0.0;
+    for (final (i, line) in _lines.indexed) {
+      length += line.right - line.left;
+      if (joinAfter(i) == ' ') length += space;
+      if (isJustified) length += line.gaps.map((gap) => space - gap).sum;
+    }
+    return length;
+  }
 
   /// Whether a hyphen at the end of [line] holds two parts of a word together.
   bool isSplit(int line) =>
@@ -368,17 +439,26 @@ class Block {
 
   TextBlock describe(int index, PageOrigin origin) {
     final (x, y) = place(_lines.first.left, _lines.first.v);
+    final starts = [0];
+    for (var i = 0; i + 1 < length; i++) {
+      starts.add(starts.last + _lines[i].text.length + joinAfter(i).length);
+    }
     return TextBlock(
       index: index,
       text: text,
       rect: origin.toPage(area),
       lines: [for (var i = 0; i < length; i++) origin.toPage(boxOf(i))],
+      starts: starts,
       look: look,
       start: PdfPoint(x - origin.x, y - origin.y),
       angle: atan2(uy, ux),
       pitch: pitch,
       align: align,
       canType: canType,
+      length: _length,
+      isJustified: isJustified,
+      roomBefore: lowest - room.$1,
+      roomAfter: room.$2 - right,
     );
   }
 }
@@ -393,7 +473,7 @@ List<Block> readBlocks(FPDF_PAGE page, List<FPDF_PAGEOBJECT> objects, List<Lette
     }
   }
   // From the top down, whatever order the page draws them in.
-  final lines = _mend(_readLines(asDrawn(letters), styles));
+  final lines = _mend(_readLines(asDrawn(letters), styles), styles);
   lines.sort((a, b) => a.v != b.v ? b.v.compareTo(a.v) : a.left.compareTo(b.left));
   final groups = <List<_Line>>[];
   for (final l in lines) {
@@ -408,13 +488,65 @@ List<Block> readBlocks(FPDF_PAGE page, List<FPDF_PAGEOBJECT> objects, List<Lette
         g.first.style.own == null &&
         g.map((l) => l.right - l.left).reduce(max) < 22 * g.first.style.look.size;
     blocks.addAll([
-      for (final lines in isPair ? g.map((l) => [l]) : [g]) Block(lines, styles),
+      for (final lines in isPair || _isList(g, lines) ? g.map((l) => [l]) : [g]) Block(lines, styles),
     ]);
   }
+  final sheet = PageOrigin.of(page);
   for (final b in blocks) {
-    b.align = _alignOf(b, lines);
+    final paper = sheet.along(b.ux, b.uy);
+    b.align = _alignOf(b, lines, paper);
+    if (b.isLoose) b.room = _roomFor(b, blocks, paper);
   }
   return blocks;
+}
+
+/// Whether [lines] each say something of their own, such as the dates of a calendar. All of them start like a sentence,
+/// although the first word of each would have fit on the line above.
+bool _isList(List<_Line> lines, List<_Line> all) {
+  if (lines.length < 2 || lines.first.style.own != null) return false;
+  if (!lines.every((l) => RegExp(r'^[\p{Lu}\p{N}\p{S}\p{Po}\p{Pd}(]', unicode: true).hasMatch(l.text))) return false;
+  final size = lines.first.style.look.size, left = lines.last.left;
+  // How far other lines of the same kind run that start at the same place.
+  final edge = all
+      .where((l) => !lines.contains(l) && l.style.ux == lines.first.style.ux && (l.left - left).abs() < size * 0.12)
+      .where((l) => (l.style.look.size - size).abs() < size * 0.03)
+      .map((l) => l.right)
+      .fold(0.0, max);
+  for (var i = 0; i + 1 < lines.length; i++) {
+    if (lines[i].right + size * 0.2 + lines[i + 1].firstWord > edge - size * 0.2) return false;
+  }
+  return true;
+}
+
+/// How far the lines of a block with no width of its own may run: as far as the paragraph it lines up with, or else to a
+/// little margin at the edge of the paper. Not into what stands beside it either.
+(double, double) _roomFor(Block b, List<Block> all, (double, double) paper) {
+  var low = paper.$1 + 24, high = paper.$2 - 24;
+  final size = b.look.size, middle = (b.lowest + b.right) / 2;
+  final near = all
+      .where((o) => o != b && !o.isLoose && o.ux == b.ux && o.uy == b.uy)
+      .where(
+        (o) => switch (b.align) {
+          MarkupAlign.left => (o.left(1) - b.lowest).abs() < size * 0.12,
+          MarkupAlign.center => ((o.lowest + o.right) / 2 - middle).abs() < size * 0.12,
+          MarkupAlign.right => (o.right - b.right).abs() < size * 0.12,
+        },
+      )
+      .sortedBy((o) => (o.baseline(0) - b.baseline(0)).abs())
+      .firstOrNull;
+  if (near != null) (low, high) = (near.lowest, near.right);
+  for (final o in all) {
+    if (o == b || o.ux != b.ux || o.uy != b.uy) continue;
+    if (o.baseline(0) < b.baseline(b.length - 1) - size * 0.5) continue;
+    if (o.baseline(o.length - 1) > b.baseline(0) + size * 0.5) continue;
+    if (o.lowest > b.right) high = min(high, o.lowest - size * 0.7);
+    if (o.right < b.lowest) low = max(low, o.right + size * 0.7);
+  }
+  (low, high) = (min(low, b.lowest), max(high, b.right));
+  if (b.align == MarkupAlign.left) return (b.lowest, high);
+  if (b.align == MarkupAlign.right) return (low, b.right);
+  final reach = min(middle - low, high - middle);
+  return (middle - reach, middle + reach);
 }
 
 List<_Line> _readLines(List<Letter> letters, Map<int, ObjectStyle> styles) {
@@ -477,12 +609,13 @@ List<_Line> _readLines(List<Letter> letters, Map<int, ObjectStyle> styles) {
         .where((s) => s.letter != null)
         .reduce((a, b) => styles[b.letter!.object]!.look.size > styles[a.letter!.object]!.look.size * 1.05 ? b : a);
     l.v = tallest.v;
+    l.settle(styles);
   }
   return lines;
 }
 
 /// Joins pieces of one line that the page draws at different times.
-List<_Line> _mend(List<_Line> lines) {
+List<_Line> _mend(List<_Line> lines, Map<int, ObjectStyle> styles) {
   final out = <_Line>[];
   for (final l in lines) {
     final size = l.style.look.size;
@@ -503,6 +636,7 @@ List<_Line> _mend(List<_Line> lines) {
     if (l.left - home.right > 0.15 * size) home.add(Sign(null, ' ', home.right, l.v, l.left));
     l.signs.forEach(home.add);
     home.fonts.addAll(l.fonts);
+    home.settle(styles);
   }
   return out;
 }
@@ -524,10 +658,8 @@ bool _continues(List<_Line> lines, _Line next) {
   if (right - left < size * 14) return false;
 
   // A paragraph goes on to the next line when the next word doesn't fit, so there can't have been room for it.
-  final word = next.signs.indexWhere((s) => s.isBlank);
-  final wordEnd = word <= 0 ? next.right : next.signs[word - 1].end;
   final edge = lines.length == 1 ? max(last.right, next.right) : lines.map((l) => l.right).reduce(max);
-  if (last.right + size * 0.2 + (wordEnd - next.left) < edge - size * 0.2) return false;
+  if (last.right + size * 0.2 + next.firstWord < edge - size * 0.2) return false;
   if (next.right > edge + size * 0.6) return false;
 
   final body = lines.length > 1 ? lines[1].left : null, center = (last.left + last.right) / 2;
@@ -540,19 +672,25 @@ bool _continues(List<_Line> lines, _Line next) {
   return false;
 }
 
-/// Which edge to hold on to when a line grows: the one it shares with others.
-MarkupAlign _alignOf(Block b, List<_Line> lines) {
+/// Which edge to hold on to when a line grows: the one it shares with most others.
+MarkupAlign _alignOf(Block b, List<_Line> lines, (double, double) paper) {
   final first = b._lines.first, size = first.style.look.size, near = size * 0.12;
   if (first.style.own case final own?) return own.align;
   double center(_Line l) => (l.left + l.right) / 2;
   final own = b._lines.toSet();
   final others = own.length > 1
       ? [...own.skip(1)]
-      : lines.where((l) => !own.contains(l) && l.style.ux == b.ux).toList();
+      : lines.where((l) => !own.contains(l) && l.style.ux == b.ux && l.style.uy == b.uy).toList();
   int shared(double Function(_Line) edge) => others.where((l) => (edge(l) - edge(first)).abs() < near).length;
   final left = shared((l) => l.left), right = shared((l) => l.right), middle = shared(center);
   if (own.length > 1) return middle == others.length && left == 0 ? MarkupAlign.center : MarkupAlign.left;
-  if (left == 0 && right > 0) return MarkupAlign.right;
-  if (left == 0 && middle > 0) return MarkupAlign.center;
-  return MarkupAlign.left;
+  // Prices with as many digits as each other start at the same place too, but more of them end there.
+  if (right > left && right >= middle) return MarkupAlign.right;
+  if (middle > left) return MarkupAlign.center;
+  if (left > 0) return MarkupAlign.left;
+  // On its own, it may stand in the middle of the page, or in the corner at its right.
+  final half = (paper.$1 + paper.$2) / 2;
+  if ((center(first) - half).abs() < near) return MarkupAlign.center;
+  final isLast = others.every((l) => l.right <= first.right + near);
+  return first.left > half && isLast ? MarkupAlign.right : MarkupAlign.left;
 }

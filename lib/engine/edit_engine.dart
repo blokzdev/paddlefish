@@ -4,9 +4,12 @@
 /// font has the letters. Everything else on the page stays exactly as it was, and is compared with how it looked before.
 library;
 
+import 'dart:ffi';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
+
+import 'package:collection/collection.dart';
 
 import 'fonts.dart';
 import 'image_objects.dart';
@@ -80,19 +83,32 @@ class AddPicture extends PageEdit {
   final int turns;
 }
 
-class EditReport {
-  const EditReport(this.area, {this.otherFont = false});
+/// Several changes to one page at once.
+class Several extends PageEdit {
+  const Several(super.page, this.edits);
+  final List<PageEdit> edits;
+}
 
-  /// Where the result is, in page space. Null after removing something.
-  final PdfRect? area;
+class EditReport {
+  const EditReport(this.areas, {this.otherFont = false, this.madeRoom = false, this.runsInto = false});
+
+  /// Where the results are, in page space. Nothing for what was removed.
+  final List<PdfRect> areas;
 
   /// Whether the document's own font lacked letters, so a similar one was used.
   final bool otherFont;
+
+  /// Whether what is below moved down, as the text got longer.
+  final bool madeRoom;
+
+  /// Whether the text now lies on top of something else, as there was no way to make room.
+  final bool runsInto;
 }
 
-const _tooOdd = EngineException(
-  "This part of the page is built in a way Paddlefish can't change yet. Nothing was changed.",
-);
+class _TooOdd extends EngineException {
+  const _TooOdd() : super("This part of the page is built in a way Paddlefish can't change yet. Nothing was changed.");
+}
+
 const _still = Matrix(1, 0, 0, 1, 0, 0);
 
 /// Writes a copy of [from] to [to] with one [edit] made. The copy has no password.
@@ -103,6 +119,48 @@ EditReport editPage({
   required String to,
   required FontPaths fonts,
 }) {
+  EditReport make(PageEdit edit, {String? of, bool makeRoom = false}) => _make(
+    from: of ?? from,
+    password: of == null ? password : null,
+    edit: edit,
+    to: to,
+    fonts: fonts,
+    makeRoom: makeRoom,
+  );
+  if (edit is ChangeText && edit.dx == 0 && edit.dy == 0) {
+    try {
+      return make(edit, makeRoom: true);
+    } on _TooOdd {
+      // What is below may be harder to change than the text itself.
+      return make(edit);
+    }
+  }
+  if (edit is! Several) return make(edit);
+  try {
+    return make(edit);
+  } on _TooOdd {
+    // Some pages write a whole row of a table in one go. Its cells have to be changed one after another.
+    final areas = <PdfRect>[], last = '$to.last';
+    try {
+      for (final (i, e) in edit.edits.indexed) {
+        areas.addAll(make(e, of: i == 0 ? null : last).areas);
+        if (i + 1 < edit.edits.length) File(to).renameSync(last);
+      }
+      return EditReport(areas);
+    } finally {
+      if (File(last).existsSync()) File(last).deleteSync();
+    }
+  }
+}
+
+EditReport _make({
+  required String from,
+  String? password,
+  required PageEdit edit,
+  required String to,
+  required FontPaths fonts,
+  required bool makeRoom,
+}) {
   final work = '$to.edit';
   try {
     return withFile(from, password: password, (before) {
@@ -111,24 +169,30 @@ EditReport editPage({
       final page = file.dictOf(PdfRef(file.pageNumbers[edit.page - 1]))!;
       final (report, areas) = withPage(before, edit.page, (seen) {
         final objects = objectsOn(seen), code = PageCode.of(file, page)..match(objects);
-        final editor = _Editor(file, code, seen, objects, fonts, '$to.font');
-        final (area, touched) = editor.make(edit);
+        final editor = _Editor(file, page, code, seen, objects, fonts, '$to.font', makeRoom: makeRoom);
+        final (results, touched) = editor.make(edit);
         final contents = code.finish();
         page
           ..['/Resources'] = editor.tidy(contents)
           ..['/Contents'] = file.add(PdfData.pack(contents));
-        return (EditReport(area == null ? null : editor.origin.toPage(area), otherFont: editor.otherFont), touched);
+        final report = EditReport(
+          [for (final r in results) editor.origin.toPage(r)],
+          otherFont: editor.otherFont,
+          madeRoom: editor.madeRoom,
+          runsInto: editor.runsInto,
+        );
+        return (report, touched);
       });
       file.dropUnused();
       File(to).writeAsBytesSync(file.write(), flush: true);
       withFile(to, (after) {
-        if (!looksTheSame(after, before, edit.page, areas)) throw _tooOdd;
+        if (!looksTheSame(after, before, edit.page, areas)) throw const _TooOdd();
       });
       return report;
     });
   } catch (e) {
     if (File(to).existsSync()) File(to).deleteSync();
-    if (e is CannotFollow) throw _tooOdd;
+    if (e is CannotFollow) throw const _TooOdd();
     rethrow;
   } finally {
     if (File(work).existsSync()) File(work).deleteSync();
@@ -194,17 +258,29 @@ class _Unit {
   bool get isBlank => text.trim().isEmpty;
 }
 
+/// Where the results of a change are, and all places that may look different now.
+typedef _Done = (List<PdfRect>, List<PdfRect>);
+
 /// One line. [breaks] counts the line ends typed just before it.
 typedef _Row = ({double v, List<(_Unit, double)> units, int breaks});
 
 class _Editor {
-  _Editor(this.file, this.code, FPDF_PAGE seen, this.objects, this.fonts, this.work)
-    : origin = PageOrigin.of(seen),
-      letters = withTextPage(seen, lettersOf) {
+  _Editor(
+    this.file,
+    this.page,
+    this.code,
+    FPDF_PAGE seen,
+    this.objects,
+    this.fonts,
+    this.work, {
+    required this.makeRoom,
+  }) : origin = PageOrigin.of(seen),
+       letters = withTextPage(seen, lettersOf) {
     blocks = readBlocks(seen, objects, letters);
   }
 
   final PlainPdf file;
+  final Map<String, Object> page;
   final PageCode code;
   final List<FPDF_PAGEOBJECT> objects;
   final FontPaths fonts;
@@ -212,10 +288,17 @@ class _Editor {
   final PageOrigin origin;
   final List<Letter> letters;
   late final List<Block> blocks;
-  bool otherFont = false;
 
-  /// Makes [edit]. Returns where the result is, and all places that may look different now.
-  (PdfRect?, List<PdfRect>) make(PageEdit edit) => switch (edit) {
+  /// Whether to move down what a longer text would run into.
+  final bool makeRoom;
+  bool otherFont = false, madeRoom = false, runsInto = false;
+
+  /// Makes [edit]. Returns where the results are, and all places that may look different now.
+  _Done make(PageEdit edit) => switch (edit) {
+    Several(:final edits) => () {
+      final done = [for (final e in edits) make(e)];
+      return ([for (final d in done) ...d.$1], [for (final d in done) ...d.$2]);
+    }(),
     ChangeText() => _changeText(edit),
     RemoveText(:final block) => _changeText(ChangeText(edit.page, block, text: '')),
     AddText() => _addText(edit),
@@ -223,7 +306,7 @@ class _Editor {
     AddPicture(:final picture, :final to, :final turns) => () {
       final box = origin.toRaw(to);
       code.append('q ${_upright(box, turns)} cm ${code.adopt(pictureData(file, picture.bytes), prefix: '/Pic')} Do Q');
-      return (box, [box.inflate(1, 1)]);
+      return ([box], [box.inflate(1, 1)]);
     }(),
   };
 
@@ -315,8 +398,9 @@ class _Editor {
   };
   bool _shares(Letter l) => _joined.contains(l);
 
-  (PdfRect?, List<PdfRect>) _changeText(ChangeText edit) {
+  _Done _changeText(ChangeText edit) {
     final was = edit.block;
+    _inks.clear();
     final block = blocks
         .where((b) => b.text == was.text)
         .where((b) => _near(origin.toPage(b.area), was.rect))
@@ -345,7 +429,7 @@ class _Editor {
         if (l != null) places[l] = (i, n);
       }
     }
-    final old = <_Unit>[], gone = <Letter>{};
+    final old = <_Unit>[], gone = <Letter>{}, k = change.size / was.look.size;
     for (var i = 0; i < block.length; i++) {
       final signs = block.signsOf(i);
       for (final (n, s) in signs.indexed) {
@@ -356,7 +440,7 @@ class _Editor {
           glyph = _glyphAt(at.$1, at.$2, s, block, was.look, change);
           gone.add(l);
         }
-        final advance = n + 1 < signs.length ? signs[n + 1].u - s.u : glyph?.pen ?? 0;
+        final advance = n + 1 < signs.length ? signs[n + 1].u - s.u : (glyph?.pen ?? 0) / k;
         old.add(_Unit(s.text, glyph, advance, rise: s.v - block.baseline(i), u: s.u, line: i, starts: n == 0));
       }
       if (i + 1 < block.length) {
@@ -383,10 +467,9 @@ class _Editor {
     final labels = {for (final i in done) ...code.shows[i].labels};
     labels.forEach(code.silence);
     final before = block.area, margin = block.look.size * 0.5;
-    if (text.isEmpty) return (null, [before.inflate(margin, margin)]);
+    if (text.isEmpty) return (const [], [before.inflate(margin, margin)]);
 
     // Write it again.
-    final k = change.size / was.look.size;
     final rows = _arrange(block, old, text, k, edit.width, reface: !change.sameLetters(was.look));
     final area = _areaOf(rows, block).translate(edit.dx, edit.dy);
     final spot = _spotFor(anchor.pen, anchor.blockEnd, before.merge(area).inflate(1, 1));
@@ -397,7 +480,20 @@ class _Editor {
     }
     out.write('Q');
     spot.at == null ? code.append('$out') : code.put(spot.at!, spot.at!, '$out');
-    return (area, [before.inflate(margin, margin), area.inflate(margin * k, margin * k)]);
+    if (edit.dx != 0 || edit.dy != 0) _carry(before, edit.dx, edit.dy);
+    final touched = [before.inflate(margin, margin), area.inflate(margin * k, margin * k)];
+    if (makeRoom && edit.dx == 0 && edit.dy == 0) {
+      final pushed = _push(block, before, area);
+      if (pushed == null) {
+        runsInto = _hits(block, before, area);
+      } else {
+        for (final (down, thing) in pushed) {
+          touched.addAll(_moveBy(thing, block.uy * down, -block.ux * down));
+        }
+        madeRoom = pushed.isNotEmpty;
+      }
+    }
+    return ([area], touched);
   }
 
   static bool _near(PdfRect a, PdfRect b) =>
@@ -490,7 +586,16 @@ class _Editor {
       units = _matchWords(units);
     }
 
+    if (!changed && !reface && k == 1 && width == null) {
+      return [for (var i = 0; i < block.length; i++) _rowOf(block, units, i, block.baseline(i))];
+    }
     final isAlone = block.length == 1 && width == null && !text.contains('\n');
+    // The blank edge of a last letter reaches a little past what can be seen of the line.
+    final edge = [
+      for (final (i, u) in old.indexed)
+        if (u.line >= 0 && (i + 1 == old.length || old[i + 1].line != u.line)) u.u + u.advance - block.right,
+    ].fold(0.0, max);
+    final low = block.room.$1, high = block.room.$2 + edge;
     final last = block.length - 1, pitch = block.pitch * k;
     final top = block.baseline(0) - (last > 0 ? (k - 1) * 0.78 * block.look.size : 0);
     double baseline(int row) => k != 1 || block.emptyLines > 0
@@ -498,21 +603,15 @@ class _Editor {
         : row <= last
         ? block.baseline(row)
         : block.baseline(last) - (row - last) * pitch;
-    // Up to the edge of the paper, less a little margin, unless it already runs further than that.
-    final paper = _paper(block.ux, block.uy),
-        low = min(block.lowest, paper.$1 + 24),
-        high = max(block.right, paper.$2 - 24);
-    // Lines that only end where someone typed a line end have no width to keep to.
-    final isLoose = [for (var i = 0; i < last; i++) block.breaksAfter(i)].every((n) => n > 0);
-    final middle = (block.lowest + block.right) / 2, reach = min(middle - low, high - middle);
-    var (first, left, right) = !isLoose
-        ? (block.left(0), last > 0 ? block.left(1) : block.left(0), block.right)
-        : switch (block.align) {
-            MarkupAlign.left => (block.lowest, block.lowest, high),
-            MarkupAlign.center => (middle - reach, middle - reach, middle + reach),
-            MarkupAlign.right => (low, low, block.right),
-          };
-    if (width != null) (first, left, right) = (block.left(0), block.lowest, block.lowest + width);
+    var (first, left, right) = block.isLoose ? (low, low, high) : (block.left(0), block.left(1), block.right + edge);
+    if (width != null) {
+      final middle = (block.lowest + block.right) / 2;
+      (first, left, right) = switch (block.align) {
+        MarkupAlign.left => (block.left(0), block.lowest, block.lowest + width),
+        MarkupAlign.center => (middle - width / 2, middle - width / 2, middle + width / 2),
+        MarkupAlign.right => (block.right - width, block.right - width, block.right),
+      };
+    }
     if (isAlone) {
       var u = 0.0;
       final placed = <(_Unit, double)>[];
@@ -528,15 +627,12 @@ class _Editor {
         MarkupAlign.right => was - length,
       };
       final from = block.left(0) + shift;
-      if (from + length <= high || block.align != MarkupAlign.left) {
+      if (from >= low - 0.5 && from + length <= high + 0.5) {
         return [
           (v: baseline(0), units: [for (final (x, at) in placed) (x, from + at)], breaks: 0),
         ];
       }
-      return _flow(units, block, from, from, high, baseline, 0, pitch);
-    }
-    if (!changed && !reface && k == 1 && width == null) {
-      return [for (var i = 0; i < block.length; i++) _rowOf(block, units, i, block.baseline(i))];
+      return _flow(units, block, low, low, high, baseline, 0, pitch);
     }
     // Lines before the change stay. The one just above may take a word that has become shorter.
     final whole = reface || k != 1 || width != null || block.emptyLines > 0;
@@ -572,15 +668,6 @@ class _Editor {
         if (u.line == line) (u, u.u),
     ],
   );
-
-  /// Where the page starts and ends, going in a direction.
-  (double, double) _paper(double ux, double uy) {
-    final box = [
-      for (final x in [origin.x, origin.x + origin.width])
-        for (final y in [origin.y, origin.y + origin.height]) x * ux + y * uy,
-    ];
-    return (box.reduce(min), box.reduce(max));
-  }
 
   List<_Unit> _reface(_Unit u) =>
       u.glyph == null ? [u] : [for (final r in u.text.runes) _newUnit(r, u.glyph!.ink, ours: true, rise: u.rise)];
@@ -648,7 +735,7 @@ class _Editor {
       (spaces, fresh, i) = (0, false, end);
     }
 
-    final space = _spaceIn(units);
+    final space = _spaceIn(units, isStretched: block?.isJustified ?? false);
     double widthOf(({int start, int end, int spaces, bool fresh}) w) {
       if (w.start == w.end) return 0;
       var sum = 0.0;
@@ -702,12 +789,15 @@ class _Editor {
     return rows;
   }
 
-  /// A plain space in the font most of [units] use.
-  _Unit _spaceIn(List<_Unit> units) {
+  /// A plain space in the font most of [units] use. If the lines were stretched, the extra room between words was part of
+  /// that.
+  _Unit _spaceIn(List<_Unit> units, {required bool isStretched}) {
     final glyph = units.map((u) => u.glyph).nonNulls.first, ink = glyph.ink;
     if (glyph.face != null) return _newUnit(0x20, ink, ours: true);
     // Some documents have no spaces at all, and just start the next word further on.
-    return ink.font?.codeFor(' ') == null ? _Unit(' ', null, ink.look.size * 0.26) : _newUnit(0x20, ink);
+    if (ink.font?.codeFor(' ') == null) return _Unit(' ', null, ink.look.size * 0.26);
+    final unit = _newUnit(0x20, ink);
+    return isStretched ? _Unit(' ', unit.glyph, unit.glyph!.pen + ink.spacing) : unit;
   }
 
   PdfRect _areaOf(List<_Row> rows, Block block) => rows
@@ -792,7 +882,7 @@ class _Editor {
     return (code.adopt(font, kind: '/Font', prefix: '/Pf'), codes);
   }
 
-  (PdfRect?, List<PdfRect>) _addText(AddText edit) {
+  _Done _addText(AddText edit) {
     final angle = edit.turns * pi / 2, ux = cos(angle).roundToDouble(), uy = sin(angle).roundToDouble();
     final x = edit.at.x + origin.x, y = edit.at.y + origin.y, u = x * ux + y * uy, v = y * ux - x * uy;
     final ink = _Ink(edit.look, fill: '${_colorOf(edit.look.color)} rg');
@@ -807,7 +897,146 @@ class _Editor {
     final right = rows.expand((r) => r.units).map((x) => x.$2 + (x.$1.glyph?.pen ?? 0)).reduce(max);
     final low = v - (rows.length - 1) * pitch - edit.look.size * 0.22, high = v + edit.look.size * 0.78;
     final area = around([place(u, low), place(right, low), place(right, high), place(u, high)]);
-    return (area, [area.inflate(edit.look.size / 2, edit.look.size / 2)]);
+    return ([area], [area.inflate(edit.look.size / 2, edit.look.size / 2)]);
+  }
+
+  // Making room -------------------------------------------------------------------------------------------------------
+
+  /// What has to move down, and by how much, now that [block] takes up [after] and not [before]. Whatever is below keeps
+  /// its distance, down to the first gap that can take the rest. Null if something in the way can't be moved.
+  List<(double, Object)>? _push(Block block, PdfRect before, PdfRect after) {
+    final (ux, uy) = (block.ux, block.uy);
+    if ((ux * uy).abs() > 1e-3) return const [];
+    PdfRect turned(PdfRect r) => around([
+      for (final x in [r.left, r.right])
+        for (final y in [r.bottom, r.top]) (x * ux + y * uy, y * ux - x * uy),
+    ]);
+    final was = turned(before), now = turned(after), size = block.look.size;
+    if (now.bottom > was.bottom - 0.5) return const [];
+    bool isBelow(PdfRect r) => r.top <= was.bottom + size * 0.35;
+    final all = <(PdfRect, Object)>[
+      for (final b in blocks)
+        if (b != block) (turned(b.area), b),
+      for (final (i, box) in picturesOn(objects).indexed)
+        if (box != null) (turned(box), i),
+    ];
+    final things = all.where((t) => isBelow(t.$1)).sortedBy((t) => -t.$1.top), paper = origin.along(-uy, ux);
+    final pushed = <(PdfRect, double, Object?)>[(was.merge(now), was.bottom - now.bottom, null)];
+    for (final (box, thing) in things) {
+      var need = 0.0;
+      for (final (above, by, what) in pushed) {
+        if (above.left >= box.right || box.left >= above.right) continue;
+        final gap = (what == null ? was.bottom : above.bottom) - box.top;
+        need = max(need, by - max(0, gap - size * 2));
+      }
+      // The foot of the page stays where it is.
+      if (need > 0.5 && box.bottom > paper.$1 + 50) pushed.add((box, need, thing));
+    }
+    pushed.removeAt(0);
+    if (pushed.isEmpty) return const [];
+
+    // A bullet or number in front of a line goes with it.
+    for (final (box, thing) in things) {
+      if (thing is! Block || thing.text.length > 4 || pushed.any((p) => p.$3 == thing)) continue;
+      for (final (line, by, what) in [...pushed]) {
+        final gap = line.left - box.right;
+        if (what is! Block || (line.top - box.top).abs() > size * 0.4 || gap < 0 || gap > size * 3) continue;
+        pushed.add((box, by, thing));
+        break;
+      }
+    }
+    final moved = {for (final p in pushed) p.$3};
+    final paths = [for (final (box, by, _) in pushed) box.merge(box.translate(0, -by))];
+    final swept = [...paths, was.merge(now)].reduce((a, b) => a.merge(b));
+    bool isInTheWay(PdfRect r) => paths.any((p) => touch(p, r));
+    if (pushed.any((p) => p.$1.bottom - p.$2 < paper.$1 + 30)) return null;
+    for (final (box, thing) in all) {
+      if (moved.contains(thing)) continue;
+      // The rest of a row would stay behind.
+      final isRowMate =
+          thing is Block &&
+          thing.length == 1 &&
+          pushed.any((p) => p.$3 is Block && (p.$3! as Block).length == 1 && (p.$1.top - box.top).abs() < size * 0.1);
+      final wasThere = pushed.any((p) => touch(p.$1, box));
+      if (isRowMate || !wasThere && isInTheWay(box.inflate(-0.5, -0.5))) return null;
+    }
+    // Lines and boxes can't be moved. One that is behind all of it is no trouble.
+    for (final box in _drawnBoxes().map(turned)) {
+      final isBehind =
+          box.left <= swept.left + 1 &&
+          box.right >= swept.right - 1 &&
+          box.bottom <= swept.bottom + 1 &&
+          box.top >= swept.top - 1;
+      if (!isBehind && isInTheWay(box)) return null;
+    }
+    if (_marks().any((m) => m.$3 && isInTheWay(turned(m.$2)))) return null;
+    return [for (final (_, by, thing) in pushed) (by, thing!)];
+  }
+
+  /// The boxes of all lines, shapes and nested drawings.
+  List<PdfRect> _drawnBoxes() => using((a) {
+    final l = a<Float>(), b = a<Float>(), r = a<Float>(), t = a<Float>();
+    return [
+      for (final o in objects)
+        if (!const {FPDF_PAGEOBJ_TEXT, FPDF_PAGEOBJ_IMAGE}.contains(pdf.FPDFPageObj_GetType(o)) &&
+            pdf.FPDFPageObj_GetBounds(o, l, b, r, t) != 0)
+          // Lines have no height of their own.
+          PdfRect(l.value, t.value, r.value, b.value).inflate(0.3, 0.3),
+    ];
+  });
+
+  /// Whether [block] covers something at [after] that it didn't at [before].
+  bool _hits(Block block, PdfRect before, PdfRect after) {
+    final size = block.look.size, now = after.inflate(-size * 0.1, -size * 0.2);
+    bool isNew(PdfRect r) => touch(r, now) && !touch(r, before);
+    return blocks.any((b) => b != block && [for (var i = 0; i < b.length; i++) b.boxOf(i)].any(isNew)) ||
+        picturesOn(objects).nonNulls.any(isNew);
+  }
+
+  /// Moves a [Block], or the picture with that number. Returns the places that may look different now.
+  List<PdfRect> _moveBy(Object thing, double dx, double dy) {
+    if (thing is Block) return _changeText(ChangeText(0, thing.describe(0, origin), dx: dx, dy: dy)).$2;
+    final box = origin.toPage(picturesOn(objects)[thing as int]!);
+    return _changePicture(
+      ChangePicture(
+        0,
+        PagePicture(index: thing, rect: box),
+        to: box.translate(dx, dy),
+      ),
+    ).$2;
+  }
+
+  /// The notes, links and fields that lie on the page: each with its box, and whether it is a field.
+  Iterable<(Map<String, Object>, PdfRect, bool)> _marks() sync* {
+    if (file.resolve(page['/Annots']) case final List<Object> marks) {
+      for (final m in marks) {
+        final mark = file.dictOf(m), box = file.resolve(mark?['/Rect']);
+        if (mark == null || box is! List<Object> || box.length != 4) continue;
+        final [a, b, c, d] = [for (final v in box) asNumber(file.resolve(v))];
+        yield (mark, around([(a, b), (c, d)]), '${file.resolve(mark['/Subtype'])}' == '/Widget');
+      }
+    }
+  }
+
+  static PdfAtom _number(double v) => PdfAtom(v.toStringAsFixed(3));
+
+  /// Takes links and marks along that lie on what moved away from [box].
+  void _carry(PdfRect box, double dx, double dy) {
+    for (final (mark, r, isField) in [..._marks()]) {
+      final x = (r.left + r.right) / 2, y = (r.bottom + r.top) / 2;
+      final isOn = x > box.left && x < box.right && y > box.bottom && y < box.top;
+      if (!isOn || isField || r.width > box.width + 12 || r.height > box.height + 12) continue;
+      Object shifted(Object value) {
+        final list = file.resolve(value);
+        if (list is! List<Object>) return value;
+        if (list.isEmpty || file.resolve(list.first) is List<Object>) return [for (final l in list) shifted(l)];
+        return [for (final (i, v) in list.indexed) _number(asNumber(file.resolve(v)) + (i.isEven ? dx : dy))];
+      }
+
+      for (final key in const ['/Rect', '/QuadPoints', '/InkList', '/L', '/Vertices', '/CL']) {
+        if (mark[key] case final places?) mark[key] = shifted(places);
+      }
+    }
   }
 
   // Placing -----------------------------------------------------------------------------------------------------------
@@ -845,7 +1074,7 @@ class _Editor {
     return Matrix(rx - x, ry - y, tx - x, ty - y, x, y);
   }
 
-  (PdfRect?, List<PdfRect>) _changePicture(PageEdit edit) {
+  _Done _changePicture(PageEdit edit) {
     final picture = switch (edit) {
       ChangePicture(:final picture) || SwapPicture(:final picture) || RemovePicture(:final picture) => picture,
       _ => throw const CannotFollow(),
@@ -857,7 +1086,7 @@ class _Editor {
     if (edit is! ChangePicture && drawn.data != null) _dropped.add('${op.args.first}');
     if (edit is RemovePicture) {
       code.put(op.start, op.end);
-      return (null, [from.inflate(1, 1)]);
+      return (const [], [from.inflate(1, 1)]);
     }
     if (edit is SwapPicture) {
       final name = code.adopt(pictureData(file, edit.by.bytes), prefix: '/Pic');
@@ -868,7 +1097,7 @@ class _Editor {
       final x = (from.left + from.right) / 2, y = (from.top + from.bottom) / 2;
       final box = PdfRect(x - hw, y + hh, x + hw, y - hh);
       code.put(op.start, op.end, 'q ${pen.ctm.inverse} cm ${_upright(box, edit.turns)} cm $name Do Q');
-      return (box, [from.inflate(1, 1)]);
+      return ([box], [from.inflate(1, 1)]);
     }
 
     code.put(op.start, op.end);
@@ -892,6 +1121,9 @@ class _Editor {
     }
     out.write('${pen.ctm} cm ${String.fromCharCodes(code.code.sublist(op.start, op.end))} Q');
     spot.at == null ? code.append('$out') : code.put(spot.at!, spot.at!, '$out');
-    return (to, [from.inflate(1, 1), to.inflate(1, 1)]);
+    if (!change.turn && (to.width - from.width).abs() + (to.height - from.height).abs() < 0.1) {
+      _carry(from, to.left - from.left, to.bottom - from.bottom);
+    }
+    return ([to], [from.inflate(1, 1), to.inflate(1, 1)]);
   }
 }

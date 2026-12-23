@@ -55,3 +55,10 @@ Append only. To overturn a row, add a new one that says why.
 | 49 | In redacting, a tap marks a word or picks a box. Boxes have an undo of their own, in step with the document's | A stray tap used to take a box off without a trace |
 | 50 | A filled shape over the page says that it only hides, and offers to redact instead | Two of three testers looked in Mark up first, and a filled box looks just like redaction |
 | 51 | Four groups of four digits count as a card number even if the check digit is wrong | One tick too many is easily taken off. A number we missed gets sent |
+| 52 | A paragraph that gets longer pushes down what is below it in its column, if the page has room. Otherwise it runs over what is there, and the app says so | People expect it from every word processor. Covering the next paragraph without a word was the most common surprise |
+| 53 | Items of a list, lines of a table and paragraphs of a justified text are read as what they are, and new text keeps their edge | Testers changed one price and it no longer lined up |
+| 54 | With a mouse one click types where it lands and a drag moves; with a finger a tap picks and another one types | A mouse points exactly and shows what is under it. A finger doesn't, and typing brings up a keyboard |
+| 55 | Typing goes on wherever the reader taps next, or with Tab, and keeps what was typed. Only Cancel throws it away | Changing ten prices took forty taps |
+| 56 | A picture that fills the page isn't picked by a tap. A right-click or holding still reaches it | On a scan, every tap picked the whole page, and a drag moved it away |
+| 57 | While typing, letters are fitted in size and spacing until lines break where the page breaks them | We type with a stand-in font. Lines that jump when typing starts look like damage |
+| 58 | Edit is in the phone's dock and offered on held words | It is what people open the app for, and nobody found it in the menu |

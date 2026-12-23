@@ -451,34 +451,28 @@ class _PickedFrameState extends State<_PickedFrame> with WidgetsBindingObserver,
     // Which handles there are is settled before a drag, or shrinking a mark would take away the one being held.
     final box = framed(m), isSmall = framed(mark).shortestSide < 44;
 
-    Widget handle(Offset at, String label, void Function(DragUpdateDetails) drag) =>
-        PickHandle(at: at, label: label, onStart: _begin, onDrag: drag, onEnd: _land);
+    Widget handle(Offset at, String label, void Function(DragUpdateDetails) drag, {bool isBar = false}) =>
+        PickHandle(at: at, label: label, onStart: _begin, onDrag: drag, onEnd: _land, isBar: isBar);
 
-    // Keep a finger-sized area to grab, however small the mark is.
     final grab = Rect.fromCenter(center: box.center, width: max(44, box.width), height: max(44, box.height));
     return Stack(
       children: [
         PickBorder(box),
         if (m.type.canMove)
-          Positioned.fromRect(
-            rect: grab,
-            child: MouseRegion(
-              cursor: SystemMouseCursors.move,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onPanStart: (_) => _begin(),
-                onPanUpdate: _move,
-                onPanEnd: (_) => _land(),
-                onTap: _tap,
-                onSecondaryTapUp: (at) => showPageMenu(viewer, at.globalPosition),
-              ),
-            ),
+          PickGrab(
+            viewer: viewer,
+            box: box,
+            onStart: (_) => _begin(),
+            onDrag: _move,
+            onEnd: _land,
+            onTap: (_) => _tap(),
+            onMenu: (at) => showPageMenu(viewer, at),
           ),
         if (m.type.isLine) ...[
           handle(spot.point(m.strokes.first.first), 'Move start', (d) => _moveEnd(0, d)),
           handle(spot.point(m.strokes.first.last), 'Move end', (d) => _moveEnd(mark.strokes.first.length - 1, d)),
         ] else if (m.type == MarkupType.text)
-          handle(box.centerRight, 'Change width', (d) => _resize(Alignment.centerRight, d))
+          handle(box.centerRight, 'Change width', (d) => _resize(Alignment.centerRight, d), isBar: true)
         else if (m.type.canResize && isSmall)
           // Handles on every corner would bury something this small, so one stands beside it.
           handle(grab.bottomRight + const Offset(8, 8), 'Resize', (d) => _resize(Alignment.bottomRight, d))
@@ -537,6 +531,7 @@ class _TextEditorState extends State<_TextEditor> with WidgetsBindingObserver, A
         ),
         padding: EdgeInsets.all(textBoxPadding * zoom),
         child: TakesFocus(
+          keeps: true,
           builder: (focus) => TextField(
             controller: _text,
             focusNode: focus,

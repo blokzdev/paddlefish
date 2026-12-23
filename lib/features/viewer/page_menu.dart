@@ -28,6 +28,7 @@ Future<void> showPageMenu(ViewerModel viewer, Offset at) async {
             for (final tool in const [MarkTool.highlight, MarkTool.underline, MarkTool.strikeout])
               SheetChoice(() => viewer.markSelection(tool), tool.icon, tool.label),
             SheetChoice(() => viewer.commentSelection(context), Icons.add_comment_outlined, 'Comment'),
+            SheetChoice(viewer.editSelection, Icons.edit_note_rounded, 'Edit'),
             SheetChoice(viewer.redactSelection, Icons.visibility_off_outlined, 'Redact'),
             if (words.length == 1 && viewer.selectedText.length < 80)
               SheetChoice(

@@ -10,7 +10,8 @@
   dropdown after "Make final" (PDFium leaves its gray arrow), and changing the ink of a signature made from a picture.
 - Form creation: add new fields to a page.
 - Editing: text and pictures inside nested drawings, scripts that join or run right to left (they can be moved and
-  deleted, not typed), a stand-in font for Chinese, Japanese and Korean, and underlines and links that follow their text.
+  deleted, not typed), a stand-in font for Chinese, Japanese and Korean, underlines and links that follow their text, bold or color
+  for part of a text, and seeing the original while changing it.
 - Optional sync through the user's own Drive or OneDrive.
 - Languages other than English.
 - iPhone, iPad and Mac.

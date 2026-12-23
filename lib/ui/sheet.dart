@@ -210,7 +210,8 @@ class _Beside extends SingleChildLayoutDelegate {
     if (from == null) return Alignment.center.inscribe(child, room).topLeft;
     final x = from.width > child.width
         ? from.center.dx - child.width / 2
-        : from.center.dx < size.width / 2
+        // Menus of a right-click go to the right of it if they fit, as everywhere else.
+        : from.center.dx < size.width / 2 || from.isEmpty && from.left + child.width <= room.right
         ? from.left
         : from.right - child.width;
     final below = from.bottom + Gap.xs, above = from.top - Gap.xs - child.height;

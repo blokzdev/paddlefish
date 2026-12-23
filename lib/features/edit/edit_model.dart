@@ -8,48 +8,15 @@ import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 import '../../engine/engine.dart';
 import '../../engine/pictures.dart' show Picture;
 import '../document/session.dart';
+import '../markup/tools.dart' show inkColors;
 import '../viewer/page_spot.dart';
+import 'edit_part.dart';
+import 'reading_order.dart';
 
-/// Something on a page that can be changed: a block of text or a picture.
-class EditPart {
-  const EditPart(this.page, {this.text, this.picture});
-  final int page;
-  final TextBlock? text;
-  final PagePicture? picture;
+export 'edit_part.dart';
 
-  PdfRect get rect => text?.rect ?? picture!.rect;
-}
-
-/// Words being typed onto the page, over [block] or somewhere new.
-class TypedText {
-  TypedText({
-    required this.page,
-    required this.look,
-    required this.at,
-    required this.angle,
-    required this.width,
-    required this.area,
-    this.block,
-    this.turns = 0,
-  }) : text = block?.text ?? '';
-  final int page;
-  final TextBlock? block;
-  String text;
-  TextLook look;
-
-  /// Where the first baseline starts, and the direction it runs.
-  final PdfPoint at;
-  final double angle;
-
-  /// What to bring into view for typing.
-  final PdfRect area;
-
-  /// How far a line may run.
-  final double width;
-
-  /// Quarter turns new text needs to read upright.
-  final int turns;
-}
+/// What a tap found where nothing can be changed.
+enum Miss { empty, scan }
 
 /// Changing the text and pictures that are part of the page. What can be changed is always read from the document.
 class EditModel extends ChangeNotifier {
@@ -75,6 +42,9 @@ class EditModel extends ChangeNotifier {
     return _parts[page];
   }
 
+  /// Makes sure that [partsOn] knows the page.
+  Future<void> read(int page) => _load(page);
+
   Future<PageParts> _load(int page) => _loading[page] ??= () async {
     try {
       while (true) {
@@ -91,6 +61,7 @@ class EditModel extends ChangeNotifier {
         if (_disposed) return parts;
         // Another version may have come along meanwhile.
         if (!identical(document, session.document) || _stale.contains(page)) continue;
+        _noteInks(page, parts);
         return _parts[page] = parts;
       }
     } finally {
@@ -99,10 +70,40 @@ class EditModel extends ChangeNotifier {
     }
   }();
 
+  /// The colors the text of each page came with, the most common first. Each keeps its place, whatever changes.
+  final _inks = <int, Set<int>>{};
+
+  void _noteInks(int page, PageParts parts) => _inks.putIfAbsent(page, () {
+    final uses = <int, int>{};
+    for (final t in parts.texts) {
+      uses[t.look.color] = (uses[t.look.color] ?? 0) + t.text.length;
+    }
+    return {for (final e in uses.entries.sortedBy((e) => -e.value)) e.key};
+  });
+
+  /// The colors to offer for the text in hand: a few from its page, its own, and the usual ones.
+  List<int> get inks {
+    final page = _typing?.page ?? _picked.firstOrNull?.page;
+    const usual = [0x000000, ...inkColors];
+    return [
+      ...{...?_inks[page]?.take(4), ?_was?.color}.whereNot(usual.contains),
+      ...usual,
+    ];
+  }
+
   // What is picked ----------------------------------------------------------------------------------------------------
 
-  EditPart? _picked;
-  EditPart? get picked => _picked;
+  List<EditPart> _picked = const [];
+
+  /// Everything that is picked. All of it is on one page.
+  List<EditPart> get picks => _picked;
+
+  /// What is picked, if that is one thing.
+  EditPart? get picked => _picked.length == 1 ? _picked.single : null;
+
+  /// How the text in hand looked when it was picked, to find the way back to.
+  TextLook? get was => _was;
+  TextLook? _was;
 
   /// Whether the next tap puts new text down.
   bool get isPlacing => _placing;
@@ -116,53 +117,116 @@ class EditModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Whether anything has been picked yet. From then on nobody needs to be told how.
+  bool get hasPicked => _hasPicked;
+  bool _hasPicked = false;
+
+  /// What the last tap found, if that wasn't anything to pick.
+  Miss? get miss => _miss;
+  Miss? _miss;
+
   TypedText? _typing;
   TypedText? get typing => _typing;
 
-  void pick(EditPart? part) {
-    _picked = part;
+  void pick(EditPart? part) => _pickAll([?part]);
+
+  void _pickAll(List<EditPart> parts) {
+    unawaited(landNudge());
+    if (_restyle != null) unawaited(_applyLook());
+    _picked = parts;
+    _was = picked?.text?.look;
     _restyle = null;
     _placing = false;
-    if (part == null) _options = false;
+    _miss = null;
+    _hasPicked = _hasPicked || parts.isNotEmpty;
+    if (_was == null) _options = false;
     notifyListeners();
+  }
+
+  /// Adds [part] to what is picked, or takes it away.
+  void toggle(EditPart part) {
+    if (_picked.contains(part)) return _pickAll([..._picked]..remove(part));
+    _pickAll([if (_picked.firstOrNull?.page == part.page) ..._picked, part]);
+  }
+
+  /// Picks the part after the picked one, or before it: in the order they are read.
+  void step(int by) {
+    final part = _picked.firstOrNull, parts = part == null ? null : partsOn(part.page);
+    if (parts == null) return;
+    final all = inReadingOrder(part!.page, parts);
+    final next = all.elementAtOrNull(max(0, all.indexOf(part) + by));
+    if (next != null) pick(next);
   }
 
   void place() {
-    _picked = null;
-    _options = false;
-    _placing = !_placing;
+    final placing = !_placing;
+    pick(null);
+    _placing = placing;
     notifyListeners();
   }
 
-  /// Does what a tap at [at] should: puts text down, lets go, or picks what is there.
-  void tapAt(Offset at) {
-    if (isBusy) return;
-    if (_typing != null) return unawaited(finishTyping());
-    final spot = PageSpot.under(pdf, at);
+  /// Does what a tap at [at] should: puts text down, picks what is there, or lets go. [opens] goes straight into the
+  /// words, [adds] picks one more. Where the tap was on the frame of [on] and nothing else, that is what it's for.
+  Future<void> tapAt(Offset at, {bool opens = false, bool adds = false, EditPart? on}) async {
+    // Quick readers tap on while the last change is still being made. Nothing is where it was before that's done.
+    if (_nudge != Offset.zero) await landNudge();
+    if (_restyle != null) await _applyLook();
+    if (_done case final done?) await done;
+    if (_disposed) return;
+    final spot = PageSpot.under(pdf, at), part = (spot == null ? null : partAt(spot, at, deep: adds)) ?? on;
     if (_placing) {
-      if (spot != null) _startNew(spot, at);
+      if (spot != null) startNew(spot, at);
       return;
     }
-    if (_picked != null) return pick(null);
-    final part = spot == null ? null : partAt(spot, at);
-    if (part != null) pick(part);
+    if (_typing case final t?) {
+      if (part != null && identical(part.text, t.block)) return;
+      if (adds) return await finishTyping() ? tapAt(at, adds: true) : null;
+      return _goOn(part, caret: spot?.toPage(at));
+    }
+    if (part == null) {
+      final isMiss = _picked.isEmpty;
+      pick(null);
+      if (isMiss) _miss = spot != null && _scanOn(spot) != null ? Miss.scan : Miss.empty;
+      return notifyListeners();
+    }
+    if (adds) return toggle(part);
+    final again = picked == part;
+    if (!again) pick(part);
+    if (opens || again) startTyping(at: spot?.toPage(at));
   }
 
-  /// Text comes first, as it often sits on a picture. Of several, the smallest is the one that's hard to hit.
-  EditPart? partAt(PageSpot spot, Offset at) {
+  /// Text comes first, as it often sits on a picture. Of several, the smallest is the one that's hard to hit. A picture of
+  /// the whole page is only meant if nothing else could be: with [deep].
+  EditPart? partAt(PageSpot spot, Offset at, {bool deep = false}) {
     final parts = partsOn(spot.number);
     // What was there a moment ago may not be there now.
     if (parts == null || _stale.contains(spot.number)) return null;
     double size(PdfRect r) => r.width * r.height;
     final text = parts.texts.where((t) => spot.box(t.rect).inflate(6).contains(at)).sortedBy((t) => size(t.rect));
     if (text.isNotEmpty) return EditPart(spot.number, text: text.first);
-    final pictures = parts.pictures.where((p) => spot.box(p.rect).contains(at)).sortedBy((p) => size(p.rect));
+    final pictures = parts.pictures
+        .where((p) => spot.box(p.rect).contains(at) && (deep || !isPaper(spot, p)))
+        .sortedBy((p) => size(p.rect));
     return pictures.isEmpty ? null : EditPart(spot.number, picture: pictures.first);
+  }
+
+  /// Whether [picture] is all of the page, as in a scan.
+  static bool isPaper(PageSpot spot, PagePicture picture) {
+    final box = spot.box(picture.rect).intersect(spot.rect);
+    return box.width * box.height > spot.rect.width * spot.rect.height * 0.85;
+  }
+
+  PagePicture? _scanOn(PageSpot spot) => _parts[spot.number]?.pictures.where((p) => isPaper(spot, p)).firstOrNull;
+
+  /// The picture that all of the page under [spot] is, if it is one.
+  EditPart? paperOf(PageSpot spot) {
+    final scan = _scanOn(spot);
+    return scan == null ? null : EditPart(spot.number, picture: scan);
   }
 
   // Typing ------------------------------------------------------------------------------------------------------------
 
-  void _startNew(PageSpot spot, Offset at) {
+  void startNew(PageSpot spot, Offset at) {
     // New text looks like what is around it.
     double away(TextBlock t) {
       final box = spot.box(t.rect);
@@ -176,7 +240,8 @@ class EditModel extends ChangeNotifier {
     final left = max(spot.rect.left, min(at.dx, spot.rect.right - margin - 60 * spot.zoom));
     final point = spot.toPage(Offset(left, base.dy)), room = spot.rect.right - margin - left;
     final high = look.size * spot.zoom;
-    _placing = false;
+    pick(null);
+    _was = look;
     _typing = TypedText(
       page: spot.number,
       look: look,
@@ -191,46 +256,75 @@ class EditModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Opens the picked text for typing.
-  void startTyping() {
-    final part = _picked, block = part?.text;
+  /// Opens the picked text for typing, with the cursor [at] a point of the page or at the end.
+  void startTyping({PdfPoint? at, bool takesAll = false}) {
+    final part = picked, block = part?.text;
     if (block == null || !block.canType || isBusy) return;
     _typing = TypedText(
       page: part!.page,
       block: block,
-      look: block.look,
+      look: _restyle ?? block.look,
       at: block.start,
       angle: block.angle,
       width: max(block.rect.width, block.rect.height),
-      area: _startOf(block),
+      area: _startOf(block, at),
+      caret: at,
+      takesAll: takesAll,
     );
+    _restyleTimer?.cancel();
+    _restyle = null;
     notifyListeners();
   }
 
-  /// The part of [block] where typing starts, small enough that a phone can show it at a size that's easy to read.
-  static PdfRect _startOf(TextBlock block) {
-    final r = block.rect, width = block.look.size * 16;
-    if (block.angle.abs() > 0.01 || r.width <= width) return r;
+  /// The part of [block] where typing starts at [caret], small enough that a phone can show it at a size that's easy to
+  /// read.
+  static PdfRect _startOf(TextBlock block, PdfPoint? caret) {
+    final r = block.rect;
+    if (block.angle.abs() > 0.01) return r;
+    final line = caret == null
+        ? block.lines.last
+        : block.lines.sortedBy((l) => ((l.top + l.bottom) / 2 - caret.y).abs()).first;
+    final width = min(r.width, block.look.size * 16);
     final left = switch (block.align) {
       MarkupAlign.left => r.left,
       MarkupAlign.center => (r.left + r.right - width) / 2,
       MarkupAlign.right => r.right - width,
     };
-    return PdfRect(left, r.top, left + width, r.bottom);
+    return PdfRect(left, line.top, left + width, line.bottom);
   }
+
+  /// Hears every letter. Only the first makes a difference to anyone else: from then on there is something to save.
+  void typed(String text) {
+    final t = _typing;
+    if (t == null) return;
+    final before = t.isChanged;
+    t.text = text;
+    if (t.isChanged != before) notifyListeners();
+  }
+
+  /// Whether something is half typed that isn't in the document yet.
+  bool get hasTyped => _typing?.isChanged ?? false;
 
   void cancelTyping() {
     _typing = null;
     notifyListeners();
   }
 
-  /// Puts what was typed into the document. What was typed stays on screen if that fails.
-  Future<void> finishTyping() async {
-    final t = _typing;
+  /// Puts what was typed into the document. What was typed stays on screen if that fails, and then this is false.
+  Future<bool> finishTyping() async {
+    await landNudge();
     if (_restyle != null) await _applyLook();
-    if (t == null || isBusy) return _done;
+    if (_done case final done?) {
+      await done;
+      return _typing == null;
+    }
+    final t = _typing;
+    if (t == null) return true;
+    if (!t.isChanged) {
+      cancelTyping();
+      return true;
+    }
     final block = t.block, text = t.text.trimRight();
-    if (block == null ? text.isEmpty : text == block.text && t.look == block.look) return cancelTyping();
     final ok = await _apply(
       block == null ? 'Add text' : (text.isEmpty ? 'Delete text' : 'Edit text'),
       block == null
@@ -240,6 +334,55 @@ class EditModel extends ChangeNotifier {
           : ChangeText(t.page, block, text: text, look: t.look),
     );
     if (ok) cancelTyping();
+    return ok;
+  }
+
+  /// Whether one text is being finished to go on with another, so nothing should settle down in between.
+  bool get isGoingOn => _goingOn;
+  bool _goingOn = false;
+
+  /// Finishes what is being typed and goes on with [next], wherever that is by then.
+  Future<void> _goOn(EditPart? next, {PdfPoint? caret, bool takesAll = false}) async {
+    _goingOn = true;
+    final ok = await finishTyping();
+    if (_disposed) return;
+    if (ok) {
+      final part = next == null ? null : _find(next);
+      pick(part);
+      // Making room may have moved it along, and the cursor with it.
+      final dx = (part?.rect.left ?? 0) - (next?.rect.left ?? 0), dy = (part?.rect.top ?? 0) - (next?.rect.top ?? 0);
+      startTyping(at: caret == null ? null : PdfPoint(caret.x + dx, caret.y + dy), takesAll: takesAll);
+    }
+    _goingOn = false;
+    notifyListeners();
+  }
+
+  /// What [old] is called now that the page has been read again.
+  EditPart? _find(EditPart old) {
+    final parts = _parts[old.page], text = old.text;
+    if (parts == null) return null;
+    double off(PdfRect r) => _off(r, old.rect);
+    if (text != null) {
+      final same = parts.texts.where((t) => identical(t, text) || t.text == text.text).sortedBy((t) => off(t.rect));
+      return same.isEmpty ? null : EditPart(old.page, text: same.first);
+    }
+    final near = parts.pictures.sortedBy((p) => off(p.rect)).firstOrNull;
+    return near == null ? null : EditPart(old.page, picture: near);
+  }
+
+  static double _off(PdfRect a, PdfRect b) =>
+      (a.left - b.left).abs() + (a.right - b.right).abs() + (a.top - b.top).abs() + (a.bottom - b.bottom).abs();
+
+  /// Goes from the text being typed to the one after it, or before it, as in a table.
+  Future<void> tab(int by) async {
+    final block = _typing?.block, page = _typing?.page, parts = _parts[page];
+    if (block == null || page == null || parts == null) {
+      await finishTyping();
+      return;
+    }
+    final texts = inReadingOrder(page, parts).where((p) => p.text?.canType ?? false).toList();
+    final at = texts.indexWhere((p) => identical(p.text, block)), next = texts.elementAtOrNull(max(0, at + by));
+    next == null || next.text == block ? await finishTyping() : await _goOn(next, takesAll: true);
   }
 
   // Changing ----------------------------------------------------------------------------------------------------------
@@ -251,27 +394,14 @@ class EditModel extends ChangeNotifier {
 
   Future<bool> _apply(String label, PageEdit edit) async {
     if (isBusy) return false;
-    final done = Completer<void>();
+    final done = Completer<void>(), before = _picked;
     _done = done.future;
     notifyListeners();
     try {
-      final report = await session.editPage(label, edit);
-      final area = report.area;
-      if (area == null) {
-        _picked = null;
-      } else {
-        final parts = await _load(edit.page);
-        final isText = edit is ChangeText || edit is AddText;
-        double off(PdfRect r) =>
-            (r.left - area.left).abs() +
-            (r.right - area.right).abs() +
-            (r.top - area.top).abs() +
-            (r.bottom - area.bottom).abs();
-        final text = isText ? parts.texts.sortedBy((t) => off(t.rect)).firstOrNull : null;
-        final picture = isText ? null : parts.pictures.sortedBy((p) => off(p.rect)).firstOrNull;
-        _picked = text == null && picture == null ? null : EditPart(edit.page, text: text, picture: picture);
-      }
-      if (report.otherFont) onNote("This document's font lacks some letters, so a close match was used.");
+      final report = await session.editPage(label, edit), parts = await _load(edit.page);
+      // If something else was picked meanwhile, that is still what the reader wants.
+      _picked = identical(_picked, before) ? _partsAt(edit, report.areas, parts) : _picked.map(_find).nonNulls.toList();
+      _note(report);
       return true;
     } catch (e) {
       onError(e);
@@ -283,11 +413,37 @@ class EditModel extends ChangeNotifier {
     }
   }
 
+  /// What [edit] left on the page, at [areas]: one for each change that didn't remove something.
+  static List<EditPart> _partsAt(PageEdit edit, List<PdfRect> areas, PageParts parts) {
+    final edits = edit is Several ? edit.edits : [edit];
+    final left = edits.where((e) => e is! RemoveText && e is! RemovePicture);
+    return {
+      for (final (e, area) in IterableZip<Object>([left, areas]).map((z) => (z[0] as PageEdit, z[1] as PdfRect)))
+        if (e is ChangeText || e is AddText)
+          EditPart(edit.page, text: parts.texts.sortedBy((t) => _off(t.rect, area)).firstOrNull)
+        else
+          EditPart(edit.page, picture: parts.pictures.sortedBy((p) => _off(p.rect, area)).firstOrNull),
+    }.where((p) => p.text != null || p.picture != null).toList();
+  }
+
+  bool _hasToldOfRoom = false;
+
+  void _note(EditReport report) {
+    if (report.runsInto) {
+      onNote('This now runs into what is beside or below it. Make it smaller, or move it.');
+    } else if (report.otherFont) {
+      onNote("This document's font lacks some letters, so a close match was used.");
+    } else if (report.madeRoom && !_hasToldOfRoom) {
+      _hasToldOfRoom = true;
+      onNote('What is below moved down to make room.');
+    }
+  }
+
   TextLook? _restyle;
   Timer? _restyleTimer;
 
   /// The look to show in the style options.
-  TextLook? get look => _typing?.look ?? _restyle ?? _picked?.text?.look;
+  TextLook? get look => _typing?.look ?? _restyle ?? picked?.text?.look;
 
   /// Changes how the text in hand looks. Quick taps in a row count as one change.
   void restyle(TextLook look) {
@@ -296,7 +452,7 @@ class EditModel extends ChangeNotifier {
       t.look = look;
       return notifyListeners();
     }
-    if (_picked?.text == null) return;
+    if (picked?.text == null) return;
     _restyle = look;
     _restyleTimer?.cancel();
     _restyleTimer = Timer(const Duration(milliseconds: 500), () => unawaited(_applyLook()));
@@ -305,59 +461,95 @@ class EditModel extends ChangeNotifier {
 
   Future<void> _applyLook() async {
     _restyleTimer?.cancel();
-    await _done;
-    final look = _restyle, part = _picked, block = part?.text;
+    final look = _restyle, before = picked;
+    if (_done case final done?) await done;
+    final part = picked ?? before, block = part?.text;
     if (look == null || block == null) return;
     if (look != block.look) await _apply('Style text', ChangeText(part!.page, block, look: look));
     if (_restyle == look) _restyle = null;
     notifyListeners();
   }
 
-  /// Moves what is picked, by points on its page.
-  Future<void> move(double dx, double dy) async {
-    final part = _picked;
-    if (part == null || dx.abs() + dy.abs() < 0.2) return;
-    final r = part.rect;
-    if (part.text case final block?) {
-      await _apply('Move text', ChangeText(part.page, block, dx: dx, dy: dy));
-    } else {
-      final to = PdfRect(r.left + dx, r.top + dy, r.right + dx, r.bottom + dy);
-      await _apply('Move picture', ChangePicture(part.page, part.picture!, to: to));
-    }
+  /// How far what is picked has been nudged and not landed yet, in points as seen on the screen.
+  Offset get nudged => _nudge;
+  Offset _nudge = Offset.zero;
+  Timer? _nudging;
+
+  /// Moves what is picked a little, for the arrow keys. False if nothing is. The PDF hears of it once the keys rest, so a
+  /// long press is one step to undo.
+  bool nudge(Offset by) {
+    final spot = _picked.isEmpty ? null : PageSpot.of(pdf, _picked.first.page);
+    if (spot == null) return false;
+    if (isBusy) return true;
+    final box = [for (final p in _picked) spot.box(p.rect)].reduce((a, b) => a.expandToInclude(b));
+    final to = spot.keepIn(box.shift((_nudge + by) * spot.zoom));
+    _nudge = (to.topLeft - box.topLeft) / spot.zoom;
+    _nudging?.cancel();
+    _nudging = Timer(const Duration(milliseconds: 500), landNudge);
+    notifyListeners();
+    return true;
   }
 
+  Future<void> landNudge() async {
+    _nudging?.cancel();
+    final by = _nudge, spot = _picked.isEmpty ? null : PageSpot.of(pdf, _picked.first.page);
+    if (by == Offset.zero) return;
+    if (spot != null) {
+      final a = spot.toPage(spot.rect.topLeft), b = spot.toPage(spot.rect.topLeft + by * spot.zoom);
+      await move(b.x - a.x, b.y - a.y);
+    }
+    _nudge = Offset.zero;
+    notifyListeners();
+  }
+
+  /// Moves what is picked, by points on its page.
+  Future<void> move(double dx, double dy) async {
+    if (_picked.isEmpty || dx.abs() + dy.abs() < 0.2) return;
+    await _change('Move', (part) {
+      final r = part.rect;
+      return part.text != null
+          ? ChangeText(part.page, part.text!, dx: dx, dy: dy)
+          : ChangePicture(part.page, part.picture!, to: PdfRect(r.left + dx, r.top + dy, r.right + dx, r.bottom + dy));
+    });
+  }
+
+  Future<void> delete() async {
+    await landNudge();
+    if (_picked.isEmpty) return;
+    await _change(
+      'Delete',
+      (part) => part.text != null ? RemoveText(part.page, part.text!) : RemovePicture(part.page, part.picture!),
+    );
+  }
+
+  /// Does the same to everything that is picked, as one step.
+  Future<void> _change(String verb, PageEdit Function(EditPart) edit) => _picked.length == 1
+      ? _apply('$verb ${_picked.single.text == null ? 'picture' : 'text'}', edit(_picked.single))
+      : _apply('$verb ${_picked.length} parts', Several(_picked.first.page, _picked.map(edit).toList()));
+
   Future<void> setWidth(double width) async {
-    final part = _picked, block = part?.text;
+    final part = picked, block = part?.text;
     if (block != null) await _apply('Change width', ChangeText(part!.page, block, width: width));
   }
 
   Future<void> resize(PdfRect to) async {
-    final part = _picked, picture = part?.picture;
+    final part = picked, picture = part?.picture;
     if (picture != null) await _apply('Resize picture', ChangePicture(part!.page, picture, to: to));
   }
 
   Future<void> turn() async {
-    final part = _picked, picture = part?.picture;
+    await landNudge();
+    final part = picked, picture = part?.picture;
     if (picture != null) await _apply('Rotate picture', ChangePicture(part!.page, picture, turn: true));
   }
 
   Future<void> swap(Picture by, {required int turns}) async {
-    final part = _picked, picture = part?.picture;
+    final part = picked, picture = part?.picture;
     if (picture != null) await _apply('Replace picture', SwapPicture(part!.page, picture, by, turns: turns));
   }
 
   Future<void> addPicture(int page, Picture picture, PdfRect to, {required int turns}) =>
       _apply('Add picture', AddPicture(page, picture, to, turns: turns));
-
-  Future<void> delete() async {
-    final part = _picked;
-    if (part == null) return;
-    if (part.text case final block?) {
-      await _apply('Delete text', RemoveText(part.page, block));
-    } else {
-      await _apply('Delete picture', RemovePicture(part.page, part.picture!));
-    }
-  }
 
   // Coming and going --------------------------------------------------------------------------------------------------
 
@@ -365,7 +557,7 @@ class EditModel extends ChangeNotifier {
   bool stepBack() {
     if (_typing != null) {
       unawaited(finishTyping());
-    } else if (_picked != null) {
+    } else if (_picked.isNotEmpty) {
       pick(null);
     } else if (_placing) {
       place();
@@ -387,7 +579,8 @@ class EditModel extends ChangeNotifier {
     if (isBusy) {
       _typing = null; // It is in the document now.
     } else {
-      _picked = null; // Undone, or changed from elsewhere, so it may be gone.
+      _picked = const []; // Undone, or changed from elsewhere, so it may be gone.
+      _nudge = Offset.zero;
     }
     notifyListeners();
   }
@@ -401,6 +594,7 @@ class EditModel extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _restyleTimer?.cancel();
+    _nudging?.cancel();
     session.removeListener(_sessionChanged);
     super.dispose();
   }
