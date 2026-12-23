@@ -19,7 +19,7 @@ Future<({int scans, List<PageReading> readings})?> readScans(
   var scans = 0;
   for (var n = 1; n <= count; n++) {
     if (progress.isStopped) return null;
-    progress.value = count == 1 ? 'Reading the page' : 'Page $n of $count';
+    if (count > 1) progress.value = 'Page $n of $count';
     if (!await services.engine.looksScanned(document, n)) continue;
     scans++;
     final reading = await _readPage(services, document, n);

@@ -334,7 +334,11 @@ class Segments<T> extends StatelessWidget {
     selected: key == value,
     inMutuallyExclusiveGroup: true,
     child: Material(
-      color: key == value ? context.palette.raised : Colors.transparent,
+      color: key != value
+          ? Colors.transparent
+          : context.isDark
+          ? context.colors.primaryContainer
+          : context.palette.raised,
       elevation: key == value ? 1 : 0,
       borderRadius: BorderRadius.circular(Corner.m),
       clipBehavior: Clip.antiAlias,
@@ -347,7 +351,11 @@ class Segments<T> extends StatelessWidget {
               label,
               textAlign: TextAlign.center,
               style: context.text.labelLarge!.copyWith(
-                color: key == value ? context.colors.primary : context.palette.quiet,
+                color: key != value
+                    ? context.palette.quiet
+                    : context.isDark
+                    ? context.colors.onPrimaryContainer
+                    : context.colors.primary,
               ),
             ),
           ),

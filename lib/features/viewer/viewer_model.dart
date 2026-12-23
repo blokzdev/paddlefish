@@ -239,6 +239,7 @@ class ViewerModel extends ChangeNotifier {
       // Where pages moved or changed size, the same spot on the desk is another place in the document.
       final sameDesk = session.arrangement == _arrangement;
       _arrangement = session.arrangement;
+      if (!sameDesk) moves.forget();
       if (pdf.isLaidOut) {
         _resumeAt = sameDesk ? pdf.value.clone() : null;
         _setVeil(takeLook?.call(overlays: true));
@@ -311,6 +312,7 @@ class ViewerModel extends ChangeNotifier {
     if (_mode == ViewerMode.edit && mode != ViewerMode.edit) edit.leave();
     unawaited(clearSelection());
     if (search.isOpen) search.close();
+    moves.settle();
     _mode = mode;
     _bare = _tucked = false;
     notifyListeners();

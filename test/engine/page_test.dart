@@ -108,7 +108,7 @@ void main() {
     // Nothing is left to say that Spring and Summer were there.
     expect(await chapters([7, 6]), ['Autumn 2']);
     final left = PlainPdf.parse(File(out).readAsBytesSync());
-    expect(left.objects.values.whereType<Map<String, Object>>().where((o) => o.containsKey('/Title')), hasLength(1));
+    expect(left.objects.values.whereType<Map<String, Object>>().where((o) => o.containsKey('/Dest')), hasLength(1));
     expect(await chapters([3]), ['Spring 1', 'Spring > April 1']);
   });
 

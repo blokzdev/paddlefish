@@ -439,6 +439,15 @@ class PageMoves extends ChangeNotifier {
     if (_trail.length > 50) _trail.removeAt(0);
   }
 
+  /// The reader has settled where they are, so the way back need not be offered any longer.
+  void settle() => _jumpedTo = null;
+
+  /// Pages moved, so the way back leads nowhere now.
+  void forget() {
+    _trail.clear();
+    settle();
+  }
+
   void goBack() {
     if (_trail.isEmpty || !pdf.isLaidOut) return;
     final to = _trail.removeLast(), sheet = pdf.layout.pageLayouts[to.page - 1];

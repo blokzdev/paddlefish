@@ -78,6 +78,22 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('reader view offers to read a scan', (tester) async {
+    await startEngine();
+    final real = await PdfDocument.openFile('test/fixtures/report.pdf');
+    final scan = await scanOf(real, 1);
+    final stage = await Stage.open(tester, reader: StageReader(real));
+    await stage.openDocument(File(scan).copySync('${stage.root.path}/Old letter.pdf').path);
+    await stage.tapTip('View');
+    await stage.tapText('Reader view');
+    await stage.waitFor(find.text('Read the words'));
+    await stage.shot('reader_scan');
+    await stage.tapText('Read the words');
+    await stage.waitFor(find.textContaining('survey crew'));
+    expect(find.text('Read the words'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('says so when there is nothing to read', (tester) async {
     final stage = await Stage.open(tester, size: desktop, theme: ThemeMode.dark);
     await stage.openDocument(stage.fixture('report'));
