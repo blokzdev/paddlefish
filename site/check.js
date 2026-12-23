@@ -11,7 +11,7 @@ import { chromium } from 'playwright-core';
 import { play, read } from './play.js';
 
 const root = new URL('.', import.meta.url).pathname;
-const dist = join(root, 'dist');
+const dist = join(root, process.env.DIST ?? 'dist');
 const rules = JSON.parse(readFileSync(join(root, 'vercel.json'), 'utf8')).headers;
 const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.xml': 'text/xml', '.txt': 'text/plain' };
 
@@ -77,7 +77,7 @@ async function look(path, { width, colorScheme, moves = false, scripts = true })
   if (scripts && !moves) await audit();
   if (path === '/') {
     try {
-      if (scripts) await play(page, say, { touch, moves });
+      if (scripts) await play(page, say, { touch, moves, audit: moves ? undefined : audit });
       else await read(page, say);
     } catch (e) {
       say(`can't be used: ${e.message.split('\n').slice(0, 3).join(' ')}`);

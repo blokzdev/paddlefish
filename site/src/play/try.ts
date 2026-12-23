@@ -10,7 +10,8 @@ const one = <T extends Element = HTMLElement>(what: string) => device.querySelec
 const all = <T extends Element = HTMLElement>(what: string) => [...device.querySelectorAll<T>(what)];
 const sheet = one('.sheet'), file = document.querySelector<HTMLButtonElement>('.file')!, announce = one('.announce');
 const name = one<HTMLInputElement>('.name'), lent = all<HTMLInputElement>('.lend input');
-const line = one<HTMLElement>('.line'), drawing = one<SVGSVGElement>('.line svg');
+const line = one<HTMLElement>('.line'), pen = one<SVGGElement>('.line g');
+const place = document.querySelector<HTMLElement>('.place')!, anew = place.querySelector<HTMLButtonElement>('.anew')!;
 const undo = one<HTMLButtonElement>('.undo'), redo = one<HTMLButtonElement>('.redo');
 const parts = all('[data-part]');
 const finger = matchMedia('(pointer: coarse)').matches;
@@ -53,7 +54,8 @@ function draw() {
   });
   if (name.value !== page.name) name.value = page.name;
   lent.forEach((box, i) => (box.checked = page.lent[i]));
-  drawing.replaceChildren(...page.signature.map(stroke));
+  pen.replaceChildren(...page.signature.map(stroke));
+  if (!settling) fit();
   one('.typed').textContent = page.typed;
   line.classList.toggle('signed', signed());
   sheet.dataset.paper = page.paper;
@@ -83,11 +85,7 @@ function go(from: string[], to: string[]) {
   to.push(JSON.stringify(page));
   page = JSON.parse(from.pop()!);
   draw();
-  tell();
 }
-
-/** Others on this page may use the signature. It isn't kept anywhere. */
-const tell = () => document.dispatchEvent(new CustomEvent('signed', { detail: { strokes: page.signature, typed: page.typed } }));
 
 function restart() {
   editing?.blur();
@@ -95,7 +93,6 @@ function restart() {
   past = [];
   future = [];
   gone = 0;
-  tell();
   use('mark');
 }
 
@@ -313,20 +310,36 @@ lent.forEach((box, i) => box.addEventListener('change', () => {
   if (tool !== 'sign') use('sign');
 }));
 
+let settling = 0;
+/** A signature may be written as large as one likes. It is made to fit the line, as in the app. */
+function fit() {
+  const { x, y, width, height } = pen.getBBox();
+  if (!width && !height) {
+    line.classList.remove('settles');
+    return void (pen.style.transform = '');
+  }
+  const [wide, high] = [line.clientWidth, line.clientHeight];
+  const by = Math.min(1, (high - 12) / height, (wide - 12) / width);
+  const inside = (from: number, long: number, room: number) => Math.min(room - 6 - long * by, Math.max(6, from + (long * (1 - by)) / 2)) - from * by;
+  pen.style.transform = `translate(${inside(x, width, wide)}px, ${inside(y, height, high)}px) scale(${by})`;
+}
+new ResizeObserver(() => settling || fit()).observe(line);
+
 line.addEventListener('pointerdown', (e) => {
   if (e.button) return;
   e.preventDefault();
   stop();
   if (tool !== 'sign') use('sign');
-  const into = drawing.getScreenCTM()!.inverse();
+  clearTimeout(settling);
+  const into = pen.getScreenCTM()!.inverse();
   const place = (e: PointerEvent): Point => {
     const { x, y } = new DOMPoint(e.clientX, e.clientY).matrixTransform(into);
     return [x, y, e.timeStamp];
   };
   const points: Point[] = [place(e)];
   const now = stroke(ink(points));
-  drawing.append(now);
-  line.classList.add('signed');
+  pen.append(now);
+  line.classList.add('signed', 'writes');
   const move = (e: PointerEvent) => {
     for (const each of e.getCoalescedEvents?.() ?? [e]) {
       const next = place(each), last = points.at(-1)!;
@@ -340,11 +353,17 @@ line.addEventListener('pointerdown', (e) => {
     line.removeEventListener('pointermove', move);
     line.removeEventListener('pointerup', finish);
     line.removeEventListener('pointercancel', finish);
+    // Whoever signs writes several strokes. After the last one the signature sits down on its line.
+    settling = window.setTimeout(() => {
+      settling = 0;
+      line.classList.add('settles');
+      line.classList.remove('writes');
+      fit();
+    }, 1100);
     change(() => {
       page.typed = '';
       page.signature.push(ink(points));
     });
-    tell();
   };
   line.addEventListener('pointerup', finish);
   line.addEventListener('pointercancel', finish);
@@ -355,9 +374,8 @@ one('.type').addEventListener('click', () => {
   else if (page.name.trim()) change(() => (page.typed = page.name.trim()));
   else {
     name.focus();
-    return void (one('.tool[data-for=sign] p').textContent = 'Write your name first');
+    one('.tool[data-for=sign] p').textContent = 'Write your name first';
   }
-  tell();
 });
 
 all<HTMLButtonElement>('[data-paper-is]').forEach((b) => b.addEventListener('click', () => change(() => (page.paper = b.dataset.paperIs!))));
@@ -372,17 +390,32 @@ undo.addEventListener('click', () => go(past, future));
 redo.addEventListener('click', () => go(future, past));
 one('.back').addEventListener('click', () => {
   stop();
+  tall(410);
   device.classList.add('closed');
   device.inert = true;
   file.disabled = false;
-  file.focus();
+  anew.hidden = !past.length && !gone;
+  file.focus({ preventScroll: true });
 });
-file.addEventListener('click', () => {
+/** On a phone, a closed document needs less room than an open one. */
+function tall(to?: number) {
+  if (innerWidth >= 1000 && !place.style.height) return;
+  place.style.height = `${place.offsetHeight}px`;
+  void place.offsetHeight;
+  place.style.height = `${to ?? device.offsetHeight}px`;
+  if (!to) setTimeout(() => (place.style.height = ''), 500);
+}
+function open() {
   device.classList.remove('closed');
+  tall();
   device.inert = false;
   file.disabled = true;
-  restart();
   one<HTMLButtonElement>('.back').focus({ preventScroll: true });
+}
+file.addEventListener('click', open);
+anew.addEventListener('click', () => {
+  restart();
+  open();
 });
 
 // The first highlight draws itself, to show how it's done, unless the visitor is quicker.

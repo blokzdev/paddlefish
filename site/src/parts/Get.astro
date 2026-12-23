@@ -1,0 +1,36 @@
+---
+// The two buttons that lead to the app, each with a sign. Microsoft's logo needs a licence, so Windows gets a PC of our own.
+// The robot is Google's, CC BY 3.0, and its line of credit is in the footer.
+import { fish } from '../play/shapes';
+import { release } from '../release';
+interface Props { only?: 'windows' | 'android'; href?: string }
+const { only, href } = Astro.props;
+const signs = {
+  windows: 'M4 2.6h16a2.4 2.4 0 0 1 2.4 2.4v10.4a2.4 2.4 0 0 1-2.4 2.4H4a2.4 2.4 0 0 1-2.4-2.4V5A2.4 2.4 0 0 1 4 2.6zm0 2a.4.4 0 0 0-.4.4v10.4c0 .22.18.4.4.4h16a.4.4 0 0 0 .4-.4V5a.4.4 0 0 0-.4-.4zM7.6 19.4h8.8a1 1 0 0 1 0 2H7.6a1 1 0 0 1 0-2z',
+  android: 'M17.6 9.48l1.84-3.18c.16-.31.04-.69-.26-.85-.29-.15-.65-.06-.83.22l-1.88 3.24c-2.86-1.21-6.08-1.21-8.94 0L5.65 5.67c-.19-.29-.58-.38-.87-.2-.28.18-.37.54-.22.83L6.4 9.48C3.3 11.25 1.28 14.44 1 18h22c-.28-3.56-2.3-6.75-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z',
+};
+const names = { windows: 'Windows', android: 'Android' } as const;
+const both = (only ? [only] : ['windows', 'android']) as (keyof typeof names)[];
+const out = (on: keyof typeof names) => !!release?.files[on];
+---
+<div class:list={['get', { one: only }]}>
+  {both.map((on) => {
+    const Tag = only && !out(on) ? 'p' : 'a';
+    return <Tag class:list={['to', on]} href={Tag === 'a' ? href ?? `/download#${on}` : undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={signs[on]} />{on === 'windows' && <g transform="translate(12 10.2) rotate(-24) scale(.031)"><path d={fish} /><path d={fish} transform="scale(1 -1)" /></g>}</svg><span><small>{out(on) ? 'Download for' : 'Coming soon'}</small> {names[on]}</span></Tag>;
+  })}
+</div>
+<style>
+  .get { display: flex; flex-wrap: wrap; gap: .75rem }
+  .to { display: flex; align-items: center; gap: .85rem; min-height: 68px; padding: .5rem 1.6rem .5rem 1.25rem; border-radius: 18px; border: 1.5px solid light-dark(#0b556138, #7ccbd455); background: var(--raised); color: var(--ink); font: 650 1.4rem/1.1 var(--body); letter-spacing: -.01em; text-decoration: none; transition: background var(--quick), translate var(--quick), border-color var(--quick) }
+  .to small { display: block; margin-bottom: .16rem; font-size: .86rem; font-weight: 500; letter-spacing: 0 } .to svg { width: 30px; height: 30px; flex: none; fill: currentColor; transition: translate var(--quick) }
+  a.to:hover { border-color: var(--river) } a.to:hover svg { translate: 0 -2px } a.to:active { translate: 0 1px }
+  /* First comes the one for the device in the hand. */
+  .windows { background: var(--river); border-color: transparent; color: var(--on-river) } a.windows:hover { background: color-mix(in oklab, var(--river), var(--ink) 18%) }
+  @media (pointer: coarse) {
+    .get:not(.one) .windows { order: 2; background: var(--raised); border-color: light-dark(#0b556138, #7ccbd455); color: var(--ink) }
+    .android { background: var(--river); border-color: transparent; color: var(--on-river) } a.android:hover { background: color-mix(in oklab, var(--river), var(--ink) 18%) }
+  }
+  .one { width: 100% } .one .to { flex: 1; justify-content: center } .one a { background: var(--river); border-color: transparent; color: var(--on-river) } .one p { border: 2px dashed var(--hairline); background: none; color: var(--quiet) }
+  @media (max-width: 479px) { .get:not(.one) { display: grid; grid-template-columns: 1fr 1fr; width: 100%; gap: .6rem } .get:not(.one) .to { gap: .6rem; padding-inline: .85rem; font-size: 1.2rem } .get:not(.one) small { font-size: .78rem } .get:not(.one) svg { width: 25px; height: 25px } }
+  @media (max-width: 339px) { .get:not(.one) { grid-template-columns: 1fr } }
+</style>

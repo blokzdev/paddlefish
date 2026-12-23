@@ -1,0 +1,24 @@
+---
+// Light, dark, or like the system: a button in the bar with a small menu. src/play/sky.ts
+const choices = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']] as const;
+---
+<button class="sky" type="button" popovertarget="sky" aria-label="Light or dark" title="Light or dark"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#sun" class="day" /><use href="#moon" class="night" /></svg></button>
+<div id="sky" popover role="group" aria-label="Light or dark">
+  {choices.map(([to, name]) => <button type="button" data-sky={to} aria-pressed={to === 'system' ? 'true' : 'false'}><svg viewBox="0 0 24 24" aria-hidden="true"><use href={{ system: '#half', light: '#sun', dark: '#moon' }[to]} /></svg>{name}</button>)}
+</div>
+<svg width="0" height="0" class="shapes" aria-hidden="true">
+  <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.8" /><path class="rays" d="M12 1.8v2.2M12 20v2.2M1.8 12h2.2M20 12h2.2M4.8 4.8l1.55 1.55M17.65 17.65l1.55 1.55M19.2 4.8l-1.55 1.55M6.35 17.65 4.8 19.2" /></symbol>
+  <symbol id="moon" viewBox="0 0 24 24"><path d="M20.2 14.6A8.6 8.6 0 0 1 9.4 3.8a8.6 8.6 0 1 0 10.8 10.8Z" /></symbol>
+  <symbol id="half" viewBox="0 0 24 24"><path d="M12 2.6a9.4 9.4 0 1 0 0 18.8 9.4 9.4 0 0 0 0-18.8Zm0 2.2a7.2 7.2 0 0 1 0 14.4Z" fill-rule="evenodd" /></symbol>
+</svg>
+<style>
+  .sky { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 14px; background: none; color: var(--ink); cursor: pointer } .sky:hover, .sky:has(+ :popover-open) { background: light-dark(#0b556114, #ffffff14) }
+  svg { width: 24px; height: 24px; fill: currentColor } .rays { stroke: currentColor; stroke-width: 2.2; stroke-linecap: round } .shapes { position: absolute; width: 0; height: 0 }
+  /* The page knows by itself which one it shows. */
+  .day { color: light-dark(var(--ink), transparent) } .night { color: light-dark(transparent, var(--ink)) }
+  #sky { position: fixed; inset: auto; margin: 0; width: 190px; padding: 6px; border: 1px solid var(--hairline); border-radius: 20px; background: var(--raised); color: var(--ink); box-shadow: 0 18px 40px -18px #0009; transition: opacity var(--quick), translate var(--quick), display var(--quick) allow-discrete, overlay var(--quick) allow-discrete; opacity: 0; translate: 0 -8px }
+  #sky:popover-open { opacity: 1; translate: 0 0 } @starting-style { #sky:popover-open { opacity: 0; translate: 0 -8px } }
+  #sky button { display: flex; align-items: center; gap: .8rem; width: 100%; min-height: 48px; padding: 0 .9rem; border: 0; border-radius: 14px; background: none; color: inherit; font: 500 1.05rem/1 var(--body); cursor: pointer } #sky button:hover { background: light-dark(#0b556114, #ffffff14) }
+  #sky button[aria-pressed=true] { background: var(--river-soft); color: light-dark(#06343b, #cdeff3); font-weight: 650 }
+  @media (scripting: none) { .sky { display: none } }
+</style>

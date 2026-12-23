@@ -56,6 +56,8 @@ Our website sets no cookies, doesn't count visits and loads nothing from other c
 Vercel does, and GitHub delivers the downloads. As with any website, they see the internet address that asks, and may log
 it. The app itself never asks them for anything.
 
+If you choose light or dark there, your browser remembers it on your device. We never get to know.
+
 ## Questions, and changes to this page
 
 Ask at the address below. If any of this changes, this page will say so before the change reaches you.

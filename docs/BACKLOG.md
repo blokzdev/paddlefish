@@ -1,5 +1,7 @@
 # Backlog (after v1)
 
+- When the app is on Google Play: its official badge first on the download page, because the store brings updates by itself,
+  and below it the APK from us. Both carry the same key, so people can change over.
 - On-device AI, tiered by phone capability: rewrite and simplify text, summarise, ask the document. Port Mink's
   grounding check so invented names and numbers are rejected.
 - Encrypted vault with fingerprint unlock.

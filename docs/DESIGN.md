@@ -33,11 +33,18 @@ do one thing with a wink, like the bill over $0.00, but it has to make a point. 
 much it matters to most people: redacting is one slip of paper, not a chapter. Guides use the exact words of the app, so
 when one changes, look for it in `site/src/guides`.
 
-**One river runs down the page.** The document floats on it, below the surface is what nobody sees (your files), and at the
-bottom the sheet folds into the fish. Everything is flat cut paper, moved by scrolling or by hand.
+**One river runs down the page.** It stays at the foot of the screen while the document passes. The boat sails across, the
+sun goes down, and then you are below the surface, where nobody sees your files. At the bottom the sheet folds into the
+fish. Everything is flat cut paper, moved by scrolling or by hand.
 
 - What can be tried is tried on the thing itself: pull the box off, sign the line. No switch or tab beside it.
 - Motion follows the hand or the scroll, or runs once when it comes into sight. Nothing loops, except the fish's tail.
+- What moves can be touched: the boat is pushed, the water ripples, the file springs back into the phone, the fish comes to
+  see who is there. None of it stands between a reader and the words, so text never waits for it.
+- Light and dark follow the system. The menu in the bar has all three by name (System, Light, Dark), because an unnamed
+  middle position tells nobody that it means "system". Pressing the sun is the short way.
+- Signs of other companies follow their rules. The Android robot needs its line of credit (in the footer), the Google Play
+  badge waits until the app is there, and the Windows logo needs a licence, so Windows gets a PC drawn by us.
 - It has to work by keyboard, stand still with "reduce motion", and read well without scripts.
 
 **How it talks.** Like someone who made a useful thing and tells a friend about it.
