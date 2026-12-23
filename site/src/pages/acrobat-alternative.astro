@@ -1,0 +1,66 @@
+---
+// What Acrobat charges for and what it does better. Every line about it is from Adobe's own pages, read on the day below:
+// adobe.com/acrobat/pricing/compare-versions.html and /pdf-reader.html. Read them again before changing anything here.
+import Base from '../parts/Base.astro';
+import Head from '../parts/Head.astro';
+import Get from '../parts/Get.astro';
+import Prose from '../parts/Prose.astro';
+const read = 'December 23, 2026';
+const rows: [string, string, string, string?][] = [
+  ['Read, highlight and comment', 'Free', 'Free', 'mark-up-a-pdf'],
+  ['Fill in a form and sign it', 'Free', 'Free', 'sign-a-pdf'],
+  ['Change text and pictures', 'Standard', 'Free', 'edit-a-pdf'],
+  ['Merge files, put pages in order', 'Standard', 'Free', 'combine-pdfs'],
+  ['Lock it with a password', 'Standard', 'Free', 'lock-a-pdf'],
+  ['Black out details for good', 'Pro', 'Free', 'redact-a-pdf'],
+  ['Make a scan searchable and edit it', 'Pro', 'Free', 'scan-to-pdf'],
+  ['Turn a PDF into Word or Excel', 'Standard', 'No'],
+  ['Send it to others to sign', 'Standard', 'No'],
+  ['Compare two versions', 'Pro', 'No'],
+  ['Runs on', 'Windows, Mac, Android, iPhone and in the browser', 'Windows and Android'],
+];
+const sort = (what: string) => ({ Free: 'free', No: 'no', Standard: 'paid', Pro: 'paid' })[what];
+---
+<Base title="A free Acrobat alternative for Windows and Android: Paddlefish" description="What Adobe Acrobat charges for, what Paddlefish does for free, and when you’re better off with Acrobat. An honest comparison.">
+  <Head title="Paddlefish or Acrobat?" lead="Acrobat has been around for more than thirty years, and it does more than we do. But you may not need the rest, and that’s the part you pay for." />
+  <div class="wrap page">
+    <table>
+      <thead><tr><td></td><th scope="col">Acrobat</th><th scope="col">Paddlefish</th></tr></thead>
+      <tbody>
+        {rows.map(([what, theirs, ours, guide]) => (
+          <tr>
+            <th scope="row">{guide ? <a href={`/guides/${guide}`}>{what}</a> : what}</th>
+            <td><span class={sort(theirs)}>{theirs}</span></td>
+            <td><span class={sort(ours)}>{ours}</span></td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+    <Prose>
+      <p>Acrobat Standard costs $14.99 a month and Pro $19.99. Both prices are for a whole year, paid by the month. That’s what <a href="https://www.adobe.com/acrobat/pricing/compare-versions.html">Adobe’s own page</a> said for the United States on {read}.</p>
+      <h2>When Acrobat is the better choice</h2>
+      <ul>
+        <li>You need Word or Excel files out of your PDFs. Paddlefish can only save the words as plain text, or the pages as pictures.</li>
+        <li>You send contracts to other people and want to follow who has signed.</li>
+        <li>You work on a Mac or an iPhone. We aren’t there yet.</li>
+      </ul>
+      <h2>When you can do without</h2>
+      <p>A lease to sign, a typo to fix, a card number to black out, a stack of paper to scan: Paddlefish is enough for all of that. You don’t need an account, and your documents stay on your device.</p>
+      <h2>Can you use both?</h2>
+      <p>Yes. The highlights, comments and answers you make in Paddlefish show up in Acrobat, and the other way round. So trying it costs you nothing, and you don’t have to give anything up.</p>
+    </Prose>
+    <Get />
+    <p class="small note">Adobe and Acrobat are trademarks of Adobe. This comparison is ours. Adobe has nothing to do with it.</p>
+  </div>
+</Base>
+<style>
+  .page { padding-bottom: clamp(4rem, 9vw, 7rem); display: grid; gap: clamp(2.4rem, 5vw, 3.6rem) }
+  table { width: 100%; max-width: 54rem; border-collapse: collapse; font-size: 1.125rem }
+  th, td { text-align: left; padding: 1rem .8rem 1rem 0; border-bottom: 1px solid var(--hairline); vertical-align: baseline } th[scope=row] { font-weight: 400; width: 46% } td { width: 27% }
+  thead th { font: 700 1.5rem/1.1 var(--head); letter-spacing: -.02em } thead th, thead td { border-bottom: 2px solid var(--ink) }
+  th a { color: var(--ink); text-decoration-color: var(--roe); text-decoration-thickness: 2px; text-underline-offset: .2em } th a:hover { color: var(--river) }
+  .free { font-weight: 600; color: var(--river) } .no { color: var(--quiet) }
+  .paid { font-weight: 600; background: color-mix(in srgb, var(--roe) 20%, transparent); padding: .2em .55em; border-radius: 8px; margin-left: -.55em; white-space: nowrap }
+  .note { max-width: 42rem; margin: 0 }
+  @media (max-width: 560px) { table { font-size: 1rem } thead th { font-size: 1.15rem } th, td { padding-block: .85rem; padding-right: .5rem } th[scope=row] { width: 44% } .paid { background: none; padding: 0; margin: 0; color: var(--roe-text) } }
+</style>

@@ -41,7 +41,7 @@ const problems = [];
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' });
 const map = readFileSync(join(dist, 'sitemap-0.xml'), 'utf8');
 const paths = [...map.matchAll(/<loc>https:\/\/www\.paddlefish\.app(.*?)<\/loc>/g)].map(([, path]) => path || '/');
-const links = new Map(), anchors = new Map();
+const links = new Map(), anchors = new Map(), titles = new Map();
 
 async function look(path, { width, colorScheme, moves = false, scripts = true }) {
   const touch = width < 800;
@@ -59,14 +59,21 @@ async function look(path, { width, colorScheme, moves = false, scripts = true })
   const found = await page.evaluate(() => ({
     sideways: document.documentElement.scrollWidth - innerWidth,
     titles: document.querySelectorAll('h1').length,
-    title: document.title.length,
+    title: document.title,
     description: document.querySelector('meta[name=description]')?.content.length ?? 0,
+    address: document.querySelector('link[rel=canonical]')?.href,
+    data: document.querySelector('script[type="application/ld+json"]')?.textContent ?? '{}',
     links: [...document.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')),
     ids: [...document.querySelectorAll('[id]')].map((e) => e.id),
   }));
   if (found.sideways > 0) say(`scrolls sideways by ${found.sideways}`);
   if (found.titles !== 1) say(`has ${found.titles} main titles`);
-  if (found.title > 70) say(`has a title of ${found.title} letters`);
+  if (found.title.length > 70) say(`has a title of ${found.title.length} letters`);
+  if ((titles.get(found.title) ?? path) !== path) say(`has the same title as ${titles.get(found.title)}`);
+  titles.set(found.title, path);
+  if (path !== '/lost' && found.address !== `https://www.paddlefish.app${path}`) say(`gives its address as ${found.address}`);
+  const facts = JSON.parse(found.data);
+  if (path === '/' && !facts['@graph']?.some((f) => f['@type'] === 'WebSite' && f.name === 'Paddlefish')) say("doesn't tell the site's name");
   if (found.description < 25 || found.description > 165) say(`has a description of ${found.description} letters`);
   anchors.set(path, found.ids);
   for (const link of found.links) if (!/^https?:/.test(link)) links.set(link, path);

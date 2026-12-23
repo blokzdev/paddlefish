@@ -1,8 +1,8 @@
 ---
-order: 9
+order: 11
 name: Lock a PDF
-title: How to protect a PDF with a password
-description: Lock a PDF with strong encryption, or take a password off one you can open. Free on Android and Windows, with nothing uploaded.
+title: How to put a password on a PDF, or take it off
+description: Protect a PDF with a password and strong encryption, or remove the password from one you can open. Free, with nothing uploaded.
 lead: For tax papers in an email, or anything else that only one person should open.
 screens: []
 alt: []

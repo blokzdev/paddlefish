@@ -146,3 +146,10 @@ river. Everything stays readable without scripts, still without movement when th
 - [x] The boat sails across rolling waves and can be pushed, the sun goes down, and a fish follows
 - [x] System, light or dark, in the bar of every page, and by pressing the sun
 - [x] Download buttons for Windows and Android, each with a sign
+
+## Phase 25 – Website: fast and easy to find
+- [x] The words people type (merge, compress, JPG, OCR, watermark) are where the app does these things, and two more guides:
+      pictures and PDFs, page numbers and watermarks
+- [x] An honest comparison with Acrobat, with what it does better
+- [x] Search results show the site's name, and the address at Vercel leads to the real one
+- [x] Measured on a slow phone: the first view is there in under a second, and nothing jumps

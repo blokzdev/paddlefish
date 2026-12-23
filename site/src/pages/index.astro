@@ -10,11 +10,14 @@ import Fold from '../parts/Fold.astro';
 import Get from '../parts/Get.astro';
 import { release } from '../release';
 const description = 'Read, sign, edit, scan and redact PDFs on Android and Windows. It’s free, you don’t need an account, and your documents stay on your device.';
-const data = {
-  '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Paddlefish', url: 'https://www.paddlefish.app/', description,
+// The first tells Google what to call the site above its results.
+const data = { '@context': 'https://schema.org', '@graph': [{
+  '@type': 'WebSite', name: 'Paddlefish', alternateName: ['Paddlefish PDF', 'paddlefish.app'], url: 'https://www.paddlefish.app/',
+}, {
+  '@type': 'SoftwareApplication', name: 'Paddlefish', url: 'https://www.paddlefish.app/', description,
   applicationCategory: 'BusinessApplication', operatingSystem: 'Windows 10, Windows 11, Android',
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, ...(release && { softwareVersion: release.version, datePublished: release.date }),
-};
+}] };
 ---
 <Base title="Paddlefish: a free PDF editor for Windows and Android" {description} {data}>
   <div class="hero">

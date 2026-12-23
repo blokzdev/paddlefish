@@ -136,12 +136,18 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 - Guard scroll effects with `@supports (animation-timeline: view())` and `prefers-reduced-motion`, or it stays unfinished.
 - Other browsers: `apt-get install webkit2gtk-driver xvfb` gives Safari's engine and a WebDriver for it. Firefox from
   mozilla.org can be driven by `puppeteer-core`. A word clicked in the document is drawn anew, so look it up again.
-- Preloading the fonts delayed the first view on a slow phone (0.54 to 0.67 s) and gained nothing one could see.
+- Preloading the fonts delays the first view on a slow phone (by 40 to 180 ms, measured twice) and gains nothing one could
+  see. Measure with HTTP/2 and compression, as Vercel serves it: a plain local server shows jumps that aren't there.
 - The first build makes some 150 pictures and takes a minute. Later ones take seconds, thanks to `node_modules/.astro`.
 - Vercel, behind Cloudflare: the records there have to be "DNS only". With the orange cloud the site redirects forever.
 - Vercel builds this repository although it uses SHA-256, and a first build logs `fatal: bad revision ''`: that is the rule in
   `vercel.json` finding nothing to compare with, and it goes on to build.
 - Claude's connection to Vercel may read projects, domains and build logs, but not create a project (403). The owner did.
+- Lighthouse and PageSpeed Insights call `robots.txt` invalid and give 92 for search. They fetch it from inside the page,
+  which our rules forbid (`connect-src`). A false alarm: search engines fetch it themselves. Don't loosen the rules for it.
+- A Lighthouse run without any times (`NO_NAVSTART`) is a slip of the tool. Run it again.
+- A colon followed by a blank in the head of a guide breaks the build. Reword it or put the line in quotes.
+- `acrobat-alternative.astro` names Adobe's prices and plans with a date. Read Adobe's pages again now and then.
 
 ## Real files
 
