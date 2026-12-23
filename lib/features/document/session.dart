@@ -379,7 +379,13 @@ class DocumentSession extends ChangeNotifier {
     if (painted.isEmpty) return false;
     final before = _folders.workFile(), after = _folders.workFile();
     await engine.save(_document, before);
-    await engine.clearPaint(from: before, password: _password, boxes: painted, to: after);
+    try {
+      await engine.clearPaint(from: before, password: _password, boxes: painted, to: after);
+    } catch (_) {
+      _delete(before);
+      _delete(after);
+      rethrow;
+    }
     // See [_remake].
     if (_password != null) _newLock ??= (password: _password);
     await _reopen(after, pagesStay: true);
