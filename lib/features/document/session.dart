@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math';
 
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
@@ -550,10 +549,12 @@ class DocumentSession extends ChangeNotifier {
     return flat;
   });
 
-  /// Whether there are answers or marks on the pages that others could still change.
+  /// Whether there are answers or marks on the pages that others could still change. Gives up on long documents after a
+  /// moment, for nobody should wait for this.
   Future<bool> hasLooseParts() async {
     if (_fields.any((f) => f.isFillable && !f.isEmpty)) return true;
-    for (var page = 1; page <= min(pageCount, 300); page++) {
+    final time = Stopwatch()..start();
+    for (var page = 1; page <= pageCount && time.elapsedMilliseconds < 400; page++) {
       if ((await loadMarks(page)).isNotEmpty) return true;
     }
     return false;

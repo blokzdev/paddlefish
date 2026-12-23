@@ -6,6 +6,7 @@ import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 import 'package:paddlefish/engine/engine.dart';
 import 'package:paddlefish/features/fill/signatures.dart';
+import 'package:paddlefish/features/viewer/pick_frame.dart';
 import 'package:pdfrx/pdfrx.dart' show PdfDocument;
 
 import 'stage.dart';
@@ -244,6 +245,41 @@ void main() {
     expect((await sent.pages.first.loadText())!.fullText, contains('Rosa'));
     await sent.dispose();
     expect(field('Hotel'), findsOneWidget);
+  });
+
+  testWidgets('a signature keeps its shape however small it gets', (tester) async {
+    final stage = await Stage.open(tester);
+    final path = stage.fixture('report', as: 'Report');
+    await stage.openDocument(path);
+    await stage.tapText('Fill & sign');
+    await stage.tapText('Sign');
+    await stage.tapText('Type');
+    await stage.type('Zoë Marchetti');
+    await stage.tapText('Use signature');
+    await tester.tapAt(const Offset(200, 480));
+    await stage.settle();
+    Future<PdfRect> size() async {
+      await stage.tapText('Save');
+      await stage.settle(1000);
+      return (await saved(stage, path)).$2.single.rect;
+    }
+
+    final before = await size();
+    // One long drag, during which it gets too small for a handle on every corner.
+    final corner = find.byWidgetPredicate((w) => w is PickHandle && w.label == 'Resize').last;
+    final finger = await tester.startGesture(tester.getCenter(corner));
+    for (var i = 0; i < 40; i++) {
+      await finger.moveBy(const Offset(-5, -2));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await stage.shot('sign_shrinking');
+    await finger.up();
+    await stage.settle();
+    final after = await size();
+    expect(after.width, lessThan(before.width / 2));
+    expect(after.width / after.height, closeTo(before.width / before.height, 0.5));
+    expect((after.left - before.left).abs(), lessThan(1), reason: 'the other corner stays put');
+    expect((after.top - before.top).abs(), lessThan(1));
   });
 
   test('lifts a signature off a photo of paper', () async {

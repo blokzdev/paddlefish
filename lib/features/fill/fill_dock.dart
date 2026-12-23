@@ -96,7 +96,7 @@ class FillDock extends StatelessWidget {
           compact: true,
           onPressed: () => form.step(1),
         ),
-        _About(form: form, field: field),
+        _About(form: form, field: field, isAlone: icon == null),
         if (icon != null)
           DockButton(
             icon: icon,
@@ -113,9 +113,12 @@ class FillDock extends StatelessWidget {
 
 /// Which field this is, and what's worth knowing about it.
 class _About extends StatelessWidget {
-  const _About({required this.form, required this.field});
+  const _About({required this.form, required this.field, required this.isAlone});
   final FillModel form;
   final PdfField field;
+
+  /// Whether nothing comes after it, which leaves it more room.
+  final bool isAlone;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -136,13 +139,14 @@ class _About extends StatelessWidget {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: Gap.s),
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width < 480 ? 136 : 260),
+          constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width >= 480 ? 260 : (isAlone ? 190 : 136)),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
                 field.label,
-                maxLines: 2,
+                // Two lines of large text are taller than the dock.
+                maxLines: MediaQuery.textScalerOf(context).scale(10) > 11.5 ? 1 : 2,
                 textAlign: TextAlign.center,
                 overflow: TextOverflow.ellipsis,
                 style: context.text.labelLarge!.copyWith(height: 1.15),

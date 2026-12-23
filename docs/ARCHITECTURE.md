@@ -69,7 +69,13 @@ dock and the keyboard never hide it.
 
 ## Forms
 
-PDFium's own form filler types into fields, so the author's fonts, formats and linked copies behave.
+PDFium's own form filler types into fields, so the author's fonts, formats and linked copies behave. `fillFields` opens
+every page where a changed field shows, since PDFium only redraws the copies it can see.
+
+`FieldRules` recognizes what a field's scripts expect (a date and its pattern, a number, a sum) without running them, and
+the session works out the sums. `PrintedLabels` finds a field's name on the page when the form gives none worth showing.
+`FillModel` groups fields into one stop per question and counts what is left. A signature is an ordinary mark, also when
+it stands in a field, and `uncoverSignatures` keeps the field from hiding it.
 
 ## Pages and passwords
 

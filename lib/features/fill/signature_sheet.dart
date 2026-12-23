@@ -36,7 +36,7 @@ Future<void> signAt(ViewerModel viewer, PageSpot spot, Offset at) async {
   final form = viewer.form, signature = form.signature!, wide = signature.aspect;
   // As tall as the last one, or about as people write.
   final last = form.lastSigned == null ? null : viewer.session.mark(form.lastSigned!);
-  final tall = last == null ? min(170 / wide, 70.0) : spot.box(last.rect).height / spot.zoom;
+  final tall = last == null ? min(150 / wide, 40.0) : spot.box(last.rect).height / spot.zoom;
   final h = min(tall * spot.zoom, spot.rect.width * 0.8 / wide);
   final box = Rect.fromCenter(center: at - Offset(0, h * 0.35), width: h * wide, height: h);
   final mark = signature.markIn(spot.keepIn(box), spot, author: viewer.settings.author);

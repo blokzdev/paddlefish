@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../engine/engine.dart';
 import '../../ui/feedback.dart';
+import '../../ui/follows_caret.dart';
 import '../../ui/takes_focus.dart';
 import '../../ui/tokens.dart';
 import '../markup/tools.dart';
@@ -42,7 +43,13 @@ class FormLayer extends StatelessWidget {
                 // One editor moves from field to field, so the keyboard stays and no key is lost on the way.
                 key: const ValueKey('typing'),
                 rect: box.inflate(1.5),
-                child: _FieldEditor(form: form, field: f, zoom: zoom),
+                child: FollowsCaret(
+                  onMove: (caret) {
+                    final corner = pdf.localToGlobal(Offset.zero);
+                    if (corner != null) viewer.moves.keepUp(caret.shift(-corner));
+                  },
+                  child: _FieldEditor(form: form, field: f, zoom: zoom),
+                ),
               )
             else
               Positioned.fromRect(
@@ -236,6 +243,7 @@ class _FieldEditor extends StatelessWidget {
             focusNode: focus,
             // Coming back from another window must not select everything, for the next key would wipe it.
             selectAllOnFocus: false,
+            scrollPadding: const EdgeInsets.all(Gap.xs),
             obscureText: field.password,
             maxLines: many ? null : 1,
             expands: many,

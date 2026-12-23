@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/settings.dart';
 import '../../engine/engine.dart';
 import '../../ui/feedback.dart';
 import '../../ui/takes_focus.dart';
@@ -66,6 +67,17 @@ class _MarkupLayerState extends State<MarkupLayer> {
         fit: StackFit.expand,
         children: [
           IgnorePointer(child: CustomPaint(painter: _CommentSigns(widget.viewer, context.palette.roe))),
+          // What is being moved stays on the page until it lands. Faded, it doesn't pass for a second one.
+          if (draft != null && draft.id == picked?.id && pickedSpot != null)
+            Positioned.fromRect(
+              rect: pickedSpot.box(picked!.rect).inflate(1),
+              child: IgnorePointer(
+                child: ColoredBox(
+                  color: (widget.viewer.settings.tone == PageTone.night ? const Color(0xFF121212) : Colors.white)
+                      .withValues(alpha: 0.75),
+                ),
+              ),
+            ),
           if (draftSpot != null)
             IgnorePointer(child: CustomPaint(painter: DraftPainter(draft!, draftSpot, _pictureFor(draft)))),
           if (model.tool != null && typing == null) _DrawSurface(viewer: widget.viewer),
@@ -411,10 +423,13 @@ class _PickedFrameState extends State<_PickedFrame> with WidgetsBindingObserver,
     }
     final fixed = Alignment(-corner.x, -corner.y).withinRect(box);
     final at = spot.clamp(corner.withinRect(box) + _drag);
-    var w = max(least, (at.dx - fixed.dx) * corner.x), h = max(least, (at.dy - fixed.dy) * corner.y);
+    var w = (at.dx - fixed.dx) * corner.x, h = (at.dy - fixed.dy) * corner.y;
     if (mark.type.isPicture && box.width > 0 && box.height > 0) {
-      final scale = max(w / box.width, h / box.height);
+      // The long side has the limit, or a wide signature could hardly shrink.
+      final scale = [w / box.width, h / box.height, least * 2 / box.longestSide].reduce(max);
       (w, h) = (box.width * scale, box.height * scale);
+    } else {
+      (w, h) = (max(least, w), max(least, h));
     }
     _show(mark.fitInto(spot.boxToPage(Rect.fromPoints(fixed, fixed + Offset(w * corner.x, h * corner.y)))));
   }
