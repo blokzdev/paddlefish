@@ -27,7 +27,81 @@ class PickBorder extends StatelessWidget {
   );
 }
 
-/// A small round handle with a finger-sized area to grab. Goes in a [Stack].
+/// The area to take hold of something by. Goes in a [Stack]. What moves the pages without a finger or a button still
+/// does: the wheel, and two fingers on a trackpad.
+class PickGrab extends StatelessWidget {
+  const PickGrab({
+    super.key,
+    required this.viewer,
+    required this.box,
+    required this.onStart,
+    required this.onDrag,
+    required this.onEnd,
+    required this.onTap,
+    this.onHold,
+    this.onMenu,
+    this.cursor = SystemMouseCursors.move,
+  });
+  final ViewerModel viewer;
+
+  /// What to take hold of. However small it is, there is enough around it for a finger.
+  final Rect box;
+  final void Function(DragStartDetails) onStart;
+  final void Function(DragUpdateDetails) onDrag;
+  final VoidCallback onEnd;
+  final void Function(TapUpDetails) onTap;
+  final void Function(LongPressStartDetails)? onHold;
+
+  /// Told where on the screen a right-click was.
+  final ValueChanged<Offset>? onMenu;
+  final MouseCursor cursor;
+
+  static const _hands = {
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.stylus,
+    PointerDeviceKind.invertedStylus,
+  };
+
+  @override
+  Widget build(BuildContext context) => Positioned.fromRect(
+    rect: Rect.fromCenter(center: box.center, width: max(44, box.width), height: max(44, box.height)),
+    child: Listener(
+      onPointerSignal: viewer.passOn,
+      onPointerPanZoomStart: viewer.passOn,
+      child: MouseRegion(
+        cursor: cursor,
+        child: _Nimble(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            dragStartBehavior: DragStartBehavior.down,
+            supportedDevices: _hands,
+            onPanStart: onStart,
+            onPanUpdate: onDrag,
+            onPanEnd: (_) => onEnd(),
+            onTapUp: onTap,
+            onLongPressStart: onHold,
+            onSecondaryTapUp: onMenu == null ? null : (at) => onMenu!(at.globalPosition),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Lets drags begin sooner than usual. Whoever has already picked something means to move it, even if only by a little.
+class _Nimble extends StatelessWidget {
+  const _Nimble({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery(
+    data: MediaQuery.of(context).copyWith(gestureSettings: const DeviceGestureSettings(touchSlop: 6)),
+    child: child,
+  );
+}
+
+/// A small handle with a finger-sized area to grab: round, or a bar for one that only goes sideways. Goes in a [Stack].
 class PickHandle extends StatelessWidget {
   const PickHandle({
     super.key,
@@ -36,9 +110,11 @@ class PickHandle extends StatelessWidget {
     required this.onStart,
     required this.onDrag,
     required this.onEnd,
+    this.isBar = false,
   });
   final Offset at;
   final String label;
+  final bool isBar;
   final VoidCallback onStart, onEnd;
   final void Function(DragUpdateDetails) onDrag;
 
@@ -47,20 +123,26 @@ class PickHandle extends StatelessWidget {
     rect: Rect.fromCenter(center: at, width: 44, height: 44),
     child: Semantics(
       label: label,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        dragStartBehavior: DragStartBehavior.down,
-        onPanStart: (_) => onStart(),
-        onPanUpdate: onDrag,
-        onPanEnd: (_) => onEnd(),
-        child: Center(
-          child: Container(
-            width: 16,
-            height: 16,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-              border: Border.all(color: context.palette.roe, width: 3),
+      child: MouseRegion(
+        cursor: isBar ? SystemMouseCursors.resizeLeftRight : SystemMouseCursors.grab,
+        child: _Nimble(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            dragStartBehavior: DragStartBehavior.down,
+            supportedDevices: PickGrab._hands,
+            onPanStart: (_) => onStart(),
+            onPanUpdate: onDrag,
+            onPanEnd: (_) => onEnd(),
+            child: Center(
+              child: Container(
+                width: isBar ? 9 : 16,
+                height: isBar ? 28 : 16,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: context.palette.roe, width: isBar ? 2.5 : 3),
+                ),
+              ),
             ),
           ),
         ),
@@ -137,7 +219,9 @@ mixin AboveDock<T extends StatefulWidget> on State<T>, WidgetsBindingObserver {
     final box = boxOn(desk);
     if (box == null) return;
     final ceiling = MediaQuery.paddingOf(context).top + ViewerScreen.barHeight + Gap.s;
-    final hidden = box.bottom + Gap.m - dock.localToGlobal(Offset.zero).dy;
-    viewer.lift.hold(this, min(hidden, box.top - ceiling));
+    final floor = dock.localToGlobal(Offset.zero).dy - Gap.m;
+    // What is too large to be seen as a whole is best left where it is, unless hardly any of it shows.
+    final bottom = box.height > floor - ceiling ? box.top + 96 : box.bottom;
+    viewer.lift.hold(this, min(bottom - floor, box.top - ceiling));
   }
 }

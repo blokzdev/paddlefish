@@ -2,12 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../engine/engine.dart';
 import '../../ui/dock.dart';
+import '../../ui/keys.dart';
 import '../../ui/tokens.dart';
-import '../markup/markup_dock.dart';
 import '../markup/style_options.dart';
-import '../markup/tools.dart';
-import '../viewer/page_spot.dart';
 import '../viewer/viewer_model.dart';
+import 'edit_menu.dart';
 import 'edit_model.dart';
 
 /// The dock while changing the page itself: what can be added, or the actions for what is picked.
@@ -16,25 +15,14 @@ class EditDock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final viewer = context.viewer, model = viewer.edit, picked = model.picked;
-    if (model.typing case final typing?) {
-      return Dock(
-        id: 'edit typing',
-        above: _TextOptions(model: model),
-        children: [
-          DockButton(icon: Icons.close_rounded, label: 'Cancel', onPressed: model.isBusy ? null : model.cancelTyping),
-          _DoneButton(model: model, label: typing.block == null ? 'Add' : 'Done', onPressed: model.finishTyping),
-        ],
-      );
-    }
-    if (picked != null) return _pickedDock(context, viewer, picked);
+    final viewer = context.viewer, model = viewer.edit;
+    if (model.typing != null) return _typingDock(model);
+    if (model.picks.isNotEmpty) return _pickedDock(context, viewer);
+    final hint = _hint(viewer);
     return Dock(
       id: 'edit',
       onDone: () => viewer.enter(ViewerMode.read),
-      above: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: Gap.l, vertical: Gap.m),
-        child: Text(_hint(viewer), style: context.text.bodyMedium, textAlign: TextAlign.center),
-      ),
+      above: hint == null ? null : _Hint(hint),
       children: [
         DockButton(
           icon: Icons.text_fields_rounded,
@@ -45,44 +33,65 @@ class EditDock extends StatelessWidget {
         DockButton(
           icon: Icons.add_photo_alternate_outlined,
           label: 'Add picture',
-          onPressed: model.isBusy ? null : () => _addPicture(context, viewer),
+          onPressed: model.isBusy ? null : () => addPicture(context, viewer),
         ),
       ],
     );
   }
 
-  static String _hint(ViewerModel viewer) {
-    if (viewer.edit.isPlacing) return 'Tap where the text should start.';
-    final parts = viewer.edit.partsOn(viewer.page);
+  /// What to do next, for those who haven't done it yet or tried something that can't be done.
+  static String? _hint(ViewerModel viewer) {
+    final model = viewer.edit, tap = hasKeyboard ? 'Click' : 'Tap';
+    if (model.isPlacing) return '$tap where the text should start.';
+    final parts = model.partsOn(viewer.page);
     if (parts == null) return 'Reading the page…';
-    if (parts.texts.isNotEmpty) return 'Tap text or a picture to change it.';
-    return parts.pictures.isEmpty
-        ? 'Nothing here can be changed, but you can add to it.'
-        : 'The words on this page are part of a picture. You can add text on top.';
+    if (parts.texts.isEmpty) {
+      return parts.pictures.isEmpty
+          ? 'Nothing here can be changed, but you can add to it.'
+          : 'The words on this page are part of a picture. You can add text on top.';
+    }
+    return switch (model.miss) {
+      Miss.scan => "That is part of a picture of the page, so it can't be changed. You can add text on top.",
+      Miss.empty => 'Nothing to change there. $tap something with a frame.',
+      null => model.hasPicked ? null : '$tap text or a picture to change it.',
+    };
   }
 
-  Widget _pickedDock(BuildContext context, ViewerModel viewer, EditPart part) {
-    final model = viewer.edit, busy = model.isBusy, text = part.text;
+  static Widget _typingDock(EditModel model) => Dock(
+    id: 'edit typing',
+    above: model.options ? _TextOptions(model: model) : null,
+    children: [
+      DockButton(icon: Icons.close_rounded, label: 'Cancel', onPressed: model.isBusy ? null : model.cancelTyping),
+      _DoneButton(model: model, label: model.typing!.block == null ? 'Add' : 'Done', onPressed: model.finishTyping),
+      const DockDivider(),
+      _styleButton(model),
+    ],
+  );
+
+  static Widget _styleButton(EditModel model) =>
+      DockButton(icon: Icons.palette_outlined, label: 'Style', selected: model.options, onPressed: model.toggleOptions);
+
+  static Widget _pickedDock(BuildContext context, ViewerModel viewer) {
+    final model = viewer.edit, busy = model.isBusy, part = model.picked, text = part?.text;
     return Dock(
       id: 'edit picked',
-      above: model.options && text != null ? _TextOptions(model: model) : null,
+      above: part == null
+          ? _Hint('${model.picks.length} picked. Drag one to move them all.')
+          : model.options && text != null
+          ? _TextOptions(model: model)
+          : null,
       children: [
         _DoneButton(model: model, label: 'Done', onPressed: () => model.pick(null)),
         const DockDivider(),
         if (text != null) ...[
           if (text.canType)
             DockButton(icon: Icons.edit_outlined, label: 'Edit', onPressed: busy ? null : model.startTyping),
-          DockButton(
-            icon: Icons.palette_outlined,
-            label: 'Style',
-            selected: model.options,
-            onPressed: model.toggleOptions,
-          ),
-        ] else ...[
+          _styleButton(model),
+        ] else if (part != null) ...[
           DockButton(
             icon: Icons.image_search_rounded,
             label: 'Replace',
-            onPressed: busy ? null : () => _replace(context, viewer, part),
+            onPressed: busy ? null : () => replacePicture(context, viewer, part),
           ),
           DockButton(icon: Icons.rotate_right_rounded, label: 'Rotate', onPressed: busy ? null : model.turn),
         ],
@@ -90,22 +99,20 @@ class EditDock extends StatelessWidget {
       ],
     );
   }
+}
 
-  static Future<void> _addPicture(BuildContext context, ViewerModel viewer) async {
-    final picture = await choosePicture(context);
-    if (picture == null) return;
-    final landing = landingPlace(viewer, picture.width / picture.height, 220);
-    if (landing == null) return;
-    final (spot, box) = landing;
-    await viewer.edit.addPicture(spot.number, picture, spot.boxToPage(box), turns: spot.turns);
-  }
+class _Hint extends StatelessWidget {
+  const _Hint(this.text);
+  final String text;
 
-  static Future<void> _replace(BuildContext context, ViewerModel viewer, EditPart part) async {
-    final picture = await choosePicture(context);
-    if (picture != null) {
-      await viewer.edit.swap(picture, turns: PageSpot.of(viewer.pdf, part.page)?.turns ?? 0);
-    }
-  }
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: Gap.l, vertical: Gap.m),
+    child: Semantics(
+      liveRegion: true,
+      child: Text(text, style: context.text.bodyMedium, textAlign: TextAlign.center),
+    ),
+  );
 }
 
 /// Turns into a spinner while the document is being changed.
@@ -139,7 +146,6 @@ class _TextOptions extends StatelessWidget {
     final look = model.look;
     if (look == null) return const SizedBox.shrink();
     final canType = model.typing != null || (model.picked?.text?.canType ?? false);
-    final original = model.typing?.block?.look.color ?? model.picked?.text?.look.color ?? look.color;
     Widget toggle(IconData icon, String label, bool on, TextLook next) => IconButton(
       tooltip: label,
       isSelected: on,
@@ -175,19 +181,29 @@ class _TextOptions extends StatelessWidget {
                 toggle(Icons.format_bold_rounded, 'Bold', look.bold, look.copyWith(bold: !look.bold)),
                 toggle(Icons.format_italic_rounded, 'Italic', look.italic, look.copyWith(italic: !look.italic)),
               ]),
-            OptionRow([
-              SizeStepper(
-                size: look.size,
-                onChanged: (size) => model.restyle(look.copyWith(size: size)),
-              ),
-              const DockDivider(),
-              for (final c in {original, 0x000000, ...inkColors})
-                InkSwatch(
-                  color: c,
-                  selected: c == look.color,
-                  onTap: () => model.restyle(look.copyWith(color: c)),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(width: Gap.s),
+                // The colors scroll, the size stays in reach.
+                SizeStepper(
+                  size: look.size,
+                  was: model.was?.size,
+                  onChanged: (size) => model.restyle(look.copyWith(size: size)),
                 ),
-            ]),
+                const DockDivider(),
+                Flexible(
+                  child: OptionRow([
+                    for (final c in model.inks)
+                      InkSwatch(
+                        color: c,
+                        selected: c == look.color,
+                        onTap: () => model.restyle(look.copyWith(color: c)),
+                      ),
+                  ]),
+                ),
+              ],
+            ),
           ],
         ),
       ),

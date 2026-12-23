@@ -225,14 +225,15 @@ Future<Picture?> choosePicture(BuildContext context) => attempt<Picture?>(contex
   return picture;
 });
 
-/// The middle of the page the reader is looking at, for something [width] points wide or as much as fits.
-(PageSpot, Rect)? landingPlace(ViewerModel viewer, double aspect, double width) {
-  final spot = PageSpot.of(viewer.pdf, viewer.page);
+/// The middle of the page the reader is looking at, or the place they pointed [at], for something [width] points wide or
+/// as much as fits.
+(PageSpot, Rect)? landingPlace(ViewerModel viewer, double aspect, double width, {Offset? at}) {
+  final spot = (at == null ? null : PageSpot.under(viewer.pdf, at)) ?? PageSpot.of(viewer.pdf, viewer.page);
   if (spot == null) return null;
   final seen = spot.rect.intersect(Offset.zero & viewer.pdf.viewSize), room = spot.rect.size * 0.8;
   // Never so large that its corners are out of sight, however far the page is zoomed in.
   final w = [width * spot.zoom, room.width, room.height * aspect, seen.width * 0.7, seen.height * 0.5 * aspect].min;
-  return (spot, spot.keepIn(Rect.fromCenter(center: seen.center, width: w, height: w / aspect)));
+  return (spot, spot.keepIn(Rect.fromCenter(center: at ?? seen.center, width: w, height: w / aspect)));
 }
 
 /// Puts a picture in the middle of what the reader is looking at, [width] points wide, ready to be moved.

@@ -60,6 +60,8 @@ class TextBlock {
     required this.pitch,
     required this.align,
     required this.canType,
+    required this.length,
+    this.isJustified = false,
     this.roomBefore = 0,
     this.roomAfter = 0,
   });
@@ -85,6 +87,11 @@ class TextBlock {
 
   /// How far lines may still grow past either end of [rect]. Nothing for a paragraph, which keeps its width.
   final double roomBefore, roomAfter;
+
+  /// Whether its spaces are stretched so that lines end at the same place, and how long all of its words would be on one
+  /// line without that.
+  final bool isJustified;
+  final double length;
 }
 
 /// A picture on a page. [rect] is the part that shows, in page space.
@@ -288,6 +295,23 @@ class _Line {
     return (space <= 0 ? right : signs[space - 1].end) - left;
   }
 
+  /// How far its words are apart.
+  List<double> get gaps {
+    final gaps = <double>[];
+    double? end;
+    var isNew = false;
+    for (final s in signs) {
+      if (s.isBlank) {
+        isNew = true;
+        continue;
+      }
+      if (isNew && end != null) gaps.add(s.u - end);
+      isNew = false;
+      end = s.end;
+    }
+    return gaps;
+  }
+
   /// The names of the fonts in it.
   final fonts = <String>{};
 }
@@ -340,6 +364,20 @@ class Block {
     if (length < 3 || align != MarkupAlign.left) return false;
     return _lines.take(length - 1).every((l) => right - l.right < look.size * 0.15);
   }();
+
+  /// How long all of its words would be on one line, with none of the spaces stretched.
+  double get _length {
+    // The last line of a stretched paragraph is the one that shows how wide its spaces really are.
+    final gaps = _lines.last.gaps..sort();
+    final space = gaps.isEmpty ? look.size * 0.26 : gaps[gaps.length ~/ 2];
+    var length = 0.0;
+    for (final (i, line) in _lines.indexed) {
+      length += line.right - line.left;
+      if (joinAfter(i) == ' ') length += space;
+      if (isJustified) length += line.gaps.map((gap) => space - gap).sum;
+    }
+    return length;
+  }
 
   /// Whether a hyphen at the end of [line] holds two parts of a word together.
   bool isSplit(int line) =>
@@ -396,6 +434,8 @@ class Block {
       pitch: pitch,
       align: align,
       canType: canType,
+      length: _length,
+      isJustified: isJustified,
       roomBefore: lowest - room.$1,
       roomAfter: room.$2 - right,
     );

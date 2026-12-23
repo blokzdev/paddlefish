@@ -50,8 +50,7 @@ void main() {
   testWidgets('changes text and pictures on a phone, and undoes it all', (tester) async {
     final stage = await Stage.open(tester);
     await stage.openDocument(stage.fixture('letter', as: 'Boat quote'));
-    await stage.tapTip('More');
-    await stage.tapText('Edit text and pictures');
+    await stage.tapText('Edit');
     await stage.settle();
     expect(find.text('Tap text or a picture to change it.'), findsOneWidget);
     await stage.shot('edit_start');
@@ -60,12 +59,18 @@ void main() {
     await tester.tapAt(textBox(tester, 'Thank you').center);
     await stage.settle();
     await stage.shot('edit_picked');
-    await stage.tapText('Edit');
+    expect(find.text('Tap text or a picture to change it.'), findsNothing);
+    // A second tap types right where it lands.
+    await tester.tapAt(textBox(tester, 'Thank you').topLeft + const Offset(1, 3));
+    await stage.settle();
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.selection.extentOffset, 0);
     await stage.shot('edit_typing_before');
     final field = tester.widget<TextField>(find.byType(TextField));
     expect(field.controller!.text, startsWith('Thank you for bringing the skiff in on Monday.'));
     await stage.type(field.controller!.text.replaceFirst('skiff', 'little blue skiff'));
     await stage.shot('edit_typing');
+    expect(find.text('Save'), findsOneWidget);
+    expect(find.byTooltip('Bold'), findsNothing);
     await stage.tapText('Done');
     await settled(stage);
     expect(find.byType(TextField), findsNothing);
@@ -80,6 +85,21 @@ void main() {
     expect(viewerOf(tester).edit.picked?.text?.look.bold, isTrue);
     await stage.shot('edit_bold');
     await stage.tapText('Done');
+
+    // Holding picks several, to move or delete together.
+    final before = viewerOf(tester).edit.partsOn(1)!.texts.length;
+    await tester.longPressAt(textBox(tester, 'Total due').center);
+    await stage.settle();
+    await tester.longPressAt(textBox(tester, 'Thank you').center);
+    await stage.settle();
+    expect(find.text('2 picked. Drag one to move them all.'), findsOneWidget);
+    await stage.shot('edit_several');
+    await stage.tapText('Delete');
+    await settled(stage);
+    expect(viewerOf(tester).edit.partsOn(1)!.texts.length, before - 2);
+    await tester.tap(find.byTooltip(RegExp('^Undo: ')));
+    await settled(stage);
+    expect(viewerOf(tester).edit.partsOn(1)!.texts.length, before);
 
     // Move a picture and turn it.
     final boat = partBox(tester, (p) => p.picture != null);
@@ -131,17 +151,64 @@ void main() {
     await stage.openDocument(stage.fixture('letter', as: 'Boat quote'));
     await stage.tapText('Edit');
     await stage.settle();
-    await tester.tapAt(textBox(tester, 'Riverside Boat Repair').center, kind: PointerDeviceKind.mouse);
-    await stage.settle();
-    await tester.tapAt(textBox(tester, 'Riverside Boat Repair').center, kind: PointerDeviceKind.mouse);
-    await stage.settle();
-    expect(find.byType(TextField), findsOneWidget);
+    final viewer = viewerOf(tester), edit = viewer.edit;
+    Future<void> press(LogicalKeyboardKey key, {LogicalKeyboardKey? holding}) async {
+      if (holding != null) await tester.sendKeyDownEvent(holding);
+      await tester.sendKeyEvent(key);
+      if (holding != null) await tester.sendKeyUpEvent(holding);
+      await stage.settle();
+    }
+
+    Future<void> click(Offset at, {int buttons = kPrimaryButton}) async {
+      await tester.tapAt(at, kind: PointerDeviceKind.mouse, buttons: buttons);
+      await stage.settle();
+    }
+
+    // One click types where it lands.
+    await click(textBox(tester, 'Riverside Boat Repair').centerLeft + const Offset(1, 0));
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.selection.extentOffset, 0);
     await stage.shot('edit_desktop_typing');
     await stage.type('Riverside Boats');
-    await stage.tapText('Done');
+    // Another click goes on elsewhere, and so does the Tab key.
+    await click(textBox(tester, 'Total due').center);
     await settled(stage);
-    expect(viewerOf(tester).edit.picked?.text?.text, 'Riverside Boats');
+    expect(edit.partsOn(1)!.texts.map((t) => t.text), contains('Riverside Boats'));
+    expect(edit.typing?.text, startsWith('Total due'));
+    await press(LogicalKeyboardKey.tab, holding: LogicalKeyboardKey.shift);
+    expect(edit.typing?.text, isNot(startsWith('Total due')));
+    await press(LogicalKeyboardKey.escape);
+    expect(edit.typing, isNull);
+    expect(edit.picked, isNotNull);
+    await press(LogicalKeyboardKey.escape);
+    expect(edit.picks, isEmpty);
     await stage.shot('edit_desktop');
+
+    // Several at once, by the keys everyone knows. Arrows move them, and all of that is one step back.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shift);
+    await click(textBox(tester, 'Riverside Boats').center);
+    await click(textBox(tester, 'Total due').center);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shift);
+    expect(edit.picks.length, 2);
+    final title = edit.picks.first.rect;
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await stage.shot('edit_desktop_nudged');
+    await settled(stage);
+    expect(title.top - edit.picks.first.rect.top, closeTo(2, 0.1));
+    await press(LogicalKeyboardKey.keyZ, holding: LogicalKeyboardKey.control);
+    await settled(stage);
+    expect(textBox(tester, 'Riverside Boats').top, greaterThan(0));
+    expect(edit.partsOn(1)!.texts.firstWhere((t) => t.text == 'Riverside Boats').rect.top, closeTo(title.top, 0.1));
+
+    // What a right-click offers.
+    await click(textBox(tester, 'Total due').center, buttons: kSecondaryButton);
+    await stage.shot('edit_desktop_menu');
+    await stage.tapText('Style');
+    expect(edit.picked?.text?.text, startsWith('Total due'));
+    expect(find.byTooltip('Bold'), findsOneWidget);
+    await press(LogicalKeyboardKey.keyI, holding: LogicalKeyboardKey.control);
+    await settled(stage);
+    expect(edit.picked?.text?.look.italic, isTrue);
     await stage.tapText('Done');
 
     // A picture from this device, placed, then swapped for another.
@@ -164,21 +231,51 @@ void main() {
     expect(sized.width / sized.height, closeTo(1.5, 0.02));
     await stage.tapText('Replace');
     await settled(stage);
-    expect(find.byTooltip('Undo: replace picture'), findsOneWidget);
+    expect(find.byTooltip(RegExp('^Undo: replace picture')), findsOneWidget);
 
     // Boxes marked for redaction stay put through edits, and through taking them back.
-    final viewer = viewerOf(tester);
     viewer.redact.add([
       const RedactSpot(1, [PdfRect(72, 700, 200, 680)], words: 'Quote'),
     ]);
     await tester.sendKeyEvent(LogicalKeyboardKey.delete);
     await settled(stage);
-    expect(find.byTooltip('Undo: delete picture'), findsOneWidget);
+    expect(find.byTooltip(RegExp('^Undo: delete picture')), findsOneWidget);
     await tester.sendKeyDownEvent(LogicalKeyboardKey.control);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
     await settled(stage);
     expect(viewer.edit.partsOn(1)!.pictures.length, 3);
     expect(viewer.redact.spots.length, 1);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('goes from held words to typing in them', (tester) async {
+    final stage = await Stage.open(tester);
+    await stage.openDocument(stage.fixture('letter', as: 'Boat quote'));
+    await stage.tapText('Edit');
+    await settled(stage);
+    final at = textBox(tester, 'Thank you').topLeft + const Offset(20, 6);
+    await stage.tapText('Done');
+    await tester.longPressAt(at);
+    await stage.settle();
+    await stage.tapText('Edit');
+    await settled(stage);
+    expect(viewerOf(tester).edit.typing?.text, startsWith('Thank you'));
+    await stage.shot('edit_from_words');
+    // Nothing was changed, so there is nothing to save or undo.
+    await stage.tapText('Done');
+    await settled(stage);
+    expect(find.text('Save'), findsNothing);
+  });
+
+  testWidgets('says why the words of a scan cannot be changed', (tester) async {
+    final stage = await Stage.open(tester);
+    await stage.openDocument(stage.fixture('scan', as: 'Old letter'));
+    await stage.tapText('Edit');
+    await settled(stage);
+    expect(find.textContaining('part of a picture'), findsOneWidget);
+    await tester.tapAt(const Offset(200, 400));
+    await settled(stage);
+    expect(viewerOf(tester).edit.picks, isEmpty);
+    await stage.shot('edit_scan');
   });
 }

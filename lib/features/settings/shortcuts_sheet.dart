@@ -32,6 +32,14 @@ const _shortcuts = {
     'Move it further': 'Shift and arrows',
     'Delete a mark': 'Delete',
   },
+  'Edit text and pictures': {
+    'Pick several': 'Shift click',
+    'Next and previous text': 'Tab, Shift Tab',
+    'Type into picked text': 'Enter',
+    'Bold and italic': 'Ctrl B, Ctrl I',
+    'Done typing': 'Esc',
+    'Move what is picked': 'Arrows',
+  },
   'Organize pages': {
     'Get around': 'Arrows, Home, End',
     'Pick a page': 'Space',

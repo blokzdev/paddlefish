@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../engine/engine.dart';
 import '../../ui/dock.dart';
+import '../../ui/feedback.dart';
 import '../../ui/labeled_slider.dart';
 import '../../ui/tokens.dart';
 import 'markup_model.dart';
@@ -152,19 +153,49 @@ class StyleOptions extends StatelessWidget {
   ];
 }
 
-/// Makes text smaller or larger, in the steps people know.
+/// Makes text smaller or larger, in the steps people know. A tap on the size itself takes any other.
 class SizeStepper extends StatelessWidget {
-  const SizeStepper({super.key, required this.size, required this.onChanged});
+  const SizeStepper({super.key, required this.size, this.was, required this.onChanged});
   final double size;
+
+  /// The size to start with, which is one of the steps too, so there is a way back to it.
+  final double? was;
   final ValueChanged<double> onChanged;
 
-  static const _sizes = [6.0, 8.0, 9.0, 10.0, 11.0, 12.0, 14.0, 16.0, 18.0, 20.0, 24.0, 28.0, 36.0, 48.0, 64.0, 96.0];
+  static const _sizes = [
+    ...[6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 28.0, 32.0, 36.0, 40.0, 48.0],
+    ...[56.0, 64.0, 72.0, 96.0],
+  ];
+
+  static String _show(double size) => (size * 2).round() % 2 == 0 ? '${size.round()}' : size.toStringAsFixed(1);
+
+  static double? _read(String typed) {
+    final size = double.tryParse(typed.trim().replaceAll(',', '.'));
+    return size != null && size >= 4 && size <= 200 ? size : null;
+  }
+
+  Future<void> _ask(BuildContext context) async {
+    final typed = await askText(
+      context,
+      title: 'Text size',
+      action: 'Set',
+      initial: _show(size),
+      keyboard: const TextInputType.numberWithOptions(decimal: true),
+      check: (typed) => _read(typed) == null ? 'Type a size from 4 to 200.' : null,
+    );
+    if (typed != null) onChanged(_read(typed)!);
+  }
 
   @override
   Widget build(BuildContext context) {
     // Documents have sizes such as 11.96, which is 12 to anyone looking.
-    final smaller = _sizes.where((s) => s < size - 0.3).lastOrNull;
-    final larger = _sizes.where((s) => s > size + 0.3).firstOrNull;
+    final sizes = [
+      for (final s in _sizes)
+        if (was == null || (s - was!).abs() > 0.5) s,
+      ?was,
+    ]..sort();
+    final smaller = sizes.where((s) => s < size - 0.3).lastOrNull;
+    final larger = sizes.where((s) => s > size + 0.3).firstOrNull;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -173,9 +204,20 @@ class SizeStepper extends StatelessWidget {
           onPressed: smaller == null ? null : () => onChanged(smaller),
           icon: const Icon(Icons.text_decrease_rounded),
         ),
-        SizedBox(
-          width: 28,
-          child: Text('${size.round()}', textAlign: TextAlign.center, style: context.text.labelLarge),
+        Semantics(
+          button: true,
+          label: 'Text size ${_show(size)}',
+          excludeSemantics: true,
+          onTap: () => _ask(context),
+          child: InkWell(
+            onTap: () => _ask(context),
+            borderRadius: BorderRadius.circular(Corner.s),
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 40, minHeight: 48),
+              alignment: Alignment.center,
+              child: Text(_show(size), style: context.text.labelLarge),
+            ),
+          ),
         ),
         IconButton(
           tooltip: 'Larger text',

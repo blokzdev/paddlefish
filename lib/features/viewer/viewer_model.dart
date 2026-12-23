@@ -133,6 +133,9 @@ class ViewerModel extends ChangeNotifier {
   /// Takes a picture of the pages as they look right now, with or without what is drawn over them. Set by the canvas.
   ui.Image? Function({bool overlays})? takeLook;
 
+  /// Hands the turn of a wheel to the pages from something that lies over them.
+  void Function(PointerEvent event) passOn = (_) {};
+
   /// How things looked just before the document was swapped, to cover the moment the new one takes to draw.
   final veil = ValueNotifier<ui.Image?>(null);
   Timer? _veilTimer;
@@ -224,8 +227,10 @@ class ViewerModel extends ChangeNotifier {
     if (id != null && _typingView?.$2 != id && pdf.isLaidOut) {
       _typingView = (_typingView?.$1 ?? pdf.value.clone(), id);
       if (mark != null) moves.reveal(mark.page, mark.rect, fontSize: mark.fontSize);
-      if (words != null) moves.reveal(words.page, words.area, fontSize: words.look.size, toLeft: true);
-    } else if (id == null && _typingView != null) {
+      if (words != null) {
+        moves.reveal(words.page, words.area, fontSize: words.look.size, toLeft: true, of: words.block?.rect);
+      }
+    } else if (id == null && _typingView != null && !edit.isGoingOn) {
       final before = _typingView!.$1;
       _typingView = null;
       if (_resumeAt != null) {
@@ -485,6 +490,20 @@ class ViewerModel extends ChangeNotifier {
       enter(ViewerMode.redact);
     });
   }
+
+  /// Opens the text that the selected words are in, to change it.
+  Future<void> editSelection() async {
+    final words = _selection.firstOrNull;
+    enter(ViewerMode.edit);
+    final spot = words == null ? null : PageSpot.of(pdf, words.pageNumber);
+    if (spot == null) return;
+    await edit.read(spot.number);
+    final at = PageSpot.of(pdf, spot.number)?.box(words!.bounds);
+    if (at != null) await edit.tapAt(at.centerLeft + const Offset(1, 0), opens: true);
+  }
+
+  /// Whether there is anything to save, counting what is half typed.
+  bool get canSave => session.isDirty || edit.hasTyped;
 
   /// Marks the selected words to be redacted, and goes on to the rest of redacting.
   void redactSelection() {

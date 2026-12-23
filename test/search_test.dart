@@ -34,8 +34,11 @@ void main() {
   });
 
   test('finds the column a spot is in', () {
+    // Words of 40 points with some room between them, as they come from a page.
     final lines = [
-      for (var y = 700.0; y > 600; y -= 12) ...[PdfRect(50, y, 280, y - 10), PdfRect(310, y, 540, y - 10)],
+      for (var y = 700.0; y > 600; y -= 12)
+        for (final left in [50.0, 310.0])
+          for (var x = left; x < left + 200; x += 47.5) PdfRect(x, y, x + 40, y - 10),
     ];
     expect(columnAt(lines, const PdfPoint(100, 650)), const PdfRect(50, 700, 280, 594));
     expect(columnAt(lines, const PdfPoint(400, 650)), const PdfRect(310, 700, 540, 594));
