@@ -77,7 +77,7 @@ class DraftPainter extends CustomPainter {
           ..layout(minWidth: box.width - 8 * zoom, maxWidth: box.width - 8 * zoom)
           ..paint(canvas, box.topLeft + Offset(4 * zoom, 4 * zoom))
           ..dispose();
-      case MarkupType.image || MarkupType.signature when picture != null:
+      case MarkupType.image || MarkupType.stamp || MarkupType.signature when picture != null:
         final from = Rect.fromLTWH(0, 0, picture!.width.toDouble(), picture!.height.toDouble());
         canvas.drawImageRect(picture!, from, box, Paint()..filterQuality = FilterQuality.medium);
       default:

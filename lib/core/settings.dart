@@ -62,6 +62,18 @@ class Settings extends ChangeNotifier {
   bool get keepAwake => _prefs.getBool('keepAwake') ?? true;
   set keepAwake(bool v) => _set('keepAwake', v);
 
+  /// Stamps the reader wrote, latest first.
+  List<String> get stamps => _prefs.getStringList('stamps') ?? const [];
+  void keepStamp(String words) =>
+      _prefs.setStringList('stamps', [words, ...stamps.where((s) => s != words)].take(4).toList());
+
+  /// True the first time it is asked about [hint], for things worth saying once.
+  bool isNews(String hint) {
+    if (_prefs.getBool('told.$hint') ?? false) return false;
+    _prefs.setBool('told.$hint', true);
+    return true;
+  }
+
   /// Remembered style of a markup tool, as JSON.
   String? style(String tool) => _prefs.getString('style.$tool');
   void saveStyle(String tool, String json) => _prefs.setString('style.$tool', json);

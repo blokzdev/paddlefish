@@ -58,13 +58,13 @@ void main() {
     await stage.settle();
     await stage.type('Ask Maya about this');
     await stage.shot('markup_note');
-    await stage.tapText('Add note');
+    await stage.tapText('Done');
     await stage.settle();
     await stage.shot('markup_done');
 
     final session = stage.services.library.entries.first;
     expect(session.source.uri, path);
-    await stage.tap(find.byIcon(Icons.close_rounded));
+    await stage.tapText('Done');
 
     // Tap the arrow, drag it, then take the drag back.
     await tester.tapAt(const Offset(270, 470));
@@ -125,22 +125,31 @@ void main() {
     await stage.settle(1000);
     await stage.shot('markup_picture');
     await stage.tapText('Delete');
-    await stage.tap(find.byTooltip('Undo: delete image'));
-    await stage.tap(find.byTooltip('Redo: delete image'));
+    await stage.tap(find.byTooltip('Undo: delete picture'));
+    await stage.tap(find.byTooltip('Redo: delete picture'));
 
     await stage.tapText('Draw');
     await stage.tapText('Eraser');
+    // Pictures are never brushed away. A tap picks them, and Done goes back to the eraser.
     await drag(stage, const [Offset(120, 300), Offset(200, 330), Offset(280, 350)]);
-    await stage.tap(find.byTooltip('Undo: delete image'));
+    expect(find.byTooltip('Undo: delete picture'), findsOneWidget);
+    await tester.tapAt(const Offset(197, 337));
+    await stage.settle();
+    expect(find.text('Duplicate'), findsOneWidget);
+    await stage.tap(find.byTooltip('Undo: delete picture'));
+    await stage.tapText('Done');
+    expect(find.text('Eraser'), findsWidgets);
 
-    await stage.tap(find.byIcon(Icons.close_rounded));
+    await stage.tapText('Done');
     await stage.tapTip('Back');
     expect(find.text('Save your changes?'), findsOneWidget);
     await stage.shot('leave_dark');
     await stage.tapText('Save');
     await stage.settle(1500);
     expect(find.text('Open PDF'), findsOneWidget);
-    expect((await saved(stage, path)).single.type, MarkupType.image);
+    final marks = await saved(stage, path);
+    expect(marks.map((m) => m.type), [MarkupType.stamp, MarkupType.image]);
+    expect(marks.first.text, 'Approved');
   });
 
   testWidgets('offers back work that was never saved', (tester) async {

@@ -17,6 +17,7 @@ import '../../engine/engine.dart' show FieldType;
 import '../document/session.dart';
 import '../edit/edit_model.dart';
 import '../fill/fill_model.dart';
+import '../markup/comment_sheet.dart';
 import '../markup/markup_model.dart';
 import '../markup/tools.dart';
 import '../redact/redact_dock.dart';
@@ -24,6 +25,7 @@ import '../redact/redact_model.dart';
 import 'night.dart' as night;
 import 'page_moves.dart';
 import 'page_spot.dart';
+import 'pick_frame.dart';
 import 'search_model.dart';
 
 /// The parts of the contents.
@@ -81,6 +83,10 @@ class ViewerModel extends ChangeNotifier {
     onError: (e) => markup.onError?.call(e),
     onNote: (note) => onNote?.call(note),
   );
+
+  /// On the dock and on the pages, so that whatever is being worked on can keep clear of the dock.
+  final dock = GlobalKey(), desk = GlobalKey();
+  final lift = Lift();
 
   /// Tells the reader something worth knowing.
   void Function(String note)? onNote;
@@ -264,6 +270,8 @@ class ViewerModel extends ChangeNotifier {
 
   /// Clears everything but the page away, or brings it back.
   void toggleBars() {
+    // While something else is going on they stay, and must not turn out to be gone afterwards.
+    if (!isAtRest) return;
     _bare = !tucked;
     _tucked = false;
     notifyListeners();
@@ -279,6 +287,7 @@ class ViewerModel extends ChangeNotifier {
     unawaited(clearSelection());
     if (search.isOpen) search.close();
     _mode = mode;
+    _bare = _tucked = false;
     notifyListeners();
   }
 
@@ -420,6 +429,20 @@ class ViewerModel extends ChangeNotifier {
     await clearSelection();
   }
 
+  /// Highlights the selected words with something to say about them.
+  Future<void> commentSelection(BuildContext context) async {
+    final words = _selection, text = await askComment(context, title: 'Comment');
+    if (text.isEmpty) return;
+    await markup.markSelection(MarkTool.highlight, words, comment: text);
+    await clearSelection();
+  }
+
+  /// Marks the selected words to be redacted, and goes on to the rest of redacting.
+  void redactSelection() {
+    redact.addSelection(_selection);
+    enter(ViewerMode.redact);
+  }
+
   Future<void> clearSelection() async {
     _selection = const [];
     notifyListeners();
@@ -506,7 +529,15 @@ class ViewerModel extends ChangeNotifier {
 
   /// Undoes the last thing done, counting whatever is half typed as done.
   Future<void> undo() async {
-    if (await finishTyping()) await session.undo();
+    if (await finishTyping()) _showChange(await session.undo());
+  }
+
+  Future<void> redo() async => _showChange(await session.redo());
+
+  /// A change nobody sees might as well not have happened.
+  void _showChange(Spot? at) {
+    if (at == null || _disposed || moves.sees(at.page, at.area)) return;
+    moves.jump(() => moves.reveal(at.page, at.area));
   }
 
   Future<bool> saveCopy(BuildContext context) async =>

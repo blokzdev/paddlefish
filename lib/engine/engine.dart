@@ -35,6 +35,15 @@ class MarkupChange {
   final List<Markup> remove, add;
   MarkupChange get inverse => MarkupChange(remove: add, add: remove);
   Set<int> get pages => {for (final m in remove) m.page, for (final m in add) m.page};
+
+  /// This and then [next], as one.
+  MarkupChange then(MarkupChange next) {
+    final made = {for (final m in add) m.id}, gone = {for (final m in next.remove) m.id};
+    return MarkupChange(
+      remove: [...remove, ...next.remove.where((m) => !made.contains(m.id))],
+      add: [...add.where((m) => !gone.contains(m.id)), ...next.add],
+    );
+  }
 }
 
 class Engine {
@@ -44,10 +53,19 @@ class Engine {
   Future<List<Markup>> readMarkup(PdfDocument doc, int page) async => onEngine(_readMarkup, (await doc.address, page));
   static List<Markup> _readMarkup((int, int) m) => marks.readMarkup(docAt(m.$1), m.$2);
 
-  Future<void> applyMarkup(PdfDocument doc, MarkupChange change) async =>
-      onEngine(_applyMarkup, (await doc.address, change.remove, change.add, fonts));
-  static void _applyMarkup((int, List<Markup>, List<Markup>, FontPaths) m) {
-    final (address, remove, add, fonts) = m;
+  Future<void> applyMarkup(PdfDocument doc, MarkupChange change) async => onEngine(_applyMarkup, (
+    await doc.address,
+    change.remove,
+    change.add,
+    // Only the comment changed. Drawing the mark again would lose the look another app gave it.
+    {
+      for (final x in change.add)
+        if (change.remove.any(x.looksLike)) x.id,
+    },
+    fonts,
+  ));
+  static void _applyMarkup((int, List<Markup>, List<Markup>, Set<String>, FontPaths) m) {
+    final (address, remove, add, reworded, fonts) = m;
     final doc = docAt(address);
     for (final number in {for (final x in remove) x.page, for (final x in add) x.page}) {
       withPage(doc, number, (page) {
@@ -60,9 +78,15 @@ class Engine {
         }
         for (final x in add) {
           if (x.page != number) continue;
-          // A picture read back from the file can be moved but not redrawn.
-          x.isRebuildable ? marks.writeMarkup(doc, page, x, fonts) : marks.placeMarkup(page, x.id, x.rect);
-          if (!x.isRebuildable) marks.commentMarkup(page, x.id, x.text);
+          if (reworded.contains(x.id)) {
+            marks.commentMarkup(page, x);
+          } else if (x.isRebuildable) {
+            marks.writeMarkup(doc, page, x, fonts);
+          } else {
+            // A picture read back from the file can be moved but not redrawn.
+            marks.placeMarkup(page, x.id, x.rect);
+            marks.commentMarkup(page, x);
+          }
         }
         settleAppearances(page);
       });

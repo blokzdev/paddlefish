@@ -288,6 +288,14 @@ class PageMoves extends ChangeNotifier {
     unawaited(_travel(_matrix(Offset(left, top), zoom), page, Motion.morph));
   }
 
+  /// Whether any of [area] is in the clear part of the screen.
+  bool sees(int page, PdfRect area) {
+    if (!pdf.isLaidOut || page > pdf.layout.pageLayouts.length) return true;
+    final box = area.toRectInDocument(page: pdf.pages[page - 1], pageRect: pdf.layout.pageLayouts[page - 1]);
+    final spot = Rect.fromPoints(pdf.documentToLocal(box.topLeft), pdf.documentToLocal(box.bottomRight));
+    return covered.deflateRect(Offset.zero & pdf.viewSize).overlaps(spot);
+  }
+
   bool _shows(Rect clear, Rect box) =>
       clear.contains(pdf.documentToLocal(box.topLeft)) && clear.contains(pdf.documentToLocal(box.bottomRight));
 

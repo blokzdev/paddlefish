@@ -46,14 +46,39 @@ int? characterNear(PdfPageText text, PdfPoint at, {double reach = 40}) {
   return a == null || b == null ? null : (min(a, b), max(a, b) + 1);
 }
 
+/// Stretches a run of characters to whole words: nobody means to mark half of one. Scripts that write without spaces
+/// have no words to go by and keep the run as it is.
+(int, int) wholeWords(PdfPageText text, int start, int end) {
+  final s = text.fullText;
+  bool joined(int i) => i > 0 && i < s.length && _inWord.hasMatch(s[i - 1]) && _inWord.hasMatch(s[i]);
+  while (joined(start)) {
+    start--;
+  }
+  while (joined(end)) {
+    end++;
+  }
+  return (start, end);
+}
+
+final _inWord = RegExp(
+  r"(?![\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Khmer}\p{Script=Lao}])[\p{L}\p{M}\p{N}'’]",
+  unicode: true,
+);
+
 /// The words under [quads], for showing what a highlight covers.
 String wordsUnder(PdfPageText text, List<PdfRect> quads) {
   final out = StringBuffer();
+  var gap = false;
   for (var i = 0; i < text.charRects.length && i < text.fullText.length; i++) {
     final c = text.charRects[i], x = c.center.x, y = c.center.y;
-    if (quads.any((q) => x >= q.left && x <= q.right && y >= q.bottom && y <= q.top)) {
+    // Line breaks have no place of their own, but they do part words.
+    if (text.fullText[i].trim().isEmpty) {
+      gap = true;
+    } else if (quads.any((q) => x >= q.left && x <= q.right && y >= q.bottom && y <= q.top)) {
+      if (gap && out.isNotEmpty) out.write(' ');
+      gap = false;
       out.write(text.fullText[i]);
     }
   }
-  return '$out'.replaceAll(RegExp(r'\s+'), ' ').trim();
+  return '$out';
 }

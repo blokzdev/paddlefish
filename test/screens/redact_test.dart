@@ -100,7 +100,7 @@ void main() {
     await stage.shot('redact_again');
     expect(find.textContaining('Redact '), findsWidgets);
     // Leaving with boxes still only marked asks first.
-    await stage.tap(find.byIcon(Icons.close_rounded));
+    await stage.tapText('Done');
     await stage.tapTip('Back');
     expect(find.text('Leave without redacting?'), findsOneWidget);
   });

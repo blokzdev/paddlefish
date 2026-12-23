@@ -2,17 +2,20 @@ import 'dart:async';
 import 'dart:math';
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:pdfrx/pdfrx.dart' show PdfViewerController;
 
 import '../../engine/engine.dart';
+import '../../ui/feedback.dart';
 import '../../ui/takes_focus.dart';
 import '../../ui/tokens.dart';
+import '../viewer/page_menu.dart';
 import '../viewer/page_spot.dart';
 import '../viewer/page_touch.dart';
 import '../viewer/pick_frame.dart';
 import '../viewer/viewer_model.dart';
 import 'comment_sheet.dart';
+import 'markup_dock.dart' show editComment;
 import 'markup_model.dart';
 import 'markup_painter.dart';
 import 'tools.dart';
@@ -60,10 +63,12 @@ class _MarkupLayerState extends State<MarkupLayer> {
         clipBehavior: Clip.hardEdge,
         fit: StackFit.expand,
         children: [
+          IgnorePointer(child: CustomPaint(painter: _CommentSigns(widget.viewer, context.palette.roe))),
           if (draftSpot != null)
             IgnorePointer(child: CustomPaint(painter: DraftPainter(draft!, draftSpot, _pictureFor(draft)))),
           if (model.tool != null && typing == null) _DrawSurface(viewer: widget.viewer),
-          if (pickedSpot != null) _PickedFrame(key: ValueKey(picked!.id), model: model, mark: picked, spot: pickedSpot),
+          if (pickedSpot != null)
+            _PickedFrame(key: ValueKey(picked!.id), viewer: widget.viewer, mark: picked, spot: pickedSpot),
           if (typingSpot != null) ...[
             GestureDetector(behavior: HitTestBehavior.opaque, onTap: model.finishText),
             _TextEditor(key: ValueKey(typing!.id), viewer: widget.viewer, mark: typing, spot: typingSpot),
@@ -85,28 +90,44 @@ class _DrawSurface extends StatefulWidget {
 
 class _DrawSurfaceState extends State<_DrawSurface> {
   final _points = <PdfPoint>[];
-  final _erased = <String>{};
+  DateTime _began = DateTime(0);
+
+  /// Pen strokes the page may not show yet, and when they were made. Without them quick writing would flicker.
+  final _wet = <(DateTime, Markup)>[];
   Offset? _eraserAt;
+
+  /// One swipe of the eraser.
+  Object _swipe = Object();
 
   ViewerModel get viewer => widget.viewer;
   MarkupModel get model => viewer.markup;
 
   void _start(PageStroke s) {
+    model.isDrawing = true;
+    _swipe = Object();
     _points.clear();
-    _erased.clear();
+    _began = DateTime.now();
+    _wet.removeWhere((w) => _began.difference(w.$1) > const Duration(milliseconds: 500));
     if (model.tool!.group == ToolGroup.words) unawaited(model.loadText(s.spot.number));
     _draw(s);
   }
 
   void _move(PageStroke s) {
+    if (!model.isDrawing) return;
     if (s.travelled > 4) model.hideOptions();
     _draw(s);
   }
 
   void _end(PageStroke s) {
     setState(() => _eraserAt = null);
+    if (!model.isDrawing) return;
+    model.isDrawing = false;
     final spot = s.spot, tool = model.tool!, draft = model.draft.value;
-    if (tool.group == ToolGroup.ticks || tool.group == ToolGroup.date) model.hideOptions();
+    model.hideOptions();
+    if (s.travelled < 6 && _tapMark(tool, s.at)) return;
+    if (s.travelled > 40 && s.kind == PointerDeviceKind.touch && viewer.settings.isNews('two fingers')) {
+      say(context, 'Use two fingers to move or zoom the page.');
+    }
     switch (tool) {
       case MarkTool.eraser:
         break;
@@ -118,17 +139,41 @@ class _DrawSurfaceState extends State<_DrawSurface> {
         if (s.travelled < 12) unawaited(model.add(_tickAt(tool, spot, s.at), label: tool.label));
       case MarkTool.date:
         if (s.travelled < 12) unawaited(_placeDate(spot, s.at));
+      case _ when tool.group == ToolGroup.words && s.travelled < 6:
+        model.draft.value = null;
+        unawaited(_markWord(tool, spot, s.at));
       case _ when draft == null:
         break;
       case _ when tool.group == ToolGroup.words:
-        draft.quads.isEmpty || s.travelled < 4 ? model.draft.value = null : unawaited(model.add(draft));
+        draft.quads.isEmpty ? model.draft.value = null : unawaited(model.add(draft));
       case MarkTool.pen || MarkTool.marker:
         final stroke = simplifyStroke(_points.toList(), tolerance: 0.35 / spot.zoom);
-        _commit(draft.copyWith(strokes: [stroke], rect: boundsOf(stroke)));
+        final mark = draft.copyWith(strokes: [stroke], rect: boundsOf(stroke));
+        _wet.add((DateTime.now(), mark));
+        unawaited(model.addInk(mark, began: _began));
       default:
         // A stray tap shouldn't leave a speck behind.
         s.travelled < 6 ? model.draft.value = null : _commit(draft);
     }
+  }
+
+  Future<void> _markWord(MarkTool tool, PageSpot spot, Offset at) async {
+    final mark = await model.markWordAt(tool, spot, at);
+    if (mark != null && mounted) await model.add(mark);
+  }
+
+  /// Tapping a mark picks it, so it can be changed without putting the tool down first. Not with a pen, which dots its
+  /// i's, or with ticks, which often go inside a drawn box. The eraser has already dealt with anything drawn.
+  bool _tapMark(MarkTool tool, Offset at) {
+    if (tool == MarkTool.pen || tool == MarkTool.marker) return false;
+    if (tool.group == ToolGroup.ticks || tool.group == ToolGroup.date) return false;
+    final mark = model.markAt(at);
+    if (mark == null || (tool == MarkTool.eraser && mark.type.isInk)) return false;
+    // Notes and words often go on top of a highlight or inside a box.
+    if ((tool == MarkTool.note || tool == MarkTool.text) && mark.type != tool.type) return false;
+    model.draft.value = null;
+    tool == MarkTool.text ? model.startText(mark, existing: true) : model.select(mark);
+    return true;
   }
 
   void _commit(Markup m) {
@@ -137,7 +182,7 @@ class _DrawSurfaceState extends State<_DrawSurface> {
   }
 
   void _cancel() {
-    model.draft.value = null;
+    model.stopDrawing();
     if (_eraserAt != null) setState(() => _eraserAt = null);
   }
 
@@ -146,12 +191,16 @@ class _DrawSurfaceState extends State<_DrawSurface> {
     switch (tool) {
       case MarkTool.pen || MarkTool.marker:
         _points.add(spot.toPage(at));
-        final stroke = _points.toList();
-        model.draft.value = model.newMark(tool, spot, strokes: [stroke]).copyWith(rect: boundsOf(stroke));
+        final stroke = _points.toList(), mark = model.newMark(tool, spot, strokes: [stroke]);
+        final wet = [
+          for (final (_, w) in _wet)
+            if (w.type == mark.type && w.page == mark.page && w.color == mark.color && w.width == mark.width)
+              ...w.strokes,
+        ];
+        model.draft.value = mark.copyWith(strokes: [...wet, stroke], rect: boundsOf(stroke));
       case MarkTool.eraser:
+        unawaited(model.rub(_eraserAt ?? at, at, swipe: _swipe));
         setState(() => _eraserAt = at);
-        final hit = model.markAt(at);
-        if (hit != null && _erased.add(hit.id)) unawaited(model.delete([hit]));
       case MarkTool.rectangle || MarkTool.ellipse:
         final box = spot.boxToPage(Rect.fromPoints(from, at));
         model.draft.value = model.newMark(tool, spot).copyWith(rect: box);
@@ -213,8 +262,8 @@ class _DrawSurfaceState extends State<_DrawSurface> {
   }
 
   Future<void> _placeNote(PageSpot spot, Offset at) async {
-    final text = await askComment(context, title: 'Note', action: 'Add note');
-    if (text == null || text.isEmpty || !mounted) return;
+    final text = await askComment(context, title: 'Note');
+    if (text.isEmpty || !mounted) return;
     final size = 24 * spot.zoom, box = spot.keepIn(Rect.fromCenter(center: at, width: size, height: size));
     await model.add(model.newMark(MarkTool.note, spot).copyWith(rect: spot.boxToPage(box), text: text));
   }
@@ -230,10 +279,56 @@ class _DrawSurfaceState extends State<_DrawSurface> {
     onMove: _move,
     onEnd: _end,
     onCancel: _cancel,
+    onMenu: (at) => showPageMenu(viewer, at),
     child: _eraserAt == null
         ? const SizedBox.expand()
         : CustomPaint(size: Size.infinite, painter: _EraserPainter(_eraserAt!, context.palette.roe)),
   );
+}
+
+/// A small balloon on every mark that has a comment, or nobody would know to look.
+class _CommentSigns extends CustomPainter {
+  _CommentSigns(this.viewer, this.color);
+  final ViewerModel viewer;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final pdf = viewer.pdf, seen = pdf.visibleRect;
+    for (final (i, sheet) in pdf.layout.pageLayouts.indexed) {
+      final spot = sheet.overlaps(seen) ? PageSpot.of(pdf, i + 1) : null;
+      if (spot == null) continue;
+      for (final m in viewer.session.marksOn(spot.number)) {
+        if (m.type != MarkupType.note && m.hasComment) _paint(canvas, commentSignOf(m, spot));
+      }
+    }
+  }
+
+  void _paint(Canvas canvas, Rect box) {
+    final u = box.width / 16, at = box.topLeft;
+    Offset p(double x, double y) => at + Offset(x * u, y * u);
+    final balloon = Path()
+      ..addRRect(RRect.fromRectAndRadius(Rect.fromPoints(p(1, 1), p(15, 12)), Radius.circular(3 * u)))
+      ..addPolygon([p(4, 11), p(9, 11), p(4, 15.5)], true);
+    final line = Paint()
+      ..color = Colors.white
+      ..strokeWidth = 1.3 * u
+      ..strokeCap = StrokeCap.round;
+    canvas
+      ..drawPath(
+        balloon,
+        Paint()
+          ..color = Colors.white
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2 * u,
+      )
+      ..drawPath(balloon, Paint()..color = color)
+      ..drawLine(p(4.2, 5), p(11.8, 5), line)
+      ..drawLine(p(4.2, 8.2), p(9, 8.2), line);
+  }
+
+  @override
+  bool shouldRepaint(_CommentSigns old) => true;
 }
 
 class _EraserPainter extends CustomPainter {
@@ -243,10 +338,10 @@ class _EraserPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) => canvas
-    ..drawCircle(at, 12, Paint()..color = Colors.white.withValues(alpha: 0.6))
+    ..drawCircle(at, eraserSize, Paint()..color = Colors.white.withValues(alpha: 0.6))
     ..drawCircle(
       at,
-      12,
+      eraserSize,
       Paint()
         ..color = color
         ..style = PaintingStyle.stroke
@@ -259,8 +354,8 @@ class _EraserPainter extends CustomPainter {
 
 /// Frame and handles around the picked mark. Drag the middle to move it, a handle to reshape it.
 class _PickedFrame extends StatefulWidget {
-  const _PickedFrame({super.key, required this.model, required this.mark, required this.spot});
-  final MarkupModel model;
+  const _PickedFrame({super.key, required this.viewer, required this.mark, required this.spot});
+  final ViewerModel viewer;
   final Markup mark;
   final PageSpot spot;
 
@@ -268,29 +363,51 @@ class _PickedFrame extends StatefulWidget {
   State<_PickedFrame> createState() => _PickedFrameState();
 }
 
-class _PickedFrameState extends State<_PickedFrame> {
+class _PickedFrameState extends State<_PickedFrame> with WidgetsBindingObserver, AboveDock {
   /// The mark as it is being dragged, before it lands in the PDF.
   Markup? _moving;
   Offset _drag = Offset.zero;
+  bool _isLanding = false, _hadOptions = false;
+
+  @override
+  ViewerModel get viewer => widget.viewer;
+
+  @override
+  Rect? boxOn(RenderBox desk) => model.isDrawing ? null : spot.box(mark.rect);
 
   Markup get mark => widget.mark;
   PageSpot get spot => widget.spot;
-  MarkupModel get model => widget.model;
+  MarkupModel get model => viewer.markup;
 
   void _show(Markup m) {
+    if (!model.isDrawing) return;
     setState(() => _moving = m);
     model.draft.value = m;
   }
 
   void _begin() {
+    unawaited(model.landNudge());
     _drag = Offset.zero;
+    _moving = null;
+    model.isDrawing = true;
     model.hideOptions();
   }
 
   Future<void> _land() async {
-    final to = _moving;
-    if (to != null) await model.reshape(mark, to);
+    final to = model.isDrawing ? _moving : null;
+    model.isDrawing = false;
+    if (to != null) {
+      _isLanding = true;
+      await model.reshape(mark, to);
+      _isLanding = false;
+    }
     if (mounted) setState(() => _moving = null);
+  }
+
+  /// A tap on what is already picked goes a step further: into its words, if it has any.
+  void _tap() {
+    if (mark.type == MarkupType.text) return model.startText(mark, existing: true);
+    mark.hasComment ? unawaited(editComment(context, viewer, mark)) : model.select(null);
   }
 
   void _move(DragUpdateDetails d) {
@@ -325,7 +442,9 @@ class _PickedFrameState extends State<_PickedFrame> {
 
   @override
   Widget build(BuildContext context) {
-    final m = _moving ?? mark;
+    if (_hadOptions != model.options) stayInSight();
+    _hadOptions = model.options;
+    final m = model.isDrawing || _isLanding ? _moving ?? mark : mark;
     final box = spot.box(m.rect).inflate(m.type.hasStroke && !m.type.isShape ? m.width * spot.zoom / 2 + 4 : 4);
 
     Widget handle(Offset at, String label, void Function(DragUpdateDetails) drag) =>
@@ -346,7 +465,8 @@ class _PickedFrameState extends State<_PickedFrame> {
                 onPanStart: (_) => _begin(),
                 onPanUpdate: _move,
                 onPanEnd: (_) => _land(),
-                onTap: () => m.type == MarkupType.text ? model.startText(mark, existing: true) : model.select(null),
+                onTap: _tap,
+                onSecondaryTapUp: (at) => showPageMenu(viewer, at.globalPosition),
               ),
             ),
           ),
@@ -355,6 +475,9 @@ class _PickedFrameState extends State<_PickedFrame> {
           handle(spot.point(m.strokes.first.last), 'Move end', (d) => _moveEnd(mark.strokes.first.length - 1, d)),
         ] else if (m.type == MarkupType.text)
           handle(box.centerRight, 'Change width', (d) => _resize(Alignment.centerRight, d))
+        else if (m.type.canResize && min(box.width, box.height) < 44)
+          // Handles on every corner would bury something this small, so one stands beside it.
+          handle(grab.bottomRight + const Offset(8, 8), 'Resize', (d) => _resize(Alignment.bottomRight, d))
         else if (m.type.canResize)
           for (final c in const [Alignment.topLeft, Alignment.topRight, Alignment.bottomLeft, Alignment.bottomRight])
             handle(c.withinRect(box), 'Resize', (d) => _resize(c, d)),
@@ -374,11 +497,15 @@ class _TextEditor extends StatefulWidget {
   State<_TextEditor> createState() => _TextEditorState();
 }
 
-class _TextEditorState extends State<_TextEditor> with WidgetsBindingObserver, AboveKeyboard {
+class _TextEditorState extends State<_TextEditor> with WidgetsBindingObserver, AboveDock {
   late final _text = TextEditingController(text: widget.mark.text);
+  final _box = GlobalKey();
+  double? _size;
 
   @override
-  PdfViewerController get pdf => widget.viewer.pdf;
+  ViewerModel get viewer => widget.viewer;
+  @override
+  Rect? boxOn(RenderBox desk) => AboveDock.endOf(_box, desk);
 
   @override
   void dispose() {
@@ -389,12 +516,14 @@ class _TextEditorState extends State<_TextEditor> with WidgetsBindingObserver, A
   @override
   Widget build(BuildContext context) {
     final m = widget.mark, zoom = widget.spot.zoom, box = widget.spot.box(m.rect);
+    if (_size != m.fontSize) stayInSight();
+    _size = m.fontSize;
     return Positioned(
       left: box.left - 1.5,
       top: box.top - 1.5,
       width: box.width + 3,
       child: Container(
-        key: typingBox,
+        key: _box,
         decoration: BoxDecoration(
           // Dark ink on paper, white ink on slate: whatever the colour, it can be read while typing.
           color: (Color(0xFF000000 | m.color).computeLuminance() > 0.6 ? const Color(0xFF45555B) : Colors.white)
@@ -407,6 +536,8 @@ class _TextEditorState extends State<_TextEditor> with WidgetsBindingObserver, A
           builder: (focus) => TextField(
             controller: _text,
             focusNode: focus,
+            // A tap beside it is the page's or the dock's to handle. Changing the font must not end the typing.
+            onTapOutside: (_) {},
             maxLines: null,
             textCapitalization: TextCapitalization.sentences,
             keyboardType: TextInputType.multiline,
@@ -421,7 +552,10 @@ class _TextEditorState extends State<_TextEditor> with WidgetsBindingObserver, A
               focusedBorder: InputBorder.none,
               contentPadding: EdgeInsets.zero,
             ),
-            onChanged: widget.viewer.markup.typed,
+            onChanged: (text) {
+              viewer.markup.typed(text);
+              stayInSight();
+            },
           ),
         ),
       ),

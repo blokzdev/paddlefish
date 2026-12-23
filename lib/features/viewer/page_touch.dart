@@ -6,8 +6,9 @@ import 'page_spot.dart';
 
 /// One finger, pen or mouse at work on a page.
 class PageStroke {
-  PageStroke(this.spot, this.from) : at = from;
+  PageStroke(this.spot, this.from, this.kind) : at = from;
   final PageSpot spot;
+  final PointerDeviceKind kind;
 
   /// Where it started and where it is, in the viewer's coordinates.
   final Offset from;
@@ -27,12 +28,16 @@ class PageTouch extends StatefulWidget {
     required this.onMove,
     required this.onEnd,
     required this.onCancel,
+    this.onMenu,
     this.cursor = SystemMouseCursors.precise,
     this.child = const SizedBox.expand(),
   });
   final PdfViewerController pdf;
   final void Function(PageStroke stroke) onStart, onMove, onEnd;
   final VoidCallback onCancel;
+
+  /// Told where on the screen the reader right-clicked.
+  final ValueChanged<Offset>? onMenu;
   final MouseCursor cursor;
   final Widget child;
 
@@ -48,7 +53,10 @@ class _PageTouchState extends State<PageTouch> {
   PageStroke? _stroke;
 
   void _start(PointerDownEvent e) {
-    if (e.kind == PointerDeviceKind.mouse && e.buttons != kPrimaryButton) return;
+    if (e.kind == PointerDeviceKind.mouse && e.buttons != kPrimaryButton) {
+      if (e.buttons == kSecondaryButton && _working == null) widget.onMenu?.call(e.position);
+      return;
+    }
     if (e.kind == PointerDeviceKind.stylus) _stylusSeen = true;
     _down[e.pointer] = e.localPosition;
     if (_down.length > 1) return _cancel();
@@ -56,7 +64,7 @@ class _PageTouchState extends State<PageTouch> {
     final spot = PageSpot.under(widget.pdf, e.localPosition);
     if (spot == null) return;
     _working = e.pointer;
-    widget.onStart(_stroke = PageStroke(spot, e.localPosition));
+    widget.onStart(_stroke = PageStroke(spot, e.localPosition, e.kind));
   }
 
   void _move(PointerMoveEvent e) {
@@ -110,6 +118,12 @@ class _PageTouchState extends State<PageTouch> {
       onPointerMove: _move,
       onPointerUp: _end,
       onPointerCancel: _end,
+      // Wheels and touchpads still move and zoom the page.
+      onPointerSignal: (e) =>
+          GestureBinding.instance.pointerSignalResolver.register(e, widget.pdf.handlePointerSignalEvent),
+      onPointerPanZoomStart: widget.pdf.handlePointerPanZoomEvent,
+      onPointerPanZoomUpdate: widget.pdf.handlePointerPanZoomEvent,
+      onPointerPanZoomEnd: widget.pdf.handlePointerPanZoomEvent,
       // Wins every touch, so the viewer underneath doesn't scroll or select while we work.
       child: RawGestureDetector(
         behavior: HitTestBehavior.translucent,

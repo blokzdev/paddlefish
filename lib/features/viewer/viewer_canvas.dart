@@ -86,7 +86,7 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
         return true;
       case PdfViewerGeneralTapType.secondaryTap when viewer.mode != ViewerMode.edit:
         final box = context.findRenderObject()! as RenderBox;
-        unawaited(showPageMenu(context, viewer, box.localToGlobal(tap.localPosition)));
+        unawaited(showPageMenu(viewer, box.localToGlobal(tap.localPosition)));
         return true;
       default:
         return false;

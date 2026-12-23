@@ -1,8 +1,10 @@
+import 'dart:ffi';
 import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:paddlefish/engine/engine.dart' show Engine, MarkupChange;
 import 'package:paddlefish/engine/markup.dart';
 import 'package:paddlefish/engine/markup_engine.dart';
 import 'package:paddlefish/engine/native.dart';
@@ -34,7 +36,7 @@ Markup make(MarkupType type, PdfRect rect, {int page = 1, int turns = 0}) => Mar
   text: type == MarkupType.text ? 'A text box that wraps, with Ünïcode, Кириллица and Ελληνικά.' : 'A comment',
   author: 'Ada',
   turns: turns,
-  image: type == MarkupType.image
+  image: type == MarkupType.image || type == MarkupType.stamp
       ? img.encodePng(img.Image(width: 8, height: 8, numChannels: 4)..clear(img.ColorRgba8(20, 120, 90, 160)))
       : null,
 );
@@ -120,6 +122,59 @@ void main() {
       final found = await onEngine(read, (doc: await doc.address, page: page));
       expect(found.firstWhere((m) => m.type == MarkupType.rectangle).rect.left, closeTo(10, 0.01));
     }
+    await doc.dispose();
+  });
+
+  test("a comment leaves another app's drawing alone", () async {
+    final doc = await PdfDocument.openFile('test/fixtures/report.pdf');
+    final at = await doc.address;
+    const look = '1 1 1 rg 200 36 24 24 re f 0.6 0.2 0.52 rg 202 38 20 20 re f';
+    // A note as other apps make them: a purple icon on white, with none of our own keys.
+    await onEngine((int d) {
+      withPage(docAt(d), 1, (page) {
+        using((a) {
+          final annot = pdf.FPDFPage_CreateAnnot(page, FPDF_ANNOT_TEXT);
+          pdf.FPDFAnnot_SetStringValue(annot, a.bytes('NM'), a.wide('theirs'));
+          pdf.FPDFAnnot_SetStringValue(annot, a.bytes('T'), a.wide('Jamie'));
+          pdf.FPDFAnnot_SetStringValue(annot, a.bytes('RC'), a.wide('<body><p>Old words</p></body>'));
+          final r = a<FS_RECTF>();
+          r.ref
+            ..left = 200
+            ..top = 60
+            ..right = 224
+            ..bottom = 36;
+          pdf.FPDFAnnot_SetRect(annot, r);
+          pdf.FPDFAnnot_SetAP(annot, FPDF_ANNOT_APPEARANCEMODE_NORMAL, a.wide(look));
+          pdf.FPDFPage_CloseAnnot(annot);
+        });
+      });
+    }, at);
+    final theirs = (await onEngine(read, (doc: at, page: 1))).single;
+    expect(theirs.color, 0x993385);
+
+    const engine = Engine(testFonts);
+    final edited = theirs.copyWith(text: 'Agreed <now>');
+    expect(edited.looksLike(theirs), isTrue);
+    expect(edited.copyWith(color: 0).looksLike(theirs), isFalse);
+    await engine.applyMarkup(doc, MarkupChange(remove: [theirs], add: [edited]));
+    final again = (await onEngine(read, (doc: at, page: 1))).single;
+    expect((again.text, again.author, again.color), ('Agreed <now>', 'Jamie', 0x993385));
+    final (drawn, styled) = await onEngine(
+      (int d) => withPage(docAt(d), 1, (page) {
+        final annot = pdf.FPDFPage_GetAnnot(page, pdf.FPDFPage_GetAnnotCount(page) - 1);
+        final out = using(
+          (a) => (
+            readWide((b, n) => pdf.FPDFAnnot_GetAP(annot, FPDF_ANNOT_APPEARANCEMODE_NORMAL, b, n)),
+            readWide((b, n) => pdf.FPDFAnnot_GetStringValue(annot, a.bytes('RC'), b, n)),
+          ),
+        );
+        pdf.FPDFPage_CloseAnnot(annot);
+        return out;
+      }),
+      at,
+    );
+    expect(drawn, look);
+    expect(styled, contains('Agreed &lt;now&gt;'));
     await doc.dispose();
   });
 

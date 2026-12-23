@@ -20,6 +20,7 @@ class RedactDock extends StatelessWidget {
     final viewer = context.viewer, model = viewer.redact, marked = model.spots.length;
     return Dock(
       id: 'redact',
+      onDone: () => viewer.enter(ViewerMode.read),
       above: marked > 0
           ? null
           : Padding(
@@ -32,13 +33,6 @@ class RedactDock extends StatelessWidget {
               ),
             ),
       children: [
-        DockButton(
-          icon: Icons.close_rounded,
-          label: 'Close redact',
-          compact: true,
-          onPressed: () => viewer.enter(ViewerMode.read),
-        ),
-        const DockDivider(),
         DockButton(icon: Icons.manage_search_rounded, label: 'Find', onPressed: () => showFind(context, viewer)),
         DockButton(
           icon: Icons.text_fields_rounded,

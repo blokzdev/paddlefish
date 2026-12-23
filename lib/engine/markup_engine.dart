@@ -143,11 +143,15 @@ Markup _read(FPDF_ANNOTATION annot, int subtype, int page, PageOrigin origin) =>
   }
   // PDFium won't report a colour once a mark has a drawn appearance, so read it from the drawing.
   final drawn = readWide((buf, n) => pdf.FPDFAnnot_GetAP(annot, FPDF_ANNOT_APPEARANCEMODE_NORMAL, buf, n));
-  final m = RegExp(r'([\d.]+) +([\d.]+) +([\d.]+) +(?:rg|RG)\b').firstMatch(drawn);
-  if (m != null) {
+  int? first;
+  for (final m in RegExp(r'([\d.]+) +([\d.]+) +([\d.]+) +(?:rg|RG)\b').allMatches(drawn)) {
     int part(int i) => ((double.tryParse(m[i]!) ?? 0).clamp(0, 1) * 255).round();
-    return (part(1) << 16 | part(2) << 8 | part(3), 1);
+    final color = part(1) << 16 | part(2) << 8 | part(3);
+    first ??= color;
+    // White is what icons put behind their real color.
+    if (color != 0xFFFFFF) return (color, 1);
   }
+  if (first != null) return (first, 1);
   return (type == MarkupType.highlight ? 0xFFE066 : 0x1B1F23, 1);
 });
 
@@ -192,12 +196,18 @@ void placeMarkup(FPDF_PAGE page, String id, PdfRect rect) {
 }
 
 /// Changes only the comment on a mark.
-void commentMarkup(FPDF_PAGE page, String id, String text) => using((a) {
-  final annot = _find(page, id);
+void commentMarkup(FPDF_PAGE page, Markup m) => using((a) {
+  final annot = _find(page, m.id);
   if (annot == nullptr) throw const EngineException('That mark is no longer on the page.');
   try {
-    pdf.FPDFAnnot_SetStringValue(annot, a.bytes('Contents'), a.wide(text));
-    pdf.FPDFAnnot_SetStringValue(annot, a.bytes('M'), a.wide(_formatDate(DateTime.now())));
+    void put(String key, String value) => pdf.FPDFAnnot_SetStringValue(annot, a.bytes(key), a.wide(value));
+    put('Contents', m.text);
+    put('M', _formatDate(m.modified ?? DateTime.now()));
+    // Some apps keep a second, styled copy of the words and show that one.
+    if (pdf.FPDFAnnot_HasKey(annot, a.bytes('RC')) != 0) {
+      final lines = const HtmlEscape(HtmlEscapeMode.element).convert(m.text).split('\n').map((l) => '<p>$l</p>');
+      put('RC', '<?xml version="1.0"?><body xmlns="http://www.w3.org/1999/xhtml">${lines.join()}</body>');
+    }
   } finally {
     pdf.FPDFPage_CloseAnnot(annot);
   }
@@ -217,7 +227,7 @@ void writeMarkup(FPDF_DOCUMENT doc, FPDF_PAGE page, Markup m, FontPaths fonts) =
     MarkupType.ellipse => FPDF_ANNOT_CIRCLE,
     MarkupType.text => FPDF_ANNOT_FREETEXT,
     MarkupType.note => FPDF_ANNOT_TEXT,
-    MarkupType.image || MarkupType.signature => FPDF_ANNOT_STAMP,
+    MarkupType.image || MarkupType.stamp || MarkupType.signature => FPDF_ANNOT_STAMP,
     MarkupType.other => throw StateError('Cannot rebuild a foreign mark.'),
   };
   final annot = pdf.FPDFPage_CreateAnnot(page, subtype);
@@ -279,7 +289,7 @@ void writeMarkup(FPDF_DOCUMENT doc, FPDF_PAGE page, Markup m, FontPaths fonts) =
       }
     }
 
-    if (m.type == MarkupType.image || (m.type == MarkupType.signature && m.strokes.isEmpty)) {
+    if (m.type.isPicture && m.strokes.isEmpty) {
       _appendPicture(doc, page, annot, m, origin);
       return;
     }

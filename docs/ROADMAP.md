@@ -67,7 +67,8 @@ features: ideas go to the backlog. Each of these phases does the same six things
 - [x] Keyboard shortcuts on desktop
 
 ## Phase 9 – Refine: marking up
-- [ ] Choosing a tool, its options, picking and changing a mark, stamps and pictures, the list of comments
+- [x] Choosing a tool, its options, picking and changing a mark, stamps and pictures, the list of comments
+- [x] Mouse, wheel and arrow keys with a tool in hand; replies to other people's notes
 
 ## Phase 10 – Refine: filling and signing
 - [ ] Moving through a form, choices, making and placing a signature, dates and ticks

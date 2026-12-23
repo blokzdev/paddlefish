@@ -30,18 +30,12 @@ class EditDock extends StatelessWidget {
     if (picked != null) return _pickedDock(context, viewer, picked);
     return Dock(
       id: 'edit',
+      onDone: () => viewer.enter(ViewerMode.read),
       above: Padding(
         padding: const EdgeInsets.symmetric(horizontal: Gap.l, vertical: Gap.m),
         child: Text(_hint(viewer), style: context.text.bodyMedium, textAlign: TextAlign.center),
       ),
       children: [
-        DockButton(
-          icon: Icons.close_rounded,
-          label: 'Close edit',
-          compact: true,
-          onPressed: () => viewer.enter(ViewerMode.read),
-        ),
-        const DockDivider(),
         DockButton(
           icon: Icons.text_fields_rounded,
           label: 'Add text',
