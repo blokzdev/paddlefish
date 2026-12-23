@@ -1,8 +1,8 @@
 ---
-order: 8
+order: 9
 name: Make a PDF smaller
 title: How to make a PDF smaller for email
-description: Shrink a PDF that is too big to send. Three sizes to choose from, free, and the file never leaves your device.
+description: Compress a PDF that’s too big to send. Three sizes to choose from, free, and the file never leaves your device.
 lead: Too big to send? It’s nearly always the photos. Make a copy with lighter ones.
 screens: []
 alt: []
@@ -17,7 +17,7 @@ alt: []
    - **As small as possible** makes photos noticeably softer.
 3. Paddlefish shows the new size next to the old one. Save it or share it.
 
-The original stays as it was. Text stays sharp at every size, because it isn’t made of dots.
+The original stays as it was. Text stays sharp however much you compress the file, because it isn’t made of dots.
 
 ## If it’s still too big
 

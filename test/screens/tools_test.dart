@@ -208,7 +208,7 @@ void main() {
     await stage.tapText('Cancel');
 
     stage.files.nextSave = '${stage.root.path}/Together.pdf';
-    await stage.tap(find.textContaining('-page PDF'));
+    await stage.tap(find.textContaining('Make a PDF with'));
     await stage.waitFor(find.byTooltip('Back'));
     await stage.settle(900);
     await stage.shot('combined');

@@ -150,8 +150,8 @@ class _CombinePageState extends State<CombinePage> {
                       onPressed: _files.isEmpty ? null : _combine,
                       child: Text(switch (_pages) {
                         0 => 'Make PDF',
-                        1 => 'Make a 1-page PDF',
-                        _ => 'Make a $_pages-page PDF',
+                        1 => 'Make a PDF with 1 page',
+                        _ => 'Make a PDF with $_pages pages',
                       }),
                     ),
                   ],

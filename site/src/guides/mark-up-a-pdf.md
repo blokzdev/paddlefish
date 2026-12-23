@@ -2,7 +2,7 @@
 order: 2
 name: Mark up a PDF
 title: How to highlight and comment on a PDF
-description: Highlight, underline, draw, comment and stamp in a PDF, for free. Everything can be changed later, and others see it too.
+description: Highlight, underline, draw, comment and stamp to annotate a PDF, for free. You can change it all later, and others see it too.
 lead: Highlights, notes and drawings are saved in the PDF itself, so whoever you send it to can see them in their own app.
 screens: [phone-mark]
 alt: ["A repair quote with a sentence highlighted in yellow and the total circled with a blue pen"]

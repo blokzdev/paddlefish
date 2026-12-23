@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:paddlefish/app.dart';
 import 'package:pdfrx_engine/pdfrx_engine.dart';
 
@@ -98,5 +99,26 @@ void main() {
     await s.stage.tapText('Organize pages');
     await s.stage.settle(900);
     await s.shot('phone_pages');
+  });
+
+  scene('combining', (s) async {
+    final card = '${s.stage.root.path}/Aunt Vera’s cake.jpg';
+    await startEngine();
+    final recipe = await PdfDocument.openFile('tool/store/documents/recipe.pdf');
+    File(card).writeAsBytesSync(img.encodeJpg(await snap(recipe, 1, 'recipe-card', scale: 2)));
+    s.stage.files.nextPick = [card, s.document('letter', 'Boat quote'), s.document('guide', 'Slow rivers')];
+    await s.stage.tapText('Combine files into a PDF');
+    await s.stage.waitFor(find.textContaining('Make a PDF with'));
+    await s.stage.settle(900);
+    await s.shot('phone_combine');
+  });
+
+  scene('numbering', (s) async {
+    await s.open('guide', 'Slow rivers');
+    await s.stage.tapTip('More');
+    await s.stage.tapText('Tools');
+    await s.stage.tapText('Page numbers');
+    await s.stage.settle(900);
+    await s.shot('phone_numbers');
   });
 }
