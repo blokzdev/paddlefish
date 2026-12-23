@@ -2,6 +2,7 @@
 /// Started by `try.sh`, never shipped.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -33,6 +34,9 @@ Future<void> main(List<String> arguments) async {
   DesktopFiles.arguments = arguments;
   SettingsPage.registerLicenses();
   pdfrxFlutterInitialize();
+  final began = int.parse(_env['TRY_BEGAN'] ?? '0');
+  int since() => DateTime.now().millisecondsSinceEpoch - began;
+  final ready = since();
   final folders = Folders('$_place/app', '$_place/temp');
   final settings = Settings(await SharedPreferences.getInstance());
   if (_env['TRY_DARK'] == '1') settings.theme = ThemeMode.dark;
@@ -44,7 +48,12 @@ Future<void> main(List<String> arguments) async {
     engine: Engine(await folders.unpackFonts()),
     reader: const _TryReader(),
   );
+  final set = since();
   runApp(_Phone(child: PaddlefishApp(services: services)));
+  await WidgetsBinding.instance.waitUntilFirstFrameRasterized;
+  unawaited(folders.sweep());
+  // ignore: avoid_print
+  print('Started in ${since()} ms: Flutter was ready after $ready, the app after $set');
 }
 
 /// Turns the mouse into a finger, so that dragging scrolls and nothing hovers.

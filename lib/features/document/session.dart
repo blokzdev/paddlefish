@@ -26,7 +26,16 @@ typedef Spot = ({int page, PdfRect area});
 ///
 /// The PDF held by PDFium is the only copy of the truth. Edits go straight into it, and what we show is read back.
 class DocumentSession extends ChangeNotifier {
-  DocumentSession._(this._files, this._folders, this.engine, this.source, this._document, this._password, this._path);
+  DocumentSession._(
+    this._files,
+    this._folders,
+    this.engine,
+    this.source,
+    this._document,
+    this._password,
+    this._path,
+    this._isTight,
+  ) : _size = File(_path).lengthSync();
 
   static Future<DocumentSession> open(
     DocumentSource source, {
@@ -43,7 +52,9 @@ class DocumentSession extends ChangeNotifier {
       await files.fetch(source, path);
     }
     final (document, password) = await openPdf(path, askPassword);
-    final session = DocumentSession._(files, folders, engine, source, document, password, path);
+    // What we made ourselves is ours to pack. Anything else stays the kind of file it was.
+    final tight = source.isNew || recovered != null || isTight(path);
+    final session = DocumentSession._(files, folders, engine, source, document, password, path, tight);
     if (recovered != null) session._savedAt = -1;
     session._listen();
     // A document that was just made is nowhere else yet.
@@ -65,6 +76,10 @@ class DocumentSession extends ChangeNotifier {
           return used = await askPassword(wrong: attempts++ > 0);
         },
       );
+      if (doc.pages.isEmpty) {
+        await doc.dispose();
+        throw const EngineException('This PDF has no pages. It may be damaged.');
+      }
       return (doc, used);
     } on PdfPasswordException {
       throw const PasswordNeeded();
@@ -87,7 +102,11 @@ class DocumentSession extends ChangeNotifier {
   PdfDocument get document => _document;
 
   /// How large the file was when it was last written, in bytes.
-  int get size => File(_path).lengthSync();
+  int get size => _size;
+  int _size;
+
+  /// Whether finished files are to be packed. See [finishPdf].
+  final bool _isTight;
   int get pageCount => _document.pages.length;
 
   /// A password chosen here, or its removal. It takes effect in what we write; the live document stays as it was.
@@ -121,7 +140,10 @@ class DocumentSession extends ChangeNotifier {
   List<Markup> marksOn(int page) {
     final known = _marks[page];
     if (known != null) return known;
-    if (_loading.add(page)) unawaited(_readMarks(page));
+    if (_loading.add(page)) {
+      // A page that can't be read is an empty sheet, and asking again wouldn't help.
+      unawaited(_readMarks(page).catchError((_) => _marks[page] = const [], test: (e) => e is EngineException));
+    }
     return const [];
   }
 
@@ -335,6 +357,7 @@ class DocumentSession extends ChangeNotifier {
       await _snapshotEdit(label, () => _applyMarks(change), change.pages);
       return;
     }
+    if (await _changeOverFields(label, change)) return;
     await _applyMarks(change);
     if (_undo.lastOrNull case final _MarkStep last when during != null && last.during == during && _redo.isEmpty) {
       _undo.last = _MarkStep(label, last.change.then(change), during)..from = last.from;
@@ -343,6 +366,38 @@ class DocumentSession extends ChangeNotifier {
     }
     _push(_MarkStep(label, change, during));
   });
+
+  /// Makes [change] if it puts marks on painted fields, which would hide them. The paint goes in the same step.
+  Future<bool> _changeOverFields(String label, MarkupChange change) async {
+    final marks = <int, List<PdfRect>>{};
+    for (final m in change.add) {
+      if (m.type.isTextMark || m.type == MarkupType.note || m.type == MarkupType.other) continue;
+      (marks[m.page] ??= []).add(m.rect);
+    }
+    if (marks.isEmpty) return false;
+    final painted = await engine.paintedUnder(_document, marks);
+    if (painted.isEmpty) return false;
+    final before = _folders.workFile(), after = _folders.workFile();
+    await engine.save(_document, before);
+    try {
+      await engine.clearPaint(from: before, password: _password, boxes: painted, to: after);
+    } catch (_) {
+      _delete(before);
+      _delete(after);
+      rethrow;
+    }
+    // See [_remake].
+    if (_password != null) _newLock ??= (password: _password);
+    await _reopen(after, pagesStay: true);
+    try {
+      await _applyMarks(change);
+    } catch (_) {
+      await _reopen(before, pagesStay: true);
+      rethrow;
+    }
+    _push(_SnapshotStep(label, before, pagesStay: true));
+    return true;
+  }
 
   Future<void> _applyMarks(MarkupChange change) async {
     for (final m in change.add) {
@@ -627,7 +682,10 @@ class DocumentSession extends ChangeNotifier {
   Future<String> export({bool unlocked = false, bool fixed = false}) => _serial(() async {
     final path = _folders.workFile();
     await _write(path, unlocked: unlocked || fixed);
-    if (!fixed) return path;
+    if (!fixed) {
+      if (_isTight && _newLock?.password == null) await finishPdf(path, tight: true);
+      return path;
+    }
     final copy = await PdfDocument.openFile(path), flat = _folders.workFile();
     try {
       await engine.flatten(copy);
@@ -636,8 +694,7 @@ class DocumentSession extends ChangeNotifier {
       await copy.dispose();
       _delete(path);
     }
-    final password = _newLock == null ? _password : _newLock!.password;
-    if (password != null && !unlocked) await lockPdf(flat, password);
+    await finishPdf(flat, password: unlocked ? null : _currentPassword, tight: _isTight);
     return flat;
   });
 
@@ -655,23 +712,24 @@ class DocumentSession extends ChangeNotifier {
   Future<void> _write(String path, {bool unlocked = false}) async {
     await engine.save(_document, path, keepPassword: !unlocked && _newLock == null);
     final password = _newLock?.password;
-    if (password != null && !unlocked) await lockPdf(path, password);
+    if (password != null && !unlocked) await finishPdf(path, password: password, tight: _isTight);
   }
 
+  String? get _currentPassword => _newLock == null ? _password : _newLock!.password;
+
   /// Makes new files out of this document. [work] gets an unlocked copy and returns the paths it wrote. They come back
-  /// with this document's password on them, if it has one. See [export] for [fixed].
+  /// with this document's password on them, if it has one. See [export] for [fixed], and [finishPdf] for [tight].
   Future<List<String>> derive(
     Future<List<String>> Function(String from) work, {
     bool unlocked = false,
     bool fixed = false,
+    bool tight = false,
   }) async {
     final from = await export(unlocked: true, fixed: fixed);
     try {
-      final made = await work(from), password = _newLock == null ? _password : _newLock!.password;
-      if (password != null && !unlocked) {
-        for (final path in made) {
-          await lockPdf(path, password);
-        }
+      final made = await work(from);
+      for (final path in made) {
+        await finishPdf(path, password: unlocked ? null : _currentPassword, tight: tight || _isTight);
       }
       return made;
     } finally {
@@ -728,6 +786,7 @@ class DocumentSession extends ChangeNotifier {
       final path = await export();
       try {
         if (!await put(path)) return false;
+        _size = File(path).lengthSync();
       } finally {
         _delete(path);
       }

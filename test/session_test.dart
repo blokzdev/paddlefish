@@ -155,7 +155,7 @@ void main() {
     final real = await PdfDocument.openFile('test/fixtures/report.pdf'), scan = await scanOf(real, 1);
     final path = '${folders.work}/locked letter.pdf';
     File(scan).copySync(path);
-    await lockPdf(path, 'river');
+    await finishPdf(path, password: 'river');
     final s = await DocumentSession.open(
       DocumentSource.file(path),
       files: DesktopFiles(),
@@ -209,6 +209,44 @@ void main() {
     expect(s.undoLabel, 'Clear form');
     await s.undo();
     expect(all(), r'1,200.50|$80|1280.50||1280.50');
+    s.dispose();
+  });
+
+  test('what is put on a painted field can be seen there', () async {
+    final s = await open('test/fixtures/form.pdf');
+    PdfField named(String name) => s.fields.firstWhere((f) => f.name == name);
+    await s.changeMarks('Add', MarkupChange(add: [box('a', left: 500)]));
+    expect(s.generation, 0);
+    while (s.fields.isEmpty) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+
+    final field = named('name').rect, news = named('news').rect;
+    Future<List<num>> look() async {
+      final image = await snap(s.document, 1, 'painted', scale: 2);
+      return [
+        for (final r in [field, news]) image.getPixel((r.center.x * 2).round(), ((792 - r.center.y) * 2).round()).r,
+      ];
+    }
+
+    expect(await look(), everyElement(lessThan(230)));
+    Markup over(String id, PdfRect r) => Markup(
+      id: id,
+      type: MarkupType.rectangle,
+      page: 1,
+      rect: PdfRect(r.left + 3, r.top - 3, r.right - 3, r.bottom + 3),
+    );
+    await s.changeMarks('Add', MarkupChange(add: [over('b', field), over('c', news)]));
+    expect(await look(), everyElement(greaterThan(250)));
+    expect(s.canUndo, isTrue);
+
+    // Nor does the paint come back with an answer.
+    await s.fill(named('name'), const FieldChange.text('Ada'));
+    expect((await look()).first, greaterThan(250));
+    await s.undo();
+    await s.undo();
+    expect(await look(), everyElement(lessThan(230)));
+    expect(await ids(s), ['a']);
     s.dispose();
   });
 
@@ -280,5 +318,11 @@ void main() {
     final junk = File('${folders.work}/junk.pdf')..writeAsStringSync('hello');
     await expectLater(open(junk.path), throwsA(isA<EngineException>()));
     await expectLater(open('/nowhere/a.pdf'), throwsA(isA<FileAccessException>()));
+    final bare = File(written(''));
+    bare.writeAsStringSync(bare.readAsStringSync().replaceFirst('/Kids[3 0 R]/Count 1', '/Kids[     ]/Count 0'));
+    await expectLater(
+      open(bare.path),
+      throwsA(isA<EngineException>().having((e) => '$e', 'says', contains('no pages'))),
+    );
   });
 }

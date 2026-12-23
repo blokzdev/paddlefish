@@ -69,3 +69,9 @@ Append only. To overturn a row, add a new one that says why.
 | 63 | Ctrl 0 shows the whole page, Ctrl 1 the actual size, Ctrl 2 the full width | The keys people know from Acrobat |
 | 64 | At a computer, "Save as" tools go straight to the save dialog and offer Share afterwards. A phone asks which of the two | A menu entry that says "Save as pictures" has already been told to save |
 | 65 | Words tied to a mark or to a spot on the page are all "comments" | "Note", "Comment" and "Marks" for one thing had testers look in the wrong place |
+| 66 | What we save is packed as tightly as it came, and tightly if we made it | PDFium writes everything out in full. A file of 100 KB came back as 700 after one highlight |
+| 67 | One privacy text, `docs/PRIVACY.md`, is what the app, the stores and the repository show | Three versions would drift apart, and one would be wrong |
+| 68 | A field gives up its paint for good once anything is put on it, whether it is empty or filled in. Undo brings it back. Goes further than 40 | Readers draw fields over everything else, so a circle around an answer vanished just like a signature did |
+| 69 | A PDF without pages isn't opened. A page that can't be read is an empty sheet among the others | The rest of the document is still worth reading |
+| 70 | Every run of the app has a work folder of its own, claimed with a lock. The next start clears those nobody holds | A closed window left its copy of the document for a day. With large scans that filled a small disk, and nobody expects us to keep copies |
+| 71 | CI starts the release builds and opens a document in them | Android's release build has unused code taken out, which can break what works everywhere else |

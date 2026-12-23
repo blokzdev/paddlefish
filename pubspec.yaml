@@ -41,6 +41,7 @@ flutter:
   assets:
     - assets/fonts/
     - assets/brand/
+    - docs/PRIVACY.md
   fonts:
     - family: Bricolage Grotesque
       fonts:

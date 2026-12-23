@@ -14,6 +14,7 @@ import 'package:paddlefish/core/services.dart';
 import 'package:paddlefish/core/settings.dart';
 import 'package:paddlefish/core/text_reader.dart';
 import 'package:paddlefish/engine/engine.dart';
+import 'package:paddlefish/features/viewer/viewer_model.dart';
 import 'package:path/path.dart' as p;
 import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfDocument;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -21,6 +22,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../engine/support.dart';
 
 const phone = Size(393, 852), desktop = Size(1280, 800);
+
+/// The document on the screen.
+ViewerModel viewerOf(WidgetTester tester) => tester.widget<ViewerScope>(find.byType(ViewerScope).first).notifier!;
 
 /// Stands in for the system's file dialogs, which a test can't click. Everything else is real.
 class StageFiles extends DesktopFiles {
@@ -189,7 +193,7 @@ class Stage {
   Future<void> shot(String name) async {
     if (!Platform.environment.containsKey('SHOTS')) return;
     final boundary = tester.renderObject<RenderRepaintBoundary>(find.byType(RepaintBoundary).first);
-    final image = await boundary.toImage(pixelRatio: 1.5);
+    final image = await boundary.toImage(pixelRatio: double.parse(Platform.environment['SCALE'] ?? '1.5'));
     final png = await image.toByteData(format: ui.ImageByteFormat.png);
     image.dispose();
     File('build/shots/$name.png')
@@ -211,7 +215,9 @@ class Stage {
       }
       await loader.load();
     }
-    // Android's own font, which a test doesn't have and would show as boxes.
-    await (FontLoader('sans-serif')..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'))).load();
+    // The systems' own fonts, which a test doesn't have and would show as boxes.
+    for (final own in ['sans-serif', 'Segoe UI']) {
+      await (FontLoader(own)..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'))).load();
+    }
   }
 }

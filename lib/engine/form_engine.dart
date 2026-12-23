@@ -342,9 +342,29 @@ FPDF_ANNOTATION _locate(FPDF_FORMHANDLE form, FPDF_PAGE page, PdfField field) {
 /// Turns fields and marks into ordinary page content that can no longer be changed.
 void flattenDocument(FPDF_DOCUMENT doc) {
   for (var n = 1; n <= pdf.FPDF_GetPageCount(doc); n++) {
-    withPage(doc, n, (page) {
-      settleAppearances(page);
-      if (pdf.FPDFPage_Flatten(page, 0) == 0) throw EngineException('Page $n could not be flattened.');
-    });
+    _stateSize(doc, n);
+    withPage(doc, n, flattenPage);
   }
 }
+
+/// Writes the size of page [n], as it is shown, on the page itself. A file may state it once for many pages, or crop to more
+/// than there is. While flattening, PDFium takes the page at its word, and a US Letter one where it says nothing.
+void _stateSize(FPDF_DOCUMENT doc, int n) => using((a) {
+  final r = a<FS_RECTF>(), side = a<Float>(4);
+  (double, double, double, double)? shown() => withPage(
+    doc,
+    n,
+    (page) => pdf.FPDF_GetPageBoundingBox(page, r) == 0 ? null : (r.ref.left, r.ref.bottom, r.ref.right, r.ref.top),
+  );
+  final seen = shown();
+  if (seen == null) return;
+  final hasSize = withPage(doc, n, (p) => pdf.FPDFPage_GetMediaBox(p, side, side + 1, side + 2, side + 3) != 0);
+  if (!hasSize) {
+    // Uncropped, a page shows all it has.
+    withPage(doc, n, (page) => pdf.FPDFPage_SetCropBox(page, -1e6, -1e6, 1e6, 1e6));
+    final (left, bottom, right, top) = shown() ?? seen;
+    withPage(doc, n, (page) => pdf.FPDFPage_SetMediaBox(page, left, bottom, right, top));
+  }
+  final (left, bottom, right, top) = seen;
+  withPage(doc, n, (page) => pdf.FPDFPage_SetCropBox(page, left, bottom, right, top));
+});

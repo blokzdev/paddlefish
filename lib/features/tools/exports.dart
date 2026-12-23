@@ -420,12 +420,16 @@ Future<void> makeSmaller(BuildContext context, ViewerModel viewer) async {
   if (choice == null || !context.mounted) return;
   final made = await attemptSlowly(context, 'Making it smaller', () async {
     var before = 0;
-    final made = await session.derive((from) async {
-      final to = services.folders.workFile();
-      before = await File(from).length();
-      await services.engine.shrink(from, to, dpi: choice.$1, quality: choice.$2);
-      return [to];
-    }, fixed: fixed);
+    final made = await session.derive(
+      (from) async {
+        final to = services.folders.workFile();
+        before = await File(from).length();
+        await services.engine.shrink(from, to, dpi: choice.$1, quality: choice.$2);
+        return [to];
+      },
+      fixed: fixed,
+      tight: true,
+    );
     return (path: made.single, before: before, after: await File(made.single).length());
   });
   if (made == null || !context.mounted) return;

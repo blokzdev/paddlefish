@@ -5,10 +5,14 @@ import 'dart:ui' show Rect;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:paddlefish/engine/engine.dart';
+import 'package:paddlefish/engine/native.dart' show onEngine, withFile;
+import 'package:paddlefish/engine/page_look.dart' show looksTheSame;
 import 'package:paddlefish/engine/plain_pdf.dart';
 import 'package:pdfrx_engine/pdfrx_engine.dart';
 
 import 'support.dart';
+
+bool _same((String, String, int) m) => withFile(m.$1, (a) => withFile(m.$2, (b) => looksTheSame(a, b, m.$3, const [])));
 
 void main() {
   setUpAll(startEngine);
@@ -398,13 +402,52 @@ void main() {
     await after.dispose();
   });
 
+  test('reads past half a pointer that PDFium left behind', () {
+    final path = written('', size: '/MediaBox[0 0 612 792]/AP<</N 00 R>>/Rotate 90');
+    final file = PlainPdf.parse(File(path).readAsBytesSync());
+    expect('${file.dictOf(PdfRef(file.pageNumbers.single))!['/Rotate']}', '90');
+  });
+
+  test('packs a finished document tightly, and changes nothing else', () async {
+    for (final name in ['report', 'form', 'scan', 'odd', 'claim']) {
+      final doc = await open(name), path = tempPath('loose-$name.pdf'), packed = tempPath('tight-$name.pdf');
+      await engine.save(doc, path);
+      File(path).copySync(packed);
+      await finishPdf(packed, tight: true);
+      expect((isTight(path), isTight(packed)), (false, true));
+      expect(File(packed).lengthSync(), lessThan(File(path).lengthSync()), reason: name);
+      final again = await PdfDocument.openFile(packed);
+      expect(again.pages.length, doc.pages.length);
+      expect((await engine.readFields(again)).map((f) => (f.name, f.value)), [
+        for (final f in await engine.readFields(doc)) (f.name, f.value),
+      ]);
+      expect(await engine.readDetails(again), await engine.readDetails(doc));
+      for (var n = 1; n <= doc.pages.length; n++) {
+        expect(await onEngine(_same, (packed, path, n)), isTrue, reason: '$name $n');
+        expect((await engine.readMarkup(again, n)).length, (await engine.readMarkup(doc, n)).length);
+      }
+      // It goes on like any other: saved again, it is a regular file.
+      await engine.save(again, path);
+      expect(isTight(path), isFalse);
+      await again.dispose();
+      await doc.dispose();
+      File(packed).copySync('build/shots/engine/tight-$name.pdf');
+    }
+    final junk = File(tempPath('junk.pdf'))..writeAsStringSync('not a PDF');
+    await finishPdf(junk.path, tight: true);
+    expect(junk.readAsStringSync(), 'not a PDF', reason: 'what cannot be packed stays');
+    await expectLater(finishPdf(junk.path, password: 'river'), throwsA(isA<EngineException>()));
+    expect(File('${junk.path}.part').existsSync(), isFalse);
+  });
+
   test('locks a document so only the password opens it', () async {
-    for (final name in ['report', 'form', 'scan', 'odd']) {
+    for (final (name, tight) in [('report', false), ('form', true), ('scan', false), ('odd', true), ('form', false)]) {
       final doc = await open(name), path = tempPath('locked-$name.pdf');
       final words = await heading(doc, 1);
       await engine.save(doc, path, keepPassword: false);
       await doc.dispose();
-      await lockPdf(path, 'Störsjö 42');
+      await finishPdf(path, password: 'Störsjö 42', tight: tight);
+      expect(isTight(path), tight);
       expect(String.fromCharCodes(File(path).readAsBytesSync()), isNot(contains('Riverside')));
       await expectLater(PdfDocument.openFile(path, passwordProvider: () => null), throwsA(isA<PdfPasswordException>()));
       var asked = 0;

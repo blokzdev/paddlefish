@@ -13,14 +13,21 @@ const testFonts = FontPaths('assets/fonts');
 final _dir = Directory.systemTemp.createTempSync('paddlefish_test');
 String tempPath(String name) => '${_dir.path}/$name';
 
-/// The path of a page with [code] on it, written in Helvetica, which it calls F1.
-String written(String code) {
+/// The path of a page with [code] on it, written in Helvetica, which it calls F1. [size] is stated on the page, or
+/// [forAll] the pages there could be. Object 6 and on are [more].
+String written(
+  String code, {
+  String size = '/MediaBox[0 0 612 792]',
+  bool forAll = false,
+  List<String> more = const [],
+}) {
   final parts = [
     '<</Type/Catalog/Pages 2 0 R>>',
-    '<</Type/Pages/Kids[3 0 R]/Count 1>>',
-    '<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>',
+    '<</Type/Pages/Kids[3 0 R]/Count 1${forAll ? size : ''}>>',
+    '<</Type/Page/Parent 2 0 R${forAll ? '' : size}/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>',
     '<</Length ${code.length}>>stream\n$code\nendstream',
     '<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>',
+    ...more,
   ];
   final out = StringBuffer('%PDF-1.7\n'), places = <int>[];
   for (final (i, p) in parts.indexed) {

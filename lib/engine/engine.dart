@@ -7,6 +7,7 @@ import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfDocument, PdfOutlineNode
 
 import 'chapters.dart' as chapters;
 import 'edit_engine.dart' as edits;
+import 'field_shade.dart' as shades;
 import 'fonts.dart';
 import 'form_engine.dart' as forms;
 import 'markup.dart';
@@ -31,6 +32,7 @@ export 'edit_engine.dart'
         RemoveText,
         Several,
         SwapPicture;
+export 'finish.dart' show finishPdf, isTight;
 export 'fonts.dart' show FontPaths, Typeface, textBoxHeight, textBoxPadding;
 export 'form_engine.dart' show FieldChange, FieldFill, FieldType, PdfField;
 export 'form_rules.dart' show FieldHint, numberIn;
@@ -38,7 +40,6 @@ export 'markup.dart';
 export 'native.dart' show EngineException;
 export 'page_engine.dart' show PageSlot;
 export 'page_parts.dart' show PagePicture, PageParts, TextBlock, TextLook;
-export 'pdf_crypt.dart' show lockPdf;
 export 'print_engine.dart' show PrintKind, PrintPlace, PrintedWords, capHeight, layWords;
 export 'read_engine.dart' show PageReading, ScanPicture, SeenWord;
 export 'redact_engine.dart' show Redaction, RedactionReport;
@@ -105,9 +106,6 @@ class Engine {
             marks.commentMarkup(page, x);
           }
         }
-        if (remove.followedBy(add).any((m) => m.type == MarkupType.signature)) {
-          marks.uncoverSignatures(doc, page, number);
-        }
         settleAppearances(page);
       });
     }
@@ -129,6 +127,24 @@ class Engine {
   Future<void> fillFields(PdfDocument doc, List<forms.FieldFill> fills, {Set<int> pages = const {}}) async =>
       onEngine(_fillFields, (await doc.address, fills, pages));
   static void _fillFields((int, List<forms.FieldFill>, Set<int>) m) => forms.fillFields(docAt(m.$1), m.$2, pages: m.$3);
+
+  /// The painted fields that [marks], by page, would lie on and so not be seen. See [clearPaint].
+  Future<shades.FieldBoxes> paintedUnder(PdfDocument doc, shades.FieldBoxes marks) async =>
+      onEngine(_paintedUnder, (await doc.address, marks));
+  static shades.FieldBoxes _paintedUnder((int, shades.FieldBoxes) m) => {
+    for (final MapEntry(key: page, value: marks) in m.$2.entries)
+      if (shades.paintedUnder(docAt(m.$1), page, marks) case final found when found.isNotEmpty) page: found,
+  };
+
+  /// Writes a copy to [to] in which the fields [boxes] aren't painted any more. See [shades.clearPaint].
+  Future<void> clearPaint({
+    required String from,
+    String? password,
+    required shades.FieldBoxes boxes,
+    required String to,
+  }) => onEngine(_clearPaint, (from, password, boxes, to));
+  static void _clearPaint((String, String?, shades.FieldBoxes, String) m) =>
+      shades.clearPaint(from: m.$1, password: m.$2, boxes: m.$3, to: m.$4);
 
   /// Turns fields and marks into ordinary page content.
   Future<void> flatten(PdfDocument doc) async => onEngine(_flatten, await doc.address);
@@ -220,9 +236,15 @@ class Engine {
   static edits.EditReport _edit((String, String?, edits.PageEdit, String, FontPaths) m) =>
       edits.editPage(from: m.$1, password: m.$2, edit: m.$3, to: m.$4, fonts: m.$5);
 
-  /// Whether [page] is a picture of words rather than text.
+  /// Whether [page] is a picture of words rather than text. One that is too broken to look at isn't.
   Future<bool> looksScanned(PdfDocument doc, int page) async => onEngine(_looksScanned, (await doc.address, page));
-  static bool _looksScanned((int, int) m) => withPage(docAt(m.$1), m.$2, scans.looksScanned);
+  static bool _looksScanned((int, int) m) {
+    try {
+      return withPage(docAt(m.$1), m.$2, scans.looksScanned);
+    } on EngineException {
+      return false;
+    }
+  }
 
   /// Whether the unseen text of a scanned [page] lies beside its words. See [scans.hasSlipped].
   Future<bool> hasSlipped(PdfDocument doc, int page) async => onEngine(_hasSlipped, (await doc.address, page));

@@ -139,9 +139,7 @@ Iterable<FPDF_ANNOTATION> _widgets(FPDF_PAGE page) sync* {
 }
 
 void _settleFields(FPDF_PAGE page) {
-  if (_widgets(page).isEmpty) return;
-  settleAppearances(page);
-  if (pdf.FPDFPage_Flatten(page, 0) == 0) throw const EngineException('Those pages could not be copied.');
+  if (_widgets(page).isNotEmpty) flattenPage(page);
 }
 
 /// Clears what was typed on a page about to be deleted. The form keeps its own list of fields, which would keep it.

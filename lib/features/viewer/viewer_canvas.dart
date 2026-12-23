@@ -8,11 +8,11 @@ import 'package:flutter/rendering.dart' show BoxHitTestResult, RenderRepaintBoun
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/settings.dart';
 import '../../ui/feedback.dart';
 import '../../ui/keys.dart';
+import '../../ui/link.dart';
 import '../../ui/tokens.dart';
 import '../edit/edit_layer.dart';
 import '../edit/edit_menu.dart';
@@ -120,11 +120,18 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
     }
   }
 
+  /// How far one can zoom in: eight times, and always to twice what fills the view, which takes more for a stamp or a
+  /// label. Goes in steps, as every change of it lays the pages out afresh.
+  static double _closest(double fill) {
+    var most = 8.0;
+    while (most < 2 * fill) {
+      most *= 2;
+    }
+    return most;
+  }
+
   static const _margin = 8.0;
   static const _nightDesk = Color(0xFF07090A);
-
-  /// Paper turns nearly black and ink nearly white, with colors lifted enough to read: a plain swap would leave dark
-  /// blue dark.
 
   /// Books are swiped sideways on a touch screen. With a wheel, up and down is what works.
   static bool get _sideways => defaultTargetPlatform == TargetPlatform.android;
@@ -144,6 +151,7 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
           // The viewer measures margins on the page, not the screen, so they shrink as the page does.
           final widest = ColumnLayout.widthOf(session.document.pages) + 2 * _margin;
           final fit = min(box.maxWidth / widest, PageMoves.widestFit);
+          final tallest = session.document.pages.fold(1.0, (most, page) => max(most, page.height));
           final paged = settings.layout != PageLayout.scroll;
           final night = settings.tone == PageTone.night, scan = night && (viewer.isPaperPictured ?? false);
           // Better to wait a moment than to open with a flash of white.
@@ -180,6 +188,7 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
               },
               sizeDelegateProvider: PdfViewerSizeDelegateProviderSmart(
                 smartMaxScale: PageMoves.widestFit,
+                maxScale: _closest(max(box.maxWidth / widest, box.maxHeight / tallest)),
                 maxPagesVisible: paged ? 1 : 4,
               ),
               calculateCurrentPageNumber: (seen, pages, _) => viewer.moves.pageIn(seen, pages),
@@ -319,22 +328,7 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
     if (url == null) {
       return viewer.moves.follow(link.dest);
     }
-    // Only kinds of link a document has a good reason to hold. Never file: or intent:.
-    if (!const {'http', 'https', 'mailto', 'tel'}.contains(url.scheme)) {
-      say(context, "Paddlefish doesn't open this kind of link.");
-      return;
-    }
-    final go = await confirm(
-      context,
-      title: url.scheme.startsWith('http') ? 'Open ${url.host}?' : 'Open this link?',
-      body: url.toString(),
-      action: 'Open',
-      danger: false,
-    );
-    if (!go) return;
-    if (!await launchUrl(url, mode: LaunchMode.externalApplication) && context.mounted) {
-      say(context, 'No app on this device can open that link.');
-    }
+    return openLink(context, url);
   }
 }
 

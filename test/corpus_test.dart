@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
@@ -27,8 +28,11 @@ void main() {
           for (final f in Directory(folder!).listSync(recursive: true).whereType<File>())
             if (f.path.toLowerCase().endsWith('.pdf') && f.lengthSync() < 4e6) f.path,
         ]..sort();
+        // Several runs can share the work.
+        final part = int.parse(Platform.environment['PART'] ?? '0'), of = int.parse(Platform.environment['OF'] ?? '1');
         final tally = <String, int>{};
-        for (final path in files) {
+        for (final (i, path) in files.indexed) {
+          if (i % of != part) continue;
           stdout.writeln('FILE ${path.substring(folder.length)}');
           try {
             for (final r in await check(path).timeout(const Duration(minutes: 2))) {
@@ -48,6 +52,7 @@ void main() {
 
   overAll('rewrites real documents without a trace', (path) => onEngine(_rewrite, (path, tempPath('corpus.pdf'))));
   overAll('redacts a word from them', _redact);
+  overAll('marks, fills, flattens, shrinks and locks them', _use);
   overAll('prints on them, takes that off and picks out pages', (path) => onEngine(_pages, (path, tempPath('corpus'))));
 }
 
@@ -103,6 +108,143 @@ Future<List<String>> _redact(String path) async {
     await doc.dispose();
   }
 }
+
+/// Everything else people do, saving and opening the file again after each.
+Future<List<String>> _use(String path) async {
+  const engine = Engine(testFonts);
+  final out = <String>[], to = tempPath('used.pdf');
+  Future<T> open<T>(String at, Future<T> Function(PdfDocument doc) work, {String? password}) async {
+    final doc = await PdfDocument.openFile(at, passwordProvider: password == null ? null : () => password);
+    try {
+      return await work(doc);
+    } finally {
+      await doc.dispose();
+    }
+  }
+
+  void expectSame(Object? now, Object? was, String what) =>
+      out.add('$now' == '$was' ? 'same' : 'DIFFERS|$what: $now instead of $was');
+
+  final (pages, marks, fields) = await open(path, (doc) async {
+    final marks = await engine.readMarkup(doc, 1);
+    final fields = await engine.readFields(doc);
+    await engine.readChapters(doc);
+    await engine.readDetails(doc);
+    return (doc.pages.length, marks, fields);
+  });
+
+  final fills = [
+    for (final f in fields.where((f) => f.isFillable).take(12))
+      if (f.type == FieldType.text)
+        (f, FieldChange.text(f.maxLength == null ? 'Ada' : '1'))
+      else if (f.type == FieldType.checkbox)
+        (f, FieldChange.checked(!f.checked)),
+  ];
+  final added = await open(path, (doc) async {
+    final page = doc.pages.first;
+    final (w, h) = (page.width, page.height);
+    final (left, right, top, bottom) = (w * 0.2, w * 0.6, h * 0.8, h * 0.7);
+    final rect = PdfRect(left, top, right, bottom);
+    final made = [
+      Markup(id: 'ours1', type: MarkupType.highlight, page: 1, rect: rect, quads: [rect]),
+      Markup(id: 'ours2', type: MarkupType.rectangle, page: 1, rect: rect),
+      Markup(id: 'ours3', type: MarkupType.text, page: 1, rect: rect, text: 'Ünïcode ✓ “quotes”'),
+      Markup(id: 'ours4', type: MarkupType.note, page: 1, rect: rect, text: 'A comment'),
+      Markup(
+        id: 'ours5',
+        type: MarkupType.pen,
+        page: 1,
+        rect: rect,
+        strokes: [
+          [PdfPoint(left, bottom), PdfPoint(right, top)],
+        ],
+      ),
+    ];
+    await engine.applyMarkup(doc, MarkupChange(add: made));
+    await engine.fillFields(doc, fills);
+    await engine.save(doc, to);
+    return made;
+  });
+  await open(to, (doc) async {
+    final now = await engine.readMarkup(doc, 1);
+    expectSame(now.length, marks.length + added.length, 'marks');
+    for (final m in added) {
+      final back = now.where((n) => n.id == m.id).firstOrNull;
+      expectSame((back?.type, back?.text), (m.type, m.text), 'mark ${m.id}');
+    }
+    final filled = await engine.readFields(doc);
+    for (final (f, change) in fills) {
+      final back = filled.where((n) => n.name == f.name && n.page == f.page && n.index == f.index).firstOrNull;
+      if (change.text != null) expectSame(back?.value, change.text, 'answer in ${f.name}');
+      if (change.checked != null) expectSame(back?.checked, change.checked, 'tick in ${f.name}');
+    }
+    // Taking marks off again leaves those that were there.
+    await engine.applyMarkup(doc, MarkupChange(remove: now.where((m) => added.any((a) => a.id == m.id)).toList()));
+    expectSame((await engine.readMarkup(doc, 1)).length, marks.length, 'marks left');
+  });
+
+  final flat = tempPath('flat.pdf');
+  await open(to, (doc) async {
+    await engine.flatten(doc);
+    await engine.save(doc, flat);
+  });
+  await open(flat, (doc) async {
+    expectSame((await engine.readFields(doc)).where((f) => f.isFillable).length, 0, 'fields after making it final');
+    expectSame(
+      (await engine.readMarkup(doc, 1)).where((m) => added.any((a) => a.id == m.id)).length,
+      0,
+      'marks after making it final',
+    );
+  });
+  final finalOff = await _farthest(path, flat, to);
+  expectSame(finalOff < 60, true, 'looks once final ($finalOff)');
+
+  final small = tempPath('small.pdf');
+  await engine.shrink(path, small, dpi: 150, quality: 70);
+  expectSame(await open(small, (doc) async => doc.pages.length), pages, 'pages once smaller');
+  final smallerOff = await _farthest(path, small, path);
+  expectSame(smallerOff < 60, true, 'looks once smaller ($smallerOff)');
+  await finishPdf(small, tight: true);
+  final packedOff = await _farthest(path, small, path);
+  expectSame(packedOff < 60, true, 'looks once packed ($packedOff)');
+  if (File(small).lengthSync() > File(path).lengthSync() * 1.05 + 2000) {
+    out.add('GREW|${File(path).lengthSync()} to ${File(small).lengthSync()}');
+  }
+
+  // Once more from the start, as a packed file is finished.
+  await engine.shrink(path, small, dpi: 150, quality: 70);
+  await finishPdf(small, password: 'river', tight: true);
+  expectSame(await open(small, (doc) async => doc.pages.length, password: 'river'), pages, 'pages once locked');
+  return out;
+}
+
+/// How far the first pages of two versions of the document [name] are apart as the app shows them, at the worst spot, once
+/// seen from a little farther away. Keeps pictures of those far apart in the folder `SHOTS`, if there is one.
+Future<int> _farthest(String name, String one, String other) async {
+  Future<img.Image> look(String path) async {
+    final doc = await PdfDocument.openFile(path), image = await snap(doc, 1, 'corpus');
+    await doc.dispose();
+    return image;
+  }
+
+  final a = await look(one), b = await look(other), x = _blurred(a), y = _blurred(b);
+  final far = x.width != y.width || x.height != y.height
+      ? 255
+      : x.map((p) => (p.g - y.getPixel(p.x, p.y).g).abs().round()).reduce(max);
+  if (Platform.environment['SHOTS'] case final shots? when far >= 60) {
+    for (final (kind, image) in [('a', a), ('b', b)]) {
+      File('$shots/${name.split('/').last}-$kind.png').writeAsBytesSync(img.encodePng(image));
+    }
+  }
+  return far;
+}
+
+img.Image _blurred(img.Image of) => img.copyResize(
+  of,
+  width: max(1, of.width ~/ 6),
+  height: max(1, of.height ~/ 6),
+  interpolation: img.Interpolation.average,
+);
 
 List<String> _pages((String, String) m) {
   final (path, to) = m;

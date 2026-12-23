@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+import 'package:paddlefish/engine/engine.dart';
 import 'package:paddlefish/engine/form_engine.dart';
 import 'package:paddlefish/engine/form_rules.dart';
 import 'package:paddlefish/engine/native.dart';
@@ -138,5 +140,59 @@ void main() {
       expect('Maya Lindqvist'.allMatches(text.fullText).length, times, reason: 'page $page');
     }
     await doc.dispose();
+  });
+
+  test('a choice that was not made stays that way on a page made final', () async {
+    String radio(int x, String more) =>
+        '<</Type/Annot/Subtype/Widget/FT/Btn/Ff 49152/T(r)/F 4/Rect[$x 700 ${x + 20} 720]/AP<</N<</one 6 0 R>>>>$more>>';
+    final path = written(
+      '',
+      size:
+          '/MediaBox[0 0 612 792]/Annots[${radio(100, '')}${radio(200, '/V/one')}${radio(300, '/AS/one')}'
+          '${radio(400, '/AS/Off/V/one')}]',
+      more: ['<</Type/XObject/Subtype/Form/BBox[0 0 20 20]/Length 18>>stream\n0 g 0 0 20 20 re f\nendstream'],
+    );
+    final doc = await PdfDocument.openFile(path), flat = tempPath('flat.pdf');
+    List<bool> ticks(img.Image image) => [
+      for (final x in [110, 210, 310, 410]) image.getPixel(x, 82).g < 100,
+    ];
+    expect(ticks(await snap(doc, 1, 'ticks-before')), [false, false, true, false]);
+    await const Engine(testFonts).flatten(doc);
+    await const Engine(testFonts).save(doc, flat);
+    await doc.dispose();
+    final after = await PdfDocument.openFile(flat);
+    expect(ticks(await snap(after, 1, 'ticks-after')), [false, false, true, false]);
+    await after.dispose();
+  });
+
+  test('a page made final keeps its size, wherever the file states it', () async {
+    for (final (size, all) in [
+      ('/MediaBox[0 0 400 900]', false),
+      ('/MediaBox[0 0 400 900]', true),
+      ('/MediaBox[0 0 400 900]/CropBox[20 30 300 800]', false),
+      ('/MediaBox[0 0 400 900]/CropBox[20 30 300 800]', true),
+      ('/MediaBox[0 0 400 900]/CropBox[-20 -20 420 920]', false),
+      ('/MediaBox[10 10 400 900]/CropBox[0 30 300 1000]/Rotate 90', true),
+    ]) {
+      final path = written('BT /F1 20 Tf 100 700 Td (Hello) Tj ET', size: size, forAll: all);
+      final doc = await PdfDocument.openFile(path), page = doc.pages.first, was = (page.width, page.height);
+      final before = await snap(doc, 1, 'size-before');
+      await const Engine(testFonts).applyMarkup(
+        doc,
+        const MarkupChange(
+          add: [Markup(id: 'm', type: MarkupType.rectangle, page: 1, rect: PdfRect(110, 600, 200, 560))],
+        ),
+      );
+      final at = await doc.address, flat = tempPath('flat.pdf');
+      await onEngine((int d) => flattenDocument(docAt(d)), at);
+      await const Engine(testFonts).save(doc, flat);
+      await doc.dispose();
+      final again = await PdfDocument.openFile(flat), now = again.pages.first;
+      expect((now.width, now.height), was, reason: '$size for all: $all');
+      final after = await snap(again, 1, 'size-after');
+      final moved = before.where((p) => p.g < 100 && after.getPixel(p.x, p.y).g > 160).length;
+      expect(moved, 0, reason: 'what was there stays in place');
+      await again.dispose();
+    }
   });
 }

@@ -196,6 +196,24 @@ void saveDocument(FPDF_DOCUMENT doc, String path, {bool keepSecurity = true, boo
   partial.renameSync(path);
 });
 
+/// Makes the fields and marks of [page] part of what is printed on it.
+void flattenPage(FPDF_PAGE page) => using((a) {
+  settleAppearances(page);
+  for (var i = 0; i < pdf.FPDFPage_GetAnnotCount(page); i++) {
+    final annot = pdf.FPDFPage_GetAnnot(page, i);
+    if (annot == nullptr) continue;
+    if (pdf.FPDFAnnot_GetSubtype(annot) == FPDF_ANNOT_WIDGET) {
+      final key = a.bytes('AS').cast<Char>();
+      // A box that doesn't say whether it is ticked shows no tick, but would come out with one.
+      if (readWide((b, n) => pdf.FPDFAnnot_GetStringValue(annot, key, b, n)).isEmpty) {
+        pdf.FPDFAnnot_SetStringValue(annot, key, a.wide('Off'));
+      }
+    }
+    pdf.FPDFPage_CloseAnnot(annot);
+  }
+  if (pdf.FPDFPage_Flatten(page, 0) == 0) throw const EngineException('A page could not be made final.');
+});
+
 /// Draws the page once, off screen. PDFium writes standard appearances for marks that lack one while drawing, so this
 /// makes sure other apps show exactly what Paddlefish shows.
 void settleAppearances(FPDF_PAGE page) {

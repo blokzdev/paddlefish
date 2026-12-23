@@ -1,9 +1,26 @@
 # Paddlefish
 
+![Paddlefish](store/feature.png)
+
 Read, mark up, sign and edit PDFs on Android and Windows. Free, with no accounts, ads or tracking. Your documents never
 leave your device: the Android app doesn't even ask for internet access.
 
-**In development.** See [the roadmap](docs/ROADMAP.md) for what works today.
+<p>
+<img src="store/2-edit.jpg" width="24%" alt="Changing a paragraph on a phone">
+<img src="store/3-sign.jpg" width="24%" alt="Signing a quote">
+<img src="store/5-redact.jpg" width="24%" alt="A report on what was redacted">
+<img src="store/6-private.jpg" width="24%" alt="The list of documents, in the dark theme">
+</p>
+
+- **Read** smoothly, with night paper, chapters, search and a reader view that turns any page into one easy column.
+- **Mark up** with highlights, drawings, comments, shapes and stamps that other apps understand.
+- **Fill in and sign** forms, with dates and sums worked out for you.
+- **Edit** the text and pictures of a page, even of a scanned one.
+- **Redact** for real: what you black out is deleted from the file, and checked.
+- **Scan** paper, and find, copy and change the words in it.
+- **Organize**, combine, split, lock, shrink and print.
+
+What it keeps and what it doesn't is in [Privacy](docs/PRIVACY.md).
 
 ## Build
 
@@ -20,4 +37,6 @@ Every push also builds both apps. Download them from the latest run on the Actio
 
 ## More
 
-[Architecture](docs/ARCHITECTURE.md) · [Design](docs/DESIGN.md) · [Decisions](docs/DECISIONS.md) · [Backlog](docs/BACKLOG.md)
+[Roadmap](docs/ROADMAP.md) · [Architecture](docs/ARCHITECTURE.md) · [Design](docs/DESIGN.md) ·
+[Decisions](docs/DECISIONS.md) · [Releasing](docs/RELEASE.md) · [Store listing](docs/STORE.md) ·
+[Backlog](docs/BACKLOG.md)
