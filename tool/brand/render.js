@@ -7,8 +7,8 @@ const light = dark.replace('fill="#FFFFFF" stroke="#FFFFFF"', 'fill="#0F6674" st
 const mono = dark.replace('fill="url(#belly)" stroke="url(#belly)"', 'fill="#fff" stroke="#fff" opacity="0.55"');
 const paint = (a, b) => `<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
 const night = paint('#147686', '#0A4650'), day = paint('#FFFFFF', '#E3EDEE');
-const svg = (mark, scale, bg = '') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">${bg}
-<g transform="translate(256 256) scale(${scale}) translate(-256 -256)">${mark}</g></svg>`;
+const svg = (mark, scale, bg = '', [x, y] = [0, 0]) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">${bg}
+<g transform="translate(${256 + x} ${256 + y}) scale(${scale}) translate(-256 -256)">${mark}</g></svg>`;
 const square = '<rect width="512" height="512" fill="url(#bg)"/>', circle = '<circle cx="256" cy="256" r="248" fill="url(#bg)"/>';
 const rounded = '<rect x="16" y="16" width="480" height="480" rx="112" fill="url(#bg)"/>';
 
@@ -29,8 +29,8 @@ const rounded = '<rect x="16" y="16" width="480" height="480" rx="112" fill="url
     }
     await shot(svg(mono, 0.6), 108 * k, `${res}/mipmap-${d}/ic_launcher_mono.png`);
   }
-  await shot(svg(dark, 0.84, night + square), 512, 'assets/brand/store_icon.png');
-  await shot(svg(light, 0.84, day + square), 512, 'assets/brand/store_icon_light.png');
+  // Google rounds the corners and adds the shadow by itself. The fish sits where its weight is in the middle.
+  await shot(svg(dark, 0.88, night + square, [16, -18]), 512, 'store/icon.png');
   // Behind the pages of the installer, which are 596 × 432 at normal size. The words stand below the water.
   const wave = (y, high, long, shift) => `M0 432V${y}${Array.from({ length: Math.ceil(596 / long) + 2 }, (_, i) => {
     const x = (i - shift) * long; return `${i ? '' : `L${x} ${y}`}q${long / 4} ${-high} ${long / 2} 0t${long / 2} 0`; }).join('')}V432Z`;

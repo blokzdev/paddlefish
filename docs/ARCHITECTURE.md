@@ -226,4 +226,5 @@ them, prints on the pages and takes that off again, and picks out pages. It repo
 Run it after touching the engine. `test/corpus_app_test.dart` opens the same folder in the app and visits every mode, view
 and tool with each document; `WIDE=1` does it on a desktop.
 
-`tool/store/scenes_test.dart` sets the scenes for the store's pictures, and `tool/store/render.js` puts words around them.
+`tool/store/scenes_test.dart` and `play_test.dart` set the scenes for the stores' pictures, `render.js` puts words around those
+for phones, and `kit.py` packs what Google Play asks for (`docs/STORE.md`).

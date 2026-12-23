@@ -35,6 +35,8 @@ jobs:
       signed: ${{ steps.key.outputs.found }}
     steps:
       - uses: actions/checkout@v7
+      # What Google Play gets, except the app. First, because it takes a second and stops if the texts don't fit.
+      - run: python3 tool/store/kit.py
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 21, cache: gradle }
       - uses: subosito/flutter-action@v2
@@ -61,7 +63,10 @@ jobs:
             about=$("$tools/aapt2" dump badging "$apk")
             [[ $about == *"versionCode='$code'"* ]] || { echo "$apk isn't $code: ${about%%$'\n'*}"; exit 1; }
           done
-      - run: flutter build appbundle --release
+      - run: |
+          flutter build appbundle --release
+          version=$(sed -n 's/^version: \(.*\)+.*/\1/p' pubspec.yaml)
+          cp build/app/outputs/bundle/release/app-release.aab "build/google-play/Paddlefish-$version.aab"
         if: steps.key.outputs.found
       - uses: actions/upload-artifact@v7
         with:
@@ -72,7 +77,7 @@ jobs:
         if: steps.key.outputs.found
         with:
           name: paddlefish-google-play
-          path: build/app/outputs/bundle/release/app-release.aab
+          path: build/google-play
           if-no-files-found: error
 
   # The text readers belong to the system or are native code, so only a real Android can show that they work. Nor does

@@ -269,4 +269,15 @@ void main() {
     await stage.shot('large_password');
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('a pair of pages sits in the middle, also next to a page on its own', (tester) async {
+    final stage = await Stage.open(tester, size: const Size(1280, 720));
+    stage.services.settings.layout = PageLayout.spread;
+    await stage.openDocument(stage.fixture('report'));
+    final v = viewerOf(tester);
+    v.moves.goTo(2);
+    await stage.settle(1200);
+    final sheets = v.pdf.layout.pageLayouts;
+    expect(v.pdf.visibleRect.center.dx, moreOrLessEquals(sheets[1].expandToInclude(sheets[2]).center.dx, epsilon: 1));
+  });
 }
