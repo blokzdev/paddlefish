@@ -50,6 +50,12 @@ What happens there is up to them.
 A PDF can carry more than you see: who wrote it, when, attached files, the name on your comments. "Remove hidden details"
 in Tools takes that out before you share it.
 
+## Our website and the downloads
+
+Our website sets no cookies, counts nobody and loads nothing from other companies. Still, somebody has to deliver it:
+Vercel does, and GitHub delivers the downloads. As with any website, they see the internet address that asks, and may log
+it. The app itself never asks them for anything.
+
 ## Questions, and changes to this page
 
 Ask at the address below. If any of this changes, this page will say so before the change reaches you.

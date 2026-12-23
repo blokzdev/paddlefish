@@ -1,12 +1,11 @@
 ---
 import '../styles/base.css';
 import Mark from './Mark.astro';
-import Icon from './Icon.astro';
-interface Props { title: string; description: string; card?: string; data?: object; hidden?: boolean }
-const { title, description, card = 'home', data, hidden } = Astro.props;
+interface Props { title: string; description: string; data?: object; hidden?: boolean }
+const { title, description, data, hidden } = Astro.props;
 const here = Astro.url.pathname.replace(/\.html$/, '').replace(/\/index$/, '/');
 const address = new URL(here === '/' ? '' : here, Astro.site).href.replace(/\/$/, here === '/' ? '/' : '');
-const picture = new URL(`/cards/${card}.png`, Astro.site).href;
+const picture = new URL('/card.png', Astro.site).href;
 const places = [['/guides', 'Guides'], ['/privacy', 'Privacy'], ['/help', 'Help']] as const;
 const at = (path: string) => (here === path || here.startsWith(`${path}/`) ? 'page' : undefined);
 ---
@@ -20,8 +19,8 @@ const at = (path: string) => (here === path || here.startsWith(`${path}/`) ? 'pa
     {hidden ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={address} />}
     <meta name="theme-color" content="#f2f6f6" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#111a1d" media="(prefers-color-scheme: dark)" />
-    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-    <link rel="icon" href="/icon.png" type="image/png" sizes="96x96" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" media="(prefers-color-scheme: light)" />
+    <link rel="icon" href="/icon-dark.svg" type="image/svg+xml" media="(prefers-color-scheme: dark)" />
     <link rel="apple-touch-icon" href="/touch.png" />
     <meta property="og:site_name" content="Paddlefish" />
     <meta property="og:type" content="website" />
@@ -31,6 +30,7 @@ const at = (path: string) => (here === path || here.startsWith(`${path}/`) ? 'pa
     <meta property="og:image" content={picture} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Paddlefish. Tap a PDF and it opens." />
     <meta name="twitter:card" content="summary_large_image" />
     {data && <script type="application/ld+json" set:html={JSON.stringify(data)} />}
   </head>
@@ -76,6 +76,7 @@ const at = (path: string) => (here === path || here.startsWith(`${path}/`) ? 'pa
     header .wrap { flex-wrap: wrap; padding: .6rem 0; min-height: 0 }
     header nav { order: 3; width: 100%; margin-left: -.85rem }
   }
+  @media (max-width: 345px) { .home { font-size: 1.2rem; gap: .4rem } }
   footer { background: var(--deep); color: #dcebed; padding: 4rem 0 2.5rem }
   footer .wrap { display: grid; gap: 3rem }
   .about { display: grid; gap: 1rem; max-width: 19rem }

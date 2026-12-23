@@ -12,6 +12,7 @@
 - Editing: text and pictures inside nested drawings, scripts that join or run right to left (they can be moved and
   deleted, not typed), a stand-in font for Chinese, Japanese and Korean, underlines and links that follow their text, bold or color
   for part of a text, and seeing the original while changing it.
+- Cropping a picture that is part of the page (pages can be cropped, pictures can't).
 - Optional sync through the user's own Drive or OneDrive.
 - Languages other than English.
 - iPhone, iPad and Mac.

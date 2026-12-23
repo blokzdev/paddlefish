@@ -13,7 +13,7 @@ export interface Release {
 const latest = 'https://github.com/blokzdev/paddlefish/releases/latest/download';
 
 async function find(): Promise<Release | null> {
-  // To see the site before or after a release: RELEASE=none, or RELEASE='{"version": …}'.
+  // To see the site before or after a release: RELEASE=none, or RELEASE="$(cat sample.json)".
   const pretend = process.env.RELEASE;
   if (pretend) return pretend === 'none' ? null : JSON.parse(pretend);
   const answer = await fetch(`${latest}/release.json`);

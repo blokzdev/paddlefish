@@ -1,0 +1,86 @@
+---
+import Base from '../parts/Base.astro';
+import Head from '../parts/Head.astro';
+import Prose from '../parts/Prose.astro';
+import Icon from '../parts/Icon.astro';
+import { day, link, megabytes, release } from '../release';
+const windows = release?.files.windows, android = release?.files.android, older = release?.files['android-old'];
+const files = release ? Object.values(release.files) : [];
+const lead = !release
+  ? 'The first version is nearly ready. This page will have it the moment it’s out.'
+  : `Version ${release.version}, from ${day(release.date)}. Free, with nothing to sign up for.`;
+---
+<Base title="Download Paddlefish for Windows and Android" description="Get Paddlefish, the free PDF editor for Windows 10, Windows 11 and Android. No account, no ads, nothing to buy.">
+  <Head title="Get Paddlefish" {lead} />
+  <div class="wrap cards">
+    <section class="windows" aria-labelledby="windows">
+      <h2 id="windows">Windows</h2>
+      <p>For Windows 10 and 11. Installs in a few seconds and needs no administrator.</p>
+      {windows ? (
+        <Fragment>
+          <a class="button" href={link(windows)}><Icon name="download" />Download for Windows</a>
+          <p class="small">{megabytes(windows)}. <a href="#windows-warning">Windows may warn you first</a></p>
+        </Fragment>
+      ) : <p class="soon">Coming soon</p>}
+    </section>
+    <section class="android" aria-labelledby="android">
+      <h2 id="android">Android</h2>
+      <p>For phones and tablets with Android 7 or newer.</p>
+      {android ? (
+        <Fragment>
+          <a class="button" href={link(android)}><Icon name="download" />Download for Android</a>
+          <p class="small">{megabytes(android)}. {older && <Fragment>Doesn’t install? <a href={link(older)}>Get the one for older phones</a></Fragment>}</p>
+        </Fragment>
+      ) : <p class="soon">Coming soon</p>}
+    </section>
+  </div>
+  {release && (
+    <div class="wrap more">
+      <Prose>
+        {windows && (
+          <Fragment>
+            <h2 id="windows-warning">When Windows warns you</h2>
+            <p>Your browser or Windows may say that it doesn’t know this app, or that it “protected your PC”. Windows says this about every app that is new and that doesn’t carry a paid certificate with its maker’s name. It doesn’t mean that anything was found.</p>
+            <ol>
+              <li>If your browser holds the file back, open its list of downloads and choose to <strong>keep</strong> it.</li>
+              <li>Open the file. If a blue window appears, choose <strong>More info</strong>, then <strong>Run anyway</strong>.</li>
+              <li>Paddlefish installs and offers to become your app for PDFs.</li>
+            </ol>
+            <p>Only do this with a file from this page. The next part shows how to make sure of it.</p>
+          </Fragment>
+        )}
+        {android && (
+          <Fragment>
+            <h2>On Android</h2>
+            <ol>
+              <li>Open the downloaded file. Your phone asks whether your browser may install apps. Allow it.</li>
+              <li>Choose <strong>Install</strong>.</li>
+              <li>You can take the permission back afterwards, in your phone’s settings for the browser.</li>
+            </ol>
+          </Fragment>
+        )}
+        <h2>Is this really our file?</h2>
+        <p>Every file has a fingerprint. If yours has the same one, it’s exactly what we built. In PowerShell on Windows, type <code>Get-FileHash</code>, a space and the name of the file.</p>
+        <ul>{files.map((f) => <li><strong>{f.name}</strong><br /><code>{f.sha256}</code></li>)}</ul>
+        <p>The files are built and published by GitHub from <a href="https://github.com/blokzdev/paddlefish">the code that anyone can read</a>. <a href="https://github.com/blokzdev/paddlefish/releases">All versions</a> are there too.</p>
+        <h2>Getting a new version</h2>
+        <p>Paddlefish doesn’t go online, so it can’t tell you that there is a new one. Look here now and then. Install it over the old one: your documents, signatures and settings stay. <a href="/whats-new">What’s new</a></p>
+      </Prose>
+    </div>
+  )}
+  {!release && (
+    <div class="wrap more"><Prose>
+      <h2>Until then</h2>
+      <p>See <a href="/guides">what it can do</a>, or follow the work <a href="https://github.com/blokzdev/paddlefish">where it happens</a>. On GitHub, <strong>Watch</strong> and then <strong>Releases</strong> sends you a message when it’s out.</p>
+    </Prose></div>
+  )}
+</Base>
+<style>
+  .cards { display: grid; gap: 1.5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)) }
+  section { background: var(--raised); border: 1px solid var(--hairline); border-radius: 26px; padding: clamp(1.6rem, 4vw, 2.6rem); display: grid; gap: 1.1rem; justify-items: start; grid-template-rows: auto 1fr auto }
+  h2 { font-size: 2rem } section .button { margin-top: .5rem; width: 100% }
+  .soon { font-weight: 600; color: var(--quiet); border: 2px dashed var(--hairline); border-radius: 16px; min-height: 56px; width: 100%; display: grid; place-items: center; margin-top: .5rem }
+  /* A phone is more likely to want the phone's app. */
+  @media (pointer: coarse) { .android { order: -1 } }
+  .more { padding-block: clamp(3.5rem, 7vw, 5.5rem) clamp(4rem, 9vw, 7rem) }
+</style>

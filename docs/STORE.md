@@ -34,7 +34,7 @@ FILL AND SIGN
 
 EDIT
 • Tap a line and type. Paragraphs flow on, lists and tables keep their edges
-• Change, swap, crop and turn pictures
+• Swap, move, resize and turn pictures
 • Even the words in a scan
 
 REDACT FOR REAL
@@ -62,8 +62,8 @@ PRIVATE BY DESIGN
 | Category | Productivity |
 | Tags | PDF, document editor, signature, scanner |
 | Price | Free. No purchases inside the app, no ads |
-| Privacy policy | https://github.com/blokzdev/paddlefish/blob/main/docs/PRIVACY.md |
-| Website | https://github.com/blokzdev/paddlefish |
+| Privacy policy | https://www.paddlefish.app/privacy |
+| Website | https://www.paddlefish.app |
 | Audience | 13 and over. Nothing in it is made for children |
 | Content rating | Everyone: no violence, no gambling, nothing shared between users |
 

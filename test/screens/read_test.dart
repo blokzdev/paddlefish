@@ -93,6 +93,10 @@ void main() {
     await stage.tapTip('Settings');
     await stage.shot('settings');
     expect(find.textContaining('Version ${versionOf(File('pubspec.yaml'))}.'), findsOneWidget);
+    // Out to the browser, but never without asking.
+    await stage.tapText('Help and new versions');
+    await stage.waitFor(find.text('Open www.paddlefish.app?'));
+    await stage.tapText('Cancel');
     await stage.tapText('Your documents stay on this device');
     await stage.waitFor(find.text('What never leaves your device'));
     await stage.shot('privacy');

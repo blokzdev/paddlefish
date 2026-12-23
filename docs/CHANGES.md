@@ -1,6 +1,6 @@
 # What's new
 
-Written for the people who use Paddlefish. A release shows the part with its version.
+<!-- For the people who use Paddlefish. A release shows the part with its version, and the website all of it. -->
 
 ## 1.0.0
 

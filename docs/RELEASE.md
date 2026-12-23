@@ -15,7 +15,8 @@ CI runs every check first and then publishes the release. The names of the files
 app is among them once there is a key (below).
 
 The website shows the version it finds when it is built. To have it built after every release, make a deploy hook for
-`main` in Vercel (**Settings → Git → Deploy Hooks**) and add its address on GitHub as the secret `SITE_HOOK`.
+`main` in Vercel (**Settings → Git → Deploy Hooks**) and add its address on GitHub as the secret `SITE_HOOK`. Without that,
+choose **Redeploy** in Vercel after a release.
 
 ## Windows says it doesn't know the publisher
 
@@ -24,26 +25,33 @@ what it offers and is free to join, so that is the way to be rid of the warning.
 
 ## Signing the Android app
 
-Without a key, builds are signed with a throwaway one. They install, but Android will refuse to update one over another
-from a different machine, and Google Play won't take them. Make a key once and keep it safe; losing it means losing the
-ability to update the app.
+Android only installs signed apps, and only updates one that was signed with the same key. Without a key of our own, builds
+get a throwaway one: fine for trying them, useless for publishing. So the website offers no Android app until there is one.
 
-```bash
-keytool -genkey -v -keystore paddlefish.jks -keyalg RSA -keysize 4096 -validity 10000 -alias paddlefish
-```
+**One key for the website and Google Play.** With two, someone who got the app here couldn't update it from Play, or the
+other way round, without removing it first. Whoever has the key can publish updates in our name, so make it on your own
+computer, and never send it to anyone, put it in a chat or commit it.
 
-It comes with Java and Android Studio. Choose a long password of letters and digits, and use it for both the store and the
-key if it asks twice. Never commit the key or its password.
+1. `keytool` comes with Java. If typing it does nothing, get Java with `winget install EclipseAdoptium.Temurin.21.JDK` and
+   open a new window. Then, in PowerShell:
 
-**On GitHub**, add two secrets under **Settings → Secrets and variables → Actions**:
+   ```
+   keytool -genkeypair -keystore paddlefish.jks -storetype PKCS12 -keyalg RSA -keysize 4096 -validity 10000 -alias paddlefish
+   ```
 
-- `ANDROID_KEY`: what `base64 -w0 paddlefish.jks` prints. On Windows, in PowerShell:
-  `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD/paddlefish.jks"))`.
-- `ANDROID_KEY_PASSWORD`: the password.
+   Choose a long password of letters and digits. What you answer to the questions about your name can be read by anyone who
+   has the app; "Paddlefish" will do for all of them.
+2. Keep two copies, such as one in a password manager and one on a USB stick, each with the password. **If the key is lost,
+   the app from the website can never be updated again.** Google Play could go on with its own copy (below).
+3. On GitHub, add two secrets under **Settings → Secrets and variables → Actions**:
+   - `ANDROID_KEY`: this command copies it, ready to be pasted:
+     `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD/paddlefish.jks")) | Set-Clipboard`
+     (on a Mac or Linux, `base64 -w0 paddlefish.jks` prints it).
+   - `ANDROID_KEY_PASSWORD`: the password.
 
-From then on every build of `main` is signed with it.
+From then on, every build of `main` and every release is signed with it.
 
-**On your own computer**, put `android/key.properties` in place (git ignores it):
+To sign on your own computer too, put `android/key.properties` in place (git ignores it):
 
 ```
 storeFile=/full/path/to/paddlefish.jks
@@ -56,6 +64,15 @@ keyPassword=...
 
 Play wants one bundle instead of an app per processor. With the key in place, the run on `main` has it as
 `paddlefish-google-play`. To build it yourself: `flutter build appbundle --release`.
+
+**Give Play the same key.** By default, Google makes a key of its own. In the Play Console, open the settings of Play App
+Signing for the app, choose **Change key** and provide a copy of ours, before the first release to open testing or
+production. After that it's too late
+([Google's instructions](https://support.google.com/googleplay/android-developer/answer/9842756)).
+
+Google is starting to ask for a verified developer behind every app, also outside of Play. As of December 2026 that
+concerns a few stores in a few countries, not downloads from a website; the rest of the world is announced for 2027. Add the
+package name and the key to the verified account by then ([details](https://developer.android.com/developer-verification)).
 
 Raise both parts of `version:` in `pubspec.yaml` for every upload, such as `1.0.1+2`. Everything to fill in is in
 [the store listing](STORE.md).

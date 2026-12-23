@@ -1,0 +1,8 @@
+---
+interface Props { title: string; lead?: string }
+---
+<div class="wrap head"><slot name="before" /><h1>{Astro.props.title}</h1>{Astro.props.lead && <p class="lead">{Astro.props.lead}</p>}<slot /></div>
+<style>
+  .head { padding-block: clamp(2.4rem, 6vw, 5rem) clamp(2rem, 4vw, 3.4rem); display: grid; gap: 1.3rem; justify-items: start }
+  h1 { font-size: clamp(2.2rem, 1.5rem + 3vw, 3.9rem); max-width: 19ch } .lead { max-width: 42rem }
+</style>

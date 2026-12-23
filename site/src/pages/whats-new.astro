@@ -1,0 +1,13 @@
+---
+import Base from '../parts/Base.astro';
+import Head from '../parts/Head.astro';
+import Prose from '../parts/Prose.astro';
+import { day, release } from '../release';
+import { doc } from '../doc';
+const html = await doc('changes');
+---
+<Base title="What’s new in Paddlefish" description="Every version of Paddlefish and what it brought.">
+  <Head title="What’s new" lead={release ? `The newest version is ${release.version}, from ${day(release.date)}.` : 'The first version is nearly ready. This is what it brings.'} />
+  <div class="wrap page"><Prose><Fragment set:html={html} /></Prose></div>
+</Base>
+<style>.page { padding-bottom: clamp(4rem, 9vw, 7rem) } .page :global(h2:first-of-type) { margin-top: 0 }</style>
