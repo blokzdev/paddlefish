@@ -31,6 +31,12 @@ const rounded = '<rect x="16" y="16" width="480" height="480" rx="112" fill="url
   }
   await shot(svg(dark, 0.84, night + square), 512, 'assets/brand/store_icon.png');
   await shot(svg(light, 0.84, day + square), 512, 'assets/brand/store_icon_light.png');
+  // Beside the installer's last page. It is shown at 164 × 314, and up to 2.5 times that.
+  await p.setViewportSize({ width: 410, height: 785 });
+  await p.setContent(`<style>*{margin:0}body{width:410px;height:785px;overflow:hidden}svg{display:block}</style>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 410 785"><rect width="410" height="785" fill="url(#bg)"/>${night}
+    <g transform="translate(205 392) scale(0.68) translate(-256 -256)">${dark}</g></svg>`);
+  await p.screenshot({ path: path.join(root, 'tool/windows/side.png') });
   for (const s of [16, 24, 32, 48, 64, 128, 256]) await shot(svg(dark, 0.88, night + rounded), s, `build/icon/${s}.png`);
   await b.close();
 })();

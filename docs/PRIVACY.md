@@ -25,8 +25,8 @@ All of this stays in a folder of its own on your device:
 - Working copies, among your device's other temporary files. Paddlefish cleans them up by itself.
 
 On Android, other apps can't read this folder, it isn't part of backups, and removing the app removes it. On Windows,
-people who use your Windows account can read it, and it stays when you delete the app. It is called Paddlefish, and it is
-in the folder that opens when you type %APPDATA% in the address bar of File Explorer.
+people who use your Windows account can read it, and when you uninstall the app, it asks whether this folder should go too.
+It is called Paddlefish, and it is in the folder that opens when you type %APPDATA% in the address bar of File Explorer.
 
 ## Scanning paper on Android
 
