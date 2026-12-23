@@ -27,6 +27,9 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 - A layout may show each page at its own scale. Whatever lies over the pages is told the scaled size.
 - `loadOutline` never ends when a file's outline goes in circles, and real files have those. Use `engine.readChapters`.
 - A new `PdfDocumentRefKey` reloads everything. Change it only when the file behind it is new.
+- It draws every page at 200 dpi, whatever the screen shows, and keeps up to 100 MB of that. Drawing pages just as large
+  as the screen needs (`getPageRenderingScale`) saves about 50 MB, but the letters come out visibly softer. Not worth it.
+- It breaks on a page so small that filling the view takes more than `maxScale`. `_closest` in the viewer keeps ahead.
 
 ## PDFium
 
@@ -84,6 +87,11 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 - `tool/try/try.sh` runs a release build for Linux, so `defaultTargetPlatform` stays Linux even as a phone. Only
   `standInKeyboard` tells the app that a phone has no keyboard.
 - `try.sh NAME wait` takes seconds.
+- `try.sh NAME memory` counts what Linux's allocator holds on to, which can be 200 MB after a large scan. Start the app
+  with `MALLOC_MMAP_THRESHOLD_=131072 MALLOC_TRIM_THRESHOLD_=131072` to see what it really uses. Then it stays level, over
+  700 pages and 24 documents: about 320 MB for the library and 410 to 500 with a long document.
+- Compare two versions of the code with a copy of the old file (`git show HEAD:file`), and check that the pictures differ.
+  A `git stash` that quietly does nothing makes everything look the same.
 - `xdotool` is faster than any hand. A held key needs 0.2 seconds before the click, or the app hasn't seen it yet.
 - Don't rebuild it while testers are running: they share the build.
 - Typing with nothing focused presses keys on the page, and a space turns the page.

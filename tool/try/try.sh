@@ -7,6 +7,7 @@
 #   tool/try/try.sh NAME tap X Y | double X Y | hold X Y | drag X1 Y1 X2 Y2 | wheel X Y up|down [N]
 #   tool/try/try.sh NAME shift X Y | ctrl X Y | right X Y        clicks with a key held, or the right button
 #   tool/try/try.sh NAME type "text" | key ctrl+f | wait SECONDS
+#   tool/try/try.sh NAME memory                               what it uses now, and at most so far
 #   tool/try/try.sh NAME stop
 #
 # X and Y are points as seen in the picture. Each NAME is its own device: several can run side by side.
@@ -44,7 +45,7 @@ if [[ $1 == start ]]; then
   echo $! >"$dir/screen.pid"
   until [[ -s $dir/display ]]; do sleep 0.1; done
   export DISPLAY=:$(cat "$dir/display") HOME=$dir/home XDG_DATA_HOME=$dir/home LIBGL_ALWAYS_SOFTWARE=1
-  TRY_DIR=$dir TRY_TOUCH=$touch TRY_DARK=$dark TRY_TEXT=$text "$root/$app/paddlefish" "${open[@]}" >"$dir/log.txt" 2>&1 &
+  TRY_BEGAN=$(date +%s%3N) TRY_DIR=$dir TRY_TOUCH=$touch TRY_DARK=$dark TRY_TEXT=$text "$root/$app/paddlefish" "${open[@]}" >"$dir/log.txt" 2>&1 &
   echo $! >"$dir/app.pid"
   window=
   for _ in $(seq 100); do
@@ -64,6 +65,7 @@ dir=$root/build/try/$name
 export DISPLAY=:$(cat "$dir/display")
 settle() { sleep "${1:-0.7}"; }
 case $does in
+  memory) awk '/VmRSS|VmHWM/ { printf "%s %d MB  ", $1, $2 / 1024 } END { print "" }' "/proc/$(cat "$dir/app.pid")/status" ;;
   shot)
     to=${1:-$dir/shot.png}
     import -window root "$to"

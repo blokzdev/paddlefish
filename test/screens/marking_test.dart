@@ -6,7 +6,6 @@ import 'package:paddlefish/engine/engine.dart';
 import 'package:paddlefish/features/markup/markup_layer.dart';
 import 'package:paddlefish/features/markup/tools.dart';
 import 'package:paddlefish/features/viewer/page_spot.dart';
-import 'package:paddlefish/features/viewer/viewer_model.dart';
 import 'package:paddlefish/ui/dock.dart';
 
 import 'stage.dart';
@@ -15,7 +14,6 @@ import 'stage.dart';
 void main() {
   LiveTestWidgetsFlutterBinding().framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
 
-  ViewerModel viewerOf(WidgetTester tester) => tester.widget<ViewerScope>(find.byType(ViewerScope).first).notifier!;
   List<Markup> marksOf(WidgetTester tester, [int page = 1]) => viewerOf(tester).session.marksOn(page);
 
   /// Where a spot on a page is on the screen, both counted from the top left.

@@ -42,7 +42,8 @@ jobs:
           path: build/app/outputs/flutter-apk/app-*-release.apk
           if-no-files-found: error
 
-  # The text readers belong to the system or are native code, so only a real Android can show that they work.
+  # The text readers belong to the system or are native code, so only a real Android can show that they work. Nor does
+  # anything else here start the app the way it is shipped, with all unused code taken out.
   on-android:
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -58,11 +59,17 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - run: flutter build apk --debug --target-platform android-x64
+      - run: flutter build apk --release --target-platform android-x64
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
           arch: x86_64
-          script: flutter test integration_test
+          script: |
+            tool/smoke/android.sh
+            flutter test integration_test
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: pictures-android, path: build/smoke, if-no-files-found: ignore }
 
   windows:
     runs-on: windows-latest
@@ -73,6 +80,10 @@ jobs:
         with: { flutter-version: '${{ env.FLUTTER_VERSION }}', cache: true }
       - run: flutter test integration_test -d windows
       - run: flutter build windows --release
+      - run: tool/smoke/windows.ps1
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: pictures-windows, path: build/smoke, if-no-files-found: ignore }
       - uses: actions/upload-artifact@v7
         with:
           name: paddlefish-windows

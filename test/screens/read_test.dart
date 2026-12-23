@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:paddlefish/core/settings.dart';
 import 'package:pdfrx/pdfrx.dart' show PdfViewer;
 
+import '../engine/support.dart' show written;
 import 'stage.dart';
 
 /// The version without its build number.
@@ -156,6 +157,27 @@ void main() {
     await stage.tapText('Riverside survey report');
     await stage.waitFor(find.byTooltip('Back'));
   }, variant: windows);
+
+  for (final (screen, size) in [('phone', phone), ('desktop', desktop)]) {
+    testWidgets('pages as small as a stamp and as long as a scroll, on a $screen', (tester) async {
+      final stage = await Stage.open(tester, size: size);
+      for (final (name, page) in [('stamp', '24 20'), ('label', '144 144'), ('scroll', '200 9000')]) {
+        stage.services.settings.layout = PageLayout.scroll;
+        await stage.openDocument(written('0 0 1 rg 4 4 12 12 re f', size: '/MediaBox[0 0 $page]'));
+        for (final layout in PageLayout.values) {
+          stage.services.settings.layout = layout;
+          await stage.settle(400);
+          expect(tester.takeException(), isNull, reason: '$name, $layout');
+          final pdf = viewerOf(tester).pdf, before = pdf.currentZoom;
+          await pdf.zoomUp();
+          await stage.settle(400);
+          expect(pdf.currentZoom, greaterThan(before), reason: '$name, $layout: one can always look closer');
+          expect(tester.takeException(), isNull, reason: '$name, $layout, closer');
+        }
+        await stage.tapTip('Back');
+      }
+    });
+  }
 
   testWidgets('everything can be reached from the keyboard', (tester) async {
     final stage = await Stage.open(tester, size: desktop);

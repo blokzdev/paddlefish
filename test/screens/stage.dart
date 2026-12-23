@@ -14,6 +14,7 @@ import 'package:paddlefish/core/services.dart';
 import 'package:paddlefish/core/settings.dart';
 import 'package:paddlefish/core/text_reader.dart';
 import 'package:paddlefish/engine/engine.dart';
+import 'package:paddlefish/features/viewer/viewer_model.dart';
 import 'package:path/path.dart' as p;
 import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfDocument;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -21,6 +22,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../engine/support.dart';
 
 const phone = Size(393, 852), desktop = Size(1280, 800);
+
+/// The document on the screen.
+ViewerModel viewerOf(WidgetTester tester) => tester.widget<ViewerScope>(find.byType(ViewerScope).first).notifier!;
 
 /// Stands in for the system's file dialogs, which a test can't click. Everything else is real.
 class StageFiles extends DesktopFiles {

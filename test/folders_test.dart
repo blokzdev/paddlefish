@@ -1,0 +1,47 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:paddlefish/core/folders.dart';
+
+void main() {
+  test('what an earlier run left behind goes, and what another window is using stays', () async {
+    final root = Directory.systemTemp.createTempSync('folders');
+    addTearDown(() => root.deleteSync(recursive: true));
+    final folders = Folders('${root.path}/data', '${root.path}/temp'), all = Directory(folders.work).parent;
+    final mine = File(folders.workFile())..writeAsStringSync('mine');
+
+    /// A run that began [age] ago, with a document open.
+    (File claim, File document) run(String name, Duration age) {
+      final folder = Directory('${all.path}/$name')..createSync();
+      final claim = File('${folder.path}/claimed')..writeAsStringSync('');
+      claim.setLastModifiedSync(DateTime.now().subtract(age));
+      return (claim, File('${folder.path}/1.pdf')..writeAsStringSync('theirs'));
+    }
+
+    final (_, ended) = run('ended', const Duration(minutes: 5));
+    final (_, starting) = run('starting', const Duration(seconds: 1));
+    final (claim, open) = run('open', const Duration(hours: 30));
+    final loose = File('${all.path}/from-an-older-version.pdf')..writeAsStringSync('old');
+
+    // A lock only keeps other programs out, so it takes another program to hold one.
+    final other = await Process.start('python3', [
+      '-c',
+      'import fcntl, sys; f = open(sys.argv[1], "r+"); fcntl.lockf(f, fcntl.LOCK_EX); print("held", flush=True); input()',
+      claim.path,
+    ]);
+    expect(await other.stdout.transform(utf8.decoder).first, contains('held'));
+    await folders.sweep();
+    expect(mine.existsSync(), isTrue);
+    expect(open.existsSync(), isTrue);
+    expect(starting.existsSync(), isTrue);
+    expect(ended.parent.existsSync(), isFalse);
+    expect(loose.existsSync(), isFalse);
+
+    other.stdin.writeln();
+    await other.exitCode;
+    await folders.sweep();
+    expect(open.parent.existsSync(), isFalse);
+    expect(mine.existsSync(), isTrue);
+  });
+}

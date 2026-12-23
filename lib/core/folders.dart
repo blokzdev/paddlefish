@@ -12,6 +12,7 @@ class Folders {
     for (final d in [data, covers, recovery, signatures, work]) {
       Directory(d).createSync(recursive: true);
     }
+    _claim = File(p.join(work, _claimed)).openSync(mode: FileMode.write)..lockSync();
   }
 
   static Future<Folders> locate() async {
@@ -25,22 +26,42 @@ class Folders {
   String get recovery => p.join(data, 'recovery');
   String get signatures => p.join(data, 'signatures');
 
-  /// Working copies and undo snapshots. Emptied at start-up.
-  String get work => p.join(temp, 'work');
+  /// Working copies and undo snapshots. Every run of the app has a folder of its own, as there may be several windows.
+  late final work = p.join(temp, 'work', '${DateTime.now().microsecondsSinceEpoch}');
+
+  /// Locked for as long as this run lasts. The system lets go of it however the app ends.
+  // ignore: unused_field
+  late final RandomAccessFile _claim;
+  static const _claimed = 'claimed';
 
   var _count = 0;
   String workFile([String extension = 'pdf']) =>
       p.join(work, '${DateTime.now().microsecondsSinceEpoch}-${_count++}.$extension');
 
-  /// Leftovers from earlier runs. Another window may be using recent ones, so only old files go.
+  /// Removes what earlier runs left behind. They can't do it themselves when the system ends them or a window is closed.
   Future<void> sweep() async {
-    final cutoff = DateTime.now().subtract(const Duration(days: 1));
-    await for (final f in Directory(work).list()) {
+    await for (final left in Directory(p.dirname(work)).list()) {
       try {
-        if ((await f.stat()).modified.isBefore(cutoff)) await f.delete(recursive: true);
+        if (p.basename(left.path) != p.basename(work) && !await _isInUse(left)) await left.delete(recursive: true);
       } on FileSystemException {
-        // In use. It will go next time.
+        // In use after all. It will go next time.
       }
+    }
+  }
+
+  static Future<bool> _isInUse(FileSystemEntity left) async {
+    final claim = File(p.join(left.path, _claimed));
+    if (!claim.existsSync()) return false;
+    // Another window may be about to claim it.
+    if (DateTime.now().difference((await claim.stat()).modified) < const Duration(minutes: 1)) return true;
+    final file = await claim.open(mode: FileMode.append);
+    try {
+      await file.lock();
+      return false;
+    } on FileSystemException {
+      return true;
+    } finally {
+      await file.close();
     }
   }
 

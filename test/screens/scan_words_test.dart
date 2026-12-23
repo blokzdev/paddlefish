@@ -15,8 +15,6 @@ import 'stage.dart';
 void main() {
   LiveTestWidgetsFlutterBinding().framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
 
-  ViewerModel viewerOf(WidgetTester tester) => tester.widget<ViewerScope>(find.byType(ViewerScope).first).notifier!;
-
   Future<Stage> openScan(WidgetTester tester, {Size size = phone}) async {
     await startEngine();
     final real = await PdfDocument.openFile('test/fixtures/report.pdf'), scan = await scanOf(real, 2);

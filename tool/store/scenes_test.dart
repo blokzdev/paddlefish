@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:paddlefish/features/edit/edit_model.dart';
 import 'package:paddlefish/features/viewer/page_spot.dart';
 import 'package:paddlefish/features/viewer/viewer_model.dart';
-import 'package:paddlefish/features/viewer/viewer_screen.dart';
 
 import '../../test/screens/stage.dart';
 
@@ -15,7 +14,6 @@ void main() {
   LiveTestWidgetsFlutterBinding().framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
   const windows = TargetPlatformVariant({TargetPlatform.windows});
 
-  ViewerModel viewerOf(WidgetTester tester) => tester.element(find.byType(ViewerScreen)).viewer;
 
   /// Where the text that starts with [start] is in the window. A page has to be in Edit for this.
   Rect boxOf(WidgetTester tester, String start) {

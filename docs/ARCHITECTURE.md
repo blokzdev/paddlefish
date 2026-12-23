@@ -186,6 +186,9 @@ they draw to `build/shots/engine/` so a person can look at it.
 `test/screens` drives the whole app, in real time, through `Stage`. Only the system's file dialogs are stood in for.
 `tool/shots.sh` runs the same tests and saves a picture of each screen to `build/shots/`.
 
+`tool/smoke/` starts the release builds on Android and Windows in CI, opens a document, and prints how long that took and
+what it uses. The pictures are among the run's artifacts.
+
 `tool/try/try.sh` runs the real app without a screen, as a phone, tablet or desktop, and taps, types and takes pictures.
 Tester agents use it, with `tool/try/TESTERS.md` as their brief. The system's dialogs, camera and text reader are stood
 in for.

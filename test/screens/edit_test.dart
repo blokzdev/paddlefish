@@ -10,16 +10,11 @@ import 'package:paddlefish/features/edit/edit_model.dart';
 import 'package:paddlefish/features/redact/redact_model.dart';
 import 'package:paddlefish/features/viewer/page_spot.dart';
 import 'package:paddlefish/features/viewer/viewer_model.dart';
-import 'package:paddlefish/features/viewer/viewer_screen.dart';
 
 import 'stage.dart';
 
 void main() {
   LiveTestWidgetsFlutterBinding().framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
-
-  ViewerModel viewerOf(WidgetTester tester) => tester
-      .widget<ViewerScope>(find.ancestor(of: find.byType(ViewerScreen), matching: find.byType(ViewerScope)))
-      .notifier!;
 
   /// Where a point of the pages is in the window.
   Offset inWindow(WidgetTester tester, Offset at) {

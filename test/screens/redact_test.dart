@@ -4,18 +4,12 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:paddlefish/features/viewer/viewer_model.dart';
-import 'package:paddlefish/features/viewer/viewer_screen.dart';
 import 'package:pdfrx_engine/pdfrx_engine.dart';
 
 import 'stage.dart';
 
 void main() {
   LiveTestWidgetsFlutterBinding().framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
-
-  ViewerModel viewerOf(WidgetTester tester) => tester
-      .widget<ViewerScope>(find.ancestor(of: find.byType(ViewerScreen), matching: find.byType(ViewerScope)))
-      .notifier!;
 
   Future<String> textOf(String path, [int page = 1]) async {
     final doc = await PdfDocument.openFile(path);
