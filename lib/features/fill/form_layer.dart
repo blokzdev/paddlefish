@@ -251,10 +251,10 @@ class _FieldEditor extends StatelessWidget {
             keyboardType: switch (field.rules.hint) {
               _ when many => TextInputType.multiline,
               FieldHint.date => TextInputType.datetime,
-              FieldHint.number => const TextInputType.numberWithOptions(decimal: true, signed: true),
+              _ when form.isNumber(field) => const TextInputType.numberWithOptions(decimal: true, signed: true),
               FieldHint.phone => TextInputType.phone,
               FieldHint.email => TextInputType.emailAddress,
-              FieldHint.any => TextInputType.text,
+              _ => TextInputType.text,
             },
             inputFormatters: [if (field.maxLength case final most?) LengthLimitingTextInputFormatter(most)],
             textInputAction: many ? TextInputAction.newline : TextInputAction.next,

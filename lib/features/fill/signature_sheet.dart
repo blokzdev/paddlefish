@@ -51,8 +51,8 @@ Future<void> signField(ViewerModel viewer, PdfField field) async {
   viewer.markup.take(null);
   if (spot == null) return;
   final room = spot.box(field.rect), zoom = spot.zoom;
-  // Many fields are no taller than a line of print. A signature may rise above them, as it does on paper.
-  final h = min(room.height.clamp(26 * zoom, 70 * zoom), room.width / signature.aspect), w = h * signature.aspect;
+  // Some fields are hardly taller than a line of print. A signature may rise above those, as it does on paper.
+  final h = min(room.height.clamp(20 * zoom, 70 * zoom), room.width / signature.aspect), w = h * signature.aspect;
   final box = Rect.fromLTWH(
     room.left + min(4 * zoom, (room.width - w) / 2),
     h > room.height ? room.bottom - h : room.center.dy - h / 2,
@@ -179,6 +179,7 @@ class _SignatureSheetState extends State<_SignatureSheet> {
     trailing: _making && _shelf.all.isNotEmpty
         ? TextButton(onPressed: () => setState(() => _making = false), child: const Text('Saved ones'))
         : null,
+    footer: _making ? FilledButton(onPressed: _ready ? _use : null, child: const Text('Use signature')) : null,
     children: _making ? _maker(context) : _saved(context),
   );
 
@@ -265,11 +266,6 @@ class _SignatureSheetState extends State<_SignatureSheet> {
       onChanged: (v) => setState(() => _keep = v),
       title: const Text('Keep for next time'),
       subtitle: const Text('Stored only on this device'),
-    ),
-    const SizedBox(height: Gap.s),
-    SizedBox(
-      width: double.infinity,
-      child: FilledButton(onPressed: _ready ? _use : null, child: const Text('Use signature')),
     ),
   ];
 

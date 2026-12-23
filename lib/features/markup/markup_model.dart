@@ -18,7 +18,7 @@ const eraserSize = 12.0;
 /// Where the sign goes that says a mark has a comment: at its top right corner, clear of the words.
 Rect commentSignOf(Markup m, PageSpot spot) {
   final first = m.quads.isEmpty ? m.rect : m.quads.first;
-  final corner = spot.box(first).topRight, size = (spot.zoom * 13).clamp(12.0, 20.0);
+  final corner = spot.box(first).topRight, size = (spot.zoom * 10).clamp(11.0, 18.0);
   return Rect.fromLTWH(corner.dx - size * 0.3, corner.dy - size * 0.8, size, size);
 }
 

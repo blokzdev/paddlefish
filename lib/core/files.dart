@@ -153,7 +153,7 @@ abstract class Files {
   }
 
   bool get canPrint;
-  Future<void> print(String path, {required String name});
+  Future<void> print(String path, {required String name, required int page});
 }
 
 class AndroidFiles extends Files {
@@ -221,7 +221,8 @@ class AndroidFiles extends Files {
   bool get canPrint => true;
 
   @override
-  Future<void> print(String path, {required String name}) => _call<void>('print', {'path': path, 'name': name});
+  Future<void> print(String path, {required String name, required int page}) =>
+      _call<void>('print', {'path': path, 'name': name});
 }
 
 class DesktopFiles extends Files {
@@ -332,10 +333,10 @@ class DesktopFiles extends Files {
   bool get canPrint => Platform.isWindows;
 
   @override
-  Future<void> print(String path, {required String name}) async {
+  Future<void> print(String path, {required String name, required int page}) async {
     final doc = await PdfDocument.openFile(path);
     try {
-      final chosen = await _channel.invokeMapMethod<String, int>('choosePrinter', doc.pages.length);
+      final chosen = await _channel.invokeMapMethod<String, int>('choosePrinter', [doc.pages.length, page]);
       if (chosen == null) return;
       await printOnWindows(
         doc,

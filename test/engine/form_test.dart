@@ -23,6 +23,7 @@ void main() {
     }
     expect(sum.doubt('abc'), 'Not a number');
     expect(const FieldRules().doubt('abc'), isNull);
+    expect(const FieldRules().doubt('abc', counts: true), 'Not a number');
   });
 
   setUpAll(startEngine);

@@ -260,7 +260,7 @@ class _DrawSurfaceState extends State<_DrawSurface> {
   }
 
   Future<void> _placeNote(PageSpot spot, Offset at) async {
-    final text = await askComment(context, title: 'Note');
+    final text = await askComment(context);
     if (text.isEmpty || !mounted) return;
     final size = 24 * spot.zoom, box = spot.keepIn(Rect.fromCenter(center: at, width: size, height: size));
     await model.add(model.newMark(MarkTool.note, spot).copyWith(rect: spot.boxToPage(box), text: text));

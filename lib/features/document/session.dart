@@ -659,9 +659,13 @@ class DocumentSession extends ChangeNotifier {
   }
 
   /// Makes new files out of this document. [work] gets an unlocked copy and returns the paths it wrote. They come back
-  /// with this document's password on them, if it has one.
-  Future<List<String>> derive(Future<List<String>> Function(String from) work, {bool unlocked = false}) async {
-    final from = await export(unlocked: true);
+  /// with this document's password on them, if it has one. See [export] for [fixed].
+  Future<List<String>> derive(
+    Future<List<String>> Function(String from) work, {
+    bool unlocked = false,
+    bool fixed = false,
+  }) async {
+    final from = await export(unlocked: true, fixed: fixed);
     try {
       final made = await work(from), password = _newLock == null ? _password : _newLock!.password;
       if (password != null && !unlocked) {

@@ -470,6 +470,8 @@ class PageMoves extends ChangeNotifier {
     if (_trail.isEmpty || !pdf.isLaidOut) return;
     final to = _trail.removeLast(), sheet = pdf.layout.pageLayouts[to.page - 1];
     _jumpedTo = null;
+    // Back to what they were doing, for which they need the bars.
+    onRead?.call(onward: false);
     if (_isWhole || (paged && to.zoom == null)) return goTo(to.page);
     final zoom = to.zoom ?? pdf.currentZoom;
     final corner = sheet.topLeft + Offset(to.at.dx * sheet.width, to.at.dy * sheet.height - covered.top / zoom);

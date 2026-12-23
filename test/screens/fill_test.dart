@@ -207,10 +207,13 @@ void main() {
     await stage.shot('fill_phone_field');
     // It says what can't be right, but lets it stand.
     await stage.type('about eighty');
-    expect(find.text('Not a number'), findsOneWidget);
     await stage.shot('fill_doubt');
+    expect(find.text('Not a number'), findsOneWidget);
     await stage.type('80');
     // What is left leads to the next of them.
+    await stage.tapText('2 required left');
+    await stage.shot('fill_next_required');
+    expect(find.text('Hotel'), findsNothing);
     await stage.tapText('2 required left');
     expect(find.text('Claimant'), findsOneWidget);
     await stage.tapText('Done');

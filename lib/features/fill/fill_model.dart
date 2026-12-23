@@ -66,6 +66,10 @@ class FillModel extends ChangeNotifier {
   /// Whether anything is filled in.
   bool get isFilled => session.fields.any((f) => f.isFillable && !f.isEmpty);
 
+  /// Whether [f] takes a number. Those that a total adds up do, even if the form doesn't say so.
+  bool isNumber(PdfField f) =>
+      f.rules.hint == FieldHint.number || session.fields.any((o) => o.rules.total?.uses(f.name) ?? false);
+
   /// Empty fields the form insists on.
   List<PdfField> get missing => stops.where((f) => f.required && isBlank(f)).toList();
 

@@ -219,7 +219,13 @@ class _TopBar extends StatelessWidget {
                       icon: const Icon(Icons.arrow_back_rounded),
                     ),
                     const SizedBox(width: Gap.xs),
-                    Expanded(child: FileName(session.source.title, style: context.text.titleMedium!)),
+                    Expanded(
+                      // Larger letters would leave room for hardly any of them.
+                      child: MediaQuery.withClampedTextScaling(
+                        maxScaleFactor: 1.15,
+                        child: FileName(session.source.title, style: context.text.titleMedium!),
+                      ),
+                    ),
                     // Before undo and redo, so those stay where they are when it goes. A second click may land there.
                     if (viewer.canSave)
                       Padding(

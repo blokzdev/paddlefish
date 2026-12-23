@@ -53,7 +53,7 @@ void main() {
     await stage.shot('markup_typing');
     await stage.tapText('Done');
     await stage.settle();
-    await stage.tapText('Note');
+    await stage.tapText('Comment');
     await tester.tapAt(const Offset(330, 150));
     await stage.settle();
     await stage.type('Ask Maya about this');

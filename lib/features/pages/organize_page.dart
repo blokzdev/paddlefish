@@ -474,7 +474,7 @@ class _OrganizePageState extends State<OrganizePage> {
                 onPressed: () => Navigator.maybePop(context),
                 icon: const Icon(Icons.close_rounded),
               ),
-              title: Text(some ? '${_picked.length} selected' : 'Pages'),
+              title: Text(some ? '${_picked.length} selected' : 'Organize pages'),
               actions: [
                 if (_past.isNotEmpty || _future.isNotEmpty) ...[
                   IconButton(

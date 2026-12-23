@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
@@ -99,6 +100,38 @@ void main() {
     await stage.settle(1500);
     expect(await texts(path), hasLength(8));
   });
+
+  testWidgets('saves at once at a computer, and makes small copies that nobody can change', (tester) async {
+    final stage = await Stage.open(tester, size: desktop);
+    await stage.openDocument(stage.fixture('claim', as: 'Claim'));
+    stage.files.nextSave = '${stage.root.path}/claim.jpg';
+    await tool(stage, 'Save as pictures');
+    await stage.tapText('This page');
+    await stage.waitFor(find.text('Saved as "claim.jpg"'));
+    expect(find.text('Share'), findsOneWidget);
+    await stage.shot('picture_saved_desktop');
+    await stage.settle(5000);
+
+    await tool(stage, 'Make a smaller copy');
+    expect(find.text('Final copy'), findsNothing, reason: 'Nothing is filled in yet');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await stage.settle(400);
+    await stage.tap(find.bySemanticsLabel(RegExp('^Hotel')).last);
+    await stage.type('80');
+    await stage.tapText('Done');
+    await tool(stage, 'Make a smaller copy');
+    expect(find.text('Final copy'), findsOneWidget);
+    await stage.shot('smaller_final');
+    final session = tester.widget<ViewerScope>(find.byType(ViewerScope).first).notifier!.session;
+    final made = await session.derive(
+      (from) async => [File(from).copySync('${stage.root.path}/made.pdf').path],
+      fixed: true,
+    );
+    final doc = await PdfDocument.openFile(made.single);
+    expect(await session.engine.readFields(doc), isEmpty);
+    expect((await doc.pages.first.loadStructuredText()).fullText, contains('80'));
+    await doc.dispose();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('a crop can be taken back later, and the reader stays where they are', (tester) async {
     final stage = await Stage.open(tester);

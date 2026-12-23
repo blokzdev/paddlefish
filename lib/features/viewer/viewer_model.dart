@@ -543,7 +543,7 @@ class ViewerModel extends ChangeNotifier {
 
   /// Highlights the selected words with something to say about them.
   Future<void> commentSelection(BuildContext context) async {
-    final words = _selection, text = await askComment(context, title: 'Comment');
+    final words = _selection, text = await askComment(context);
     if (text.isEmpty) return;
     await markup.markSelection(MarkTool.highlight, words, comment: text);
     await clearSelection();
@@ -855,7 +855,7 @@ class ViewerModel extends ChangeNotifier {
     if (!await _readyToSend(context) || !context.mounted) return;
     final path = await attemptSlowly(context, 'Getting it ready', () => session.export(unlocked: true));
     if (path != null && context.mounted) {
-      await attempt(context, () => services.files.print(path, name: _pdfName));
+      await attempt(context, () => services.files.print(path, name: _pdfName, page: page));
     }
   }
 

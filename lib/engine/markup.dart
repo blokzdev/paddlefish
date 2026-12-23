@@ -24,7 +24,7 @@ enum MarkupType {
   line('Line'),
   arrow('Arrow'),
   text('Text'),
-  note('Note'),
+  note('Comment'),
   image('Picture'),
   stamp('Stamp'),
   signature('Signature'),

@@ -56,6 +56,7 @@ void main() {
     expect(find.textContaining('Back to page'), findsNothing);
     await press(stage, LogicalKeyboardKey.arrowLeft, [alt]);
     expect(find.text('1 / 8'), findsOneWidget);
+    expect(find.text('Mark up').hitTestable(), findsOneWidget);
 
     await press(stage, LogicalKeyboardKey.pageDown, [ctrl]);
     expect(find.text('2 / 8'), findsOneWidget);
