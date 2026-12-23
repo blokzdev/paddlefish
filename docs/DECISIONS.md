@@ -62,3 +62,10 @@ Append only. To overturn a row, add a new one that says why.
 | 56 | A picture that fills the page isn't picked by a tap. A right-click or holding still reaches it | On a scan, every tap picked the whole page, and a drag moved it away |
 | 57 | While typing, letters are fitted in size and spacing until lines break where the page breaks them | We type with a stand-in font. Lines that jump when typing starts look like damage |
 | 58 | Edit is in the phone's dock and offered on held words | It is what people open the app for, and nobody found it in the menu |
+| 59 | A changed scan stays a picture. New words are drawn into it in type that comes close, and words that stay are moved as they are, ink and all | Turning a scan into real text puts every mistake of the text reader on the page, where nobody looks for one |
+| 60 | What is made (a scan, joined files) opens at once as a PDF that hasn't been saved, and is kept as a draft from the first moment | People want to see it, and often fix it, before they decide on a name. Three taps to a saved scan |
+| 61 | A scanned page is read when its words are needed, without asking. That is no step to undo and nothing to save | Nobody should have to know what OCR is before a word can be highlighted, changed or redacted |
+| 62 | Words that a scanner left beside where they are seen are quietly put under their ink. On a page where that fails, redacting makes a picture of it | Highlighting, searching and above all redacting go by those words. A box over the ink used to leave the word in the file |
+| 63 | Ctrl 0 shows the whole page, Ctrl 1 the actual size, Ctrl 2 the full width | The keys people know from Acrobat |
+| 64 | At a computer, "Save as" tools go straight to the save dialog and offer Share afterwards. A phone asks which of the two | A menu entry that says "Save as pictures" has already been told to save |
+| 65 | Words tied to a mark or to a spot on the page are all "comments" | "Note", "Comment" and "Marks" for one thing had testers look in the wrong place |
