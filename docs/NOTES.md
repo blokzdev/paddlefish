@@ -139,6 +139,7 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 - Preloading the fonts delays the first view on a slow phone (by 40 to 180 ms, measured twice) and gains nothing one could
   see. Measure with HTTP/2 and compression, as Vercel serves it: a plain local server shows jumps that aren't there.
 - The first build makes some 150 pictures and takes a minute. Later ones take seconds, thanks to `node_modules/.astro`.
+- In `vercel.json`, `/:path*` matches every address except the bare `/`, also in Vercel's own example. Use `/(.*)` and `$1`.
 - Vercel, behind Cloudflare: the records there have to be "DNS only". With the orange cloud the site redirects forever.
 - Vercel builds this repository although it uses SHA-256, and a first build logs `fatal: bad revision ''`: that is the rule in
   `vercel.json` finding nothing to compare with, and it goes on to build.
