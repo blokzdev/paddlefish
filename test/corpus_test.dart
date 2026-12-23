@@ -4,12 +4,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:paddlefish/engine/chapters.dart';
 import 'package:paddlefish/engine/edit_engine.dart';
+import 'package:paddlefish/engine/engine.dart';
 import 'package:paddlefish/engine/native.dart';
 import 'package:paddlefish/engine/page_engine.dart';
 import 'package:paddlefish/engine/page_look.dart';
 import 'package:paddlefish/engine/page_parts.dart';
 import 'package:paddlefish/engine/print_engine.dart';
-import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfOutlineNode, PdfRect;
+import 'package:pdfrx_engine/pdfrx_engine.dart' hide PdfPoint;
 
 import 'engine/support.dart';
 
@@ -46,7 +47,61 @@ void main() {
       }, timeout: const Timeout(Duration(hours: 2)));
 
   overAll('rewrites real documents without a trace', (path) => onEngine(_rewrite, (path, tempPath('corpus.pdf'))));
+  overAll('redacts a word from them', _redact);
   overAll('prints on them, takes that off and picks out pages', (path) => onEngine(_pages, (path, tempPath('corpus'))));
+}
+
+/// Keeps pictures of a page before and after in the folder `SHOTS`, if there is one.
+void _show(String before, String after, int n, int index) {
+  final shots = Platform.environment['SHOTS'];
+  if (shots == null) return;
+  final name = '$shots/${before.split('/').last}-$n-$index';
+  withFile(before, (b) => File('$name-a.png').writeAsBytesSync(img.encodePng(drawPage(b, n, 1.5))));
+  withFile(after, (a) => File('$name-b.png').writeAsBytesSync(img.encodePng(drawPage(a, n, 1.5))));
+}
+
+/// Takes the longest word out of the first page that has any.
+Future<List<String>> _redact(String path) async {
+  final doc = await PdfDocument.openFile(path), to = tempPath('redacted.pdf'), out = <String>[];
+  try {
+    for (final page in doc.pages.take(3)) {
+      final text = await page.loadStructuredText();
+      final words = RegExp(r'\p{L}{4,}', unicode: true).allMatches(text.fullText).toList()
+        ..sort((a, b) => b[0]!.length - a[0]!.length);
+      if (words.isEmpty) continue;
+      final word = words.first, n = page.pageNumber;
+      final box = text.charRects.sublist(word.start, word.end).reduce((a, b) => a.merge(b));
+      try {
+        final report = await const Engine(testFonts).redactFile(
+          from: path,
+          what: Redaction(
+            {
+              n: [box],
+            },
+            words: {word[0]!},
+          ),
+          to: to,
+        );
+        out.add(report.pictured.isEmpty ? 'cut' : 'pictured|$n "${word[0]}"');
+        int count(List<PdfOutlineNode> chapters) => chapters.fold(0, (n, c) => n + 1 + count(c.children));
+        final before = count(withFile(path, readChapters)), after = count(withFile(to, readChapters));
+        if (after != before) out.add('LOST|$after chapters of $before');
+        final area = PdfRect(box.left - 8, box.top + 8, box.right + 8, box.bottom - 8);
+        // Cropped pages shrink to what can be seen of them, and a picture is a little softer than the page it was.
+        if (!report.trimmed.contains(n) && !report.pictured.contains(n)) {
+          final same = withFile(to, (a) => withFile(path, (b) => looksTheSame(a, b, n, [area])));
+          if (!same) _show(path, to, n, out.length);
+          out.add('${same ? 'same' : 'DIFFERS'}|$n without "${word[0]}"');
+        }
+      } on EngineException catch (e) {
+        out.add('refused|$n "${word[0]}": $e');
+      }
+      return out;
+    }
+    return ['wordless'];
+  } finally {
+    await doc.dispose();
+  }
 }
 
 List<String> _pages((String, String) m) {
@@ -102,12 +157,7 @@ List<String> _rewrite((String, String) m) {
       try {
         editPage(from: path, edit: edit, to: to, fonts: testFonts);
         final same = withFile(to, (a) => withFile(path, (b) => looksTheSame(a, b, n, const [])));
-        final shots = Platform.environment['SHOTS'];
-        if (!same && shots != null) {
-          final name = '$shots/${path.split('/').last}-$n-${out.length}';
-          withFile(path, (b) => File('$name-a.png').writeAsBytesSync(img.encodePng(drawPage(b, n, 1.5))));
-          withFile(to, (a) => File('$name-b.png').writeAsBytesSync(img.encodePng(drawPage(a, n, 1.5))));
-        }
+        if (!same) _show(path, to, n, out.length);
         out.add('${same ? 'same' : 'DIFFERS'}|$n $what');
       } on EngineException catch (e) {
         out.add('refused|$n $what: $e');

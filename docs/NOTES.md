@@ -77,7 +77,10 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 ## Real files
 
 - Real files find what fixtures don't. The source packages of pypdf, pikepdf and PyMuPDF carry hundreds of odd PDFs in
-  their tests. `CORPUS=<folder> flutter test test/corpus_test.dart` runs over them; `pdftoppm` gives a second opinion.
+  their tests. `CORPUS=<folder> flutter test test/corpus_test.dart` runs over them; `pdftoppm` gives a second opinion. Pick
+  one pass with `--plain-name redacts`, and set `SHOTS=<folder>` to see pages that came out different.
+- A Type 3 font may claim that every letter is as tall as the page (`test_3362.pdf` of PyMuPDF). Boxes around its words are
+  then far too big. They cover too much, never too little.
 
 ## Git and GitHub
 
