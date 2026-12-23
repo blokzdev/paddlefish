@@ -116,6 +116,8 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   and `WizardSmallImageFileDynamicDark=`, Inno Setup puts its own box over our words.
 - Inno Setup moves the finishing page's text and checkboxes just before showing them, so they are placed in
   `CurPageChanged`.
+- Wine isn't enough to judge the installer. The page for an open Paddlefish never came up there, and only the pictures of
+  `pictures-windows` (`setup-*.png`) showed a red sign and a button "Back" on it, and a strip of river behind a checkbox.
 
 ## The website
 

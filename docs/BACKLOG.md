@@ -6,6 +6,7 @@
   themselves, and nobody sees a warning. It needs the owner's developer account. After that, `winget`.
 - On-device AI, tiered by phone capability: rewrite and simplify text, summarise, ask the document. Port Mink's
   grounding check so invented names and numbers are rejected.
+- On Windows, a title bar that follows the theme chosen in the app. It follows Windows.
 - Encrypted vault with fingerprint unlock.
 - PDF to Word / Excel, and Office to PDF.
 - Certificate-based digital signatures and signature validation.

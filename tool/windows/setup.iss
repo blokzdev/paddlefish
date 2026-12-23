@@ -51,7 +51,7 @@ SetupWindowTitle=%1
 SetupAppTitle=Paddlefish
 UninstallAppFullTitle=%1
 WizardReady=Install Paddlefish
-ReadyLabel1=Free, with no ads and no account. Your PDFs stay on this PC.
+ReadyLabel1=Read, sign, edit and redact PDFs, right on this PC.
 ReadyLabel2b=
 WizardPreparing=Paddlefish is open
 PreparingDesc=It closes for the update, and asks first if you have unsaved changes.
@@ -122,6 +122,7 @@ begin
     FinishedHeadingLabel.Font := PageNameLabel.Font;
     FinishedLabel.Font := PageDescriptionLabel.Font;
     RunList.Font := PageDescriptionLabel.Font;
+    Place(RunList, 284, 56);
 
     CancelButton.SetBounds(ClientWidth - ScaleX(Side + 96), ClientHeight - ScaleY(Side - 8 + 32), ScaleX(96), ScaleY(32));
     NextButton.SetBounds(CancelButton.Left - ScaleX(10 + 96), CancelButton.Top, ScaleX(96), ScaleY(32));
@@ -140,10 +141,12 @@ begin
     end;
     // Only comes up when Paddlefish is open. Leaving it open would end in half an update, so that isn't offered.
     wpPreparing: begin
+      PreparingErrorBitmapImage.Visible := False;
       PreparingLabel.Visible := False;
       PreparingMemo.Visible := False;
       PreparingYesRadio.Visible := False;
       PreparingNoRadio.Visible := False;
+      BackButton.Visible := False;
       NextButton.Caption := '&Update';
     end;
     wpInstalling: if PrevAppDir <> '' then PageNameLabel.Caption := 'Updating Paddlefish';
@@ -151,6 +154,7 @@ begin
       Place(FinishedLabel, 250, 22);
       Place(RunList, 284, 56);
       RunList.Left := ScaleX(Side - 5);
+      RunList.Invalidate; // Or Windows moves it with the piece of river that was behind it.
       NextButton.Left := CancelButton.Left;
     end;
   end;

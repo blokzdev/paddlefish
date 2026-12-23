@@ -15,12 +15,12 @@ h1 { font-family: Head; letter-spacing: -0.02em; line-height: 1.04 }
 img { display: block }
 `;
 const phones = [
-  ['1-read', 'read', 'Tap a PDF<br>and it opens', 'No sign-up, no ads, nothing in the way'],
+  ['1-read', 'read', 'Tap a PDF<br>and it opens', 'And next time, right where you left off'],
   ['2-edit', 'edit', 'Fix a word,<br>right on the page', 'Paragraphs flow on, tables stay in line'],
   ['3-sign', 'sign', 'Sign it<br>right there', 'Draw it, type it, or lift it off a photo'],
   ['4-mark', 'mark', 'Think out loud<br>in the margins', 'Highlight, draw and comment'],
   ['5-redact', 'redact', 'Redacted<br>means gone', 'Deleted from the file, and checked'],
-  ['6-private', 'home', 'Yours, and<br>nobody else’s', 'No account. No tracking. No cloud', 'dark'],
+  ['6-private', 'home', 'Yours, and<br>nobody else’s', 'Everything happens on your phone', 'dark'],
 ];
 const desktops = [
   ['desktop-1-read', 'desktop_read', 'Reading, with everything at hand'],
@@ -55,7 +55,7 @@ const desktops = [
     <div style="position: absolute; left: 76px; top: 118px; width: 520px">
       <div style="width: 96px; margin-left: -8px">${mark}</div>
       <h1 style="font-size: 76px; margin-top: 8px">Paddlefish</h1>
-      <p style="font-size: 27px; margin-top: 14px; line-height: 1.35">Read, sign, edit, scan and redact PDFs.<br>Free, and only on your device.</p></div>
+      <p style="font-size: 27px; margin-top: 14px; line-height: 1.35">Read, sign, edit, scan and redact PDFs,<br>right on your own device.</p></div>
     <div style="position: absolute; left: 690px; top: 66px; width: 250px; border: 6px solid #10191B; border-radius: 34px;
       overflow: hidden; transform: rotate(5deg); box-shadow: 0 30px 60px #0008"><img src="${screen('mark')}" width="238"></div>`, true);
   await b.close();

@@ -14,4 +14,4 @@ The first Paddlefish, for Android and Windows.
 - **Scan** paper on Android, and search what you scanned.
 - **Organize** pages, combine files, add page numbers, lock with a password, and more.
 
-It’s free, it has no ads, and you don’t need an account. Your documents stay on your device.
+It all happens on your own device, with or without the internet.
