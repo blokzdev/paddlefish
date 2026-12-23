@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../engine/engine.dart';
 import '../../ui/dock.dart';
 import '../../ui/feedback.dart';
+import '../../ui/keys.dart';
 import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
 import '../viewer/viewer_model.dart';
@@ -17,21 +18,12 @@ class RedactDock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final viewer = context.viewer, model = viewer.redact, marked = model.spots.length;
+    final viewer = context.viewer, model = viewer.redact, marked = model.spots.length, picked = model.picked;
+    if (picked != null) return _pickedDock(context, viewer, picked);
     return Dock(
       id: 'redact',
-      onDone: () => viewer.enter(ViewerMode.read),
-      above: marked > 0
-          ? null
-          : Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Gap.l, vertical: Gap.m),
-              child: Text(
-                model.tool == RedactTool.text
-                    ? 'Swipe over text to mark it. Tap a box to take it off.'
-                    : 'Drag a box over anything. Tap a box to take it off.',
-                style: context.text.bodyMedium,
-              ),
-            ),
+      onDone: () => _done(context, viewer),
+      above: marked == 0 ? _Hint(model.tool) : _Marked(viewer),
       children: [
         DockButton(icon: Icons.manage_search_rounded, label: 'Find', onPressed: () => showFind(context, viewer)),
         DockButton(
@@ -47,32 +39,137 @@ class RedactDock extends StatelessWidget {
           onPressed: () => model.tool = RedactTool.area,
         ),
         DockButton(
-          icon: Icons.checklist_rounded,
-          label: 'Marked',
-          onPressed: marked == 0 ? null : () => showMarked(context, viewer),
-        ),
-        Padding(
-          padding: const EdgeInsets.only(left: Gap.s),
-          child: FilledButton(
-            style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: Gap.l)),
-            onPressed: marked == 0 ? null : () => applyRedactions(context, viewer),
-            child: Text(marked == 0 ? 'Redact' : 'Redact $marked'),
-          ),
+          icon: Icons.insert_drive_file_outlined,
+          label: 'Page',
+          name: model.wholePage(viewer.page) == null ? 'Mark the whole page' : 'Take the page off',
+          onPressed: () => model.toggleWhole(viewer.page),
         ),
       ],
     );
   }
+
+  /// What can be done with one box.
+  Widget _pickedDock(BuildContext context, ViewerModel viewer, RedactSpot spot) {
+    final model = viewer.redact;
+    return Dock(
+      id: 'redact-picked',
+      onDone: () => model.pick(null),
+      children: [
+        if (!spot.isBox)
+          DockButton(
+            icon: Icons.done_all_rounded,
+            label: 'Everywhere',
+            name: 'Mark these words everywhere',
+            onPressed: () => _markEverywhere(context, model, spot),
+          )
+        else if (viewer.session.pageCount > 1)
+          DockButton(
+            icon: Icons.copy_all_rounded,
+            label: 'Every page',
+            name: 'Mark this place on every page',
+            onPressed: () {
+              model.onEveryPage(spot);
+              say(context, 'Marked on every page', action: 'Undo', onAction: viewer.undo);
+            },
+          ),
+        DockButton(
+          icon: Icons.close_rounded,
+          label: 'Take off',
+          keys: 'Delete',
+          name: 'Take the box off',
+          onPressed: () => model.remove(spot),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _markEverywhere(BuildContext context, RedactModel model, RedactSpot spot) async {
+    final others = await model.othersLike(spot);
+    model.add(others);
+    if (!context.mounted) return;
+    say(
+      context,
+      others.isEmpty
+          ? 'Nowhere else in this document'
+          : 'Marked in ${count(others.length, 'more place')}. The same person or thing may also go by another name.',
+    );
+  }
+
+  void _done(BuildContext context, ViewerModel viewer) {
+    final marked = viewer.redact.spots.length, stays = Navigator.of(context).context;
+    viewer.enter(ViewerMode.read);
+    if (marked == 0) return;
+    say(
+      stays,
+      '${count(marked, 'place is', 'places are')} marked, but nothing is removed yet.',
+      action: 'Redact',
+      onAction: () => applyRedactions(stays, viewer),
+    );
+  }
+}
+
+class _Hint extends StatelessWidget {
+  const _Hint(this.tool);
+  final RedactTool tool;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: Gap.l, vertical: Gap.m),
+    child: Text(
+      tool == RedactTool.text
+          ? '${hasKeyboard ? 'Click' : 'Tap'} a word, or ${hasKeyboard ? 'drag' : 'swipe'} over more, to mark it.'
+          : 'Drag a box over anything to mark it.',
+      style: context.text.bodyMedium,
+    ),
+  );
+}
+
+/// How much is marked, and the button that everything here leads to.
+class _Marked extends StatelessWidget {
+  const _Marked(this.viewer);
+  final ViewerModel viewer;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(Gap.xs, Gap.xs, Gap.s, Gap.xs),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: TextButton(
+            onPressed: () => showMarked(context, viewer),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    '${count(viewer.redact.spots.length, 'place')} marked',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const Icon(Icons.expand_less_rounded, size: 20),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: Gap.s),
+        FilledButton(onPressed: () => applyRedactions(context, viewer), child: const Text('Redact')),
+      ],
+    ),
+  );
 }
 
 /// Removes everything marked and says how it went. False if it failed.
 Future<bool> applyRedactions(BuildContext context, ViewerModel viewer) async {
   // The dock this came from closes on the way, so talk through something that stays.
   context = Navigator.of(context).context;
-  final boxes = viewer.redact.spots.length;
+  ScaffoldMessenger.of(context).hideCurrentSnackBar();
+  final boxes = viewer.redact.spots.length, drawn = viewer.redact.spots.any((s) => s.isBox);
   final report = await attemptSlowly(context, 'Removing for good', viewer.redact.apply);
   if (report == null) return false;
   viewer.enter(ViewerMode.read);
-  if (context.mounted) await _showReport(context, viewer, report, boxes);
+  if (context.mounted) await _showReport(context, viewer, report, boxes, drawn: drawn);
   return true;
 }
 
@@ -91,7 +188,13 @@ Future<void> removeHiddenDetails(BuildContext context, ViewerModel viewer) async
 }
 
 /// Says what is gone after redacting [boxes] places, or only removing hidden details.
-Future<void> _showReport(BuildContext context, ViewerModel viewer, RedactionReport report, int boxes) {
+Future<void> _showReport(
+  BuildContext context,
+  ViewerModel viewer,
+  RedactionReport report,
+  int boxes, {
+  bool drawn = false,
+}) {
   final pages = report.pictured, elsewhere = report.elsewhere, trimmed = report.trimmed;
   return showSheet<void>(
     context,
@@ -102,7 +205,8 @@ Future<void> _showReport(BuildContext context, ViewerModel viewer, RedactionRepo
           _Line(
             Icons.verified_outlined,
             'Checked',
-            'Paddlefish read the document again and found no text left under the boxes.',
+            'Paddlefish read the document again and found no text left under the boxes.'
+                '${drawn ? ' It painted over pictures too, but only you can see whether a box covers enough.' : ''}',
             color: sheet.palette.good,
           ),
         _Line(
@@ -157,7 +261,7 @@ Future<void> _showReport(BuildContext context, ViewerModel viewer, RedactionRepo
             Navigator.pop(sheet);
             viewer.saveCopy(context);
           },
-          child: const Text('Save a copy'),
+          child: Text(boxes == 0 ? 'Save a copy' : 'Save a redacted copy'),
         ),
         const SizedBox(height: Gap.s),
         TextButton(onPressed: () => Navigator.pop(sheet), child: const Text('Keep working')),

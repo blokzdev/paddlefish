@@ -89,6 +89,9 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
       final viewer = ViewerModel(_services, session, start: Place(known?.page ?? 1, at: Offset(0, known?.down ?? 0)));
       viewer.markup.onError = (e) => mounted ? say(context, explain(e)) : null;
       viewer.onNote = (note) => mounted ? say(context, note) : null;
+      viewer.onCover = (redact) => mounted
+          ? say(context, 'This only hides what is below. It is still in the file.', action: 'Redact', onAction: redact)
+          : null;
       viewer.onOpenAnother = _openAnother;
       viewer.onClose = _close;
       setState(() => _viewer = viewer);
@@ -131,7 +134,8 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
       context,
       title: 'Save your changes?',
       choices: [
-        if (session.source.canWrite)
+        // Asks what to do with the original after redacting, so there is only one way to save here.
+        if (session.source.canWrite && !session.isRedacted)
           SheetChoice(
             () => _viewer!.save(context, leaving: true),
             Icons.save_outlined,
@@ -141,9 +145,16 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
         SheetChoice(
           () => _viewer!.saveCopy(context, leaving: true),
           Icons.save_as_outlined,
-          'Save a copy',
+          session.isRedacted ? 'Save a redacted copy' : 'Save a copy',
           detail: 'Leaves the original as it was',
         ),
+        if (session.source.canWrite && session.isRedacted)
+          SheetChoice(
+            () => _viewer!.save(context, leaving: true, replacing: true),
+            Icons.save_outlined,
+            'Replace the original',
+            detail: 'What you redacted can never be brought back',
+          ),
         SheetChoice(
           () async {
             await session.abandon();

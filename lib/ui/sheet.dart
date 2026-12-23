@@ -51,10 +51,10 @@ class SheetBody extends StatelessWidget {
     this.above,
     this.scroll,
     this.extent,
+    this.footer,
     required int this.count,
     required this.item,
   }) : note = null,
-       footer = null,
        flush = true,
        children = const [];
 

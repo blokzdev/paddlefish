@@ -58,6 +58,14 @@ class MarkupDock extends StatelessWidget {
           label: 'Insert',
           onPressed: () => _insert(context, viewer),
         ),
+        // Where people on a phone look first for a way to black something out. Wide screens show it beside this dock's
+        // own button.
+        if (!context.isWide)
+          DockButton(
+            icon: Icons.visibility_off_outlined,
+            label: 'Redact',
+            onPressed: () => viewer.enter(ViewerMode.redact),
+          ),
       ],
     );
   }

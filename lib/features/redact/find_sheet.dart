@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../ui/feedback.dart';
+import '../../ui/keys.dart';
 import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
 import '../scan/scan_reader.dart';
@@ -11,7 +13,7 @@ import 'finder.dart';
 import 'redact_dock.dart' show count;
 import 'redact_model.dart';
 
-/// Looks through the whole document for personal details and offers to mark them.
+/// Looks through the whole document for personal details, or for words the reader types, and marks them.
 Future<void> showFind(BuildContext context, ViewerModel viewer) =>
     showSheet<void>(context, builder: (_) => _FindSheet(viewer));
 
@@ -25,17 +27,28 @@ class _FindSheet extends StatefulWidget {
 
 class _FindSheetState extends State<_FindSheet> {
   RedactModel get model => widget.viewer.redact;
-  final _words = TextEditingController();
+  final _words = TextEditingController(), _focus = FocusNode();
   Timer? _pause;
   int _page = 0;
   Findings? _found;
   Object? _error;
-  final _chosen = <Detail>{};
-  List<RedactSpot> _named = const [];
+
+  /// Everything ticked, suggested or looked for. What is marked already starts out ticked.
+  final _ticked = <RedactSpot>{};
+  final _open = <Detail>{};
+
+  /// Where the typed words are. Null while that is being found out.
+  List<RedactSpot>? _named;
+
+  /// What the last button press did, for someone going through a list of names.
+  String? _did;
+
+  bool get _isSearching => _words.text.trim().isNotEmpty;
 
   @override
   void initState() {
     super.initState();
+    if (hasKeyboard) _focus.requestFocus();
     unawaited(_look());
   }
 
@@ -43,6 +56,7 @@ class _FindSheetState extends State<_FindSheet> {
   void dispose() {
     _pause?.cancel();
     _words.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -57,7 +71,9 @@ class _FindSheetState extends State<_FindSheet> {
       if (!mounted) return;
       setState(() {
         _found = found;
-        _chosen.addAll(found.byKind.keys.where((k) => k.usuallyPrivate));
+        found.byKind.forEach((kind, spots) {
+          _ticked.addAll(spots.where((s) => model.markFor(s) != null || kind.usuallyPrivate && !model.hasChosen));
+        });
       });
     } catch (e, stack) {
       debugPrint('$e\n$stack');
@@ -70,168 +86,341 @@ class _FindSheetState extends State<_FindSheet> {
     if (!await makeSearchable(context, widget.viewer) || !mounted) return;
     setState(() => _found = null);
     await _look();
-    if (_words.text.trim().isNotEmpty) _typed(_words.text);
+    if (_isSearching) _typed(_words.text);
   }
 
   void _typed(String words) {
     _pause?.cancel();
-    _pause = Timer(const Duration(milliseconds: 250), () async {
-      final named = await model.findEvery(words);
-      if (mounted && words == _words.text) setState(() => _named = named);
+    setState(() {
+      _named = null;
+      _did = null;
+    });
+    if (words.trim().isEmpty) return;
+    _pause = Timer(const Duration(milliseconds: 250), () => unawaited(_search(words)));
+  }
+
+  Future<void> _search(String words) async {
+    final named = await model.findEvery(words);
+    if (!mounted || words != _words.text) return;
+    setState(() {
+      _named = named;
+      _ticked.addAll(named);
     });
   }
 
-  List<RedactSpot> get _picked => [..._named, for (final k in _chosen) ...?_found?.byKind[k]];
+  void _tick(Iterable<RedactSpot> spots, bool on) =>
+      setState(() => on ? _ticked.addAll(spots) : _ticked.removeAll(spots));
+
+  /// What pressing the button would change, out of what is on the screen.
+  (List<RedactSpot> add, List<RedactSpot> remove) get _changes {
+    final shown = _isSearching ? _named ?? const <RedactSpot>[] : [...?_found?.byKind.values.flattened];
+    return (
+      [
+        for (final s in shown)
+          if (_ticked.contains(s) && model.markFor(s) == null) s,
+      ],
+      [
+        for (final s in shown)
+          if (!_ticked.contains(s)) ?model.ownMarkFor(s),
+      ],
+    );
+  }
+
+  void _press() {
+    final (add, remove) = _changes;
+    model.add(add, without: remove);
+    if (!_isSearching) {
+      model.hasChosen = true;
+      return Navigator.pop(context);
+    }
+    // Stay for the next name.
+    if (add.isEmpty && remove.isEmpty) return;
+    final words = _words.text.trim();
+    setState(() {
+      _did = add.isEmpty ? 'Took "$words" off' : 'Marked "$words" in ${count(add.length, 'place')}';
+      _words.clear();
+      _named = null;
+      _ticked.addAll([
+        for (final s in [...?_found?.byKind.values.flattened])
+          if (model.markFor(s) != null) s,
+      ]);
+    });
+    _focus.requestFocus();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final found = _found, picked = _picked.length;
-    final quiet = context.text.bodyMedium!.copyWith(color: context.palette.quiet);
-    return SheetBody(
+    final rows = _isSearching ? _matches(context) : _details(context);
+    final (add, remove) = _changes;
+    return SheetBody.list(
       title: 'Find what to redact',
-      flush: true,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Gap.xl),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SizedBox(height: Gap.s),
-              TextField(
-                controller: _words,
-                onChanged: _typed,
-                textInputAction: TextInputAction.done,
-                decoration: InputDecoration(
-                  hintText: 'A name, or any words',
-                  prefixIcon: const Icon(Icons.search_rounded),
-                  suffixText: _words.text.trim().isEmpty ? null : '${_named.length} found',
-                ),
-              ),
-              const SizedBox(height: Gap.l),
-              if (_error != null) ...[
-                Text(explain(_error!), style: quiet),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton(onPressed: _look, child: const Text('Try again')),
-                ),
-              ] else if (found == null)
-                Row(
-                  children: [
-                    const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 3)),
-                    const SizedBox(width: Gap.m),
-                    Text('Reading page $_page of ${model.session.pageCount}', style: quiet),
-                  ],
-                )
-              else ...[
-                if (found.unread > 0) ...[
-                  Text(
-                    '${found.unread == model.session.pageCount ? 'This document has' : '${count(found.unread, 'page')} '
-                              '${found.unread == 1 ? 'has' : 'have'}'} no text to search. '
-                    'If it was scanned, Paddlefish can read it first.',
-                    style: quiet,
-                  ),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton(
-                      style: TextButton.styleFrom(padding: EdgeInsets.zero),
-                      onPressed: _read,
-                      child: const Text('Read the scan'),
-                    ),
-                  ),
-                ],
-                if (found.byKind.isNotEmpty)
-                  Text('Personal details', style: context.text.titleSmall)
-                else if (found.unread < model.session.pageCount)
-                  Text('No emails, phone numbers or other personal details found.', style: quiet),
-              ],
-            ],
+      above: Padding(
+        padding: const EdgeInsets.fromLTRB(Gap.xl, Gap.s, Gap.xl, Gap.m),
+        child: TextField(
+          controller: _words,
+          focusNode: _focus,
+          onChanged: _typed,
+          textInputAction: TextInputAction.done,
+          onEditingComplete: () {}, // Keeps the keyboard for the next name.
+          onSubmitted: (_) => _isSearching && _named != null ? _press() : null,
+          decoration: InputDecoration(
+            hintText: 'A name, or any words',
+            prefixIcon: const Icon(Icons.search_rounded),
+            suffixIcon: _isSearching
+                ? IconButton(
+                    tooltip: 'Clear',
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () {
+                      _words.clear();
+                      _typed('');
+                    },
+                  )
+                : null,
           ),
         ),
-        if (found != null)
-          for (final kind in Detail.values)
-            if (found.byKind[kind] case final spots?)
-              CheckboxListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: Gap.xl),
-                secondary: Icon(kind.icon),
-                title: Text('${kind.label} (${spots.length})'),
-                subtitle: Text(
-                  spots.map((s) => s.words).toSet().join(', '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                value: _chosen.contains(kind),
-                onChanged: (on) => setState(() => on! ? _chosen.add(kind) : _chosen.remove(kind)),
-              ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(Gap.xl, Gap.l, Gap.xl, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (found != null && found.byKind.isNotEmpty) ...[
-                Text(
-                  'Paddlefish can miss things, such as words in photos. Look through the pages before you share them.',
-                  style: quiet,
-                ),
-                const SizedBox(height: Gap.l),
-              ],
-              FilledButton(
-                onPressed: picked == 0
-                    ? null
-                    : () {
-                        model.add(_picked);
-                        Navigator.pop(context);
-                      },
-                child: Text(picked == 0 ? 'Mark' : 'Mark ${count(picked, 'place')}'),
-              ),
-            ],
+      ),
+      count: rows.length,
+      item: (_, i) => rows[i],
+      footer: FilledButton(
+        onPressed: _isSearching && add.isEmpty && remove.isEmpty ? null : _press,
+        child: Text(
+          add.isNotEmpty
+              ? 'Mark ${count(add.length, 'place')}'
+              : remove.isNotEmpty
+              ? 'Take ${count(remove.length, 'place')} off'
+              : !_isSearching
+              ? 'Done'
+              : (_named?.isNotEmpty ?? false)
+              ? 'All marked'
+              : 'Mark',
+        ),
+      ),
+    );
+  }
+
+  Widget _padded(Widget child, {double top = 0}) => Padding(
+    padding: EdgeInsets.fromLTRB(Gap.xl, top, Gap.xl, Gap.s),
+    child: Align(alignment: Alignment.centerLeft, child: child),
+  );
+
+  Widget _say(BuildContext context, String words) =>
+      _padded(Text(words, style: context.text.bodyMedium!.copyWith(color: context.palette.quiet)));
+
+  Widget _waiting(BuildContext context, String words) => _padded(
+    Row(
+      children: [
+        const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 3)),
+        const SizedBox(width: Gap.m),
+        Expanded(
+          child: Text(words, style: context.text.bodyMedium!.copyWith(color: context.palette.quiet)),
+        ),
+      ],
+    ),
+  );
+
+  List<Widget> _matches(BuildContext context) {
+    final named = _named;
+    if (named == null) return [_waiting(context, 'Looking')];
+    if (named.isEmpty) {
+      return [_say(context, 'Not found. Try a part of it, such as only the last name.'), ..._scans(context)];
+    }
+    return [
+      _padded(Text('${named.length} found', style: context.text.titleSmall)),
+      for (final s in named) SpotRow(s, value: _ticked.contains(s), onChanged: (on) => _tick([s], on)),
+      ..._scans(context),
+    ];
+  }
+
+  List<Widget> _scans(BuildContext context) {
+    final unread = _found?.unread ?? 0;
+    return [
+      if (unread > 0) ...[
+        _say(
+          context,
+          '${unread == model.session.pageCount ? 'This document has' : '${count(unread, 'page')} '
+                    '${unread == 1 ? 'has' : 'have'}'} no text to search. '
+          'If it was scanned, Paddlefish can read it first.',
+        ),
+        _padded(
+          TextButton(
+            style: TextButton.styleFrom(padding: EdgeInsets.zero),
+            onPressed: _read,
+            child: const Text('Read the scan'),
           ),
         ),
       ],
+    ];
+  }
+
+  List<Widget> _details(BuildContext context) {
+    final found = _found, did = _did;
+    return [
+      if (did != null)
+        _padded(
+          Row(
+            children: [
+              Icon(Icons.check_rounded, size: 20, color: context.palette.good),
+              const SizedBox(width: Gap.s),
+              Expanded(child: Text(did, style: context.text.bodyMedium)),
+            ],
+          ),
+        ),
+      if (_error != null) ...[
+        _say(context, explain(_error!)),
+        _padded(TextButton(onPressed: _look, child: const Text('Try again'))),
+      ] else if (found == null)
+        _waiting(context, 'Reading page $_page of ${model.session.pageCount}')
+      else ...[
+        ..._scans(context),
+        if (found.byKind.isNotEmpty) ...[
+          _padded(Text('Personal details', style: context.text.titleSmall), top: Gap.s),
+          for (final kind in Detail.values)
+            if (found.byKind[kind] case final spots?) ...[
+              _Group(
+                kind,
+                spots,
+                ticked: spots.where(_ticked.contains).length,
+                isOpen: _open.contains(kind),
+                onTicked: (on) => _tick(spots, on),
+                onOpen: () => setState(() => _open.remove(kind) || _open.add(kind)),
+              ),
+              if (_open.contains(kind))
+                for (final s in spots) SpotRow(s, value: _ticked.contains(s), onChanged: (on) => _tick([s], on)),
+            ],
+          const SizedBox(height: Gap.s),
+          _say(
+            context,
+            'Paddlefish can miss things, such as names and words in photos. Look through the pages before you share them.',
+          ),
+        ] else if (found.unread < model.session.pageCount)
+          _say(context, 'No emails, phone numbers or other personal details found.'),
+      ],
+    ];
+  }
+}
+
+/// One kind of detail: ticked as a whole, or opened to choose.
+class _Group extends StatelessWidget {
+  const _Group(
+    this.kind,
+    this.spots, {
+    required this.ticked,
+    required this.isOpen,
+    required this.onTicked,
+    required this.onOpen,
+  });
+  final Detail kind;
+  final List<RedactSpot> spots;
+  final int ticked;
+  final bool isOpen;
+  final ValueChanged<bool> onTicked;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    expanded: isOpen,
+    child: ListTile(
+      contentPadding: const EdgeInsets.only(left: Gap.m, right: Gap.xl),
+      horizontalTitleGap: Gap.xs,
+      leading: Checkbox(
+        semanticLabel: kind.label,
+        tristate: true,
+        value: ticked == 0 ? false : (ticked == spots.length ? true : null),
+        onChanged: (_) => onTicked(ticked < spots.length),
+      ),
+      title: Text('${kind.label} (${spots.length})'),
+      subtitle: isOpen
+          ? null
+          : Text(spots.map((s) => s.words).toSet().join(', '), maxLines: 1, overflow: TextOverflow.ellipsis),
+      trailing: Icon(isOpen ? Icons.expand_less_rounded : Icons.expand_more_rounded),
+      onTap: onOpen,
+    ),
+  );
+}
+
+/// A place in the document with the words around it, and whether it is marked.
+class SpotRow extends StatelessWidget {
+  const SpotRow(this.spot, {super.key, required this.value, required this.onChanged, this.onTap, this.fallback = ''});
+  final RedactSpot spot;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  /// What a tap beside the box does, if not the same.
+  final VoidCallback? onTap;
+
+  /// What to show for a box without words.
+  final String fallback;
+
+  @override
+  Widget build(BuildContext context) {
+    final strong = TextStyle(fontWeight: FontWeight.w700, color: context.palette.roeText);
+    return MergeSemantics(
+      child: ListTile(
+        contentPadding: const EdgeInsets.only(left: Gap.m, right: Gap.xl),
+        horizontalTitleGap: Gap.xs,
+        leading: Checkbox(value: value, onChanged: (on) => onChanged(on!)),
+        title: Text.rich(
+          TextSpan(
+            children: [
+              if (spot.comment != null) const TextSpan(text: 'Comment: '),
+              if (spot.words.isEmpty)
+                TextSpan(text: fallback)
+              else ...[
+                TextSpan(text: spot.before),
+                TextSpan(text: spot.words, style: strong),
+                TextSpan(text: spot.after),
+              ],
+            ],
+          ),
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+          style: context.text.bodyMedium,
+        ),
+        trailing: Text('Page ${spot.page}', style: context.text.bodySmall),
+        onTap: onTap ?? () => onChanged(!value),
+      ),
     );
   }
 }
 
 /// Everything marked so far, to check, jump to or take off.
-Future<void> showMarked(BuildContext context, ViewerModel viewer) => showSheet<void>(
-  context,
-  builder: (sheet) => ListenableBuilder(
-    listenable: viewer.redact,
-    builder: (sheet, _) {
-      final spots = viewer.redact.spots;
-      return SheetBody.list(
+Future<void> showMarked(BuildContext context, ViewerModel viewer) {
+  final model = viewer.redact;
+  // Rows stay where they are when they are taken off, so a quick second tap can't hit the next one.
+  final all = model.spots.toList();
+  return showSheet<void>(
+    context,
+    builder: (sheet) => ListenableBuilder(
+      listenable: model,
+      builder: (sheet, _) => SheetBody.list(
         title: 'Marked for redaction',
         trailing: TextButton(
-          onPressed: spots.isEmpty
+          onPressed: model.spots.isEmpty
               ? null
               : () {
-                  final all = spots.toList();
-                  viewer.redact.clear();
+                  final gone = model.spots;
+                  model.clear();
                   Navigator.pop(sheet);
-                  say(context, 'Boxes cleared', action: 'Undo', onAction: () => viewer.redact.add(all));
+                  say(context, 'Boxes cleared', action: 'Undo', onAction: () => model.add(gone));
                 },
           child: const Text('Clear all'),
         ),
-        count: spots.length,
+        count: all.length,
         item: (sheet, i) {
-          final s = spots[i];
-          return ListTile(
-            key: ObjectKey(s),
-            contentPadding: const EdgeInsets.only(left: Gap.xl, right: Gap.m),
-            leading: Icon(s.words.isEmpty ? Icons.crop_square_rounded : Icons.text_fields_rounded),
-            title: Text(s.words.isEmpty ? 'An area' : s.words, maxLines: 1, overflow: TextOverflow.ellipsis),
-            subtitle: Text('Page ${s.page}'),
-            trailing: IconButton(
-              tooltip: 'Take off',
-              icon: const Icon(Icons.close_rounded),
-              onPressed: () => viewer.redact.remove(s),
-            ),
+          final s = all[i], under = s.isBox ? model.wordsUnderBox(s) : '';
+          return SpotRow(
+            s,
+            value: model.spots.contains(s),
+            fallback: under.isEmpty ? 'A box' : 'A box over "$under"',
+            onChanged: (on) => on ? model.add([s]) : model.remove(s),
             onTap: () {
               Navigator.pop(sheet);
+              if (model.spots.contains(s)) model.pick(s);
               viewer.moves.reveal(s.page, s.boxes.first, fontSize: 11);
             },
           );
         },
-      );
-    },
-  ),
-);
+      ),
+    ),
+  );
+}

@@ -13,20 +13,24 @@ import 'dart:math';
 
 import 'package:collection/collection.dart';
 import 'package:image/image.dart' as img;
-import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfRect;
+import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfOutlineNode, PdfRect;
 
+import 'chapters.dart';
 import 'cutter.dart';
 import 'image_objects.dart';
+import 'markup_engine.dart' show deleteMarkup;
 import 'native.dart';
 import 'page_code.dart';
 import 'page_look.dart';
 import 'plain_pdf.dart';
 import 'scrub.dart';
 
-/// What to take out: boxes by page number, in page space, and the words they cover.
+/// What to take out: boxes by page number, in page space, and [marks] by page number and id, which go without what is
+/// below them. [words] are those the reader picked. They are looked for elsewhere, like anything telling under a box.
 class Redaction {
-  const Redaction(this.areas, {this.words = const {}});
+  const Redaction(this.areas, {this.marks = const {}, this.words = const {}});
   final Map<int, List<PdfRect>> areas;
+  final Map<int, Set<String>> marks;
   final Set<String> words;
 }
 
@@ -44,7 +48,7 @@ class RedactionReport {
   /// Pages that held something beyond their edges, such as what was cropped away.
   final List<int> trimmed;
 
-  /// Redacted words that also appear where nobody marked them, with the pages they are on.
+  /// Redacted words that also appear where nobody marked them, with the pages they are on. For a full name, also its parts.
   final Map<String, List<int>> elsewhere;
 
   /// Files that were tucked inside the document.
@@ -57,14 +61,26 @@ RedactionReport redactFile({required String from, String? password, required Red
   final work = '$to.cut', trimmed = <int>[];
   try {
     // First whatever lies on top of the pages, which PDFium handles well. The rest needs the file as plain data.
-    final areas = <int, List<PdfRect>>{};
+    final areas = <int, List<PdfRect>>{}, under = <int, Set<String>>{};
+    var chapters = const <PdfOutlineNode>[];
     final attachments = withFile(from, password: password, (doc) {
       what.areas.forEach((number, rects) {
         withPage(doc, number, (page) {
           final origin = PageOrigin.of(page);
-          _removeMarks(page, areas[number] = _wholeScannedWords(page, [for (final r in rects) origin.toRaw(r)]));
+          final all = _wholeScannedWords(page, [for (final r in rects) origin.toRaw(r)]);
+          // An answer in a form goes whole, so its box grows to match.
+          areas[number] = all..addAll(_removeMarks(page, all));
+          under[number] = _wordsUnder(page, all);
         });
       });
+      what.marks.forEach((number, ids) {
+        withPage(doc, number, (page) {
+          for (final id in ids) {
+            deleteMarkup(page, id);
+          }
+        });
+      });
+      chapters = readChapters(doc);
       for (var n = 1; n <= pdf.FPDF_GetPageCount(doc); n++) {
         withPage(doc, n, (page) => _removeMarks(page, beyond(_sheet(page)), edges: true));
       }
@@ -144,7 +160,7 @@ RedactionReport redactFile({required String from, String? password, required Red
           replaced.addAll(used?.values.whereType<PdfRef>().map((r) => r.number) ?? const []);
           _picture(file, pageOf(n), original, n, boxes[n] ?? const []);
         }
-        if (boxes[n] case final painted?) coverPage(file, pageOf(n), painted);
+        if (boxes[n] case final painted?) coverPage(file, pageOf(n), smoothed(areas[n]!, painted));
       }
     });
     // With nothing left beyond them, the edges of the page are its real size.
@@ -153,12 +169,13 @@ RedactionReport redactFile({required String from, String? password, required Red
       page['/MediaBox'] = page['/CropBox'] = <Object>[sheet.left, sheet.bottom, sheet.right, sheet.top];
     });
     dropReplaced(file, replaced);
-    scrub(file, pages: areas.keys.toSet(), words: what.words);
+    final words = {...what.words, for (final some in under.values) ...some.where(_isTelling)};
+    scrub(file, covered: under, words: words, chapters: chapters);
     File(to).writeAsBytesSync(file.write(), flush: true);
     return RedactionReport(
       pictured: failed.toList()..sort(),
       trimmed: trimmed,
-      elsewhere: _prove(to, what),
+      elsewhere: _prove(to, what.areas, words),
       attachments: attachments,
     );
   } catch (_) {
@@ -194,6 +211,43 @@ List<PdfRect> _wholeScannedWords(FPDF_PAGE page, List<PdfRect> areas) => withTex
   return out;
 });
 
+/// What [areas] cover, line by line.
+Set<String> _wordsUnder(FPDF_PAGE page, List<PdfRect> areas) => withTextPage(page, (text) {
+  final out = <String>{}, line = StringBuffer();
+  void end() {
+    if ('$line'.trim() case final words when words.isNotEmpty) out.add(words);
+    line.clear();
+  }
+
+  for (final l in lettersOf(text)) {
+    if (l.isBlank && l.code != 0x0A && l.code != 0x0D) {
+      if (line.isNotEmpty) line.write(' ');
+    } else if (l.isUnder(areas)) {
+      line.writeCharCode(l.code);
+    } else {
+      end();
+    }
+  }
+  end();
+  return out;
+});
+
+/// Whether [words] say something about someone wherever they appear: a number, an address, a name.
+bool _isTelling(String words) =>
+    words.length <= 60 && (words.contains('@') || words.contains(RegExp(r'\d{3}')) || _nameParts(words).isNotEmpty);
+
+/// "Marion" and "Kessler" for "Marion Kessler". Empty for anything that doesn't look like a name.
+List<String> _nameParts(String words) {
+  final parts = words.split(RegExp(r'[\s,]+')).where((p) => p.isNotEmpty).toList(),
+      name = RegExp(r"^\p{Lu}[\p{L}'’-]*\.?$", unicode: true);
+  return parts.length < 2 || parts.length > 4 || !parts.every(name.hasMatch)
+      ? const []
+      : [
+          for (final p in parts)
+            if (p.length > 2 && !p.endsWith('.')) p,
+        ];
+}
+
 /// The part of the paper that shows.
 PdfRect _sheet(FPDF_PAGE page) {
   final o = PageOrigin.of(page);
@@ -220,10 +274,10 @@ bool _hasBeyond(FPDF_PAGE page, List<PdfRect> areas) =>
       );
     });
 
-/// Marks, links and form fields that touch a box go completely, with whatever they say. At the [edges] of the page only
-/// those that can't be seen at all.
-void _removeMarks(FPDF_PAGE page, List<PdfRect> areas, {bool edges = false}) => using((a) {
-  final r = a<FS_RECTF>();
+/// Marks, links and form fields under a box go completely, with whatever they say. At the [edges] of the page only those
+/// that can't be seen at all. Returns where the fields were.
+List<PdfRect> _removeMarks(FPDF_PAGE page, List<PdfRect> areas, {bool edges = false}) => using((a) {
+  final r = a<FS_RECTF>(), fields = <PdfRect>[];
   for (var i = pdf.FPDFPage_GetAnnotCount(page) - 1; i >= 0; i--) {
     final annot = pdf.FPDFPage_GetAnnot(page, i);
     if (annot == nullptr) continue;
@@ -239,7 +293,8 @@ void _removeMarks(FPDF_PAGE page, List<PdfRect> areas, {bool edges = false}) => 
         // The note that belongs to a mark is often parked beside the page. It says nothing the mark doesn't.
         gone = edges
             ? covered(box, areas) > 0.95 && pdf.FPDFAnnot_GetSubtype(annot) != FPDF_ANNOT_POPUP
-            : areas.any((area) => touch(area, box));
+            : areas.any((area) => _isOn(area, box));
+        if (gone && pdf.FPDFAnnot_GetSubtype(annot) == FPDF_ANNOT_WIDGET) fields.add(box);
       }
       if (gone && pdf.FPDFAnnot_GetSubtype(annot) == FPDF_ANNOT_WIDGET) {
         // The form keeps its own list of fields, which would keep the answer and the drawing of it.
@@ -263,18 +318,30 @@ void _removeMarks(FPDF_PAGE page, List<PdfRect> areas, {bool edges = false}) => 
       throw const EngineException('A mark under a box could not be removed, so nothing was changed.');
     }
   }
+  return fields;
 });
+
+/// Whether [area] covers part of [mark], and doesn't merely graze it the way a box on the next line does.
+bool _isOn(PdfRect area, PdfRect mark) {
+  if (!touch(area, mark)) return false;
+  final across = min(area.right, mark.right) - max(area.left, mark.left);
+  final down = min(area.top, mark.top) - max(area.bottom, mark.bottom);
+  return across > min(2, mark.width / 4) && down > min(2, mark.height / 4);
+}
 
 // Checking and falling back -------------------------------------------------------------------------------------------
 
-/// Reads the finished file back. Throws if anything is left under a box.
-Map<String, List<int>> _prove(String path, Redaction what) => withFile(path, (doc) {
-  final elsewhere = <String, List<int>>{};
-  final words = {for (final w in what.words) w: _squash(w)}..removeWhere((_, squashed) => squashed.length < 3);
+/// Reads the finished file back. Throws if anything is left under a box, and says which of [words] are still elsewhere.
+Map<String, List<int>> _prove(String path, Map<int, List<PdfRect>> boxes, Set<String> words) => withFile(path, (doc) {
+  final elsewhere = <String, List<int>>{}, whole = {for (final w in words) w: Loose(w)};
+  final parts = {
+    for (final w in words)
+      for (final p in _nameParts(w)) p: Loose(p),
+  }..removeWhere((p, _) => whole.containsKey(p));
   for (var number = 1; number <= pdf.FPDF_GetPageCount(doc); number++) {
     withPage(doc, number, (page) {
       final origin = PageOrigin.of(page);
-      final areas = [for (final r in what.areas[number] ?? const <PdfRect>[]) origin.toRaw(r)];
+      final areas = [for (final r in boxes[number] ?? const <PdfRect>[]) origin.toRaw(r)];
       withTextPage(page, (text) {
         final letters = lettersOf(text);
         if (letters.any((l) => l.isUnder(areas))) {
@@ -286,17 +353,19 @@ Map<String, List<int>> _prove(String path, Redaction what) => withFile(path, (do
             'Something beyond the edge of page $number could not be removed, so nothing was changed.',
           );
         }
-        final all = _squash(String.fromCharCodes([for (final l in letters) l.code]));
-        words.forEach((word, squashed) {
-          if (all.contains(squashed)) (elsewhere[word] ??= []).add(number);
-        });
+        var all = String.fromCharCodes([for (final l in letters) l.code]);
+        for (final some in [whole, parts]) {
+          some.forEach((word, loose) {
+            if (loose.isIn(all)) (elsewhere[word] ??= []).add(number);
+          });
+          // A part of a name only counts where the whole of it isn't.
+          all = whole.values.fold(all, (text, w) => w.replaceIn(text, (_) => ' | '));
+        }
       });
     });
   }
   return elsewhere;
 });
-
-String _squash(String s) => s.toLowerCase().replaceAll(RegExp(r'\s+'), '');
 
 /// Replaces everything on the page with one picture of it, boxes painted in.
 void _picture(PlainPdf file, Map<String, Object> page, FPDF_DOCUMENT original, int number, List<PdfRect> areas) {

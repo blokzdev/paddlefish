@@ -128,12 +128,22 @@ final _patterns = <(Detail, RegExp, bool Function(String)?)>[
       r'(?:,? (?:apt|apartment|suite|ste|unit|floor|fl|#)\.? ?[\w-]+)?'
       r"(?:,? [\p{L}'. -]{2,30},? [a-z]{2} \d{5}(?:-\d{4})?\b)?",
     ),
-    null,
+    _isAddress,
   ),
   (Detail.phone, _r(r'(?<![\w+.,/-])(?:\+|00)?\(?\d[\d ().-]{6,18}\d(?![\w/-])(?!\.\d)'), _isPhone),
 ];
 
+/// Streets have names: "3 Harbor Street", not "3 minutes down the road".
+bool _isAddress(String s) {
+  final name = s.split(' ').skip(1).toList();
+  final last = name.lastIndexWhere((w) => RegExp('^$_street\\b', caseSensitive: false).hasMatch(w));
+  final words = name.take(last < 1 ? 1 : last).toList(), small = RegExp(r'^\p{Ll}', unicode: true);
+  return !words.any(small.hasMatch) || words.length == 1 && !words.single.endsWith('s');
+}
+
 bool _isCard(String s) {
+  // Four groups of four are a card, even if someone mistyped it.
+  if (RegExp(r'^\d{4}([ -])\d{4}\1\d{4}\1\d{4}$').hasMatch(s)) return true;
   final digits = s.replaceAll(RegExp(r'\D'), '');
   var sum = 0;
   for (var i = 0; i < digits.length; i++) {

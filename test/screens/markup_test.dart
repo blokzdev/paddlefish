@@ -152,6 +152,22 @@ void main() {
     expect(marks.first.text, 'Approved');
   });
 
+  testWidgets('a filled shape over words offers to redact them instead', (tester) async {
+    final stage = await Stage.open(tester);
+    await stage.openDocument(stage.fixture('report', as: 'Letter'));
+    await stage.tapText('Mark up');
+    await stage.tapText('Shapes');
+    await stage.tap(find.byType(Switch));
+    await drag(stage, const [Offset(80, 160), Offset(160, 180), Offset(240, 200)]);
+    expect(find.textContaining('still in the file'), findsOneWidget);
+    await stage.shot('markup_cover');
+    await stage.tapText('Redact');
+    await stage.settle();
+    // The shape has made way for a box that does remove what is below.
+    expect(find.text('1 place marked'), findsOneWidget);
+    await stage.shot('markup_cover_redact');
+  });
+
   testWidgets('offers back work that was never saved', (tester) async {
     final stage = await Stage.open(
       tester,

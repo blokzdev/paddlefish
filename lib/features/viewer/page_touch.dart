@@ -29,6 +29,7 @@ class PageTouch extends StatefulWidget {
     required this.onEnd,
     required this.onCancel,
     this.onMenu,
+    this.reach = 0,
     this.cursor = SystemMouseCursors.precise,
     this.child = const SizedBox.expand(),
   });
@@ -39,6 +40,9 @@ class PageTouch extends StatefulWidget {
   /// Told where on the screen the reader right-clicked.
   final ValueChanged<Offset>? onMenu;
   final MouseCursor cursor;
+
+  /// How far off a page a touch may start and still count for it.
+  final double reach;
   final Widget child;
 
   @override
@@ -61,7 +65,7 @@ class _PageTouchState extends State<PageTouch> {
     _down[e.pointer] = e.localPosition;
     if (_down.length > 1) return _cancel();
     if (_stylusSeen && e.kind == PointerDeviceKind.touch) return;
-    final spot = PageSpot.under(widget.pdf, e.localPosition);
+    final spot = PageSpot.under(widget.pdf, e.localPosition, reach: widget.reach);
     if (spot == null) return;
     _working = e.pointer;
     widget.onStart(_stroke = PageStroke(spot, e.localPosition, e.kind));

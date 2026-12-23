@@ -134,6 +134,25 @@ int? cutPage(
   }
 }
 
+/// What to paint for [boxes], which are [areas] and whatever had to go with them. A letter that sticks out makes its area
+/// longer, as a box of its own would show as a step at the end of the line.
+List<PdfRect> smoothed(List<PdfRect> areas, List<PdfRect> boxes) {
+  final out = [...areas];
+  for (final b in boxes) {
+    if (areas.contains(b)) continue;
+    final i = out.indexWhere((a) {
+      final shared = min(a.top, b.top) - max(a.bottom, b.bottom);
+      return touch(a, b) && shared > b.height * 0.65 && b.width < a.height * 2;
+    });
+    if (i < 0) {
+      out.add(b);
+    } else {
+      out[i] = PdfRect(min(out[i].left, b.left), out[i].top, max(out[i].right, b.right), out[i].bottom);
+    }
+  }
+  return out;
+}
+
 /// Paints black [boxes] over everything on the page.
 void coverPage(PlainPdf file, Map<String, Object> page, List<PdfRect> boxes) {
   final contents = file.resolve(page['/Contents']);

@@ -139,7 +139,7 @@ class ToolStyle {
     color: color,
     width: width,
     opacity: opacity,
-    // A filled shape is a pale wash of its own outline, so what's underneath still reads.
+    // A filled shape gets a pale version of its outline's color. It hides what is below, but only from view.
     fill: () => filled && m.type.isShape ? _pale(color) : null,
     font: font,
     fontSize: fontSize,

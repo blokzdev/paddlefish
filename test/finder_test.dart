@@ -74,7 +74,8 @@ void main() {
       'Between 1914 and 1918 there were 65,000,000',
       'Score 1 2 3 4 5 6 7 8',
       '12.50 13.75 14.20',
-      'ISBN-like 4111 1111 1111 1112',
+      // Not written in groups, so the check digit decides.
+      'Order 4111111111111112',
       'version 10.4.2.1093',
       'In 24 hours they walked a long way',
       'The ID card is blue',
@@ -83,6 +84,14 @@ void main() {
     ]) {
       expect(found(text), isEmpty, reason: text);
     }
+  });
+
+  test('knows a card by its groups, and a street by its capital', () {
+    // The last digit is not what it should be. It is still written the way only cards are.
+    expect(found('Paid with 4111 1111 1111 1112 today').values.expand((v) => v), ['4111 1111 1111 1112']);
+    expect(found('He walked 3 Minutes house row to the river'), isEmpty);
+    expect(found('We met at 12 miles road works'), isEmpty);
+    expect(found('Sent to 48 Harbor Street, by post').values.expand((v) => v).single, startsWith('48 Harbor Street'));
   });
 
   test('reads across line breaks', () {

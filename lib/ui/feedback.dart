@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/files.dart';
 import '../engine/engine.dart';
+import 'dock.dart';
 import 'tokens.dart';
 
 /// What to tell the user when [error] stops them.
@@ -20,8 +21,9 @@ void say(BuildContext context, String message, {String? action, VoidCallback? on
   bar.showSnackBar(
     SnackBar(
       content: Text(message),
-      margin: EdgeInsets.fromLTRB(side, 0, side, MediaQuery.paddingOf(context).bottom + kDockHeight + Gap.xl),
-      duration: Duration(seconds: action == null ? 4 : 6),
+      margin: EdgeInsets.fromLTRB(side, 0, side, MediaQuery.paddingOf(context).bottom + Dock.height + Gap.xl),
+      // Long enough to read it twice, at the pace of someone who takes their time.
+      duration: Duration(milliseconds: (action == null ? 3000 : 5000) + message.length * 50),
       persist: false,
       action: action == null ? null : SnackBarAction(label: action, onPressed: onAction ?? () {}),
     ),
