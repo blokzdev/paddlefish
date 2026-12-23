@@ -18,6 +18,9 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   `controller.value` can't go past that.
 - Anything laid over the pages swallows the wheel and the touchpad. Pass them on with `handlePointerSignalEvent` and
   `handlePointerPanZoomEvent`, as `PageTouch` does.
+- `normalizeMatrix` sees every change to the view and replaces the built-in limits, so it must do the limiting too.
+- A layout may show each page at its own scale. Whatever lies over the pages is told the scaled size.
+- `loadOutline` never ends when a file's outline goes in circles, and real files have those. Use `engine.readChapters`.
 - A new `PdfDocumentRefKey` reloads everything. Change it only when the file behind it is new.
 
 ## PDFium
@@ -26,6 +29,10 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 - Links are annotations too: mark number 0 on a page is often a link.
 - It can't link one mark to another or write encryption.
 - Its page writer drops gradients, soft masks and Type 3 text. Never let it write a page that already has content.
+- Even a page it wrote itself loses things the second time: it drops transparency and fonts it thinks are unused. That is
+  why page numbers go in through `PlainPdf`.
+- Setting a far too large crop box and loading the page again gives the whole sheet, also when a page inherits its size.
+- `PlainPdf` reads only what PDFium wrote. Save through the engine first, in tests too.
 - It redraws the copies of a form field only on pages that are open. Open every page that shows one while filling it in.
 - It won't fill a read-only field or let go of a chosen round button. Take the flag off, make the change, put it back.
 - It draws form fields after all other annotations, so a field with a background hides any mark on it.
@@ -43,6 +50,8 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 
 - `tool/make_fixtures.py` rewrites every fixture, and not to the same bytes. Keep the one you meant to change and
   `git restore` the rest. The step for `secrets.pdf` needs fontTools.
+- Letters come out wrong in one line of an old form? Look for `CID TrueType`, `Identity-H`, not embedded, in `pdffonts`.
+  Such a file names letters by their number in the author's own Arial, so no viewer without that font gets them right.
 
 ## Tests
 
@@ -60,6 +69,9 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 - `tool/try/try.sh` runs a release build for Linux, so `defaultTargetPlatform` stays Linux even as a phone.
 - Don't rebuild it while testers are running: they share the build.
 - Typing with nothing focused presses keys on the page, and a space turns the page.
+
+- Real files find what fixtures don't. The source packages of pypdf, pikepdf and PyMuPDF carry hundreds of odd PDFs in
+  their tests. `CORPUS=<folder> flutter test test/corpus_test.dart` runs over them; `pdftoppm` gives a second opinion.
 
 ## Git and GitHub
 

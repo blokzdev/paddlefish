@@ -231,6 +231,7 @@ class _Beside extends SingleChildLayoutDelegate {
 Future<T?> showChoices<T>(
   BuildContext context, {
   String? title,
+  String? note,
   Widget? header,
   Rect? from,
   double width = 340,
@@ -241,10 +242,19 @@ Future<T?> showChoices<T>(
   width: width,
   builder: (context) => SheetBody(
     title: title,
+    note: note,
     flush: true,
     children: [
       ?header,
-      for (final c in choices)
+      for (final c in choices) ...[
+        if (c.heading != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Gap.xl, Gap.m, Gap.xl, Gap.xs),
+            child: Semantics(
+              header: true,
+              child: Text(c.heading!, style: context.text.labelMedium!.copyWith(color: context.palette.quiet)),
+            ),
+          ),
         ListTile(
           contentPadding: const EdgeInsets.symmetric(horizontal: Gap.xl),
           minVerticalPadding: context.isWide ? Gap.s : null,
@@ -253,17 +263,21 @@ Future<T?> showChoices<T>(
           subtitle: c.detail == null ? null : Text(c.detail!),
           onTap: () => Navigator.pop(context, c.value),
         ),
+      ],
     ],
   ),
 );
 
 class SheetChoice<T> {
-  const SheetChoice(this.value, this.icon, this.label, {this.detail, this.danger = false});
+  const SheetChoice(this.value, this.icon, this.label, {this.detail, this.danger = false, this.heading});
   final T value;
   final IconData icon;
   final String label;
   final String? detail;
   final bool danger;
+
+  /// Starts a group with this name.
+  final String? heading;
 }
 
 /// Two to four options where exactly one is on. In a row if the labels fit, else in more rows.
@@ -320,7 +334,11 @@ class Segments<T> extends StatelessWidget {
     selected: key == value,
     inMutuallyExclusiveGroup: true,
     child: Material(
-      color: key == value ? context.palette.raised : Colors.transparent,
+      color: key != value
+          ? Colors.transparent
+          : context.isDark
+          ? context.colors.primaryContainer
+          : context.palette.raised,
       elevation: key == value ? 1 : 0,
       borderRadius: BorderRadius.circular(Corner.m),
       clipBehavior: Clip.antiAlias,
@@ -333,7 +351,11 @@ class Segments<T> extends StatelessWidget {
               label,
               textAlign: TextAlign.center,
               style: context.text.labelLarge!.copyWith(
-                color: key == value ? context.colors.primary : context.palette.quiet,
+                color: key != value
+                    ? context.palette.quiet
+                    : context.isDark
+                    ? context.colors.onPrimaryContainer
+                    : context.colors.primary,
               ),
             ),
           ),

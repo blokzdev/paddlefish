@@ -1,4 +1,4 @@
-/// Works on whole pages: their order, their edges, what is printed across them, and how much room their pictures take.
+/// Works on whole pages: their order, their edges, and how much room their pictures take.
 library;
 
 import 'dart:ffi';
@@ -8,10 +8,12 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:image/image.dart' as img;
+import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfRect;
 
-import 'fonts.dart';
+import 'chapters.dart';
 import 'image_objects.dart';
 import 'native.dart';
+import 'page_look.dart';
 import 'plain_pdf.dart';
 
 /// One place in a new running order.
@@ -57,6 +59,7 @@ void arrangePages({required String from, String? password, required List<PageSlo
     final order = List<int>.filled(plan.length, -1), used = <int>{};
     final copies = <String, List<int>>{};
     var end = count;
+    final chapters = readChapters(doc);
     for (final (i, slot) in plan.indexed) {
       if (slot.page == null) {
         final page = pdf.FPDFPage_New(doc, end, slot.width, slot.height);
@@ -95,6 +98,12 @@ void arrangePages({required String from, String? password, required List<PageSlo
         });
       }
       saveDocument(doc, to, subsetFonts: false);
+      if (gone.isEmpty || chapters.isEmpty) return;
+      final now = <int, int>{};
+      for (final (i, slot) in plan.indexed) {
+        if (slot.file == null && slot.page != null) now.putIfAbsent(slot.page!, () => i + 1);
+      }
+      mendChapters(to, chapters, count, now);
     }
 
     // Each source stays open until everything is saved.
@@ -166,9 +175,9 @@ void _generate(FPDF_PAGE page) {
   if (pdf.FPDFPage_GenerateContent(page) == 0) throw const EngineException('This page could not be changed.');
 }
 
-/// A page as the reader sees it, turned upright, and the way back to raw PDF coordinates.
-class _Shown {
-  _Shown(FPDF_PAGE page) : box = PageOrigin.of(page), turns = pdf.FPDFPage_GetRotation(page) & 3;
+/// A page as the reader sees it, turned upright, and the way back to raw PDF coordinates and from them.
+class ShownPage {
+  ShownPage(FPDF_PAGE page) : box = PageOrigin.of(page), turns = pdf.FPDFPage_GetRotation(page) & 3;
   final PageOrigin box;
   final int turns;
 
@@ -182,136 +191,98 @@ class _Shown {
     3 => (box.x + y, box.y + box.height - x),
     _ => (box.x + x, box.y + y),
   };
+
+  /// Where the raw point ([x], [y]) shows, in points from the bottom left.
+  (double, double) shown(double x, double y) => switch (turns) {
+    1 => (y - box.y, box.x + box.width - x),
+    2 => (box.x + box.width - x, box.y + box.height - y),
+    3 => (box.y + box.height - y, x - box.x),
+    _ => (x - box.x, y - box.y),
+  };
 }
 
-/// Trims pages. The edges are fractions of the page as shown, measured from its top left.
-void cropPages(
-  FPDF_DOCUMENT doc,
-  List<int> pages, {
-  required double left,
-  required double top,
-  required double right,
-  required double bottom,
-}) {
-  for (final n in pages) {
-    withPage(doc, n, (page) {
-      final s = _Shown(page);
-      final (ax, ay) = s.raw(left * s.width, (1 - bottom) * s.height);
-      final (bx, by) = s.raw(right * s.width, (1 - top) * s.height);
-      pdf.FPDFPage_SetCropBox(page, min(ax, bx), min(ay, by), max(ax, bx), max(ay, by));
-    });
-  }
-}
+/// Part of a page in fractions of the whole page as shown, uncropped, measured from its top left.
+typedef PagePart = ({double left, double top, double right, double bottom});
 
-/// Where on the page printed words go.
-enum PrintPlace {
-  topLeft(0, 1),
-  top(0.5, 1),
-  topRight(1, 1),
-  middle(0.5, 0.5),
-  bottomLeft(0, 0),
-  bottom(0.5, 0),
-  bottomRight(1, 0);
-
-  const PrintPlace(this.x, this.y);
-
-  /// Fractions across and up the page.
-  final double x, y;
-}
-
-/// Words to print on pages, such as a watermark or a page number.
-class PrintedWords {
-  const PrintedWords(
-    this.text, {
-    this.place = PrintPlace.middle,
-    this.size = 11,
-    this.span,
-    this.angle = 0,
-    this.color = 0x1B2A30,
-    this.opacity = 1,
-  });
-  final String text;
-  final PrintPlace place;
-
-  /// In points. Ignored when [span] is set.
-  final double size;
-
-  /// Makes the words this fraction of the page's width, or of its diagonal when they are at an [angle].
-  final double? span;
-
-  /// Degrees anticlockwise. Null follows the page's own diagonal.
-  final double? angle;
-  final int color;
-  final double opacity;
-}
-
-/// Where words land on a page of [width] by [height]: their middle, measured from the bottom left, and their size.
-/// [unitWidth] is how wide they are at size 1.
-({double x, double y, double size, double angle}) layWords(
-  PrintedWords w,
-  double width,
-  double height,
-  double unitWidth,
-) {
-  final angle = w.angle == null ? atan2(height, width) : w.angle! * pi / 180;
-  final reach = w.angle == null ? sqrt(width * width + height * height) : width;
-  final size = w.span == null ? w.size : min(w.span! * reach / unitWidth, height * 0.25);
-  const margin = 28.0;
-  double within(double at, double length, double half) =>
-      at == 0.5 ? length / 2 : margin + half + at * (length - 2 * (margin + half));
+/// How much of [whole] the raw box [b] takes up.
+PagePart _partOf(ShownPage whole, PdfRect b) {
+  final (ax, ay) = whole.shown(b.left, b.bottom);
+  final (bx, by) = whole.shown(b.right, b.top);
   return (
-    x: within(w.place.x, width, unitWidth * size / 2),
-    y: within(w.place.y, height, size * capHeight / 2),
-    size: size,
-    angle: angle,
+    left: (min(ax, bx) / whole.width).clamp(0.0, 1.0),
+    top: (1 - max(ay, by) / whole.height).clamp(0.0, 1.0),
+    right: (max(ax, bx) / whole.width).clamp(0.0, 1.0),
+    bottom: (1 - min(ay, by) / whole.height).clamp(0.0, 1.0),
   );
 }
 
-/// Capitals stand about this much of the font size tall.
-const capHeight = 0.7;
-
-/// Prints words on pages, keyed by page number. They are drawn as shapes, so they look the same everywhere.
-void printWords(FPDF_DOCUMENT doc, Map<int, PrintedWords> words, FontPaths fonts) {
-  final unit = TextShaper([fonts.sans, fonts.serif], 1);
-  words.forEach((number, w) {
-    withPage(doc, number, (page) {
-      final shown = _Shown(page), wide = unit.measure(w.text.runes);
-      if (wide <= 0) return;
-      final (:x, :y, :size, :angle) = layWords(w, shown.width, shown.height, wide);
-      final path = _wordsPath(unit, w.text, (px, py) {
-        final dx = (px - wide / 2) * size, dy = (py - capHeight / 2) * size;
-        return shown.raw(x + dx * cos(angle) - dy * sin(angle), y + dx * sin(angle) + dy * cos(angle));
-      });
-      if (path == null) return;
-      final c = w.color;
-      pdf
-        ..FPDFPath_SetDrawMode(path, FPDF_FILLMODE_WINDING, 0)
-        ..FPDFPageObj_SetFillColor(path, c >> 16 & 0xFF, c >> 8 & 0xFF, c & 0xFF, (w.opacity * 255).round())
-        ..FPDFPage_InsertObject(page, path);
-      _generate(page);
-    });
-  });
+/// Shows all of page [number], whatever was cropped off it, and gives it back that way.
+ShownPage _uncrop(FPDF_DOCUMENT doc, int number) {
+  // PDFium keeps this within the paper, which it knows better than we do: pages can inherit their size.
+  withPage(doc, number, (page) => pdf.FPDFPage_SetCropBox(page, -1e6, -1e6, 1e6, 1e6));
+  return withPage(doc, number, ShownPage.new);
 }
 
-/// The outlines of [text] set at size 1 from the origin, each point sent through [place].
-FPDF_PAGEOBJECT? _wordsPath(TextShaper shaper, String text, (double, double) Function(double x, double y) place) {
-  FPDF_PAGEOBJECT? path;
-  shaper.trace(text.runes, (type, points, closes) {
-    final p = [for (final (x, y) in points) place(x, y)];
-    if (type == FPDF_SEGMENT_MOVETO) {
-      if (path == null) {
-        path = pdf.FPDFPageObj_CreateNewPath(p[0].$1, p[0].$2);
-      } else {
-        pdf.FPDFPath_MoveTo(path!, p[0].$1, p[0].$2);
+/// Shows only [part] of each page, which counts from the whole page however it was cropped before.
+void cropPages(FPDF_DOCUMENT doc, List<int> pages, PagePart part) {
+  final (:left, :top, :right, :bottom) = part;
+  for (final n in pages) {
+    final s = _uncrop(doc, n);
+    final (ax, ay) = s.raw(left * s.width, (1 - bottom) * s.height);
+    final (bx, by) = s.raw(right * s.width, (1 - top) * s.height);
+    withPage(doc, n, (page) => pdf.FPDFPage_SetCropBox(page, min(ax, bx), min(ay, by), max(ax, bx), max(ay, by)));
+  }
+}
+
+/// The part of the paper that has something on it on any of [pages], also where it was cropped off. Null if they are empty.
+PagePart? printedPart({required String from, String? password, required List<int> pages}) =>
+    withFile(from, password: password, (doc) {
+      PagePart? all;
+      for (final n in pages) {
+        final whole = _uncrop(doc, n), scale = 500 / max(whole.width, whole.height);
+        final look = drawPage(doc, n, scale, marks: true), light = look.getBytes(order: img.ChannelOrder.rgb);
+        var left = look.width, top = look.height, right = -1, bottom = -1;
+        for (var y = 0, i = 0; y < look.height; y++) {
+          for (var x = 0; x < look.width; x++, i += 3) {
+            if (light[i] > 240 && light[i + 1] > 240 && light[i + 2] > 240) continue;
+            left = min(left, x);
+            right = max(right, x);
+            top = min(top, y);
+            bottom = max(bottom, y);
+          }
+        }
+        if (right < 0) continue;
+        final box = whole.box, across = box.width / look.width, down = box.height / look.height;
+        final part = _partOf(
+          whole,
+          PdfRect(
+            box.x + left * across,
+            box.y + box.height - top * down,
+            box.x + (right + 1) * across,
+            box.y + box.height - (bottom + 1) * down,
+          ),
+        );
+        all = (
+          left: min(part.left, all?.left ?? 1),
+          top: min(part.top, all?.top ?? 1),
+          right: max(part.right, all?.right ?? 0),
+          bottom: max(part.bottom, all?.bottom ?? 0),
+        );
       }
-    } else if (path != null && type == FPDF_SEGMENT_LINETO) {
-      pdf.FPDFPath_LineTo(path!, p[0].$1, p[0].$2);
-    } else if (path != null) {
-      pdf.FPDFPath_BezierTo(path!, p[0].$1, p[0].$2, p[1].$1, p[1].$2, p[2].$1, p[2].$2);
-    }
-    if (closes && path != null) pdf.FPDFPath_Close(path!);
+      return all;
+    });
+
+/// Writes a document to [to] with just page [number] of [from], uncropped. Returns the part that shows now.
+PagePart wholePage({required String from, String? password, required int number, required String to}) {
+  arrangePages(from: from, password: password, plan: [PageSlot(number)], to: to);
+  final work = '$to.whole';
+  final part = withFile(to, password: password, (doc) {
+    final now = withPage(doc, 1, ShownPage.new).box, whole = _uncrop(doc, 1);
+    saveDocument(doc, work, keepSecurity: false, subsetFonts: false);
+    return _partOf(whole, PdfRect(now.x, now.y + now.height, now.x + now.width, now.y));
   });
-  return path;
+  File(work).renameSync(to);
+  return part;
 }
 
 /// Writes a copy of [from] to [to] with its photos stored more tightly. Leaves alone anything that would lose its

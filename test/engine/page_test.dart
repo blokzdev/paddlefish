@@ -5,6 +5,7 @@ import 'dart:ui' show Rect;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:paddlefish/engine/engine.dart';
+import 'package:paddlefish/engine/plain_pdf.dart';
 import 'package:pdfrx_engine/pdfrx_engine.dart';
 
 import 'support.dart';
@@ -49,6 +50,73 @@ void main() {
     final outline = await doc.loadOutline();
     expect(outline.firstWhere((o) => o.title.contains('3')).dest?.pageNumber, 1);
     await doc.dispose();
+  });
+
+  test('chapters keep leading to what is left of them', () async {
+    // Spring, on pages 1 to 3, holds March and April. Summer has 4 and 5, Autumn the rest.
+    final from = tempPath('seasons.pdf'), out = tempPath('seasons-left.pdf');
+    final report = await open('report');
+    await engine.save(report, from);
+    await report.dispose();
+    final file = PlainPdf.parse(File(from).readAsBytesSync()), pages = file.pageNumbers;
+    final refs = {
+      for (final name in ['Spring', 'March', 'April', 'Summer', 'Autumn']) name: file.add(<String, Object>{}),
+    };
+    void entry(String name, int page, {String? prev, String? next, List<String> inside = const []}) =>
+        file.dictOf(refs[name])!.addAll({
+          '/Title': PdfText.of(name),
+          '/Dest': [PdfRef(pages[page - 1]), const PdfAtom('/Fit')],
+          if (prev != null) '/Prev': refs[prev]!,
+          if (next != null) '/Next': refs[next]!,
+          if (inside.isNotEmpty) ...{
+            '/First': refs[inside.first]!,
+            '/Last': refs[inside.last]!,
+            '/Count': PdfAtom('-${inside.length}'),
+          },
+        });
+    entry('Spring', 1, next: 'Summer', inside: ['March', 'April']);
+    entry('March', 1, next: 'April');
+    entry('April', 3, prev: 'March');
+    entry('Summer', 4, prev: 'Spring', next: 'Autumn');
+    entry('Autumn', 6, prev: 'Summer');
+    file.root['/Outlines'] = file.add({
+      '/First': refs['Spring']!,
+      '/Last': refs['Autumn']!,
+      '/Count': const PdfAtom('3'),
+    });
+    File(from).writeAsBytesSync(file.write());
+
+    Future<List<String>> chapters(List<int> kept) async {
+      await engine.arrange(from: from, plan: kept.map(PageSlot.new).toList(), to: out);
+      final doc = await PdfDocument.openFile(out);
+      List<String> list(List<PdfOutlineNode> nodes, String under) => [
+        for (final n in nodes) ...['$under${n.title} ${n.dest?.pageNumber}', ...list(n.children, '${n.title} > ')],
+      ];
+      final all = list(await engine.readChapters(doc), '');
+      await doc.dispose();
+      return all;
+    }
+
+    expect(await chapters([1, 2, 3, 4, 5, 6]), [
+      'Spring 1',
+      'Spring > March 1',
+      'Spring > April 3',
+      'Summer 4',
+      'Autumn 6',
+    ]);
+    expect(await chapters([2, 5, 8]), ['Spring 1', 'Spring > March 1', 'Summer 2', 'Autumn 3']);
+    // Nothing is left to say that Spring and Summer were there.
+    expect(await chapters([7, 6]), ['Autumn 2']);
+    final left = PlainPdf.parse(File(out).readAsBytesSync());
+    expect(left.objects.values.whereType<Map<String, Object>>().where((o) => o.containsKey('/Dest')), hasLength(1));
+    expect(await chapters([3]), ['Spring 1', 'Spring > April 1']);
+    // March is gone and April stays, so Spring leads there though April began on a page of its own.
+    expect(await chapters([3, 4]), ['Spring 1', 'Spring > April 1', 'Summer 2']);
+
+    // A broken outline that goes in circles still ends.
+    entry('Autumn', 6, prev: 'Summer', next: 'Spring');
+    File(from).writeAsBytesSync(file.write());
+    expect(await chapters([1, 4, 6]), hasLength(4));
   });
 
   test('copies look exactly like the pages they came from', () async {
@@ -102,19 +170,38 @@ void main() {
     await kept.dispose();
   });
 
-  test('crops what the reader sees, however the page is turned', () async {
+  test('crops what the reader sees, however the page is turned, and gives it back', () async {
+    const odd = 'test/fixtures/odd.pdf';
     var doc = await open('odd');
-    final sizes = [for (final p in doc.pages) (p.width, p.height)];
-    final whole = [for (final p in doc.pages) await snap(doc, p.pageNumber, 'crop-whole-${p.pageNumber}')];
-    await engine.crop(doc, [for (final p in doc.pages) p.pageNumber], const Rect.fromLTRB(0.1, 0, 0.6, 0.5));
+    final sizes = [for (final p in doc.pages) (p.width, p.height)], wholes = <(double, double)>[];
+    final before = [for (final p in doc.pages) await snap(doc, p.pageNumber, 'crop-whole-${p.pageNumber}')];
+    for (var n = 1; n <= sizes.length; n++) {
+      final alone = tempPath('whole-$n.pdf');
+      final shows = await engine.wholePage(from: odd, page: n, to: alone);
+      final sheet = await PdfDocument.openFile(alone), size = (sheet.pages.single.width, sheet.pages.single.height);
+      await sheet.dispose();
+      expect(shows.width * size.$1, closeTo(sizes[n - 1].$1, 0.5));
+      expect(shows.height * size.$2, closeTo(sizes[n - 1].$2, 0.5));
+      wholes.add(size);
+      Rect part(double l, double t, double r, double b) => Rect.fromLTRB(
+        shows.left + l * shows.width,
+        shows.top + t * shows.height,
+        shows.left + r * shows.width,
+        shows.top + b * shows.height,
+      );
+      // The second counts from the whole page again, not from what the first left.
+      await engine.crop(doc, [n], part(0.3, 0.3, 0.7, 0.7));
+      await engine.crop(doc, [n], part(0.1, 0, 0.6, 0.5));
+    }
+    expect(wholes, isNot(sizes));
     doc = await through(doc, 'cropped');
     for (final (i, p) in doc.pages.indexed) {
       expect(p.width, closeTo(sizes[i].$1 * 0.5, 0.5));
       expect(p.height, closeTo(sizes[i].$2 * 0.5, 0.5));
       final now = await snap(doc, p.pageNumber, 'crop-${p.pageNumber}');
       final expected = img.copyCrop(
-        whole[i],
-        x: (whole[i].width * 0.1).round(),
+        before[i],
+        x: (before[i].width * 0.1).round(),
         y: 0,
         width: now.width,
         height: now.height,
@@ -125,19 +212,45 @@ void main() {
       }
       expect(off / (now.width * now.height), lessThan(0.02), reason: 'page ${i + 1} shows the wrong part');
     }
+    // What was cropped off still counts when looking for the margins.
+    final cropped = tempPath('cropped-now.pdf');
+    await engine.save(doc, cropped);
+    final any = await engine.printedPart(from: odd, numbers: [for (var n = 1; n <= sizes.length; n++) n]);
+    for (var n = 1; n <= sizes.length; n++) {
+      final was = await engine.printedPart(from: odd, numbers: [n]);
+      expect(any!.expandToInclude(was!), any, reason: 'something on page $n would be lost');
+      final now = await engine.printedPart(from: cropped, numbers: [n]);
+      expect(now!.width * now.height, closeTo(was.width * was.height, 0.01));
+    }
+    await engine.crop(doc, [for (final p in doc.pages) p.pageNumber], const Rect.fromLTRB(0, 0, 1, 1));
+    doc = await through(doc, 'uncropped');
+    for (final (i, p) in doc.pages.indexed) {
+      expect(p.width, closeTo(wholes[i].$1, 0.5));
+      expect(p.height, closeTo(wholes[i].$2, 0.5));
+    }
     await doc.dispose();
   });
 
   test('prints watermarks and page numbers upright on turned pages', () async {
-    var doc = await open('odd');
-    await engine.print(doc, {
-      for (final p in doc.pages)
-        p.pageNumber: const PrintedWords('Confidential', span: 0.6, angle: null, color: 0xC4321F, opacity: 0.25),
-    });
-    await engine.print(doc, {
-      for (final p in doc.pages) p.pageNumber: PrintedWords('Page ${p.pageNumber}', place: PrintPlace.bottomRight),
-    });
-    doc = await through(doc, 'printed');
+    final marked = tempPath('marked.pdf'), printed = tempPath('printed.pdf'), again = tempPath('printed-again.pdf');
+    await engine.print(
+      from: 'test/fixtures/odd.pdf',
+      kind: PrintKind.watermark,
+      words: {
+        for (var n = 1; n <= 5; n++)
+          n: const PrintedWords('Confidential', span: 0.6, angle: null, color: 0xC4321F, opacity: 0.25),
+      },
+      to: marked,
+    );
+    Map<int, PrintedWords> numbers(int first) => {
+      for (var n = 1; n <= 5; n++) n: PrintedWords('Page ${n + first - 1}', place: PrintPlace.bottomRight),
+    };
+    await engine.print(from: marked, kind: PrintKind.numbers, words: numbers(7), to: printed);
+    // A second time replaces the first, and leaves the watermark as faint as it was.
+    await engine.print(from: printed, kind: PrintKind.numbers, words: numbers(1), to: again);
+    expect(File(again).lengthSync(), closeTo(File(printed).lengthSync(), 600));
+    final doc = await PdfDocument.openFile(again);
+    expect(await engine.printedKinds(doc), {PrintKind.numbers, PrintKind.watermark});
     for (final p in doc.pages) {
       final shot = await snap(doc, p.pageNumber, 'printed-${p.pageNumber}');
       bool ink(img.Pixel px) => px.r > px.g + 20;
@@ -146,6 +259,41 @@ void main() {
       expect(corner.where((px) => px.g < 100).length, greaterThan(20), reason: 'number missing on ${p.pageNumber}');
     }
     await doc.dispose();
+
+    // Taking both off gives back the pages as they were.
+    final less = tempPath('printed-less.pdf'), bare = tempPath('printed-bare.pdf');
+    await engine.print(from: again, kind: PrintKind.watermark, words: const {}, to: less);
+    await engine.print(from: less, kind: PrintKind.numbers, words: const {}, to: bare);
+    final plain = await PdfDocument.openFile(bare), first = await open('odd');
+    expect(await engine.printedKinds(plain), isEmpty);
+    for (var n = 1; n <= 5; n++) {
+      final was = await snap(first, n, 'odd-first-$n'), now = await snap(plain, n, 'odd-bare-$n');
+      expect(now.where((px) => px.g != was.getPixel(px.x, px.y).g), isEmpty, reason: 'page $n');
+    }
+    await plain.dispose();
+    await first.dispose();
+  });
+
+  test('finds its own page numbers again after the page was edited', () async {
+    final numbered = tempPath('n1.pdf'), edited = tempPath('n2.pdf'), again = tempPath('n3.pdf');
+    Future<void> number(String from, String words, String to) => engine.print(
+      from: from,
+      kind: PrintKind.numbers,
+      words: {1: PrintedWords(words, place: PrintPlace.bottomRight, size: 40)},
+      to: to,
+    );
+    await number('test/fixtures/report.pdf', '88', numbered);
+    var doc = await PdfDocument.openFile(numbered);
+    final block = (await engine.readParts(doc, 1)).texts.first;
+    await doc.dispose();
+    await engine.editPage(from: numbered, edit: RemoveText(1, block), to: edited);
+    await number(edited, '1', again);
+    doc = await PdfDocument.openFile(again);
+    final shot = await snap(doc, 1, 'numbered-after-edit');
+    await doc.dispose();
+    // An 8 is far inkier than a 1, so any left behind would show.
+    final corner = img.copyCrop(shot, x: shot.width - 110, y: shot.height - 70, width: 90, height: 50);
+    expect(corner.where((px) => px.g < 100).length, inInclusiveRange(50, 260));
   });
 
   test('joins files and makes pages from pictures', () async {
@@ -226,8 +374,14 @@ void main() {
 
   test('prints words and flattens without touching the page beneath', () async {
     final before = await open('rich'), was = await snap(before, 1, 'rich-before');
-    final live = await open('rich');
-    await engine.print(live, const {1: PrintedWords('Page 1', place: PrintPlace.bottomRight)});
+    final numbered = tempPath('rich-numbered.pdf');
+    await engine.print(
+      from: 'test/fixtures/rich.pdf',
+      kind: PrintKind.numbers,
+      words: const {1: PrintedWords('Page 1', place: PrintPlace.bottomRight)},
+      to: numbered,
+    );
+    final live = await PdfDocument.openFile(numbered);
     await engine.flatten(live);
     final after = await through(live, 'rich-printed'), now = await snap(after, 1, 'rich-printed');
     var printed = 0;

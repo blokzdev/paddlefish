@@ -44,3 +44,9 @@ Append only. To overturn a row, add a new one that says why.
 | 38 | Saving never insists on required fields, but says how many are empty | People save half-done forms all the time |
 | 39 | "Flatten" is called "Make final", and Share offers a final copy when there is something others could change | Nobody knew the word, and sending a copy is when it matters. The open document stays editable |
 | 40 | An empty field gives up its background color while a signature stands on it | Chrome and others draw fields over everything else, so the signature would be hidden in the very file that gets sent |
+| 41 | A tool that makes files hands over the files themselves, to a folder or the share sheet. No zip | Testers saved "pages.zip" and then couldn't find the pictures in it |
+| 42 | Cropping hides and can always be taken back, and the frame counts from the whole page. Redacting and "Remove hidden details" delete what lies beyond the edges | Most readers crop to tidy up. Whoever removes something for good means all of it, and a cropped name was still in the file |
+| 43 | Page numbers and watermarks we print are marked as ours, so new ones replace them and they can be taken off | Adding twice stacked them, and the only way back was undo |
+| 44 | Chapters lead to what is left of them when pages go, and one without pages goes too | A list of chapters that opens the wrong page is worse than a short one |
+| 45 | While scrolling, wide pages are shrunk to the width most pages have | One landscape map made every letter page tiny |
+| 46 | Redaction stops when a page can't be read at all | What can't be looked at can't be called clean |

@@ -36,6 +36,21 @@ double covered(PdfRect r, List<PdfRect> areas) {
   return sum / (box.width * box.height);
 }
 
+/// Goes around what a page draws, so that anything drawn afterwards has a clean start. Pages may leave things turned or
+/// scaled at their end.
+({String before, String after}) bracketsFor(PlainPdf file, Map<String, Object> page) {
+  var depth = 0, lowest = 0;
+  try {
+    for (final op in readOps(codeOf(file, page))) {
+      if (op.name == 'q') depth++;
+      if (op.name == 'Q') lowest = min(lowest, --depth);
+    }
+  } on Exception {
+    // Unreadable to us is fine here. Nothing of the page's own is changed.
+  }
+  return (before: 'q ' * (1 - lowest), after: '\n${'Q ' * (depth - lowest + 1)}\n');
+}
+
 /// One character as PDFium reads it.
 class Letter {
   Letter(this.code, this.object, this.box, this.x, this.y, this.readable);
@@ -54,6 +69,9 @@ class Letter {
   /// Unicode has many kinds of space.
   late final bool isBlank = String.fromCharCode(code).trim().isEmpty;
   bool isUnder(List<PdfRect> areas) => object != 0 && !isBlank && covered(box, areas) > 0.2;
+
+  /// Whether nothing of it can be seen when [areas] are what lies outside the page.
+  bool isBeyond(List<PdfRect> areas) => object != 0 && !isBlank && covered(box, areas) > 0.95;
 }
 
 List<Letter> lettersOf(FPDF_TEXTPAGE text) => using((a) {

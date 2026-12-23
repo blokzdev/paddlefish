@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdfrx/pdfrx.dart' show PdfRectExt;
 import 'package:paddlefish/core/settings.dart';
+import 'package:paddlefish/engine/engine.dart';
 import 'package:paddlefish/features/viewer/viewer_model.dart';
 import 'package:paddlefish/features/viewer/viewer_screen.dart';
 
@@ -216,6 +217,25 @@ void main() {
     final again = model(tester).moves.here;
     expect(again.page, down.page);
     expect(again.at.dy, closeTo(down.at.dy, 0.03));
+  });
+
+  testWidgets('one wide page does not make the others small', (tester) async {
+    final stage = await Stage.open(tester);
+    final path = '${stage.root.path}/With a map.pdf';
+    await stage.services.engine.arrange(
+      from: stage.fixture('report'),
+      plan: const [PageSlot(1), PageSlot.blank(1400, 900), PageSlot(2), PageSlot(3)],
+      to: path,
+    );
+    await stage.openDocument(path);
+    final pdf = model(tester).pdf, sheets = pdf.layout.pageLayouts;
+    for (final sheet in sheets) {
+      expect(sheet.width * pdf.currentZoom, closeTo(phone.width, 16));
+    }
+    expect(sheets[1].height / sheets[1].width, closeTo(900 / 1400, 0.001));
+    await tester.dragFrom(const Offset(200, 600), const Offset(0, -250));
+    await stage.settle();
+    await stage.shot('viewer_wide_page');
   });
 
   testWidgets('large text fits', (tester) async {

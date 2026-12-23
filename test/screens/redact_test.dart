@@ -66,6 +66,7 @@ void main() {
     await stage.tapText('Save a copy');
     await stage.settle();
     await stage.shot('redact_done');
+    expect(stage.files.suggested, endsWith(' (redacted).pdf'));
     final text = await textOf(stage.files.nextSave!);
     for (final gone in ['Maya', 'example.com', '555', '4111', '1986']) {
       expect(text, isNot(contains(gone)));

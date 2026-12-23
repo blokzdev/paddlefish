@@ -21,28 +21,39 @@ Future<void> showTools(BuildContext context, ViewerModel viewer, {Rect? from}) a
     title: 'Tools',
     choices: [
       SheetChoice(
+        () => Navigator.push(context, CropPage.route(viewer)),
+        Icons.crop_rounded,
+        'Crop',
+        detail: 'Trim the margins of one page or all',
+        heading: 'Change this document',
+      ),
+      SheetChoice(() => addPageNumbers(context, viewer), Icons.tag_rounded, 'Page numbers'),
+      SheetChoice(
+        () => addWatermark(context, viewer),
+        Icons.branding_watermark_outlined,
+        'Watermark',
+        detail: 'A word across every page, like "Draft"',
+      ),
+      SheetChoice(
         () => makeSearchable(context, viewer),
         Icons.document_scanner_outlined,
         'Make scans searchable',
-        detail: 'Read the words in scanned pages, so you can search, copy and redact them',
+        detail: 'So you can search and copy their words',
       ),
-      SheetChoice(() => Navigator.push(context, CropPage.route(viewer)), Icons.crop_rounded, 'Crop'),
-      SheetChoice(() => addPageNumbers(context, viewer), Icons.tag_rounded, 'Page numbers'),
-      SheetChoice(() => addWatermark(context, viewer), Icons.branding_watermark_outlined, 'Watermark'),
       session.isLocked
           ? SheetChoice(() => _changeLock(context, viewer), Icons.lock_open_rounded, 'Change or remove password')
           : SheetChoice(() => _setPassword(context, viewer), Icons.lock_outline_rounded, 'Protect with a password'),
       SheetChoice(
         () => removeHiddenDetails(context, viewer),
-        Icons.visibility_off_outlined,
+        Icons.cleaning_services_outlined,
         'Remove hidden details',
-        detail: 'Author, dates, attached files and other things the pages don\'t show',
+        detail: 'Author, dates, attached files and more',
       ),
       SheetChoice(
         () => viewer.flatten(context),
         Icons.layers_outlined,
         'Make final',
-        detail: 'Answers, signatures and marks become part of the page, so nobody can change them',
+        detail: 'So nobody can change answers and marks',
       ),
       if (viewer.form.isFilled)
         SheetChoice(
@@ -51,9 +62,14 @@ Future<void> showTools(BuildContext context, ViewerModel viewer, {Rect? from}) a
           'Clear form',
           detail: 'Empty every field and start over',
         ),
+      SheetChoice(
+        () => makeSmaller(context, viewer),
+        Icons.compress_rounded,
+        'Make a smaller copy',
+        heading: 'Make a new file',
+      ),
       if (session.pageCount > 1)
         SheetChoice(() => splitDocument(context, viewer), Icons.call_split_rounded, 'Split into several PDFs'),
-      SheetChoice(() => makeSmaller(context, viewer), Icons.compress_rounded, 'Make a smaller copy'),
       SheetChoice(() => exportPictures(context, viewer), Icons.image_outlined, 'Save as pictures'),
       SheetChoice(() => exportText(context, viewer), Icons.notes_rounded, 'Save as text'),
     ],

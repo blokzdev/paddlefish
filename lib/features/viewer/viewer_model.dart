@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 
 import '../../core/services.dart';
+import '../../core/files.dart';
 import '../../core/settings.dart';
 import '../../ui/feedback.dart';
 import '../../ui/sheet.dart';
@@ -17,6 +18,7 @@ import '../document/session.dart';
 import '../edit/edit_model.dart';
 import '../fill/fill_model.dart';
 import '../markup/comment_sheet.dart';
+import '../library/covers.dart';
 import '../markup/markup_model.dart';
 import '../markup/tools.dart';
 import '../redact/redact_dock.dart';
@@ -90,8 +92,8 @@ class ViewerModel extends ChangeNotifier {
   /// Tells the reader something worth knowing.
   void Function(String note)? onNote;
 
-  /// Asks for another document to open in place of this one.
-  VoidCallback? onOpenAnother;
+  /// Opens another document in place of this one. Asks for one if none is given.
+  void Function([DocumentSource? source])? onOpenAnother;
 
   /// Closes the document, whatever is going on in it.
   VoidCallback? onClose;
@@ -122,6 +124,7 @@ class ViewerModel extends ChangeNotifier {
   /// Where the reader was before the document was swapped for another version of itself.
   Matrix4? _resumeAt;
   int _generation = 0;
+  int _arrangement = 0;
 
   /// Takes a picture of the pages as they look right now, with or without what is drawn over them. Set by the canvas.
   ui.Image? Function({bool overlays})? takeLook;
@@ -161,7 +164,7 @@ class ViewerModel extends ChangeNotifier {
     final at = _resumeAt;
     _resumeAt = null;
     if (at != null) {
-      pdf.value = at;
+      moves.resume(at);
     } else {
       moves.goTo(page, down: moves.here.at.dy.clamp(0, 1), fit: true, duration: Duration.zero);
     }
@@ -233,10 +236,15 @@ class ViewerModel extends ChangeNotifier {
   void _sessionChanged() {
     if (session.generation != _generation) {
       _generation = session.generation;
+      // Where pages moved or changed size, the same spot on the desk is another place in the document.
+      final sameDesk = session.arrangement == _arrangement;
+      _arrangement = session.arrangement;
+      if (!sameDesk) moves.forget();
       if (pdf.isLaidOut) {
-        _resumeAt = pdf.value.clone();
+        _resumeAt = sameDesk ? pdf.value.clone() : null;
         _setVeil(takeLook?.call(overlays: true));
       }
+      moves.pause();
       _selection = const [];
       moves.keepWithin(session.pageCount);
       _lookAtPaper();
@@ -304,6 +312,7 @@ class ViewerModel extends ChangeNotifier {
     if (_mode == ViewerMode.edit && mode != ViewerMode.edit) edit.leave();
     unawaited(clearSelection());
     if (search.isOpen) search.close();
+    moves.settle();
     _mode = mode;
     _bare = _tucked = false;
     notifyListeners();
@@ -375,12 +384,7 @@ class ViewerModel extends ChangeNotifier {
 
   Future<void> _readChapters() async {
     final document = session.document;
-    List<PdfOutlineNode> found;
-    try {
-      found = await document.loadOutline();
-    } on PdfException {
-      found = const []; // Damaged. The pages still work.
-    }
+    final found = await services.engine.readChapters(document);
     if (_disposed || document != session.document) return;
     _chapters = found;
     notifyListeners();
@@ -488,10 +492,13 @@ class ViewerModel extends ChangeNotifier {
     markup.select(null);
     form.leave();
     final done = await attemptSlowly(context, 'Making it final', () async {
+      if (session.fields.isEmpty && !await session.hasLooseParts(patient: true)) return false;
       await session.edit('Make final', session.engine.flatten);
       return true;
     });
-    if (done != null && context.mounted) say(context, 'Made final. You can undo this until you close the document.');
+    if (done == null || !context.mounted) return;
+    if (!done) return say(context, 'Nothing to do. There are no answers, signatures or marks here.');
+    say(context, 'Made final. Nobody can change it once you save.', action: 'Undo', onAction: undo);
   }
 
   /// Empties the form.
@@ -539,7 +546,7 @@ class ViewerModel extends ChangeNotifier {
   /// Saves over the original, or asks where to if we can't. False if nothing was saved.
   Future<bool> save(BuildContext context, {bool leaving = false}) async {
     if (!await _readyToSend(context) || !context.mounted) return false;
-    if (!session.source.canWrite) return _saveElsewhere(context);
+    if (!session.source.canWrite) return _saveElsewhere(context, leaving: leaving);
     final ok = await attemptSlowly(context, 'Saving', () async {
       await session.save();
       return true;
@@ -576,20 +583,35 @@ class ViewerModel extends ChangeNotifier {
     moves.jump(() => moves.reveal(at.page, at.area));
   }
 
-  Future<bool> saveCopy(BuildContext context) async =>
-      await _readyToSend(context) && context.mounted && await _saveElsewhere(context);
+  Future<bool> saveCopy(BuildContext context, {bool leaving = false}) async =>
+      await _readyToSend(context) &&
+      context.mounted &&
+      await _saveElsewhere(
+        context,
+        name: '${copyName(session.source.title, as: session.isRedacted ? 'redacted' : 'copy')}.pdf',
+        leaving: leaving,
+      );
 
-  Future<bool> _saveElsewhere(BuildContext context) async {
+  Future<bool> _saveElsewhere(BuildContext context, {String? name, required bool leaving}) async {
     final before = services.library.find(session.source);
-    final ok = await attempt(context, session.saveAs);
+    final ok = await attempt(context, () => session.saveAs(name: name));
     if (ok != true) return false;
     if (before != null) {
       services.library.put(before.copyWith(source: session.source, openedAt: DateTime.now(), page: page));
     }
     _noteLock();
-    if (context.mounted) say(context, 'Saved. You are now working in "${session.source.name}".');
+    if (context.mounted) {
+      final name = session.source.name;
+      say(context, leaving ? 'Saved as "$name"' : 'Saved. You are now working in "$name".');
+    }
     notifyListeners();
     return true;
+  }
+
+  /// "Report" becomes "Report (copy)", and that becomes "Report (copy 2)".
+  static String copyName(String title, {required String as}) {
+    final before = RegExp('^(.+) \\($as(?: (\\d+))?\\)\$').firstMatch(title);
+    return before == null ? '$title ($as)' : '${before[1]} ($as ${int.parse(before[2] ?? '1') + 1})';
   }
 
   Future<void> share(BuildContext context) async {
@@ -616,7 +638,7 @@ class ViewerModel extends ChangeNotifier {
     if (!context.mounted) return;
     final path = await attemptSlowly(context, 'Getting it ready', () => session.export(fixed: fixed));
     if (path != null && context.mounted) {
-      await attempt(context, () => services.files.share(path, name: _pdfName));
+      await attempt(context, () => services.files.share([(name: _pdfName, path: path)]));
     }
   }
 
@@ -650,23 +672,11 @@ class ViewerModel extends ChangeNotifier {
     unawaited(_makeCover(fresh: true));
   }
 
-  /// Draws the first page for the library. Locked documents never get one.
+  /// Draws the first page for the library, unless it has it already.
   Future<void> _makeCover({bool fresh = false}) async {
     final library = services.library, entry = library.find(session.source);
-    if (entry == null || entry.locked || (!fresh && library.cover(entry).existsSync())) return;
-    final page = session.document.pages.first;
-    const width = 420.0;
-    final image = await page.render(
-      fullWidth: width,
-      fullHeight: width * page.height / page.width,
-      backgroundColor: 0xFFFFFFFF,
-    );
-    if (image == null) return;
-    final picture = await image.createImage();
-    image.dispose();
-    final png = await picture.toByteData(format: ui.ImageByteFormat.png);
-    picture.dispose();
-    if (png != null) library.saveCover(entry, png.buffer.asUint8List());
+    if (entry == null || (!fresh && library.cover(entry).existsSync())) return;
+    await drawCover(library, entry, session.document);
   }
 
   @override

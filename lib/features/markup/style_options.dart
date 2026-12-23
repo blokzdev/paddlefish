@@ -261,7 +261,11 @@ class InkSwatch extends StatelessWidget {
               decoration: BoxDecoration(
                 color: Color(0xFF000000 | color),
                 shape: BoxShape.circle,
-                border: Border.all(color: context.colors.onSurfaceVariant.withValues(alpha: 0.5)),
+                // Black ink has to show on a dark sheet, and white on a light one.
+                border: Border.all(
+                  color: context.isDark ? context.palette.quiet : context.palette.quiet.withValues(alpha: 0.5),
+                  width: context.isDark ? 1.5 : 1,
+                ),
               ),
             ),
           ),

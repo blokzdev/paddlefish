@@ -50,28 +50,25 @@ class _LibraryPageState extends State<LibraryPage> {
 
   /// Starts a new document from files the user picks.
   Future<void> _make({Rect? from}) async {
-    final choice = await showChoices<FileKind? Function()>(
-      context,
-      from: from,
-      title: 'Make a PDF',
-      choices: [
-        if (context.services.files.canScan)
-          SheetChoice(() => null, Icons.document_scanner_outlined, 'Scan paper', detail: 'With the camera'),
-        SheetChoice(
-          () => FileKind.pdf,
-          Icons.library_add_outlined,
-          'Combine PDFs',
-          detail: 'Add pictures too, in any order',
-        ),
-        SheetChoice(() => FileKind.image, Icons.image_outlined, 'From pictures', detail: 'One picture to a page'),
-      ],
-    );
-    if (choice == null || !mounted) return;
-    final kind = choice();
-    if (kind == null) return _scan();
-    final sources = await attempt(context, () => context.services.files.pick(kind, many: true));
-    if (sources == null || sources.isEmpty || !mounted) return;
-    final files = await attemptSlowly(context, 'Getting files', () => Incoming.takeAll(context, kind, sources));
+    if (context.services.files.canScan) {
+      final scan = await showChoices<bool>(
+        context,
+        from: from,
+        title: 'Make a PDF',
+        choices: const [
+          SheetChoice(true, Icons.document_scanner_outlined, 'Scan paper', detail: 'With the camera'),
+          SheetChoice(
+            false,
+            Icons.library_add_outlined,
+            'From files',
+            detail: 'Pictures and PDFs, combined in any order',
+          ),
+        ],
+      );
+      if (scan == null || !mounted) return;
+      if (scan) return _scan();
+    }
+    final files = await attempt(context, () => Incoming.pick(context));
     if (files == null || files.isEmpty || !mounted) return;
     await Navigator.push(context, CombinePage.route(files));
   }
@@ -329,7 +326,7 @@ class _LibraryPageState extends State<LibraryPage> {
         const SheetChoice('share', Icons.ios_share_rounded, 'Share'),
         const SheetChoice(
           'remove',
-          Icons.visibility_off_outlined,
+          Icons.playlist_remove_rounded,
           'Remove from this list',
           detail: 'Its bookmarks are forgotten. The file stays.',
         ),
@@ -343,7 +340,7 @@ class _LibraryPageState extends State<LibraryPage> {
         await attempt(context, () async {
           final path = context.services.folders.workFile();
           await context.services.files.fetch(e.source, path);
-          if (mounted) await context.services.files.share(path, name: e.source.name);
+          if (mounted) await context.services.files.share([(name: e.source.name, path: path)]);
         });
       case 'remove':
         final cover = library.cover(e);

@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 
-import '../../core/files.dart';
 import '../../core/services.dart';
 import '../../engine/engine.dart';
 import '../../ui/feedback.dart';
@@ -26,7 +25,6 @@ class CombinePage extends StatefulWidget {
 
 class _CombinePageState extends State<CombinePage> {
   late final _files = [...widget.files];
-  bool _busy = false;
 
   int get _pages => _files.fold(0, (sum, f) => sum + f.pageCount);
 
@@ -38,19 +36,15 @@ class _CombinePageState extends State<CombinePage> {
     super.dispose();
   }
 
-  Future<void> _add(FileKind kind) async {
-    setState(() => _busy = true);
-    final taken = await attempt(context, () => Incoming.pick(context, kind)) ?? const <Incoming>[];
+  Future<void> _add() async {
+    final taken = await attempt(context, () => Incoming.pick(context)) ?? const <Incoming>[];
     if (!mounted) {
       for (final f in taken) {
         unawaited(f.dispose());
       }
       return;
     }
-    setState(() {
-      _busy = false;
-      _files.addAll(taken);
-    });
+    setState(() => _files.addAll(taken));
   }
 
   void _remove(int i) {
@@ -75,20 +69,41 @@ class _CombinePageState extends State<CombinePage> {
       return to;
     });
     if (path == null || !mounted) return;
-    final name = _files.length == 1 ? '${_files.first.name}.pdf' : '${_files.first.name} and more.pdf';
-    final saved = await attempt(context, () => services.files.saveAs(path, name: name));
+    final saved = await attempt(context, () => services.files.saveAs(path, name: '$_name.pdf'));
     if (saved != null && mounted) await Navigator.pushReplacement(context, DocumentPage.route(saved));
   }
 
+  /// "Lunch", "Lunch and Taxi", "Lunch and 2 more".
+  String get _name => switch (_files) {
+    [final one] => one.name,
+    [final one, final two] when one.name.length + two.name.length < 60 => '${one.name} and ${two.name}',
+    _ => '${_files.first.name} and ${_files.length - 1} more',
+  };
+
+  Future<void> _leave() async {
+    final sure = await confirm(
+      context,
+      title: 'Throw away this list?',
+      body: 'The files themselves stay where they are.',
+      action: 'Throw away',
+    );
+    if (sure && mounted) Navigator.pop(context);
+  }
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Combine into one PDF')),
+  Widget build(BuildContext context) => PopScope(
+    canPop: _files.length < 2,
+    onPopInvokedWithResult: (popped, _) => popped ? null : _leave(),
+    child: _page(context),
+  );
+
+  Widget _page(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Make a PDF')),
     body: Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 640),
         child: Column(
           children: [
-            if (_busy) const LinearProgressIndicator(semanticsLabel: 'Adding files'),
             Expanded(
               child: _files.isEmpty
                   ? const Notice(
@@ -112,28 +127,14 @@ class _CombinePageState extends State<CombinePage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: _busy ? null : () => _add(FileKind.pdf),
-                            icon: const Icon(Icons.picture_as_pdf_outlined),
-                            label: const Text('Add PDFs'),
-                          ),
-                        ),
-                        const SizedBox(width: Gap.m),
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: _busy ? null : () => _add(FileKind.image),
-                            icon: const Icon(Icons.image_outlined),
-                            label: const Text('Add pictures'),
-                          ),
-                        ),
-                      ],
+                    OutlinedButton.icon(
+                      onPressed: _add,
+                      icon: const Icon(Icons.add_rounded),
+                      label: const Text('Add PDFs or pictures'),
                     ),
                     const SizedBox(height: Gap.m),
                     FilledButton(
-                      onPressed: _busy || _files.isEmpty ? null : _combine,
+                      onPressed: _files.isEmpty ? null : _combine,
                       child: Text(switch (_pages) {
                         0 => 'Make PDF',
                         1 => 'Make a 1-page PDF',
@@ -173,7 +174,7 @@ class _Row extends StatelessWidget {
             maximumDpi: 72,
             decoration: BoxDecoration(
               color: Colors.white,
-              border: Border.all(color: context.palette.hairline),
+              border: Border.all(color: context.palette.quiet.withValues(alpha: 0.5)),
             ),
           ),
         ),

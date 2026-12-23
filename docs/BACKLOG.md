@@ -14,7 +14,7 @@
 - Optional sync through the user's own Drive or OneDrive.
 - Languages other than English.
 - iPhone, iPad and Mac.
-- Keep the outlines of joined files, and keep forms fillable on copied pages.
+- Joined files: a chapter for each, with its own chapters under it, and keep forms fillable on copied pages.
 - Start a blank document.
 - Several documents side by side: tabs or windows on desktop.
 - Selecting text past the edge of the window, scrolling along.

@@ -16,6 +16,7 @@ import '../edit/edit_layer.dart';
 import '../fill/form_layer.dart';
 import '../markup/markup_layer.dart';
 import '../redact/redact_layer.dart';
+import 'column_layout.dart';
 import 'night.dart';
 import 'page_menu.dart';
 import 'page_moves.dart';
@@ -113,7 +114,7 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
         listenable: settings,
         builder: (context, _) {
           // The viewer measures margins on the page, not the screen, so they shrink as the page does.
-          final widest = session.document.pages.fold(1.0, (w, p) => max(w, p.width)) + 2 * _margin;
+          final widest = ColumnLayout.widthOf(session.document.pages) + 2 * _margin;
           final fit = min(box.maxWidth / widest, PageMoves.widestFit);
           final paged = settings.layout != PageLayout.scroll;
           final night = settings.tone == PageTone.night, scan = night && (viewer.isPaperPictured ?? false);
@@ -138,7 +139,7 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
             params: PdfViewerParams(
               backgroundColor: night ? _nightDesk : context.palette.desk,
               layoutStrategy: switch (settings.layout) {
-                PageLayout.scroll => const SequentialPagesLayout(spacing: 10, margin: _margin),
+                PageLayout.scroll => const ColumnLayout(margin: _margin),
                 PageLayout.single => SequentialPagesLayout(
                   scrollDirection: _sideways ? Axis.horizontal : Axis.vertical,
                   fitMode: PdfFitMode.fit,
@@ -159,6 +160,7 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
               scrollHorizontallyByMouseWheel: paged && _sideways,
               paging: paged ? const PdfPaging() : null,
               boundaryMargin: paged ? EdgeInsets.zero : padding / fit,
+              normalizeMatrix: paged ? null : viewer.moves.keepInSight,
               darkMode: night && !scan ? nightText : null,
               pageImageColorFilter: switch (settings.tone) {
                 PageTone.sepia => _sepia,

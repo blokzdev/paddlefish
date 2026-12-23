@@ -6,37 +6,159 @@ import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:archive/archive_io.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 
 import '../../core/files.dart';
+import '../../core/library.dart';
 import '../../core/services.dart';
 import '../../engine/engine.dart';
 import '../../ui/feedback.dart';
 import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
+import '../library/covers.dart';
 import '../viewer/viewer_model.dart';
 
-Future<void> _saveAs(BuildContext context, String path, String name, FileKind kind) async {
-  final saved = await attempt(context, () => context.services.files.saveAs(path, name: name, kind: kind));
-  if (File(path).existsSync()) await File(path).delete();
-  if (saved != null && context.mounted) say(context, 'Saved as "${saved.name}"');
+/// Offers [files] that were just made, to keep or to send on. Whatever is not taken goes.
+///
+/// Saved PDFs join the library, and [open] shows one right away.
+Future<void> _handOver(
+  BuildContext context,
+  List<NewFile> files, {
+  required FileKind kind,
+  required String title,
+  String? note,
+  bool locked = false,
+  void Function(DocumentSource source)? open,
+}) async {
+  final services = context.services, several = files.length > 1;
+  final save = await showChoices<bool>(
+    context,
+    title: title,
+    note: note,
+    choices: [
+      SheetChoice(
+        true,
+        Icons.save_alt_rounded,
+        'Save',
+        detail: several ? 'All ${files.length} in a folder you choose' : files.single.name,
+      ),
+      const SheetChoice(false, Icons.share_outlined, 'Share', detail: 'Send it to someone, or to another app'),
+    ],
+  );
+  if (save == false && context.mounted) {
+    // The other app may read them later. The work folder is swept now and then.
+    await attempt(context, () => services.files.share(files, kind: kind));
+    return;
+  }
+  if (save == true && context.mounted) {
+    if (several) {
+      final folder = await attempt(context, () => services.files.saveAll(files, kind: kind));
+      if (folder != null && context.mounted) say(context, '${files.length} files saved in "$folder"');
+    } else {
+      final file = files.single;
+      final saved = await attempt(context, () => services.files.saveAs(file.path, name: file.name, kind: kind));
+      if (saved != null && kind == FileKind.pdf) await _remember(services, saved, file.path, locked: locked);
+      if (saved != null && context.mounted) {
+        final canOpen = open != null && kind == FileKind.pdf;
+        say(
+          context,
+          'Saved as "${saved.name}"',
+          action: canOpen ? 'Open' : null,
+          onAction: canOpen ? () => open(saved) : null,
+        );
+      }
+    }
+  }
+  for (final file in files) {
+    if (File(file.path).existsSync()) File(file.path).deleteSync();
+  }
 }
 
-/// Packs [files], given as names and paths, and removes the loose ones.
-Future<String> _zip(Services services, List<(String name, String path)> files) async {
-  final to = services.folders.workFile('zip');
-  await Isolate.run(() async {
-    final zip = ZipFileEncoder()..create(to, level: ZipFileEncoder.store);
-    for (final (name, path) in files) {
-      await zip.addFile(File(path), name, ZipFileEncoder.store);
-      File(path).deleteSync();
-    }
-    await zip.close();
-  });
-  return to;
+/// Puts a PDF that was just saved in the library, where it is easy to find again.
+Future<void> _remember(Services services, DocumentSource source, String path, {required bool locked}) async {
+  final entry = LibraryEntry(source: source, openedAt: DateTime.now(), locked: locked);
+  services.library.put(entry);
+  if (locked) return;
+  final document = await PdfDocument.openFile(path);
+  try {
+    services.library.update(source, (e) => e.copyWith(pageCount: document.pages.length));
+    await drawCover(services.library, entry, document);
+  } finally {
+    await document.dispose();
+  }
+}
+
+/// "page 3", "pages 3 to 7", or "4 pages" when they are not in a row. Numbers are as long as [last], so that files sort
+/// the way pages do.
+String _nameOf(List<int> pages, int last) {
+  String pad(int n) => '$n'.padLeft('$last'.length, '0');
+  if (pages.length == 1) return 'page ${pad(pages.single)}';
+  final inRow = Iterable<int>.generate(pages.length).every((i) => pages[i] == pages.first + i);
+  return inRow ? 'pages ${pad(pages.first)} to ${pad(pages.last)}' : '${pages.length} pages';
+}
+
+// Some pages ----------------------------------------------------------------------------------------------------------
+
+/// Makes a new PDF or pictures of [plan], a choice of pages that may not be in the document itself yet. [numbers] are
+/// what those pages are called on screen.
+Future<void> exportPages(
+  BuildContext context,
+  ViewerModel viewer, {
+  required List<PageSlot> plan,
+  required List<int> numbers,
+  Rect? from,
+  void Function(DocumentSource source)? open,
+}) async {
+  final session = viewer.session, services = context.services, one = plan.length == 1;
+  final kind = await showChoices<FileKind>(
+    context,
+    from: from,
+    title: one ? 'Page ${numbers.single} as a new file' : '${plan.length} pages as new files',
+    note: 'The document you have open stays as it is.',
+    choices: [
+      SheetChoice(FileKind.pdf, Icons.picture_as_pdf_outlined, one ? 'PDF' : 'One PDF'),
+      SheetChoice(FileKind.jpeg, Icons.image_outlined, one ? 'JPEG picture' : 'JPEG pictures', detail: 'Smaller'),
+      SheetChoice(FileKind.png, Icons.image_outlined, one ? 'PNG picture' : 'PNG pictures', detail: 'Sharper'),
+    ],
+  );
+  if (kind == null || !context.mounted) return;
+  final last = max(session.pageCount, numbers.fold(0, max)), title = session.source.title;
+  final files = await attemptSlowly(
+    context,
+    'Making ${one || kind == FileKind.pdf ? 'a new file' : 'pictures'}',
+    () async {
+      Future<List<String>> arrange(String from) async {
+        final to = services.folders.workFile();
+        await services.engine.arrange(from: from, plan: plan, to: to);
+        return [to];
+      }
+
+      if (kind == FileKind.pdf) {
+        final made = await session.derive(arrange);
+        return [(name: '$title, ${_nameOf(numbers, last)}.pdf', path: made.single)];
+      }
+      final loose = await session.derive(arrange, unlocked: true), document = await PdfDocument.openFile(loose.single);
+      try {
+        return await _picture(services, document, {
+          for (final (i, n) in numbers.indexed) i + 1: '$title, ${_nameOf([n], last)}',
+        }, kind);
+      } finally {
+        await document.dispose();
+        File(loose.single).deleteSync();
+      }
+    },
+  );
+  if (files == null || !context.mounted) return;
+  await _handOver(
+    context,
+    files,
+    kind: kind,
+    title: files.length == 1 ? 'Your new file is ready' : '${files.length} pictures are ready',
+    locked: kind == FileKind.pdf && session.needsPassword,
+    open: open,
+  );
 }
 
 // Pictures ------------------------------------------------------------------------------------------------------------
@@ -61,26 +183,41 @@ Future<void> exportPictures(BuildContext context, ViewerModel viewer) async {
       SheetChoice(
         false,
         Icons.image_outlined,
-        count == 1 ? 'Save picture' : 'This page',
-        detail: 'Page ${viewer.page}',
+        count == 1 ? 'Make a picture' : 'This page',
+        detail: count == 1 ? null : 'Page ${viewer.page}',
       ),
       if (count > 1)
-        SheetChoice(true, Icons.photo_library_outlined, 'Every page', detail: '$count pictures in a zip file'),
+        SheetChoice(
+          true,
+          Icons.photo_library_outlined,
+          'Every page',
+          detail: '$count pictures. For some pages, pick them in Organize pages.',
+        ),
     ],
   );
   if (all == null || !context.mounted) return;
-  final extension = kind.extensions.first, title = session.source.title;
-  final made = await attemptSlowly(context, 'Making pictures', () async {
-    final made = <(String, String)>[];
-    for (final n in all ? [for (var n = 1; n <= count; n++) n] : [viewer.page]) {
-      final path = services.folders.workFile(extension);
-      await _draw(session.document.pages[n - 1], kind, path);
-      made.add(('$title, page ${'$n'.padLeft('$count'.length, '0')}.$extension', path));
-    }
-    return all ? [('$title pictures.zip', await _zip(services, made))] : made;
-  });
+  final title = session.source.title;
+  final made = await attemptSlowly(
+    context,
+    all ? 'Making pictures' : 'Making a picture',
+    () => _picture(services, session.document, {
+      for (final n in all ? [for (var n = 1; n <= count; n++) n] : [viewer.page]) n: '$title, ${_nameOf([n], count)}',
+    }, kind),
+  );
   if (made == null || !context.mounted) return;
-  await _saveAs(context, made.single.$2, made.single.$1, all ? FileKind.zip : kind);
+  final ready = made.length == 1 ? 'Your picture is ready' : '${made.length} pictures are ready';
+  await _handOver(context, made, kind: kind, title: ready);
+}
+
+/// Draws the pages that are in [names], by their number, under those names.
+Future<List<NewFile>> _picture(Services services, PdfDocument document, Map<int, String> names, FileKind kind) async {
+  final extension = kind.extensions.first, made = <NewFile>[];
+  for (final MapEntry(key: n, value: name) in names.entries) {
+    final path = services.folders.workFile(extension);
+    await _draw(document.pages[n - 1], kind, path);
+    made.add((name: '$name.$extension', path: path));
+  }
+  return made;
 }
 
 /// Draws [page] at 200 dots per inch, or as sharp as stays sensible for a very large page.
@@ -122,17 +259,20 @@ Future<void> exportText(BuildContext context, ViewerModel viewer) async {
     await File(path).writeAsString(pages.join('\n\n'));
     return path;
   });
-  if (path != null && context.mounted) await _saveAs(context, path, '${session.source.title}.txt', FileKind.text);
+  if (path == null || !context.mounted) return;
+  final file = (name: '${session.source.title}.txt', path: path);
+  await _handOver(context, [file], kind: FileKind.text, title: 'Your text file is ready');
 }
 
 // Parts ---------------------------------------------------------------------------------------------------------------
 
-typedef _Part = ({String name, int from, int to});
+/// Pages [from] up to and including [to], under a chapter's [name] if that is why they belong together.
+typedef _Part = ({String? name, int from, int to});
 
 Future<void> splitDocument(BuildContext context, ViewerModel viewer) async {
   final session = viewer.session, services = context.services, count = session.pageCount, here = viewer.page;
   final chapters = <({int page, String title})>[];
-  for (final node in await session.document.loadOutline()) {
+  for (final node in await services.engine.readChapters(session.document)) {
     final page = node.dest?.pageNumber;
     if (page != null && (chapters.isEmpty ? page >= 1 : page > chapters.last.page)) {
       chapters.add((page: page, title: node.title.trim()));
@@ -141,8 +281,7 @@ Future<void> splitDocument(BuildContext context, ViewerModel viewer) async {
   if (!context.mounted) return;
   String pages(int from, int to) => from == to ? 'page $from' : 'pages $from to $to';
   List<_Part> every(int size) => [
-    for (var n = 1; n <= count; n += size)
-      (name: pages(n, min(count, n + size - 1)), from: n, to: min(count, n + size - 1)),
+    for (var n = 1; n <= count; n += size) (name: null, from: n, to: min(count, n + size - 1)),
   ];
 
   final choice = await showChoices<Future<List<_Part>?> Function()>(
@@ -151,12 +290,9 @@ Future<void> splitDocument(BuildContext context, ViewerModel viewer) async {
     choices: [
       if (here > 1)
         SheetChoice(
-          () async => [
-            (name: pages(1, here - 1), from: 1, to: here - 1),
-            (name: pages(here, count), from: here, to: count),
-          ],
+          () async => [(name: null, from: 1, to: here - 1), (name: null, from: here, to: count)],
           Icons.vertical_split_outlined,
-          'In two, at this page',
+          'In two, before this page',
           detail: '${_cap(pages(1, here - 1))}, then ${pages(here, count)}',
         ),
       if (chapters.length > 1)
@@ -192,9 +328,15 @@ Future<void> splitDocument(BuildContext context, ViewerModel viewer) async {
   final parts = await choice?.call();
   if (parts == null || !context.mounted) return;
   if (parts.length < 2) return say(context, 'That leaves it in one piece.');
-  final title = session.source.title;
-  final path = await attemptSlowly(context, 'Splitting', () async {
-    final made = await session.derive((from) async {
+  final title = session.source.title, width = '${parts.length}'.length;
+  String nameOf(int i, _Part part) => switch (part.name) {
+    final name? => '$title, ${'${i + 1}'.padLeft(width, '0')} ${_fileName(name)}.pdf',
+    null => '$title, ${_nameOf([for (var n = part.from; n <= part.to; n++) n], count)}.pdf',
+  };
+  final made = await attemptSlowly(
+    context,
+    'Splitting',
+    () => session.derive((from) async {
       final made = <String>[];
       for (final part in parts) {
         final to = services.folders.workFile();
@@ -206,13 +348,11 @@ Future<void> splitDocument(BuildContext context, ViewerModel viewer) async {
         made.add(to);
       }
       return made;
-    });
-    final width = '${parts.length}'.length;
-    return _zip(services, [
-      for (final (i, part) in parts.indexed) ('${'${i + 1}'.padLeft(width, '0')} ${_fileName(part.name)}.pdf', made[i]),
-    ]);
-  });
-  if (path != null && context.mounted) await _saveAs(context, path, '$title in parts.zip', FileKind.zip);
+    }),
+  );
+  if (made == null || !context.mounted) return;
+  final files = [for (final (i, part) in parts.indexed) (name: nameOf(i, part), path: made[i])];
+  await _handOver(context, files, kind: FileKind.pdf, title: '${files.length} PDFs are ready');
 }
 
 String _cap(String s) => s[0].toUpperCase() + s.substring(1);
@@ -253,18 +393,15 @@ Future<void> makeSmaller(BuildContext context, ViewerModel viewer) async {
     if (context.mounted) say(context, 'This PDF is already about as small as it gets.');
     return;
   }
-  final save = await confirm(
+  await _handOver(
     context,
+    [(name: '${session.source.title} (small).pdf', path: made.path)],
+    kind: FileKind.pdf,
     title: '${fileSize(made.after)} instead of ${fileSize(made.before)}',
-    body: 'This saves a smaller copy. The document you have open stays as it is.',
-    action: 'Save copy',
-    danger: false,
+    note: 'The document you have open stays as it is.',
+    locked: session.needsPassword,
+    open: viewer.onOpenAnother,
   );
-  if (!save) {
-    await File(made.path).delete();
-  } else if (context.mounted) {
-    await _saveAs(context, made.path, '${session.source.title} (small).pdf', FileKind.pdf);
-  }
 }
 
 String fileSize(int bytes) => switch (bytes) {

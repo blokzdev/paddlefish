@@ -35,6 +35,66 @@ void blacken(img.Image picture, Matrix placed, List<PdfRect> areas) {
   }
 }
 
+/// Overwrites the pixels of [picture] that land outside [sheet] once [placed] puts its unit square on the page. They get
+/// the color at the edge, so nothing shines through there.
+void wipe(img.Image picture, Matrix placed, PdfRect sheet) {
+  final w = picture.width, h = picture.height;
+  final det = placed.a * placed.d - placed.b * placed.c;
+  if (det == 0) return;
+  final corners = [
+    for (final (x, y) in [
+      (sheet.left, sheet.bottom),
+      (sheet.right, sheet.bottom),
+      (sheet.right, sheet.top),
+      (sheet.left, sheet.top),
+    ])
+      (
+        ((x - placed.e) * placed.d - (y - placed.f) * placed.c) / det * w,
+        (1 - ((y - placed.f) * placed.a - (x - placed.e) * placed.b) / det) * h,
+      ),
+  ];
+
+  /// The first and last pixel of row [y] that can be seen. The picture may lie at an angle.
+  (int, int)? seenIn(int y) {
+    var from = double.infinity, to = double.negativeInfinity;
+    for (final (i, (x1, y1)) in corners.indexed) {
+      final (x2, y2) = corners[(i + 1) % 4];
+      if (max(y1, y2) <= y || min(y1, y2) >= y + 1) continue;
+      for (final at in [y1.clamp(y, y + 1), y2.clamp(y, y + 1)]) {
+        final x = y1 == y2 ? x1 : x1 + (x2 - x1) * (at - y1) / (y2 - y1);
+        from = min(from, x);
+        to = max(to, x);
+      }
+      if (y1 == y2) to = max(to, x2);
+    }
+    if (from >= to || to <= 0 || from >= w) return null;
+    return (max(0, from.floor()), min(w, to.ceil()) - 1);
+  }
+
+  final rows = [for (var y = 0; y < h; y++) seenIn(y)];
+  final first = rows.indexWhere((r) => r != null), last = rows.lastIndexWhere((r) => r != null);
+  if (first < 0) {
+    img.fill(picture, color: img.ColorRgb8(255, 255, 255));
+    return;
+  }
+  for (var y = first; y <= last; y++) {
+    final (from, to) = rows[y]!;
+    final left = picture.getPixel(from, y).clone(), right = picture.getPixel(to, y).clone();
+    for (var x = 0; x < from; x++) {
+      picture.setPixel(x, y, left);
+    }
+    for (var x = to + 1; x < w; x++) {
+      picture.setPixel(x, y, right);
+    }
+  }
+  for (var y = 0; y < h; y++) {
+    if (y >= first && y <= last) continue;
+    for (var x = 0; x < w; x++) {
+      picture.setPixel(x, y, picture.getPixel(x, y < first ? first : last));
+    }
+  }
+}
+
 // Pages ---------------------------------------------------------------------------------------------------------------
 
 /// Removes what is under [areas] from [page], which PDFium has open as [seen]. Returns how many things went, or null if it
@@ -42,6 +102,9 @@ void blacken(img.Image picture, Matrix placed, List<PdfRect> areas) {
 /// drawings it no longer uses to [replaced].
 ///
 /// Text is all that can hide more of itself, so shapes and pictures are only cut on the [first] pass.
+///
+/// With [edges], [areas] are what lies beyond the page, so whatever is still partly in sight stays. Pictures are cut at
+/// the edge, unless they may [bleed] over it.
 int? cutPage(
   PlainPdf file,
   Map<String, Object> page,
@@ -50,8 +113,10 @@ int? cutPage(
   List<PdfRect> boxes, {
   required bool first,
   required Set<int> replaced,
+  bool edges = false,
+  bool bleed = false,
 }) {
-  final cutter = _Cutter(file, withTextPage(seen, lettersOf), areas, boxes, first, replaced);
+  final cutter = _Cutter(file, withTextPage(seen, lettersOf), areas, boxes, first, replaced, edges, bleed);
   if (!first && cutter.struck.isEmpty) return 0;
   try {
     final made = cutter.work(PageCode.of(file, page), objectsOn(seen), 0);
@@ -71,28 +136,18 @@ int? cutPage(
 
 /// Paints black [boxes] over everything on the page.
 void coverPage(PlainPdf file, Map<String, Object> page, List<PdfRect> boxes) {
-  Uint8List code(String text) => ascii.encode(text);
-  // Pages may leave things turned or scaled at their end. Go back to a clean start first.
-  var depth = 0, lowest = 0;
   final contents = file.resolve(page['/Contents']);
-  try {
-    for (final op in readOps(codeOf(file, page))) {
-      if (op.name == 'q') depth++;
-      if (op.name == 'Q') lowest = min(lowest, --depth);
-    }
-  } on Exception {
-    // Unreadable to us is fine here. Nothing of the page's own is changed.
-  }
-  final paint = StringBuffer('\n${'Q ' * (depth - lowest + 1)}q 0 g\n');
+  final (:before, :after) = bracketsFor(file, page);
+  final paint = StringBuffer('${after}q 0 g\n');
   for (final r in boxes) {
     paint.writeln(
       [r.left, r.bottom, r.width, r.height].map((v) => v.toStringAsFixed(3)).followedBy(['re f']).join(' '),
     );
   }
   page['/Contents'] = <Object>[
-    file.add(PdfData.pack(code('q ' * (1 - lowest)))),
+    file.add(PdfData.pack(ascii.encode(before))),
     if (contents is List<Object>) ...contents else ?page['/Contents'],
-    file.add(PdfData.pack(code('${paint}Q\n'))),
+    file.add(PdfData.pack(ascii.encode('${paint}Q\n'))),
   ];
 }
 
@@ -145,23 +200,41 @@ void dropReplaced(PlainPdf file, Set<int> replaced) {
   file.objects.values.forEach(clear);
 }
 
+/// Everything beyond [page], as four boxes that reach far out.
+List<PdfRect> beyond(PdfRect page) {
+  const far = 1e5;
+  return [
+    PdfRect(-far, far, page.left, -far),
+    PdfRect(page.right, far, far, -far),
+    PdfRect(page.left, far, page.right, page.top),
+    PdfRect(page.left, page.bottom, page.right, -far),
+  ];
+}
+
+/// The page that [beyond] was given.
+PdfRect insideOf(List<PdfRect> outside) =>
+    PdfRect(outside[0].right, outside[2].bottom, outside[1].left, outside[3].top);
+
 typedef _Code = ({Uint8List code, Map<String, Object> resources});
 
 class _Cutter {
-  _Cutter(this.file, this.letters, this.areas, this.boxes, this.first, this.replaced)
-    : struck = {
-        for (final l in letters)
-          if (l.isUnder(areas)) l.object,
-      };
+  _Cutter(this.file, this.letters, this.areas, this.boxes, this.first, this.replaced, this.edges, this.bleed) {
+    struck.addAll([
+      for (final l in letters)
+        if (_goes(l)) l.object,
+    ]);
+  }
 
   final PlainPdf file;
   final List<Letter> letters;
   final List<PdfRect> areas, boxes;
-  final bool first;
+  final bool first, edges, bleed;
   final Set<int> replaced;
 
+  bool _goes(Letter l) => edges ? l.isBeyond(areas) : l.isUnder(areas);
+
   /// Text objects with a letter under a box, and those that were dealt with.
-  final Set<int> struck, handled = {};
+  final Set<int> struck = {}, handled = {};
   int count = 0;
 
   /// Cuts one set of instructions. Null if nothing in it had to change.
@@ -193,8 +266,10 @@ class _Cutter {
     final placed = pen.ctm;
     final box = placed.box(const PdfRect(0, 1, 1, 0));
     if (!areas.any((a) => touch(a, box))) return;
+    final whole = covered(box, areas) > 0.999;
+    if (bleed && !whole) return;
     count++;
-    if (covered(box, areas) > 0.999) {
+    if (whole) {
       page.put(op.start, op.end);
       _retire(page, op);
       return;
@@ -204,7 +279,7 @@ class _Cutter {
     if (hides.any((v) => v != null && '$v' != 'false')) throw const CannotFollow();
     final picture = pixelsOf(page.photos[i]);
     if (picture == null) throw const CannotFollow();
-    blacken(picture, placed, areas);
+    edges ? wipe(picture, placed, insideOf(areas)) : blacken(picture, placed, areas);
     final jpeg = img.encodeJpg(picture, quality: 92);
     _retire(page, op);
     page.put(op.start, op.end, '${page.adopt(PdfData(jpegDict(picture.width, picture.height), jpeg))} Do');
@@ -242,12 +317,13 @@ class _Cutter {
     for (final s in shapes) {
       if (s.points.isEmpty) continue;
       final box = around(s.points);
-      if (!areas.any((a) => touch(a, box.inflate(0.1, 0.1))) || covered(box, areas) < 0.5) continue;
+      if (!areas.any((a) => touch(a, box.inflate(0.1, 0.1))) || covered(box, areas) < (edges ? 0.95 : 0.5)) continue;
       gone.add(s);
       if (!clips) boxes.add(box);
     }
     if (gone.isEmpty) return;
     if (clips) {
+      if (edges) return;
       // Cutting an outline that something else is seen through would change that. A plain box says nothing.
       if (gone.any((s) => s.steps > 6)) throw const CannotFollow();
       return;
@@ -265,9 +341,9 @@ class _Cutter {
       if (!struck.contains(s.object.address) || done.contains(i)) continue;
       final found = page.lettersIn(i, letters);
       if (found == null) throw const CannotFollow();
-      final gone = [for (final l in found) l != null && l.isUnder(areas)];
+      final gone = [for (final l in found) l != null && _goes(l)];
       for (final l in found.nonNulls) {
-        if (l.isUnder(areas) && covered(l.box, areas) < 0.99) boxes.add(l.box);
+        if (_goes(l) && covered(l.box, areas) < 0.99) boxes.add(l.box);
       }
       PageCode.widen(gone, found);
       done.addAll(page.strike(i, gone, found, skip: done).keys);

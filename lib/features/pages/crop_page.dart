@@ -1,6 +1,7 @@
+import 'dart:async';
 import 'dart:math';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 
@@ -25,15 +26,50 @@ class CropPage extends StatefulWidget {
 class _CropPageState extends State<CropPage> {
   static const _whole = Rect.fromLTRB(0, 0, 1, 1), _smallest = 0.08;
   late final _session = widget.viewer.session;
-  late final _document = _session.document;
   late final _number = widget.viewer.page;
 
-  /// What to keep, as fractions of the page.
-  Rect _frame = _whole;
+  /// A copy of the page with nothing cropped off, so that what was hidden before can come back.
+  PdfDocument? _copy;
+  Object? _trouble;
+
+  /// What shows now, and what is to show, as fractions of the whole page.
+  Rect _before = _whole, _frame = _whole;
   _Which _which = _Which.this_;
+
+  /// True while the frame is as "Trim margins" made it.
+  bool _isFitted = false;
 
   /// Which sides are being pulled: -1 for left or top, 1 for right or bottom. Both zero moves the whole frame.
   (int, int)? _grip;
+
+  @override
+  void initState() {
+    super.initState();
+    _open();
+  }
+
+  Future<void> _open() async {
+    setState(() => _trouble = null);
+    try {
+      final (copy, now) = await _session.openWhole(_number);
+      if (!mounted) return unawaited(copy.dispose());
+      setState(() {
+        _copy = copy;
+        // A hair off the edge is no crop.
+        _before = _frame = _isWhole(now) ? _whole : now;
+      });
+    } on Object catch (e) {
+      if (mounted) setState(() => _trouble = e);
+    }
+  }
+
+  static bool _isWhole(Rect r) => r.left < 0.002 && r.top < 0.002 && r.right > 0.998 && r.bottom > 0.998;
+
+  @override
+  void dispose() {
+    _copy?.dispose();
+    super.dispose();
+  }
 
   void _grab(Offset at, Size size) {
     final box = Rect.fromLTRB(
@@ -58,6 +94,7 @@ class _CropPageState extends State<CropPage> {
     if (grip == null) return;
     final dx = by.dx / size.width, dy = by.dy / size.height, f = _frame;
     setState(() {
+      _isFitted = false;
       if (grip == (0, 0)) {
         _frame = f.translate(dx.clamp(-f.left, 1 - f.right), dy.clamp(-f.top, 1 - f.bottom));
       } else {
@@ -71,41 +108,41 @@ class _CropPageState extends State<CropPage> {
     });
   }
 
-  /// Closes the frame around whatever is printed on the page.
-  Future<void> _fit() async {
-    final page = _document.pages[_number - 1];
-    final small = 500 / max(page.width, page.height);
-    final image = await page.render(
-      fullWidth: page.width * small,
-      fullHeight: page.height * small,
-      backgroundColor: 0xFFFFFFFF,
-    );
-    if (image == null) return;
-    final found = await compute(_inkIn, (image.pixels, image.width, image.height));
-    image.dispose();
-    if (!mounted) return;
-    if (found == null) return say(context, 'This page is empty.');
-    setState(() => _frame = found.inflate(0.02).intersect(_whole));
+  /// Closes the frame around whatever is printed on the pages it is for. False if that came to nothing.
+  Future<bool> _fit() async {
+    final count = _session.pageCount, forAll = _which == _Which.all && count > 1;
+    final found = forAll
+        ? await attemptInSteps(context, 'Looking at all pages', (progress) async {
+            final found = await _session.findPrint([for (var n = 1; n <= count; n++) n], (page) {
+              if (!progress.isStopped) progress.value = 'Page $page of $count';
+              return !progress.isStopped;
+            });
+            return progress.isStopped ? null : (found,);
+          })
+        : await attempt(context, () async => (await _session.findPrint([_number], (_) => true),));
+    if (found == null || !mounted) return false;
+    final part = found.$1?.inflate(0.02).intersect(_whole);
+    if (part == null) {
+      say(context, forAll ? 'These pages are empty.' : 'This page is empty.');
+    } else if (_isWhole(part)) {
+      say(context, forAll ? 'Some pages have no margins to trim.' : 'This page has no margins to trim.');
+    }
+    setState(() {
+      _frame = part ?? _whole;
+      _isFitted = true;
+    });
+    return true;
   }
 
-  static Rect? _inkIn((Uint8List, int, int) m) {
-    final (pixels, width, height) = m;
-    var left = width, top = height, right = -1, bottom = -1;
-    for (var y = 0, i = 0; y < height; y++) {
-      for (var x = 0; x < width; x++, i += 4) {
-        if (pixels[i] > 240 && pixels[i + 1] > 240 && pixels[i + 2] > 240) continue;
-        left = min(left, x);
-        right = max(right, x);
-        top = min(top, y);
-        bottom = max(bottom, y);
-      }
-    }
-    if (right < 0) return null;
-    return Rect.fromLTRB(left / width, top / height, (right + 1) / width, (bottom + 1) / height);
+  /// Applies the frame to [which] pages. One that was fitted to other pages is fitted again, so that it hides nothing.
+  Future<void> _choose(_Which which) async {
+    final before = _which;
+    setState(() => _which = which);
+    if (_isFitted && !await _fit() && mounted) setState(() => _which = before);
   }
 
   Future<void> _crop() async {
-    final pages = _which == _Which.all ? [for (var n = 1; n <= _document.pages.length; n++) n] : [_number];
+    final pages = _which == _Which.all ? [for (var n = 1; n <= _session.pageCount; n++) n] : [_number];
     final frame = _frame;
     final ok = await attemptSlowly(context, 'Cropping', () async {
       await _session.edit('Crop', (doc) => _session.engine.crop(doc, pages, frame), pages: pages.toSet());
@@ -116,7 +153,18 @@ class _CropPageState extends State<CropPage> {
 
   @override
   Widget build(BuildContext context) {
-    final page = _document.pages[_number - 1];
+    final ready = _copy != null && (_which == _Which.all || _frame != _before);
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): () => Navigator.pop(context),
+        if (ready) const SingleActivator(LogicalKeyboardKey.enter): _crop,
+      },
+      child: Focus(autofocus: true, child: _page(context, ready)),
+    );
+  }
+
+  Widget _page(BuildContext context, bool ready) {
+    final copy = _copy, trouble = _trouble;
     return Scaffold(
       backgroundColor: context.palette.desk,
       appBar: AppBar(
@@ -131,7 +179,7 @@ class _CropPageState extends State<CropPage> {
             padding: const EdgeInsets.only(right: Gap.m),
             child: FilledButton(
               style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
-              onPressed: _frame == _whole ? null : _crop,
+              onPressed: ready ? _crop : null,
               child: const Text('Crop'),
             ),
           ),
@@ -142,6 +190,16 @@ class _CropPageState extends State<CropPage> {
           Expanded(
             child: LayoutBuilder(
               builder: (context, box) {
+                if (trouble != null) {
+                  return Notice(
+                    icon: Icons.report_gmailerrorred_rounded,
+                    title: "This page won't open here",
+                    body: explain(trouble),
+                    actions: [FilledButton(onPressed: _open, child: const Text('Try again'))],
+                  );
+                }
+                if (copy == null) return const Center(child: CircularProgressIndicator());
+                final page = copy.pages.single;
                 final size = applyBoxFit(
                   BoxFit.contain,
                   Size(page.width, page.height),
@@ -167,8 +225,8 @@ class _CropPageState extends State<CropPage> {
                             fit: StackFit.expand,
                             children: [
                               PdfPageView(
-                                document: _document,
-                                pageNumber: _number,
+                                document: copy,
+                                pageNumber: 1,
                                 decoration: const BoxDecoration(color: Colors.white),
                               ),
                               CustomPaint(painter: _FramePainter(_frame, context.palette.roe)),
@@ -195,28 +253,39 @@ class _CropPageState extends State<CropPage> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (_document.pages.length > 1) ...[
+                        if (_session.pageCount > 1) ...[
                           Segments(
                             options: const {_Which.this_: 'This page', _Which.all: 'All pages'},
                             value: _which,
-                            onChanged: (v) => setState(() => _which = v),
+                            onChanged: _choose,
                           ),
                           const SizedBox(height: Gap.s),
                         ],
-                        Row(
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: Gap.s,
                           children: [
-                            Expanded(
-                              child: Text(
-                                'Hides the edges without deleting what is there.',
-                                style: context.text.bodySmall,
-                              ),
-                            ),
                             TextButton.icon(
-                              onPressed: () => attempt(context, _fit),
+                              onPressed: copy == null ? null : _fit,
                               icon: const Icon(Icons.fit_screen_outlined),
                               label: const Text('Trim margins'),
                             ),
+                            TextButton.icon(
+                              onPressed: copy == null || _frame == _whole
+                                  ? null
+                                  : () => setState(() {
+                                      _frame = _whole;
+                                      _isFitted = false;
+                                    }),
+                              icon: const Icon(Icons.crop_free_rounded),
+                              label: const Text('Whole page'),
+                            ),
                           ],
+                        ),
+                        Text(
+                          'What you crop off is hidden, not deleted. You can bring it back here.',
+                          style: context.text.bodySmall,
+                          textAlign: TextAlign.center,
                         ),
                       ],
                     ),

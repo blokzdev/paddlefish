@@ -3,8 +3,9 @@ library;
 
 import 'dart:ui' show Rect;
 
-import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfDocument;
+import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfDocument, PdfOutlineNode;
 
+import 'chapters.dart' as chapters;
 import 'edit_engine.dart' as edits;
 import 'fonts.dart';
 import 'form_engine.dart' as forms;
@@ -14,6 +15,7 @@ import 'native.dart';
 import 'page_engine.dart' as pages;
 import 'page_parts.dart' as parts;
 import 'pictures.dart';
+import 'print_engine.dart' as prints;
 import 'read_engine.dart' as scans;
 import 'redact_engine.dart' as redact;
 
@@ -24,9 +26,10 @@ export 'form_engine.dart' show FieldChange, FieldFill, FieldType, PdfField;
 export 'form_rules.dart' show FieldHint, numberIn;
 export 'markup.dart';
 export 'native.dart' show EngineException;
-export 'page_engine.dart' show PageSlot, PrintPlace, PrintedWords, capHeight, layWords;
+export 'page_engine.dart' show PageSlot;
 export 'page_parts.dart' show PagePicture, PageParts, TextBlock, TextLook;
 export 'pdf_crypt.dart' show lockPdf;
+export 'print_engine.dart' show PrintKind, PrintPlace, PrintedWords, capHeight, layWords;
 export 'read_engine.dart' show PageReading, ScanPicture, SeenWord;
 export 'redact_engine.dart' show Redaction, RedactionReport;
 
@@ -50,6 +53,9 @@ class MarkupChange {
 class Engine {
   const Engine(this.fonts);
   final FontPaths fonts;
+
+  Future<List<PdfOutlineNode>> readChapters(PdfDocument doc) async => onEngine(_readChapters, await doc.address);
+  static List<PdfOutlineNode> _readChapters(int doc) => chapters.readChapters(docAt(doc));
 
   Future<List<Markup>> readMarkup(PdfDocument doc, int page) async => onEngine(_readMarkup, (await doc.address, page));
   static List<Markup> _readMarkup((int, int) m) => marks.readMarkup(docAt(m.$1), m.$2);
@@ -136,16 +142,43 @@ class Engine {
   Future<void> fromPictures(List<Picture> pictures, String path) => onEngine(_fromPictures, (pictures, path));
   static void _fromPictures((List<Picture>, String) m) => pages.picturesToPdf(m.$1, m.$2);
 
-  /// Trims pages to [area], in fractions of the page as shown, from its top left.
-  Future<void> crop(PdfDocument doc, List<int> numbers, Rect area) async =>
-      onEngine(_crop, (await doc.address, numbers, area.left, area.top, area.right, area.bottom));
-  static void _crop((int, List<int>, double, double, double, double) m) =>
-      pages.cropPages(docAt(m.$1), m.$2, left: m.$3, top: m.$4, right: m.$5, bottom: m.$6);
+  /// Shows only [area] of each page, in fractions of the whole page as shown, from its top left.
+  Future<void> crop(PdfDocument doc, List<int> numbers, Rect area) async => onEngine(_crop, (
+    await doc.address,
+    numbers,
+    (left: area.left, top: area.top, right: area.right, bottom: area.bottom),
+  ));
+  static void _crop((int, List<int>, pages.PagePart) m) => pages.cropPages(docAt(m.$1), m.$2, m.$3);
 
-  /// Prints words on pages, by page number.
-  Future<void> print(PdfDocument doc, Map<int, pages.PrintedWords> words) async =>
-      onEngine(_print, (await doc.address, words, fonts));
-  static void _print((int, Map<int, pages.PrintedWords>, FontPaths) m) => pages.printWords(docAt(m.$1), m.$2, m.$3);
+  /// Writes just one page to [to], uncropped, and returns the part of it that shows now. See [pages.wholePage].
+  Future<Rect> wholePage({required String from, String? password, required int page, required String to}) =>
+      onEngine(_wholePage, (from, password, page, to));
+  static Rect _wholePage((String, String?, int, String) m) =>
+      _rect(pages.wholePage(from: m.$1, password: m.$2, number: m.$3, to: m.$4));
+
+  /// Where the pages with [numbers] have anything on them, as an area for [crop]. Null if they are empty.
+  Future<Rect?> printedPart({required String from, String? password, required List<int> numbers}) =>
+      onEngine(_printedPart, (from, password, numbers));
+  static Rect? _printedPart((String, String?, List<int>) m) =>
+      switch (pages.printedPart(from: m.$1, password: m.$2, pages: m.$3)) {
+        final part? => _rect(part),
+        null => null,
+      };
+  static Rect _rect(pages.PagePart p) => Rect.fromLTRB(p.left, p.top, p.right, p.bottom);
+
+  /// Writes a copy with words printed on its pages. See [prints.printFile].
+  Future<void> print({
+    required String from,
+    String? password,
+    required prints.PrintKind kind,
+    required Map<int, prints.PrintedWords> words,
+    required String to,
+  }) => onEngine(_print, (from, password, kind, words, to, fonts));
+  static void _print((String, String?, prints.PrintKind, Map<int, prints.PrintedWords>, String, FontPaths) m) =>
+      prints.printFile(from: m.$1, password: m.$2, kind: m.$3, words: m.$4, to: m.$5, fonts: m.$6);
+
+  Future<Set<prints.PrintKind>> printedKinds(PdfDocument doc) async => onEngine(_printedKinds, await doc.address);
+  static Set<prints.PrintKind> _printedKinds(int address) => prints.printedKinds(docAt(address));
 
   /// Writes a copy with photos stored more tightly, and returns how many changed.
   Future<int> shrink(String from, String to, {required int dpi, required int quality}) =>
@@ -212,7 +245,6 @@ class Engine {
       'Keywords': meta('Keywords'),
       'Made with': meta('Creator').isEmpty ? meta('Producer') : meta('Creator'),
       'Created': date('CreationDate'),
-      'Changed': date('ModDate'),
     }..removeWhere((_, value) => value.isEmpty);
   });
 }

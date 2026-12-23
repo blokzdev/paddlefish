@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/painting.dart' show Rect;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:paddlefish/engine/engine.dart';
@@ -146,6 +147,86 @@ void main() {
       }
       expect(inside, greaterThan(box.width * box.height * 0.75), reason: 'page $n is not covered');
       expect(stray, lessThan(8), reason: 'page $n changed elsewhere');
+    }
+    await before.dispose();
+    await after.dispose();
+  });
+
+  test('removes what was cropped away, and only that', () async {
+    // Everything secret on the first page is above the cut, which goes through the photo.
+    final doc = await PdfDocument.openFile(from), cropped = tempPath('cropped.pdf'), to = tempPath('trimmed.pdf');
+    await engine.crop(doc, [1], const Rect.fromLTRB(0, 312 / 792, 1, 1));
+    await engine.save(doc, cropped);
+    await doc.dispose();
+    expect(_everything(cropped), contains('Otterbein'));
+    final report = await engine.redactFile(
+      from: cropped,
+      what: const Redaction({}, words: {_secret}),
+      to: to,
+    );
+    expect(report.trimmed, contains(1));
+    expect(report.pictured, isEmpty);
+
+    final before = await PdfDocument.openFile(cropped), after = await PdfDocument.openFile(to);
+    final was = await snap(before, 1, 'trim-before'), now = await snap(after, 1, 'trim-after');
+    expect((now.width, now.height), (was.width, was.height));
+    for (final px in now) {
+      expect((px.g - was.getPixel(px.x, px.y).g).abs(), lessThan(60), reason: '${px.x}, ${px.y}');
+    }
+    final one = tempPath('trimmed-one.pdf');
+    await engine.arrange(from: to, plan: const [PageSlot(1)], to: one);
+    final all = _everything(one);
+    for (final part in ['Otterbein', '4471', 'Patient', 'mailto']) {
+      expect(all.contains(part), isFalse, reason: '"$part" is still in the file');
+    }
+    // Nothing is left of the writing in the upper part of the photo either.
+    final photo = PlainPdf.parse(File(one).readAsBytesSync()).objects.values
+        .whereType<PdfData>()
+        .firstWhere((o) => '${o.dict['/Subtype']}' == '/Image');
+    final pixels = img.decodeJpg(photo.bytes)!;
+    bool written(int y) => img.copyCrop(pixels, x: 0, y: y, width: 600, height: 60).any((px) => px.r < 120);
+    expect([written(40), written(200)], [false, true]);
+    await before.dispose();
+    await after.dispose();
+  });
+
+  test('removes what was cropped away on turned pages too', () async {
+    const odd = 'test/fixtures/odd.pdf';
+    final doc = await PdfDocument.openFile(odd),
+        cropped = tempPath('odd-cropped.pdf'),
+        to = tempPath('odd-trimmed.pdf');
+    final numbers = [for (final p in doc.pages) p.pageNumber];
+    await engine.crop(doc, numbers, const Rect.fromLTRB(0.2, 0.2, 0.8, 0.8));
+    await engine.save(doc, cropped);
+    await doc.dispose();
+    final before = await PdfDocument.openFile(cropped);
+    final report = await engine.redactFile(from: cropped, what: const Redaction({}), to: to);
+    expect(report.trimmed, numbers);
+    expect(report.pictured, isEmpty);
+    final after = await PdfDocument.openFile(to);
+    for (final n in numbers) {
+      final was = await snap(before, n, 'odd-crop-$n'), now = await snap(after, n, 'odd-trim-$n');
+      expect((now.width, now.height), (was.width, was.height));
+      // Letters with only a sliver in sight may go.
+      final odd = now
+          .where((px) => px.x > 0 && px.y > 0 && px.x < now.width - 1 && px.y < now.height - 1)
+          .where((px) => (px.g - was.getPixel(px.x, px.y).g).abs() > 60);
+      expect(odd, isEmpty, reason: 'page $n');
+      // Letters well within the page all stay, and none that are out of sight do.
+      final page = before.pages[n - 1], turned = page.rotation.index.isOdd;
+      final sheet = PdfRect(0, turned ? page.width : page.height, turned ? page.height : page.width, 0);
+      Future<List<int>> letters(PdfDocument d, double margin) async {
+        final text = await d.pages[n - 1].loadStructuredText(), area = sheet.inflate(margin, margin);
+        return [
+          for (final (i, r) in text.charRects.indexed)
+            if (text.fullText[i].trim().isNotEmpty && r.overlaps(area)) text.fullText.codeUnitAt(i),
+        ];
+      }
+
+      final kept = await letters(after, 1000);
+      expect(kept, await letters(after, 0), reason: 'page $n');
+      expect(kept, containsAllInOrder(await letters(before, -2)), reason: 'page $n');
+      expect(kept.length, lessThan((await letters(before, 1000)).length));
     }
     await before.dispose();
     await after.dispose();

@@ -24,7 +24,13 @@ class MainActivity : FlutterActivity() {
     /** The picker we are waiting on. Only one can be open at a time. */
     private var pending: Pending? = null
 
-    private class Pending(val result: MethodChannel.Result, val path: String? = null)
+    private class Pending(
+        val result: MethodChannel.Result,
+        val path: String? = null,
+        /** What goes into a folder: names and paths. */
+        val files: List<Pair<String, String>> = emptyList(),
+        val mime: String = "",
+    )
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -48,10 +54,11 @@ class MainActivity : FlutterActivity() {
                 background(result) { uris.map { store.receive(it, writable) } }
             }
             "pick" -> {
-                val mime = call.argument<String>("mime")!!
+                val kinds = call.argument<String>("mime")!!.split('|').toTypedArray()
                 val open = Intent(Intent.ACTION_OPEN_DOCUMENT)
                     .addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType(mime)
+                    .setType(kinds.singleOrNull() ?: "*/*")
+                    .putExtra(Intent.EXTRA_MIME_TYPES, kinds)
                     .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, call.argument<Boolean>("many") == true)
                 launch(open, REQUEST_OPEN, Pending(result))
             }
@@ -61,6 +68,12 @@ class MainActivity : FlutterActivity() {
                     .setType(call.argument<String>("mime")!!)
                     .putExtra(Intent.EXTRA_TITLE, call.argument<String>("name"))
                 launch(create, REQUEST_CREATE, Pending(result, call.argument<String>("path")))
+            }
+            "saveAll" -> {
+                val names = call.argument<List<String>>("names")!!
+                val files = names.zip(call.argument<List<String>>("paths")!!)
+                val next = Pending(result, files = files, mime = call.argument<String>("mime")!!)
+                launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQUEST_FOLDER, next)
             }
             "scan" -> scan(Pending(result, call.arguments as String))
             "fetch" -> background(result) {
@@ -119,7 +132,7 @@ class MainActivity : FlutterActivity() {
 
     @Deprecated("FlutterActivity is not a ComponentActivity, so the newer API is not available.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        if (requestCode !in setOf(REQUEST_OPEN, REQUEST_CREATE, REQUEST_SCAN)) {
+        if (requestCode !in setOf(REQUEST_OPEN, REQUEST_CREATE, REQUEST_SCAN, REQUEST_FOLDER)) {
             @Suppress("DEPRECATION")
             super.onActivityResult(requestCode, resultCode, data)
             return
@@ -138,6 +151,11 @@ class MainActivity : FlutterActivity() {
                         .also { store.copyIn(page.imageUri.toString(), it) }
                 }
             }
+            return
+        }
+        if (requestCode == REQUEST_FOLDER) {
+            val folder = data.data
+            background(waiting.result) { listOfNotNull(folder?.let { store.fill(it, waiting.files, waiting.mime) }) }
             return
         }
         val clip = data.clipData
@@ -201,6 +219,7 @@ class MainActivity : FlutterActivity() {
         const val REQUEST_OPEN = 4101
         const val REQUEST_CREATE = 4102
         const val REQUEST_SCAN = 4103
+        const val REQUEST_FOLDER = 4104
         const val NO_SCANNER = "The scanner comes with Google Play services, which isn't ready on this device. " +
             "Try again in a moment, or make a PDF from pictures instead."
         const val HANDLED = "app.paddlefish.handled"

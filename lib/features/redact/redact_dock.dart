@@ -84,34 +84,44 @@ Future<void> removeHiddenDetails(BuildContext context, ViewerModel viewer) async
     () => viewer.session.redact(const Redaction({}), label: 'Remove hidden details'),
   );
   if (report == null || !context.mounted) return;
-  final files = report.attachments;
-  say(context, files == 0 ? 'Hidden details removed' : 'Hidden details removed, with ${count(files, 'attached file')}');
+  if (report.attachments > 0 || report.trimmed.isNotEmpty || report.pictured.isNotEmpty) {
+    return _showReport(context, viewer, report, 0);
+  }
+  say(context, 'Hidden details removed. Save to finish.', action: 'Undo', onAction: viewer.undo);
 }
 
+/// Says what is gone after redacting [boxes] places, or only removing hidden details.
 Future<void> _showReport(BuildContext context, ViewerModel viewer, RedactionReport report, int boxes) {
-  final pages = report.pictured, elsewhere = report.elsewhere;
+  final pages = report.pictured, elsewhere = report.elsewhere, trimmed = report.trimmed;
   return showSheet<void>(
     context,
     builder: (sheet) => SheetBody(
-      title: 'Redacted ${count(boxes, 'place')}',
+      title: boxes == 0 ? 'Hidden details removed' : 'Redacted ${count(boxes, 'place')}',
       children: [
+        if (boxes > 0)
+          _Line(
+            Icons.verified_outlined,
+            'Checked',
+            'Paddlefish read the document again and found no text left under the boxes.',
+            color: sheet.palette.good,
+          ),
         _Line(
-          Icons.verified_outlined,
-          'Checked',
-          'Paddlefish read the document again and found no text left under the boxes.',
-          color: sheet.palette.good,
-        ),
-        _Line(
-          Icons.visibility_off_outlined,
-          'Hidden details removed too',
+          Icons.info_outline_rounded,
+          boxes == 0 ? 'About the file' : 'Hidden details removed too',
           report.attachments == 0
               ? 'Author, dates and other things the file said about itself.'
               : 'Author, dates, and ${count(report.attachments, 'attached file')}.',
         ),
+        if (trimmed.isNotEmpty)
+          _Line(
+            Icons.crop_rounded,
+            'Beyond the edges',
+            'Whatever was cropped off or hidden outside ${_pages(trimmed)}.',
+          ),
         if (pages.isNotEmpty)
           _Line(
             Icons.image_outlined,
-            pages.length == 1 ? 'Page ${pages.single} is now a picture' : 'Pages ${pages.join(', ')} are now pictures',
+            pages.length == 1 ? 'Page ${pages.single} is now a picture' : '${_cap(_pages(pages))} are now pictures',
             'Parts could not be removed one by one. They look the same, but their text can no longer be selected.',
           ),
         if (elsewhere.isNotEmpty) ...[
@@ -155,6 +165,15 @@ Future<void> _showReport(BuildContext context, ViewerModel viewer, RedactionRepo
     ),
   );
 }
+
+/// "page 3", "pages 3, 5 and 9", or "30 pages".
+String _pages(List<int> pages) => switch (pages) {
+  [final one] => 'page $one',
+  _ when pages.length > 8 => '${pages.length} pages',
+  _ => 'pages ${pages.take(pages.length - 1).join(', ')} and ${pages.last}',
+};
+
+String _cap(String s) => s[0].toUpperCase() + s.substring(1);
 
 class _Line extends StatelessWidget {
   const _Line(this.icon, this.title, this.body, {this.color});

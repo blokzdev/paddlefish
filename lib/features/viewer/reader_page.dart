@@ -2,10 +2,12 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 
+import '../../core/services.dart';
 import '../../core/settings.dart';
 import '../../ui/feedback.dart';
 import '../../ui/keys.dart';
 import '../../ui/tokens.dart';
+import '../scan/scan_reader.dart';
 import 'reflow.dart';
 import 'viewer_model.dart';
 
@@ -28,6 +30,9 @@ class ReaderPage extends StatefulWidget {
 class _ReaderPageState extends State<ReaderPage> {
   late final int _first = widget.viewer.page, _count = widget.viewer.session.pageCount;
   final _texts = <int, Future<PdfPageText>>{}, _pages = <int, Future<List<TextBlock>>>{};
+
+  /// Whether a page without words is a scan, or simply empty.
+  final _scans = <int, Future<bool>>{};
   final _center = GlobalKey(), _onScreen = <int, GlobalKey>{};
   final _scroll = ScrollController();
 
@@ -50,6 +55,40 @@ class _ReaderPageState extends State<ReaderPage> {
     }
     return reflow(text, running: running);
   }();
+
+  Future<void> _readScans() async {
+    if (!await makeSearchable(context, widget.viewer) || !mounted) return;
+    setState(() {
+      _texts.clear();
+      _pages.clear();
+      _scans.clear();
+    });
+  }
+
+  /// What is said about a page without words.
+  Widget _wordless(BuildContext context, int number, Color ink) => FutureBuilder(
+    future: _scans[number] ??= context.services.engine.looksScanned(widget.viewer.session.document, number),
+    builder: (context, scan) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          scan.data == true
+              ? 'This page is a picture of text. Paddlefish can read it and turn it into words.'
+              : 'There are no words on this page.',
+          style: context.text.bodyMedium!.copyWith(color: ink.withValues(alpha: 0.75)),
+        ),
+        if (scan.data == true)
+          Padding(
+            padding: const EdgeInsets.only(top: Gap.m),
+            child: FilledButton.icon(
+              onPressed: _readScans,
+              icon: const Icon(Icons.document_scanner_outlined),
+              label: const Text('Read the words'),
+            ),
+          ),
+      ],
+    ),
+  );
 
   /// The page at the top of the screen.
   int get _reading {
@@ -187,10 +226,7 @@ class _ReaderPageState extends State<ReaderPage> {
               else if (!snapshot.hasData)
                 const SizedBox(height: 480)
               else if (snapshot.data!.isEmpty)
-                Text(
-                  'This page is a picture, so there are no words to show.',
-                  style: context.text.bodyMedium!.copyWith(color: ink.withValues(alpha: 0.75)),
-                )
+                _wordless(context, number, ink)
               else
                 for (final block in snapshot.data!)
                   Padding(
