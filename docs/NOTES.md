@@ -26,6 +26,23 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 - Links are annotations too: mark number 0 on a page is often a link.
 - It can't link one mark to another or write encryption.
 - Its page writer drops gradients, soft masks and Type 3 text. Never let it write a page that already has content.
+- It redraws the copies of a form field only on pages that are open. Open every page that shows one while filling it in.
+- It won't fill a read-only field or let go of a chosen round button. Take the flag off, make the change, put it back.
+- It draws form fields after all other annotations, so a field with a background hides any mark on it.
+- `FPDFAnnot_SetAP` makes a new drawing whose corner is the page's, while a field's own drawing starts at the field's.
+
+## Flutter
+
+- `CallbackShortcuts` runs every binding that fits a key. `SingleActivator`s don't compare equal, so a second one for the
+  same key doesn't replace the first.
+- Widgets come from `material_ui`, but `flutter_test` knows only the framework's own. `find.byTooltip` misses a tip with
+  `excludeFromSemantics`; `Stage.tip` finds it.
+- A text field that isn't in a scroll view can't bring its cursor into sight. `FollowsCaret` reports it instead.
+
+## Test documents
+
+- `tool/make_fixtures.py` rewrites every fixture, and not to the same bytes. Keep the one you meant to change and
+  `git restore` the rest. The step for `secrets.pdf` needs fontTools.
 
 ## Tests
 

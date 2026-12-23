@@ -64,7 +64,7 @@ class MarkupDock extends StatelessWidget {
 
   Widget _pickedDock(BuildContext context, ViewerModel viewer, Markup m) {
     final model = viewer.markup;
-    final styled = m.type != MarkupType.other && !m.type.isPicture;
+    final styled = _hasStyle(m);
     return Dock(
       id: 'picked',
       onDone: () => model.select(null),
@@ -185,12 +185,14 @@ List<SheetChoice<Function()>> markChoices(BuildContext context, ViewerModel view
             ? 'Add a comment'
             : 'Edit comment',
       ),
-    if (m.type != MarkupType.other && !m.type.isPicture)
-      SheetChoice(model.showOptions, Icons.palette_outlined, 'Change style'),
+    if (_hasStyle(m)) SheetChoice(model.showOptions, Icons.palette_outlined, 'Change style'),
     if (m.isRebuildable && m.type.canMove) SheetChoice(() => model.duplicate(m), Icons.copy_rounded, 'Duplicate'),
     SheetChoice(() => model.delete([m]), Icons.delete_outline_rounded, 'Delete'),
   ];
 }
+
+/// Whether there is a style to change. Pictures have none, but a signature that was drawn has its ink.
+bool _hasStyle(Markup m) => m.type != MarkupType.other && (!m.type.isPicture || m.strokes.isNotEmpty);
 
 /// Whether someone else made this mark. Their words stay theirs: nobody should be able to put others under their name.
 bool _isTheirs(ViewerModel viewer, Markup m) => m.author.isNotEmpty && m.author != viewer.settings.author;

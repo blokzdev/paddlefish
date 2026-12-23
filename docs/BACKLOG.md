@@ -6,7 +6,8 @@
 - PDF to Word / Excel, and Office to PDF.
 - Certificate-based digital signatures and signature validation.
 - Compare two PDFs.
-- Sums and other calculations that some forms do with scripts.
+- Forms: calculations beyond simple sums, fields that switch others on or off with scripts, a real appearance for a
+  dropdown after "Make final" (PDFium leaves its gray arrow), and changing the ink of a signature made from a picture.
 - Form creation: add new fields to a page.
 - Editing: text and pictures inside nested drawings, scripts that join or run right to left (they can be moved and
   deleted, not typed), a stand-in font for Chinese, Japanese and Korean, and underlines and links that follow their text.
@@ -17,7 +18,7 @@
 - Start a blank document.
 - Several documents side by side: tabs or windows on desktop.
 - Selecting text past the edge of the window, scrolling along.
-- Marks: picking several at once, copy and paste, bringing one to the front, searching and sorting the list, and real
+- Marks: picking several at once, copying between documents, bringing one to the front, searching and sorting the list, and real
   threads of replies (PDFium can't link one mark to another, so a reply is added below the words it answers).
 - Redaction: labels on the boxes ("Private", a legal code), exact cuts in see-through pictures and LZW-packed pages, and
   finding names without being told them.

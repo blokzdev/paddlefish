@@ -71,7 +71,7 @@ features: ideas go to the backlog. Each of these phases does the same six things
 - [x] Mouse, wheel and arrow keys with a tool in hand; replies to other people's notes
 
 ## Phase 10 – Refine: filling and signing
-- [ ] Moving through a form, choices, making and placing a signature, dates and ticks
+- [x] Moving through a form, choices, making and placing a signature, dates and ticks
 
 ## Phase 11 – Refine: pages and tools
 - [ ] Organize, crop, combine, split; the Tools list; saving, sharing, printing and exporting

@@ -253,9 +253,10 @@ class PageMoves extends ChangeNotifier {
     if (fontSize > 0) {
       // Big enough to read and clear of the keyboard already? Then leave the page be.
       final clear = Rect.fromLTRB(0, covered.top, view.width, view.height * 0.5);
-      if (fontSize * zoom >= 11 && _shows(clear, box)) return;
-      final readable = min(15 / fontSize, view.width * 0.7 / max(box.width, 1));
-      zoom = max(zoom, min(readable, 3));
+      if (fontSize * zoom >= 12 && _shows(clear, box)) return;
+      // Leave room for what is printed beside it, but not at the price of text too small to read.
+      final easy = min(15 / fontSize, view.width * 0.62 / max(box.width, 1));
+      zoom = max(zoom, min(max(easy, 12 / fontSize), 3));
     }
     // Labels usually sit to the left, so show the area at the right edge of the screen when that fits.
     final left = sheet.width * zoom <= view.width
@@ -286,6 +287,27 @@ class PageMoves extends ChangeNotifier {
           );
     final top = box.center.dy - (clear.top + clear.height / 3) / zoom;
     unawaited(_travel(_matrix(Offset(left, top), zoom), page, Motion.morph));
+  }
+
+  /// Follows a cursor that runs off the screen while someone types. [caret] is where it is in the viewer.
+  void keepUp(Rect caret) {
+    // On the way somewhere already.
+    if (!pdf.isLaidOut || _landed == null) return;
+    final clear = covered.deflateRect(Offset.zero & pdf.viewSize).deflate(Gap.s);
+    final by = Offset(
+      // Far enough for a few more words, or every letter would move the page.
+      caret.right > clear.right
+          ? caret.right - clear.left - clear.width * 0.6
+          : caret.left < clear.left
+          ? caret.left - clear.left - clear.width * 0.15
+          : 0,
+      caret.bottom > clear.bottom
+          ? caret.bottom - clear.bottom
+          : caret.top < clear.top
+          ? caret.top - clear.top
+          : 0,
+    );
+    if (by != Offset.zero) _shift(by, duration: Motion.quick);
   }
 
   /// Whether any of [area] is in the clear part of the screen.

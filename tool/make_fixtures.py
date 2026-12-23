@@ -6,7 +6,7 @@ from reportlab.lib.utils import ImageReader
 from reportlab.lib.colors import HexColor
 from PIL import Image, ImageDraw
 from pypdf import PdfReader, PdfWriter
-from pypdf.generic import RectangleObject
+from pypdf.generic import ArrayObject, DictionaryObject, NameObject, RectangleObject, TextStringObject
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 
@@ -59,6 +59,46 @@ def form():
     c.drawString(72, 426, 'Region'); f.choice(name='region', value='North', options=['North', 'South', 'East', 'West'], x=180, y=420, width=140, height=22, borderWidth=1)
     c.drawString(72, 340, 'Signature'); c.line(180, 336, 440, 336); c.save()
 
+def claim():
+    """An expense claim: dates, limits, sums that feed each other, two fields laid out back to front, and a second copy."""
+    path = os.path.join(out, 'claim.pdf'); c = canvas.Canvas(path, pagesize=letter); f = c.acroForm
+    c.setFont('Helvetica-Bold', 18); c.drawString(72, 720, 'Expense claim'); c.setFont('Helvetica', 11)
+    def field(label, name, x, y, w, **k):
+        c.drawString(x, y + 26, label)
+        f.textfield(name=name, tooltip=label, x=x, y=y, width=w, height=20, borderStyle='solid', borderWidth=1, fontSize=11, **k)
+    field('Claimant', 'who', 72, 650, 300, fieldFlags='required')
+    field('Return date (dd/mm/yyyy)', 'back', 240, 600, 132); field('Travel date', 'out', 72, 600, 132)
+    field('Staff number', 'staff', 72, 550, 132, maxlen=6); field('Phone', 'phone', 240, 550, 132)
+    for i, label in enumerate(['Train', 'Hotel', 'Meals']): field(label, f'cost.{i + 1}', 72, 490 - i * 50, 132)
+    field('Subtotal', 'subtotal', 72, 340, 132, fieldFlags='readOnly'); field('Paid in advance', 'advance', 240, 340, 132)
+    field('Total', 'total', 72, 290, 132, fieldFlags='readOnly'); field('Claimant', 'who', 72, 200, 300)
+    c.drawString(72, 246, 'Paid by'); c.setFont('Helvetica', 10)
+    for i, v in enumerate(['card', 'cash']): f.radio(name='paid', value=v, x=130 + i * 80, y=242, size=16, borderWidth=1); c.drawString(150 + i * 80, 246, v.title())
+    field('Signature of claimant', 'signed', 72, 140, 300)
+    c.showPage(); c.setFont('Helvetica-Bold', 18); c.drawString(72, 720, 'Copy for the claimant'); c.setFont('Helvetica', 11)
+    field('Claimant', 'who', 72, 650, 300); field('Total', 'total', 72, 600, 132, fieldFlags='readOnly')
+    c.save()
+    w = PdfWriter(clone_from=path); number = 'AFNumber_%s(2, 0, 0, 0, "", true);'
+    scripts = {
+        'out': {'/K': 'AFDate_KeystrokeEx("mmm d, yyyy");', '/F': 'AFDate_FormatEx("mmm d, yyyy");'},
+        'subtotal': {'/F': number % 'Format', '/C': 'AFSimple_Calculate("SUM", new Array ("cost"));'},
+        'total': {'/F': number % 'Format', '/C': 'AFSimple_Calculate("SUM", new Array ("subtotal", "advance"));'},
+    }
+    def act(js): return DictionaryObject({NameObject('/S'): NameObject('/JavaScript'), NameObject('/JS'): TextStringObject(js)})
+    for a in w.pages[0]['/Annots']:
+        a = a.get_object()
+        if js := scripts.get(a.get('/T')): a[NameObject('/AA')] = DictionaryObject({NameObject(k): act(v) for k, v in js.items()})
+    # What has one name is one field, shown in several places.
+    fields = w._root_object['/AcroForm']['/Fields']
+    for name in ('who', 'total'):
+        shown = [a for page in w.pages for a in page['/Annots'] if a.get_object().get('/T') == name]
+        whole = DictionaryObject({NameObject(k): shown[0].get_object()[k] for k in ('/T', '/TU', '/FT', '/Ff', '/AA', '/DA') if k in shown[0].get_object()})
+        whole[NameObject('/Kids')] = ArrayObject(shown); at = w._add_object(whole); fields.append(at)
+        for a in shown:
+            for k in ('/T', '/TU', '/FT', '/Ff', '/AA'): a.get_object().pop(k, None)
+            a.get_object()[NameObject('/Parent')] = at; fields.remove(a)
+    w.write(path)
+
 def odd():
     """Rotated pages, an off-origin crop box and mixed sizes."""
     r = PdfReader(os.path.join(out, 'report.pdf')); w = PdfWriter()
@@ -78,7 +118,7 @@ def scan():
 
 def secrets():
     """One secret, "Otterbein 4471", hidden in every way a PDF can hide something."""
-    from pypdf.generic import (ArrayObject, DecodedStreamObject, DictionaryObject, NameObject, NumberObject, TextStringObject)
+    from pypdf.generic import (DecodedStreamObject, DictionaryObject, NameObject, NumberObject, TextStringObject)
     path = os.path.join(out, 'secrets.pdf'); S = 'Otterbein 4471'
     c = canvas.Canvas(path, pagesize=letter)
     c.setTitle('File on ' + S); c.setAuthor(S); c.setSubject('x')
@@ -145,4 +185,4 @@ def rich():
     photo = Image.effect_noise((900, 600), 60).convert('RGB'); buf = io.BytesIO(); photo.save(buf, 'JPEG', quality=95); buf.seek(0)
     c.drawImage(ImageReader(buf), 330, 260, 210, 140); c.save()
 
-os.makedirs(out, exist_ok=True); rich(); report(); form(); odd(); scan(); secrets()
+os.makedirs(out, exist_ok=True); rich(); report(); form(); claim(); odd(); scan(); secrets()

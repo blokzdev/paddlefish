@@ -38,14 +38,25 @@ class SheetBody extends StatelessWidget {
     this.flush = false,
     required this.children,
   }) : count = null,
-       item = null;
+       item = null,
+       above = null,
+       scroll = null,
+       extent = null;
 
   /// For lists that can get long.
-  const SheetBody.list({super.key, this.title, this.trailing, required int this.count, required this.item})
-    : note = null,
-      footer = null,
-      flush = true,
-      children = const [];
+  const SheetBody.list({
+    super.key,
+    this.title,
+    this.trailing,
+    this.above,
+    this.scroll,
+    this.extent,
+    required int this.count,
+    required this.item,
+  }) : note = null,
+       footer = null,
+       flush = true,
+       children = const [];
 
   final String? title;
 
@@ -63,6 +74,13 @@ class SheetBody extends StatelessWidget {
   final List<Widget> children;
   final int? count;
   final IndexedWidgetBuilder? item;
+
+  /// Between the title and the list, such as a search box.
+  final Widget? above;
+  final ScrollController? scroll;
+
+  /// How tall each item is, if they are all the same.
+  final double? extent;
 
   @override
   Widget build(BuildContext context) {
@@ -91,9 +109,17 @@ class SheetBody extends StatelessWidget {
                 ],
               ),
             ),
+          ?above,
           Flexible(
             child: item != null
-                ? ListView.builder(shrinkWrap: true, padding: end, itemCount: count, itemBuilder: item!)
+                ? ListView.builder(
+                    controller: scroll,
+                    itemExtent: extent,
+                    shrinkWrap: true,
+                    padding: end,
+                    itemCount: count,
+                    itemBuilder: item!,
+                  )
                 : SingleChildScrollView(
                     padding: flush ? end : end + const EdgeInsets.symmetric(horizontal: Gap.xl),
                     child: Column(

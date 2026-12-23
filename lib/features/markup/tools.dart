@@ -20,10 +20,11 @@ enum MarkTool {
   arrow(Icons.north_east_rounded, 'Arrow', ToolGroup.shapes, MarkupType.arrow),
   text(Icons.text_fields_rounded, 'Text', ToolGroup.text, MarkupType.text),
   note(Icons.sticky_note_2_outlined, 'Note', ToolGroup.note, MarkupType.note),
-  tick(Icons.check_rounded, 'Tick', ToolGroup.ticks, MarkupType.pen),
-  cross(Icons.close_rounded, 'Cross', ToolGroup.ticks, MarkupType.pen),
+  tick(Icons.check_rounded, 'Check', ToolGroup.ticks, MarkupType.pen),
+  cross(Icons.close_rounded, 'X', ToolGroup.ticks, MarkupType.pen),
   dot(Icons.circle, 'Dot', ToolGroup.ticks, MarkupType.pen),
-  date(Icons.today_rounded, 'Date', ToolGroup.date, MarkupType.text);
+  date(Icons.today_rounded, 'Date', ToolGroup.date, MarkupType.text),
+  sign(Icons.gesture_rounded, 'Sign', ToolGroup.sign, MarkupType.signature);
 
   const MarkTool(this.icon, this.label, this.group, this.type);
   final IconData icon;
@@ -43,8 +44,9 @@ enum ToolGroup {
   shapes('Shapes'),
   text('Text'),
   note('Note'),
-  ticks('Tick'),
-  date('Date');
+  ticks('Check'),
+  date('Date'),
+  sign('Sign');
 
   const ToolGroup(this.label);
   final String label;
@@ -153,7 +155,11 @@ class ToolStyle {
 const highlighterColors = [0xFFD84D, 0x8FE388, 0x7CD5F5, 0xFF9EC4, 0xFFB35C, 0xC7A6FF];
 const inkColors = [0x1B2A30, 0xD33A2C, 0x1D5FBF, 0x1F7A4D, 0xE07B1A, 0x7A3FB8, 0x7B8A90, 0xFFFFFF];
 
+const signatureInks = [0x14213D, 0x1B2A30, 0x1D3FA8];
+
 const _names = {
+  0x14213D: 'Navy',
+  0x1D3FA8: 'Blue',
   0xFFD84D: 'Yellow',
   0x8FE388: 'Light green',
   0x7CD5F5: 'Light blue',

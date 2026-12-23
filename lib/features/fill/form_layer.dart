@@ -1,13 +1,18 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
 import 'package:material_ui/material_ui.dart';
 
 import '../../engine/engine.dart';
 import '../../ui/feedback.dart';
-import '../../ui/sheet.dart';
+import '../../ui/follows_caret.dart';
 import '../../ui/takes_focus.dart';
 import '../../ui/tokens.dart';
+import '../markup/tools.dart';
 import '../viewer/page_spot.dart';
 import '../viewer/viewer_model.dart';
 import 'fill_model.dart';
+import 'option_sheet.dart';
 import 'signature_sheet.dart';
 
 /// Shows where a form can be filled in, and takes the typing. Taps reach it through the pages underneath.
@@ -33,16 +38,29 @@ class FormLayer extends StatelessWidget {
         clipBehavior: Clip.hardEdge,
         children: [
           for (final (f, box, zoom) in shown)
-            if (identical(f, current) && f.type == FieldType.text)
+            if (identical(f, current) && form.isTyping)
               Positioned.fromRect(
-                key: ValueKey(('typing', f.name, f.page, f.rect)),
+                // One editor moves from field to field, so the keyboard stays and no key is lost on the way.
+                key: const ValueKey('typing'),
                 rect: box.inflate(1.5),
-                child: _FieldEditor(form: form, field: f, zoom: zoom),
+                child: FollowsCaret(
+                  onMove: (caret) {
+                    final corner = pdf.localToGlobal(Offset.zero);
+                    if (corner != null) viewer.moves.keepUp(caret.shift(-corner));
+                  },
+                  child: _FieldEditor(form: form, field: f, zoom: zoom),
+                ),
               )
             else
               Positioned.fromRect(
                 rect: box,
-                child: _FieldTint(field: f, current: identical(f, current), onTap: () => useField(context, viewer, f)),
+                child: _FieldTint(
+                  field: f,
+                  current: identical(f, current),
+                  needed: f.required && form.isBlank(f),
+                  wantsSignature: form.wantsSignature(f) && form.isBlank(f),
+                  onTap: () => useField(context, viewer, f),
+                ),
               ),
         ],
       );
@@ -52,60 +70,101 @@ class FormLayer extends StatelessWidget {
 
 /// Does what tapping [field] should: types, ticks, chooses or signs.
 Future<void> useField(BuildContext context, ViewerModel viewer, PdfField field) async {
+  viewer.fillField();
+  final form = viewer.form..go(field, still: true);
+  if (form.isTyping) return;
+  // One choice out of several stays until another is made. The dock can clear it.
+  if (field.type == FieldType.radio && field.checked && !form.isLone(field)) return;
+  await actOn(context, viewer, field);
+}
+
+/// Does what the dock offers for the field in hand.
+Future<void> actOn(BuildContext context, ViewerModel viewer, PdfField field) async {
   final form = viewer.form;
-  if (viewer.mode != ViewerMode.fill) viewer.enter(ViewerMode.fill);
   switch (field.type) {
+    case _ when form.wantsSignature(field):
+      await sign(context, viewer, into: field);
     case FieldType.text:
-      form.go(field);
+      if (field.rules.hint == FieldHint.date) await _pickDate(context, form, field);
     case FieldType.checkbox || FieldType.radio:
-      form.leave();
       await form.toggle(field);
     case FieldType.dropdown || FieldType.list:
-      form.leave();
       if (field.options.isEmpty) return say(context, 'This field has nothing to choose from.');
       final spot = PageSpot.of(viewer.pdf, field.page), corner = viewer.pdf.localToGlobal(Offset.zero);
-      final pick = await showChoices<int>(
+      final pick = await pickOption(
         context,
         from: spot == null || corner == null ? null : spot.box(field.rect).shift(corner),
         title: field.label,
-        choices: [
-          for (final (i, option) in field.options.indexed)
-            SheetChoice(
-              i,
-              field.selected.contains(i) ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
-              option.isEmpty ? '(blank)' : option,
-            ),
-        ],
+        options: field.options,
+        selected: field.selected,
       );
       if (pick == null) return;
       final off = field.type == FieldType.list && field.selected.contains(pick);
       await form.fill(field, FieldChange.option(pick, checked: !off));
-    case FieldType.signature:
-      form.leave();
-      await sign(context, viewer, into: field);
-    case FieldType.button:
+    case FieldType.button || FieldType.signature:
       break;
   }
 }
 
+Future<void> _pickDate(BuildContext context, FillModel form, PdfField field) async {
+  final day = await showDatePicker(
+    context: context,
+    initialDate: field.rules.read(form.text.text) ?? DateTime.now(),
+    firstDate: DateTime(1900),
+    lastDate: DateTime(DateTime.now().year + 50),
+  );
+  if (day != null && context.mounted) await form.write(field, writtenDate(context, day, field));
+}
+
+/// [day] as [field] wants it, or as people here write it.
+String writtenDate(BuildContext context, DateTime day, [PdfField? field]) =>
+    field?.rules.write(day) ?? MaterialLocalizations.of(context).formatShortDate(day);
+
+/// Uses a tool meant for plain pages on a form's own [field]: a tick ticks the box instead of being drawn over it. False
+/// if the two have nothing to do with each other.
+bool fillWith(BuildContext context, ViewerModel viewer, MarkTool tool, PdfField field) {
+  final form = viewer.form, isTyped = field.type == FieldType.text && !form.wantsSignature(field);
+  switch (tool.group) {
+    case ToolGroup.ticks when field.type == FieldType.checkbox || field.type == FieldType.radio:
+      unawaited(form.toggle(field));
+    case ToolGroup.date when isTyped:
+      viewer.markup.take(null);
+      unawaited(form.write(field, writtenDate(context, DateTime.now(), field)));
+    case ToolGroup.text:
+      viewer.markup.take(null);
+      unawaited(useField(context, viewer, field));
+    case ToolGroup.sign when form.wantsSignature(field):
+      unawaited(signField(viewer, field));
+    default:
+      return false;
+  }
+  return true;
+}
+
 /// A light wash over an empty field. It lets touches through; [onTap] is for screen readers.
 class _FieldTint extends StatelessWidget {
-  const _FieldTint({required this.field, required this.current, required this.onTap});
+  const _FieldTint({
+    required this.field,
+    required this.current,
+    required this.needed,
+    required this.wantsSignature,
+    required this.onTap,
+  });
   final PdfField field;
-  final bool current;
+  final bool current, needed, wantsSignature;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final needed = field.required && field.isEmpty, palette = context.palette;
+    final palette = context.palette;
     final toggles = field.type == FieldType.checkbox || field.type == FieldType.radio;
     return Semantics(
       label: needed ? '${field.label}, required' : field.label,
       value: toggles || field.password ? null : field.value,
       checked: toggles ? field.checked : null,
       inMutuallyExclusiveGroup: field.type == FieldType.radio,
-      textField: field.type == FieldType.text,
-      button: !toggles && field.type != FieldType.text,
+      textField: field.type == FieldType.text && !wantsSignature,
+      button: !toggles && (field.type != FieldType.text || wantsSignature),
       onTap: onTap,
       child: CustomPaint(
         painter: _TintPainter(
@@ -113,6 +172,19 @@ class _FieldTint extends StatelessWidget {
           edge: current || needed ? palette.roe : null,
           width: current ? 2 : 1,
         ),
+        // The page is white whatever the theme.
+        child: wantsSignature
+            ? IgnorePointer(
+                child: Padding(
+                  padding: const EdgeInsets.all(2),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Icon(MarkTool.sign.icon, size: 20, color: Palette.light.river),
+                  ),
+                ),
+              )
+            : null,
       ),
     );
   }
@@ -153,7 +225,7 @@ class _FieldEditor extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final size = FillModel.sizeOf(field) * zoom, many = field.multiline;
+    final size = FillModel.sizeOf(field) * zoom, many = form.hasLines(field);
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -165,20 +237,32 @@ class _FieldEditor extends StatelessWidget {
       child: Semantics(
         label: field.label,
         child: TakesFocus(
+          again: form.place,
           builder: (focus) => TextField(
             controller: form.text,
             focusNode: focus,
+            // Coming back from another window must not select everything, for the next key would wipe it.
+            selectAllOnFocus: false,
+            scrollPadding: const EdgeInsets.all(Gap.xs),
             obscureText: field.password,
             maxLines: many ? null : 1,
             expands: many,
             textAlignVertical: many ? TextAlignVertical.top : null,
-            keyboardType: many ? TextInputType.multiline : null,
+            keyboardType: switch (field.rules.hint) {
+              _ when many => TextInputType.multiline,
+              FieldHint.date => TextInputType.datetime,
+              FieldHint.number => const TextInputType.numberWithOptions(decimal: true, signed: true),
+              FieldHint.phone => TextInputType.phone,
+              FieldHint.email => TextInputType.emailAddress,
+              FieldHint.any => TextInputType.text,
+            },
+            inputFormatters: [if (field.maxLength case final most?) LengthLimitingTextInputFormatter(most)],
             textInputAction: many ? TextInputAction.newline : TextInputAction.next,
             // Next moves on and takes the keyboard with it.
             onEditingComplete: () {},
             onSubmitted: many ? null : (_) => form.step(1),
             cursorColor: context.palette.roe,
-            style: TextStyle(fontFamily: 'Noto Sans', fontSize: size, height: 1.2, color: const Color(0xFF1B2A30)),
+            style: FillModel.typeface.copyWith(fontSize: size, color: const Color(0xFF1B2A30)),
             decoration: const InputDecoration(
               isCollapsed: true,
               filled: false,

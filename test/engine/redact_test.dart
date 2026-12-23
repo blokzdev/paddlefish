@@ -154,7 +154,7 @@ void main() {
   test('empties form fields under a box', () async {
     final doc = await PdfDocument.openFile('test/fixtures/form.pdf'), filled = tempPath('secret-form.pdf');
     final field = (await engine.readFields(doc)).firstWhere((f) => f.type == FieldType.text);
-    await engine.fillField(doc, field, const FieldChange.text(_secret));
+    await engine.fillFields(doc, [(field, const FieldChange.text(_secret))]);
     await engine.save(doc, filled);
     await doc.dispose();
     expect(_everything(filled).contains(_secret), isTrue);

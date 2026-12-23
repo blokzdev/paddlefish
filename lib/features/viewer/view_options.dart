@@ -199,7 +199,7 @@ Future<void> _showDetails(BuildContext context, ViewerModel viewer) async {
               for (final (label, value) in [
                 ('File', session.source.name),
                 ('Pages', '${session.pageCount}, first is ${inches(first.width)} × ${inches(first.height)} in'),
-                ('Password', session.isLocked ? 'Yes' : 'No'),
+                ('Password', session.needsPassword ? 'Yes' : 'No'),
                 ...details.entries.map((e) => (e.key, e.value)),
               ])
                 _Detail(label, value),

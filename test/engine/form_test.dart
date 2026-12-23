@@ -1,12 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paddlefish/engine/form_engine.dart';
+import 'package:paddlefish/engine/form_rules.dart';
 import 'package:paddlefish/engine/native.dart';
 import 'package:pdfrx_engine/pdfrx_engine.dart';
 
 import 'support.dart';
 
 List<PdfField> read(int doc) => readFields(docAt(doc));
-void fill(({int doc, PdfField field, FieldChange change}) m) => fillField(docAt(m.doc), m.field, m.change);
+void fill(({int doc, PdfField field, FieldChange change}) m) =>
+    fillFields(docAt(m.doc), [(m.field, m.change)], pages: {1});
 
 void main() {
   setUpAll(startEngine);
@@ -57,5 +59,69 @@ void main() {
     await again.reloadPages();
     await snap(again, 1, 'form-flat', scale: 1.5);
     await again.dispose();
+  });
+
+  test('knows what a form expects, without running its scripts', () async {
+    final doc = await PdfDocument.openFile('test/fixtures/claim.pdf'), at = await doc.address;
+    var fields = await onEngine(read, at);
+    PdfField f(String name) => fields.firstWhere((x) => x.name == name);
+
+    expect(fields.map((x) => x.name).take(4), ['who', 'out', 'back', 'staff'], reason: 'one line reads left to right');
+    expect(f('who').required, isTrue);
+    expect(f('staff').maxLength, 6);
+    expect(
+      [f('out').rules.hint, f('back').rules.hint, f('phone').rules.hint, f('total').rules.hint],
+      [FieldHint.date, FieldHint.date, FieldHint.phone, FieldHint.number],
+    );
+    expect(f('out').rules.write(DateTime(2026, 3, 9)), 'Mar 9, 2026');
+    expect(f('back').rules.write(DateTime(2026, 3, 9)), '09/03/2026');
+    expect(f('subtotal').rules.total!.uses('cost.2'), isTrue);
+    expect(f('subtotal').rules.total!.uses('costs'), isFalse);
+
+    // Read-only to people, but not to the sums. And a radio button can be let go of.
+    for (final (field, change) in [
+      (f('total'), const FieldChange.text('12.50')),
+      (f('paid'), const FieldChange.checked(true)),
+    ]) {
+      await onEngine(fill, (doc: at, field: field, change: change));
+    }
+    fields = await onEngine(read, at);
+    expect((f('total').value, f('total').readOnly, f('paid').checked), ('12.50', true, true));
+    await onEngine(fill, (doc: at, field: f('paid'), change: const FieldChange.checked(false)));
+    fields = await onEngine(read, at);
+    expect((f('paid').checked, f('paid').type), (false, FieldType.radio));
+    await doc.dispose();
+  });
+
+  test('reads numbers the way people write them', () {
+    for (final (text, number) in [
+      (r'$1,234.50', 1234.5),
+      ('1.234,50 €', 1234.5),
+      ('1,234', 1234.0),
+      ('12,5', 12.5),
+      ('1 000', 1000.0),
+      ('(20)', -20.0),
+      ('-3.25', -3.25),
+      ('n/a', null),
+    ]) {
+      expect(numberIn(text), number, reason: text);
+    }
+    final sum = FieldTotal.of('AFSimple_Calculate("SUM", new Array ("a", "b"));')!;
+    expect((sum.from(['0.1', '0.2']), sum.from(['', '']), sum.from(['10', ''])), ('0.3', '', '10'));
+    expect(FieldTotal.of('event.value = 3;'), isNull);
+  });
+
+  test('fills every copy of a field, wherever it shows', () async {
+    final doc = await PdfDocument.openFile('test/fixtures/claim.pdf'), at = await doc.address;
+    final fields = await onEngine(read, at), copies = fields.where((f) => f.name == 'who').toList();
+    expect(copies.map((f) => f.page), [1, 1, 2]);
+    await onEngine(fill, (doc: at, field: copies.last, change: const FieldChange.text('Maya Lindqvist')));
+    await onEngine((int d) => flattenDocument(docAt(d)), at);
+    await doc.reloadPages();
+    for (final (page, times) in [(1, 2), (2, 1)]) {
+      final text = await doc.pages[page - 1].loadStructuredText();
+      expect('Maya Lindqvist'.allMatches(text.fullText).length, times, reason: 'page $page');
+    }
+    await doc.dispose();
   });
 }

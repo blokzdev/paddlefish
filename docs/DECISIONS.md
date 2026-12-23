@@ -35,3 +35,12 @@ Append only. To overturn a row, add a new one that says why.
 | 29 | Someone else's note can be answered or deleted, not reworded | Editing it put the reader's words under another person's name |
 | 30 | Selected words offer Comment in the dock; Redact moved to the menus | "Redact" on a selected word led testers into a mode they hadn't asked for |
 | 31 | What is being worked on is kept clear of the dock by pushing the whole page area up, not by scrolling | The last lines of the last page can't scroll any further, and afterwards everything is back where it was |
+| 32 | Form scripts are never run. We recognize the common ones (dates, numbers, sums) and do the same ourselves | Running code from a file is a risk, and nearly every real form uses the same few ready-made scripts |
+| 33 | A field's name is read off the page beside it when the form gives none, or a useless one | "topmostSubform[0].f1_02[0]" tells nobody what to write |
+| 34 | One stop per question: copies of a field and the buttons of one choice count as one. What is left is always shown, required ones first | Testers couldn't tell how much was left, and walked through the same answer three times |
+| 35 | Signature and date go where the reader taps, then the tool is down and the mark is picked | Testers stacked dates, and a second signature landed on top of the first |
+| 36 | A plain text field labeled "Signature" is signed, not typed in, unless the reader asks to type | That is what most forms mean by it |
+| 37 | Tapping a field while reading starts filling in, and Done goes back to reading | Filling in one field shouldn't take entering and leaving a mode |
+| 38 | Saving never insists on required fields, but says how many are empty | People save half-done forms all the time |
+| 39 | "Flatten" is called "Make final", and Share offers a final copy when there is something others could change | Nobody knew the word, and sending a copy is when it matters. The open document stays editable |
+| 40 | An empty field gives up its background color while a signature stands on it | Chrome and others draw fields over everything else, so the signature would be hidden in the very file that gets sent |

@@ -1,15 +1,18 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 import 'package:paddlefish/engine/engine.dart';
 import 'package:paddlefish/features/fill/signatures.dart';
+import 'package:paddlefish/features/viewer/pick_frame.dart';
 import 'package:pdfrx/pdfrx.dart' show PdfDocument;
 
 import 'stage.dart';
 
 void main() {
+  const windows = TargetPlatformVariant({TargetPlatform.windows});
   LiveTestWidgetsFlutterBinding().framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
 
   // The page's own words have labels too, so ask for the field's.
@@ -35,7 +38,7 @@ void main() {
     await stage.type('Zoë Marchetti');
     await stage.shot('fill_typing');
     expect(find.text('Full name'), findsOneWidget);
-    await stage.tapText('Next');
+    await stage.tapTip('Next field');
     await stage.type('zoe@example.com');
 
     // Undo counts what's being typed as done.
@@ -45,10 +48,13 @@ void main() {
     await stage.tapText('Done');
 
     // Tick boxes and lists answer to a plain tap.
-    await stage.tap(field('News, required'));
+    await stage.tap(field('Newsletter, required'));
     await stage.tap(field('Region'));
     await stage.shot('fill_choices');
     await stage.tapText('East');
+    // The way through the form stays at hand after a choice.
+    expect(Stage.tip('Next field'), findsOneWidget);
+    await stage.tapText('Done');
 
     await stage.tapText('Sign');
     await stage.shot('sign_empty');
@@ -62,16 +68,21 @@ void main() {
     await stage.settle(200);
     await stage.shot('sign_drawn');
     await stage.tapText('Use signature');
+    await stage.shot('sign_where');
+    expect(find.text('Tap where your signature goes'), findsOneWidget);
+    await tester.tapAt(const Offset(200, 480));
     await stage.settle();
     await stage.shot('signed');
     await stage.tapText('Done');
 
-    await stage.tapText('Tick');
+    await stage.tapText('Check');
     await tester.tapAt(const Offset(200, 560));
     await stage.settle();
     await stage.tapText('Date');
     await tester.tapAt(const Offset(80, 600));
     await stage.settle();
+    // One date is all anyone needs, so it is picked to be moved and the tool is down again.
+    await stage.tapText('Done');
     await stage.shot('fill_done');
 
     await stage.tapText('Save');
@@ -91,6 +102,7 @@ void main() {
     await stage.type('Zoë M');
     await stage.shot('sign_typed');
     await stage.tapText('Use signature');
+    await tester.tapAt(const Offset(200, 380));
     await stage.settle();
     expect(SignatureShelf(stage.services.folders).all, hasLength(2));
     await stage.shot('signed_typed');
@@ -98,13 +110,176 @@ void main() {
 
     await stage.tapTip('More');
     await stage.tapText('Tools');
-    await stage.tapText('Flatten');
+    await stage.tapText('Make final');
     await stage.settle(1200);
     expect(find.text('Fields'), findsNothing);
     await stage.shot('flattened');
-    await stage.tapTip('Undo: flatten');
+    await stage.tapTip('Undo: make final');
     await stage.settle(1200);
     expect(find.text('Fields'), findsOneWidget);
+  });
+
+  testWidgets('goes through a form with the keyboard alone', variant: windows, (tester) async {
+    final stage = await Stage.open(tester, size: desktop);
+    final path = stage.fixture('claim', as: 'Claim');
+    Future<void> key(LogicalKeyboardKey key, {LogicalKeyboardKey? holding}) async {
+      if (holding != null) await tester.sendKeyDownEvent(holding);
+      await tester.sendKeyEvent(key);
+      if (holding != null) await tester.sendKeyUpEvent(holding);
+      await stage.settle(500);
+    }
+
+    Future<void> tab() => key(LogicalKeyboardKey.tab);
+    await stage.openDocument(path);
+    await stage.tap(field('Claimant, required').first);
+    await stage.type('Martin Osei');
+    await tab();
+    expect(find.text('Travel date'), findsOneWidget);
+    // It says how the date is wanted until something is typed.
+    expect(find.text('mmm d, yyyy'), findsOneWidget);
+    await stage.type('Mar 4, 2026');
+    await tab();
+    expect(find.text('Return date (dd/mm/yyyy)'), findsOneWidget);
+    await stage.shot('fill_desktop');
+    await tab();
+    await stage.type('AB12345678');
+    await stage.settle();
+    expect(find.text('AB1234'), findsOneWidget, reason: 'the form takes six');
+    expect(find.text('6 of 6'), findsOneWidget);
+    await tab();
+    await tab();
+    await stage.type('120.50');
+    await tab();
+    await stage.type('300');
+    await key(LogicalKeyboardKey.tab, holding: LogicalKeyboardKey.shiftLeft);
+    expect(find.text('Train'), findsOneWidget);
+    await tab();
+    await tab();
+    await tab();
+    expect(find.text('Paid in advance'), findsOneWidget);
+    await tab();
+    // Buttons of one question are one stop. Space chooses, arrows change the choice.
+    await key(LogicalKeyboardKey.space);
+    expect(find.text('2 / 2'), findsNothing, reason: 'it must not turn the page as well');
+    await stage.shot('fill_radio');
+    await key(LogicalKeyboardKey.arrowRight);
+    await tab();
+    expect(Stage.tip('Sign'), findsOneWidget);
+    await stage.shot('fill_sign_field');
+    await key(LogicalKeyboardKey.space);
+    await stage.tapText('Type');
+    await stage.type('M. Osei');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await stage.settle();
+    await stage.shot('fill_signed_field');
+    await key(LogicalKeyboardKey.keyS, holding: LogicalKeyboardKey.controlLeft);
+    await stage.settle(1000);
+    expect(find.text('Saved'), findsOneWidget);
+
+    final (fields, marks) = await saved(stage, path);
+    final who = fields.where((f) => f.name == 'who');
+    expect(who.map((f) => (f.page, f.value)), [(1, 'Martin Osei'), (1, 'Martin Osei'), (2, 'Martin Osei')]);
+    String value(String name) => fields.firstWhere((f) => f.name == name).value;
+    expect(
+      [value('out'), value('staff'), value('subtotal'), value('total')],
+      ['Mar 4, 2026', 'AB1234', '420.50', '420.50'],
+    );
+    expect(fields.where((f) => f.name == 'paid').map((f) => f.checked), [false, true]);
+    final signed = fields.firstWhere((f) => f.name == 'signed');
+    expect(marks.single.type, MarkupType.signature);
+    expect(marks.single.rect.overlaps(signed.rect), isTrue);
+    expect(marks.single.rect.bottom, closeTo(signed.rect.bottom, 4), reason: 'it stands on the line');
+  });
+
+  testWidgets('says what a form still needs', (tester) async {
+    final stage = await Stage.open(tester);
+    final path = stage.fixture('claim', as: 'Claim');
+    await stage.openDocument(path);
+    // A tap on a field is all it takes to start, and Done goes back to reading.
+    await stage.tap(field('Hotel'));
+    await stage.type('80');
+    await stage.shot('fill_phone_field');
+    expect(find.text('2 required left'), findsOneWidget);
+    await stage.tapText('Done');
+    expect(find.text('Fill & sign'), findsOneWidget);
+
+    await stage.tapText('Save');
+    await stage.settle(1000);
+    expect(find.text('Saved. 2 required fields are still empty.'), findsOneWidget);
+    await stage.shot('fill_missing');
+    await stage.tapText('Show');
+    expect(find.text('Claimant'), findsOneWidget);
+    await stage.type('Rosa');
+    await stage.tapText('Done');
+
+    // The date tool fills in the field it is tapped on, the way that field wants it.
+    await stage.tapText('Date');
+    await stage.shot('fill_date_hint');
+    await stage.tap(field('Travel date'));
+    await stage.tapTip('More');
+    await stage.tapText('Tools');
+    await stage.shot('fill_tools');
+    await stage.tapText('Clear form');
+    await stage.settle(1000);
+    expect(
+      (await stage.services.engine.readFields(await PdfDocument.openFile(path))).any((f) => f.value == '80'),
+      isTrue,
+    );
+    await stage.tapText('Undo');
+    await stage.settle(1000);
+    await stage.tapText('Save');
+    await stage.settle(1000);
+    final (fields, marks) = await saved(stage, path);
+    expect(marks, isEmpty);
+    expect(fields.firstWhere((f) => f.name == 'who').value, 'Rosa');
+    expect(fields.firstWhere((f) => f.name == 'out').value, matches(RegExp(r'^[A-Z][a-z]{2} \d{1,2}, \d{4}$')));
+
+    // A copy to send can be made final, while this one stays as it is.
+    await stage.tapTip('More');
+    await stage.tapText('Share');
+    await stage.shot('share_final');
+    await stage.tapText('A final copy');
+    await stage.settle(1500);
+    final sent = await PdfDocument.openFile(stage.files.shared.single);
+    expect(await stage.services.engine.readFields(sent), isEmpty);
+    expect((await sent.pages.first.loadText())!.fullText, contains('Rosa'));
+    await sent.dispose();
+    expect(field('Hotel'), findsOneWidget);
+  });
+
+  testWidgets('a signature keeps its shape however small it gets', (tester) async {
+    final stage = await Stage.open(tester);
+    final path = stage.fixture('report', as: 'Report');
+    await stage.openDocument(path);
+    await stage.tapText('Fill & sign');
+    await stage.tapText('Sign');
+    await stage.tapText('Type');
+    await stage.type('Zoë Marchetti');
+    await stage.tapText('Use signature');
+    await tester.tapAt(const Offset(200, 480));
+    await stage.settle();
+    Future<PdfRect> size() async {
+      await stage.tapText('Save');
+      await stage.settle(1000);
+      return (await saved(stage, path)).$2.single.rect;
+    }
+
+    final before = await size();
+    // One long drag, during which it gets too small for a handle on every corner.
+    final corner = find.byWidgetPredicate((w) => w is PickHandle && w.label == 'Resize').last;
+    final finger = await tester.startGesture(tester.getCenter(corner));
+    for (var i = 0; i < 40; i++) {
+      await finger.moveBy(const Offset(-5, -2));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await stage.shot('sign_shrinking');
+    await finger.up();
+    await stage.settle();
+    final after = await size();
+    expect(after.width, lessThan(before.width / 2));
+    expect(after.width / after.height, closeTo(before.width / before.height, 0.5));
+    expect((after.left - before.left).abs(), lessThan(1), reason: 'the other corner stays put');
+    expect((after.top - before.top).abs(), lessThan(1));
   });
 
   test('lifts a signature off a photo of paper', () async {

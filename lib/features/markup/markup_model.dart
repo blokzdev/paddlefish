@@ -61,13 +61,13 @@ class MarkupModel extends ChangeNotifier {
     return true;
   }
 
-  /// Picks up a tool. Picking up the one already in hand shows or hides its options.
-  void take(MarkTool? tool) {
+  /// Picks up a tool, showing its options unless [quietly]. Picking up the one already in hand shows or hides them.
+  void take(MarkTool? tool, {bool quietly = false}) {
     final again = tool != null && tool == _tool;
     stopDrawing();
     unawaited(finishText());
     _selected = _aside = null;
-    _options = again ? !_options : tool != null;
+    _options = again ? !_options : tool != null && !quietly;
     _tool = tool;
     if (tool != null && tool.group != ToolGroup.words && tool != MarkTool.eraser) _lastInGroup[tool.group] = tool;
     notifyListeners();
@@ -227,6 +227,27 @@ class MarkupModel extends ChangeNotifier {
     await add(copy, label: 'Duplicate', pick: true);
   }
 
+  Markup? _copied;
+
+  void copy(Markup m) => _copied = m.isRebuildable && m.type.canMove ? m : null;
+
+  /// Puts what was copied on [page]: at the same place, or beside it if it is there already.
+  Future<void> paste(int page) async {
+    final m = _copied;
+    if (m == null) return;
+    if (m.page == page) {
+      await duplicate(m);
+    } else {
+      await add(
+        m.copyWith(id: Markup.newId(), page: page, modified: DateTime.now()),
+        label: 'Paste',
+        pick: true,
+      );
+    }
+    // The next one goes beside this one.
+    _copied = selected;
+  }
+
   /// Puts words to a mark. A note without words is no use, so emptying one removes it.
   Future<void> comment(Markup m, String text) => text.isEmpty && m.type == MarkupType.note
       ? delete([m])
@@ -260,8 +281,9 @@ class MarkupModel extends ChangeNotifier {
     ),
   );
 
-  Future<void> add(Markup m, {String? label, bool pick = false}) async {
-    await _change(label ?? m.type.label, MarkupChange(add: [m]));
+  /// Puts [m] on its page, [instead] of another if given.
+  Future<void> add(Markup m, {String? label, bool pick = false, Markup? instead}) async {
+    await _change(label ?? m.type.label, MarkupChange(remove: [?instead], add: [m]));
     if (pick) select(m);
   }
 
@@ -353,9 +375,70 @@ class MarkupModel extends ChangeNotifier {
     return nearest;
   }
 
+  // Ticks ---------------------------------------------------------------------------------------------------------------
+
   /// Ticks and crosses are drawn with the pen but are one thing to anyone looking.
-  static bool _isTick(Markup m) =>
-      m.strokes.length <= 2 && m.strokes.every((s) => s.length <= 2) && max(m.rect.width, m.rect.height) < 14;
+  static bool _isTick(Markup m) => tickIn(m) != null;
+
+  /// Which kind of tick [m] is. Null for any other drawing.
+  static MarkTool? tickIn(Markup m) {
+    if (m.type != MarkupType.pen || max(m.rect.width, m.rect.height) > 60) return null;
+    return switch (m.strokes) {
+      [[_]] => MarkTool.dot,
+      [[_, final corner], [final again, _]] =>
+        (corner.x - again.x).abs() + (corner.y - again.y).abs() < 0.5 ? MarkTool.tick : MarkTool.cross,
+      _ => null,
+    };
+  }
+
+  /// Ticks are drawn with the pen, so they stay sharp and can be recolored. [size] is in points.
+  Markup newTick(MarkTool tool, PageSpot spot, Offset at, {double size = 6}) {
+    final r = size * spot.zoom;
+    List<PdfPoint> line(List<(double, double)> points) => [
+      for (final (x, y) in points) spot.toPage(at + Offset(x * r, y * r)),
+    ];
+    final strokes = switch (tool) {
+      // Two strokes that share a corner, or smoothing would round it off.
+      MarkTool.tick => [
+        line([(-0.9, 0.05), (-0.25, 0.75)]),
+        line([(-0.25, 0.75), (1, -0.85)]),
+      ],
+      MarkTool.cross => [
+        line([(-0.8, -0.8), (0.8, 0.8)]),
+        line([(0.8, -0.8), (-0.8, 0.8)]),
+      ],
+      _ => [
+        line([(0, 0)]),
+      ],
+    };
+    return newMark(tool, spot, strokes: strokes).copyWith(rect: boundsOf(strokes.expand((s) => s)));
+  }
+
+  /// Puts a tick where the reader tapped. On top of another it takes that one's place, for two would only be a mess.
+  Future<void> tick(MarkTool tool, PageSpot spot, Offset at) async {
+    final there = session
+        .marksOn(spot.number)
+        .where((m) => _isTick(m) && spot.box(m.rect).inflate(6).contains(at))
+        .lastOrNull;
+    if (there == null) return add(newTick(tool, spot, at), label: tool.label);
+    if (tickIn(there) != tool) await turnTick(there, tool);
+  }
+
+  /// Makes a tick into a cross, or the other way round.
+  Future<void> turnTick(Markup m, MarkTool tool) async {
+    final spot = PageSpot.of(pdf, m.page);
+    if (spot == null) return;
+    // A dot has no size to go by.
+    final size = max(m.rect.width, m.rect.height) < 4 ? 6.0 : max(m.rect.width, m.rect.height) / 1.9;
+    final next = newTick(tool, spot, spot.box(m.rect).center, size: size);
+    await _change(
+      tool.label,
+      MarkupChange(
+        remove: [m],
+        add: [next.copyWith(id: m.id, color: m.color)],
+      ),
+    );
+  }
 
   Future<void> _change(String label, MarkupChange change, {Object? during}) async {
     try {

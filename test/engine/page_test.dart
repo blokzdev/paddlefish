@@ -80,7 +80,7 @@ void main() {
   test('keeps nothing of a deleted page, not even what was typed on it', () async {
     final doc = await open('form'), filled = tempPath('filled.pdf'), left = tempPath('left.pdf');
     final field = (await engine.readFields(doc)).firstWhere((f) => f.type == FieldType.text);
-    await engine.fillField(doc, field, const FieldChange.text('Private Person'));
+    await engine.fillFields(doc, [(field, const FieldChange.text('Private Person'))]);
     await engine.save(doc, filled);
     await doc.dispose();
     bool mentions(String path) => String.fromCharCodes(File(path).readAsBytesSync()).contains('Private Person');

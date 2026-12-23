@@ -87,6 +87,9 @@ class DocumentSession extends ChangeNotifier {
   /// A password chosen here, or its removal. It takes effect in what we write; the live document stays as it was.
   ({String? password})? _newLock;
 
+  bool get needsPassword => _newLock == null ? _password?.isNotEmpty ?? false : _newLock!.password != null;
+
+  /// Whether it is locked in any way. Some can be read by anyone but not, officially, changed.
   bool get isLocked => _newLock == null ? _password != null || _document.isEncrypted : _newLock!.password != null;
 
   /// Goes up whenever [document] is replaced by another instance, so the viewer knows to start afresh.
@@ -143,6 +146,7 @@ class DocumentSession extends ChangeNotifier {
   List<PdfField> _fields = const [];
   bool _fieldsStale = true;
   int _fieldsRead = 0;
+  bool _readingAllFields = false;
 
   /// The form's fields. While they are being read again this is how they last were, so nothing on screen flickers.
   /// Listeners hear when fresh ones arrive.
@@ -151,37 +155,109 @@ class DocumentSession extends ChangeNotifier {
     return _fields;
   }
 
-  Future<void> _readFields() async {
+  Future<void> _readFields([Set<int>? pages]) async {
     _fieldsStale = false;
+    // A read of a few pages can't replace one of them all that is still under way.
+    if (_readingAllFields) pages = null;
+    final some = pages;
+    _readingAllFields = some == null;
     final turn = ++_fieldsRead;
     List<PdfField> fresh;
     try {
-      fresh = await engine.readFields(_document);
+      fresh = await engine.readFields(_document, pages: some);
+      if (some != null) {
+        fresh = [...fresh, ..._fields.where((f) => !some.contains(f.page))].sortedBy<num>((f) => f.page);
+      }
     } on EngineException {
       fresh = const []; // A broken form still leaves a readable document.
     }
     if (turn != _fieldsRead) return; // Something changed meanwhile, and a later read has it.
+    _readingAllFields = false;
     _fields = fresh;
     _notify();
   }
 
-  /// Fills [field], keeping what was there so it can be put back.
-  Future<void> fill(PdfField field, FieldChange change) => _serial(() async {
-    final label = 'Fill ${field.label.toLowerCase()}';
-    final back = _undoOf(field, change);
-    if (back == null) {
-      await _snapshotEdit(label, () => engine.fillField(_document, field, change), _pagesShowing(field));
-      await _readFields();
-      return;
-    }
-    await _applyFill((field, change));
-    _push(_FieldStep(label, (field, change), back));
+  /// Fills [field], and whatever the form works out from it.
+  Future<void> fill(PdfField field, FieldChange change) => _fillAll('Fill ${field.label.toLowerCase()}', () {
+    return [(field, change), ..._totalsAfter(field, change)];
   });
 
-  Future<void> _applyFill((PdfField, FieldChange) fill) async {
-    await engine.fillField(_document, fill.$1, fill.$2);
-    await _refresh(_pagesShowing(fill.$1));
-    await _readFields();
+  /// Empties every field that can be filled in.
+  Future<void> clearFields() => _fillAll('Clear form', () {
+    final done = <String>{}, clear = <FieldFill>[];
+    for (final f in fields) {
+      if (f.isEmpty || !(f.isFillable || f.rules.total != null)) continue;
+      switch (f.type) {
+        case FieldType.text:
+          if (done.add(f.name)) clear.add((f, const FieldChange.text('')));
+        case FieldType.checkbox || FieldType.radio:
+          clear.add((f, const FieldChange.checked(false)));
+        case FieldType.list:
+          for (final o in f.selected) {
+            clear.add((f, FieldChange.option(o, checked: false)));
+          }
+        case FieldType.dropdown:
+          if (f.options.indexWhere((o) => o.trim().isEmpty) case final blank when blank >= 0) {
+            clear.add((f, FieldChange.option(blank)));
+          }
+        case FieldType.button || FieldType.signature:
+          break;
+      }
+    }
+    return clear;
+  });
+
+  Future<void> _fillAll(String label, List<FieldFill> Function() fills) => _serial(() async {
+    final done = fills(), undo = <FieldFill>[], pages = {for (final (field, _) in done) ..._pagesShowing(field)};
+    if (done.isEmpty) return;
+    for (final (field, change) in done.reversed) {
+      final back = _undoOf(field, change);
+      if (back == null) {
+        await _snapshotEdit(label, () => engine.fillFields(_document, done, pages: pages), pages);
+        return _readFields();
+      }
+      undo.add(back);
+    }
+    await _applyFills(done);
+    _push(_FieldStep(label, done, undo));
+  });
+
+  Future<void> _applyFills(List<FieldFill> fills) async {
+    final pages = {for (final (field, _) in fills) ..._pagesShowing(field)};
+    await engine.fillFields(_document, fills, pages: pages);
+    await _refresh(pages);
+    await _readFields(pages);
+  }
+
+  /// What the form's totals become once [field] holds [change]. One total can feed another.
+  List<FieldFill> _totalsAfter(PdfField field, FieldChange change) {
+    final typed = change.text, totals = fields.where((f) => f.rules.total != null).toList();
+    if (typed == null || totals.isEmpty) return const [];
+    final values = {
+      for (final f in fields)
+        if (f.type == FieldType.text || f.type == FieldType.dropdown) f.name: f.value,
+      field.name: typed,
+    };
+    final moved = {field.name}, after = <String, FieldFill>{};
+    for (var pass = 0; pass < totals.length; pass++) {
+      var settled = true;
+      for (final f in totals) {
+        final total = f.rules.total!;
+        if (f.name == field.name || !moved.any(total.uses)) continue;
+        final answer = total.from([
+          for (final MapEntry(:key, :value) in values.entries)
+            if (total.uses(key)) value,
+        ]);
+        // "1,234.50" is as good as "1234.5".
+        if (answer == values[f.name] || (numberIn(answer) ?? 0) == (numberIn(values[f.name]!) ?? 0)) continue;
+        values[f.name] = answer;
+        after[f.name] = (f, FieldChange.text(answer));
+        moved.add(f.name);
+        settled = false;
+      }
+      if (settled) break;
+    }
+    return [...after.values];
   }
 
   /// A field can appear on several pages under one name.
@@ -192,7 +268,7 @@ class DocumentSession extends ChangeNotifier {
   };
 
   /// The fill that reverses [change], or null when only a copy of the document can.
-  (PdfField, FieldChange)? _undoOf(PdfField field, FieldChange change) {
+  FieldFill? _undoOf(PdfField field, FieldChange change) {
     switch (field.type) {
       case FieldType.text:
         return (field, FieldChange.text(field.value));
@@ -200,7 +276,7 @@ class DocumentSession extends ChangeNotifier {
         return (field, FieldChange.checked(field.checked));
       case FieldType.radio:
         final before = fields.firstWhereOrNull((f) => f.name == field.name && f.checked);
-        return before == null ? null : (before, const FieldChange.checked(true));
+        return before == null ? (field, const FieldChange.checked(false)) : (before, const FieldChange.checked(true));
       case FieldType.dropdown:
         return field.selected.isEmpty ? null : (field, FieldChange.option(field.selected.first));
       case FieldType.list:
@@ -396,9 +472,10 @@ class DocumentSession extends ChangeNotifier {
         final m = step.change.remove.firstOrNull ?? step.change.add.firstOrNull;
         if (m != null) where = (page: m.page, area: m.rect);
       case _FieldStep():
-        await _applyFill(step.undo);
+        await _applyFills(step.undo);
         back = _FieldStep(step.label, step.undo, step.done);
-        where = (page: step.done.$1.page, area: step.done.$1.rect);
+        final (field, _) = step.done.first;
+        where = (page: field.page, area: field.rect);
       case _LockStep():
         back = _LockStep(step.label, _newLock);
         _newLock = step.lock;
@@ -441,19 +518,47 @@ class DocumentSession extends ChangeNotifier {
     _revision++;
     _notify();
     _recoveryTimer?.cancel();
-    if (isDirty) _recoveryTimer = Timer(const Duration(seconds: 15), keepForRecovery);
+    if (isDirty) {
+      _recoveryTimer = Timer(const Duration(seconds: 15), keepForRecovery);
+    } else if (_recoveredRevision >= 0) {
+      // Everything was undone. What was undone must not come back after a restart.
+      unawaited(_serial(dropRecovery));
+    }
   }
 
   // Saving ------------------------------------------------------------------------------------------------------------
 
   /// Writes the document to a private file, for sharing, printing and tools.
   ///
-  /// [unlocked] leaves the password off, for a printer that couldn't ask for it.
-  Future<String> export({bool unlocked = false}) => _serial(() async {
+  /// [unlocked] leaves the password off, for a printer that couldn't ask for it. In a [fixed] copy answers and marks are
+  /// part of the page, so nobody can change them.
+  Future<String> export({bool unlocked = false, bool fixed = false}) => _serial(() async {
     final path = _folders.workFile();
-    await _write(path, unlocked: unlocked);
-    return path;
+    await _write(path, unlocked: unlocked || fixed);
+    if (!fixed) return path;
+    final copy = await PdfDocument.openFile(path), flat = _folders.workFile();
+    try {
+      await engine.flatten(copy);
+      await engine.save(copy, flat);
+    } finally {
+      await copy.dispose();
+      _delete(path);
+    }
+    final password = _newLock == null ? _password : _newLock!.password;
+    if (password != null && !unlocked) await lockPdf(flat, password);
+    return flat;
   });
+
+  /// Whether there are answers or marks on the pages that others could still change. Gives up on long documents after a
+  /// moment, for nobody should wait for this.
+  Future<bool> hasLooseParts() async {
+    if (_fields.any((f) => f.isFillable && !f.isEmpty)) return true;
+    final time = Stopwatch()..start();
+    for (var page = 1; page <= pageCount && time.elapsedMilliseconds < 400; page++) {
+      if ((await loadMarks(page)).isNotEmpty) return true;
+    }
+    return false;
+  }
 
   Future<void> _write(String path, {bool unlocked = false}) async {
     await engine.save(_document, path, keepPassword: !unlocked && _newLock == null);
@@ -614,7 +719,7 @@ class _MarkStep extends _Step {
 
 class _FieldStep extends _Step {
   _FieldStep(super.label, this.done, this.undo);
-  final (PdfField, FieldChange) done, undo;
+  final List<FieldFill> done, undo;
 }
 
 class _SnapshotStep extends _Step {

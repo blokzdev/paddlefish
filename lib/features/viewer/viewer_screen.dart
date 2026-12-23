@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/services.dart';
 import '../../core/settings.dart';
+import '../../engine/engine.dart' show FieldType;
 import '../../ui/dock.dart';
 import '../../ui/feedback.dart';
 import '../../ui/keys.dart';
@@ -12,6 +13,7 @@ import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
 import '../edit/edit_dock.dart';
 import '../fill/fill_dock.dart';
+import '../fill/form_layer.dart';
 import '../markup/markup_dock.dart';
 import '../markup/tools.dart';
 import '../redact/redact_dock.dart';
@@ -379,7 +381,7 @@ class _Shortcuts extends StatelessWidget {
           if (session.isDirty) viewer.save(context);
         },
         ctrl(LogicalKeyboardKey.keyS, shift: true): () => viewer.saveCopy(context),
-        ctrl(LogicalKeyboardKey.keyW): () => Navigator.maybePop(context),
+        ctrl(LogicalKeyboardKey.keyW): () => viewer.onClose?.call(),
         ctrl(LogicalKeyboardKey.keyB): viewer.toggleBookmark,
         if (context.services.files.canPrint) ctrl(LogicalKeyboardKey.keyP): () => viewer.print(context),
         // Some keyboards need Shift for a plus.
@@ -414,7 +416,9 @@ class _Shortcuts extends StatelessWidget {
                   ? viewer.markup.delete([picked])
                   : moves.reveal(picked.page, picked.rect),
             ctrl(LogicalKeyboardKey.keyD): () => viewer.markup.duplicate(picked),
+            ctrl(LogicalKeyboardKey.keyC): () => viewer.markup.copy(picked),
           },
+          ctrl(LogicalKeyboardKey.keyV): () => viewer.markup.paste(viewer.page),
           if (viewer.edit.picked != null) ...{
             key(LogicalKeyboardKey.delete): viewer.edit.delete,
             key(LogicalKeyboardKey.backspace): viewer.edit.delete,
@@ -462,12 +466,18 @@ class _PageKeysState extends State<_PageKeys> {
 
   @override
   Widget build(BuildContext context) {
-    final viewer = context.viewer, moves = viewer.moves, marks = viewer.markup;
+    final viewer = context.viewer, moves = viewer.moves, marks = viewer.markup, form = viewer.form;
+    final field = form.current;
     SingleActivator key(LogicalKeyboardKey key, {bool shift = false}) => SingleActivator(key, shift: shift);
     // Arrows move the picked mark if it is in sight, else the page.
     void arrow(Offset by, {double step = 1}) {
       final picked = marks.selected;
       if (picked != null && moves.sees(picked.page, picked.rect) && marks.nudge(by * step)) return;
+      if (form.choose((by.dx + by.dy).toInt())) return;
+      if (field?.type == FieldType.dropdown && by.dy > 0) {
+        actOn(context, viewer, field!);
+        return;
+      }
       moves.nudge(by);
     }
 
@@ -485,11 +495,27 @@ class _PageKeysState extends State<_PageKeys> {
           },
           key(LogicalKeyboardKey.pageDown): () => moves.turn(1),
           key(LogicalKeyboardKey.pageUp): () => moves.turn(-1),
-          key(LogicalKeyboardKey.space): () => moves.turn(1),
-          key(LogicalKeyboardKey.space, shift: true): () => moves.turn(-1),
+          // Every binding that fits a key runs, so a key can only be listed for one thing at a time.
+          if (field == null) ...{
+            key(LogicalKeyboardKey.space): () => moves.turn(1),
+            key(LogicalKeyboardKey.space, shift: true): () => moves.turn(-1),
+          } else
+            for (final act in const [
+              LogicalKeyboardKey.space,
+              LogicalKeyboardKey.enter,
+              LogicalKeyboardKey.numpadEnter,
+            ])
+              key(act): () => actOn(context, viewer, field),
           key(LogicalKeyboardKey.home): () => moves.jump(() => moves.goTo(1)),
           key(LogicalKeyboardKey.end): () => moves.jump(() => moves.goTo(viewer.session.pageCount, down: 1)),
         },
+        // In a form Tab goes from field to field, as on paper, and not to the buttons around it. Escape gives it back.
+        if (viewer.mode == ViewerMode.fill && form.hasFields && marks.typing == null && marks.selected == null)
+          for (final (back, by) in const [(false, 1), (true, -1)])
+            key(LogicalKeyboardKey.tab, shift: back): () {
+              marks.take(null);
+              form.step(by);
+            },
       },
       child: Focus(focusNode: _focus, autofocus: true, child: widget.child),
     );

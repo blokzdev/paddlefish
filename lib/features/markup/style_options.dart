@@ -15,9 +15,10 @@ class StyleOptions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final type = model.styledType, style = model.style, tool = model.tool;
-    final variants = model.typing == null && model.selected == null && tool != null ? tool.group.tools : const [];
+    final picked = model.selected, tick = picked == null ? null : MarkupModel.tickIn(picked);
+    final kind = tick ?? tool, variants = model.typing == null && kind != null ? kind.group.tools : const <MarkTool>[];
     final pale = type == MarkupType.highlight || type == MarkupType.marker || type == MarkupType.note;
-    final sliders = type != null && type.hasStroke && tool?.group != ToolGroup.ticks;
+    final sliders = type != null && type.hasStroke && kind?.group != ToolGroup.ticks;
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 420),
       child: Padding(
@@ -31,14 +32,18 @@ class StyleOptions extends StatelessWidget {
                   DockButton(
                     icon: t.icon,
                     label: t.label,
-                    selected: t == tool,
-                    onPressed: () => t == tool ? null : model.take(t),
+                    selected: t == kind,
+                    onPressed: () => t == kind
+                        ? null
+                        : tick == null
+                        ? model.take(t)
+                        : model.turnTick(picked!, t),
                   ),
               ]),
             if (type != null && style != null) ...[
               if (type == MarkupType.text) ..._textRows(context, style),
               OptionRow([
-                for (final c in pale ? highlighterColors : inkColors)
+                for (final c in pale ? highlighterColors : (type == MarkupType.signature ? signatureInks : inkColors))
                   InkSwatch(
                     color: c,
                     selected: c == style.color,

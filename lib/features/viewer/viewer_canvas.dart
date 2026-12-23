@@ -65,7 +65,7 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
       return true;
     }
     if (viewer.form.current == null) return false;
-    viewer.form.leave();
+    viewer.leaveField();
     return true;
   }
 

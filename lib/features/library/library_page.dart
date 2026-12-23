@@ -392,6 +392,8 @@ class DocumentCard extends StatelessWidget {
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: Ink(
+                    // Saving draws a new picture under the old name. Without this the old one stays on the screen.
+                    key: ValueKey(cover.existsSync() ? cover.lastModifiedSync() : null),
                     decoration: cover.existsSync()
                         ? BoxDecoration(
                             image: DecorationImage(
@@ -461,12 +463,7 @@ class DocumentCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        entry.source.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: context.text.titleSmall,
-                      ),
+                      _Name(entry.source.title),
                       Text(
                         [if (entry.page > 1) 'Page ${entry.page}', _when(entry.openedAt)].join(' · '),
                         maxLines: roomy(context) ? 2 : 1,
@@ -502,4 +499,32 @@ class DocumentCard extends StatelessWidget {
       _ => '${at.day} ${months[at.month - 1]}${at.year == now.year ? '' : ' ${at.year}'}',
     };
   }
+}
+
+/// A name on two lines, a little smaller where a word would not fit on one and be cut in the middle.
+class _Name extends StatelessWidget {
+  const _Name(this.name);
+  final String name;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final style = context.text.titleSmall!, words = name.split(RegExp(r'\s+'));
+      final widest = TextPainter(
+        // One word a line, so the widest one sets the width.
+        text: TextSpan(text: words.join('\n'), style: style),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout();
+      // A name without spaces has to break somewhere.
+      final fit = (box.maxWidth / (widest.width + 1)).clamp(0.7, 1.0);
+      widest.dispose();
+      return Text(
+        name,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: style.copyWith(fontSize: style.fontSize! * fit),
+      );
+    },
+  );
 }

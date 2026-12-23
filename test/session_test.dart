@@ -108,6 +108,42 @@ void main() {
     s.dispose();
   });
 
+  test('nothing is kept of what was undone', () async {
+    final s = await open(original.path);
+    await s.changeMarks('Add', MarkupChange(add: [box('a')]));
+    await s.keepForRecovery();
+    expect(RecoveredDocument.all(folders), hasLength(1));
+    await s.undo();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(RecoveredDocument.all(folders), isEmpty);
+    await s.redo();
+    await s.keepForRecovery();
+    expect(RecoveredDocument.all(folders), hasLength(1));
+    s.dispose();
+  });
+
+  test('works out totals, and undoes them with what they came from', () async {
+    final s = await open(File('test/fixtures/claim.pdf').copySync('${folders.work}/claim.pdf').path);
+    s.fields; // Asks for them.
+    while (s.fields.isEmpty) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    PdfField f(String name) => s.fields.firstWhere((f) => f.name == name);
+    String all() => ['cost.1', 'cost.2', 'subtotal', 'advance', 'total'].map((n) => f(n).value).join('|');
+    await s.fill(f('cost.1'), const FieldChange.text('1,200.50'));
+    await s.fill(f('cost.2'), const FieldChange.text(r'$80'));
+    await s.fill(f('advance'), const FieldChange.text('-100'));
+    expect(all(), r'1,200.50|$80|1280.50|-100|1180.50');
+    await s.undo();
+    expect(all(), r'1,200.50|$80|1280.50||1280.50');
+    await s.clearFields();
+    expect(all(), '||||');
+    expect(s.undoLabel, 'Clear form');
+    await s.undo();
+    expect(all(), r'1,200.50|$80|1280.50||1280.50');
+    s.dispose();
+  });
+
   test('redacting can be undone, and keeps the password', () async {
     Future<bool> says(DocumentSession s, String words) async =>
         (await s.document.pages.first.loadStructuredText()).fullText.contains(words);

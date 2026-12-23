@@ -81,7 +81,7 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
           source: widget.source,
           openedAt: DateTime.now(),
           pageCount: session.pageCount,
-          locked: session.isLocked,
+          locked: session.needsPassword,
         ),
       );
       widget.recovered?.discard();
@@ -89,6 +89,7 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
       viewer.markup.onError = (e) => mounted ? say(context, explain(e)) : null;
       viewer.onNote = (note) => mounted ? say(context, note) : null;
       viewer.onOpenAnother = _openAnother;
+      viewer.onClose = _close;
       setState(() => _viewer = viewer);
     } on PasswordNeeded {
       if (mounted) Navigator.pop(context);
@@ -102,6 +103,10 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
     final picked = await attempt(context, () => _services.files.pick(FileKind.pdf));
     if (picked == null || picked.isEmpty || !mounted || !await _mayLeave() || !mounted) return;
     await Navigator.pushAndRemoveUntil(context, DocumentPage.route(picked.first), (r) => r.isFirst);
+  }
+
+  Future<void> _close() async {
+    if (await _mayLeave() && mounted) Navigator.pop(context);
   }
 
   /// Offers to save before leaving. False means stay.
@@ -130,6 +135,7 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text("Don't save")),
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
           FilledButton(
+            autofocus: true,
             onPressed: () => Navigator.pop(context, true),
             child: Text(session.source.canWrite ? 'Save' : 'Save a copy'),
           ),
@@ -137,7 +143,7 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
       ),
     );
     if (choice == null || !mounted) return false;
-    if (choice) return _viewer!.save(context);
+    if (choice) return _viewer!.save(context, leaving: true);
     await session.abandon();
     return true;
   }
@@ -152,7 +158,7 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
           canPop: !viewer.session.isDirty && viewer.isAtRest && viewer.redact.spots.isEmpty,
           onPopInvokedWithResult: (popped, _) async {
             if (popped || viewer.stepBack()) return;
-            if (await _mayLeave() && context.mounted) Navigator.pop(context);
+            await _close();
           },
           child: ViewerScope(viewer: viewer, child: const ViewerScreen()),
         ),
