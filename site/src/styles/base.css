@@ -5,6 +5,8 @@
 
 :root {
   color-scheme: light dark;
+  &[data-sky=light] { color-scheme: light }
+  &[data-sky=dark] { color-scheme: dark }
   --river: light-dark(#0b5561, #7ccbd4);
   --on-river: light-dark(#ffffff, #00252b);
   --river-soft: light-dark(#cfe6e8, #17434b);
@@ -20,6 +22,7 @@
   /* The deep part of the river is the same day and night. */
   --deep: #0b5561;
   --deeper: #083f49;
+  --evening: light-dark(#ffdcc8, #0b2a32);
   --head: Bricolage, 'Trebuchet MS', system-ui, sans-serif;
   --body: Instrument, system-ui, sans-serif;
   --page: 1240px;
@@ -31,6 +34,8 @@
 /* From page to page the header stays put and the rest changes under it. */
 @media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto } }
 ::view-transition-group(root), ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 220ms }
+/* From light to dark, the new page spreads over the old one. src/play/sky.ts */
+:root.turning { &::view-transition-old(root), &::view-transition-new(root) { animation: none; mix-blend-mode: normal } header { view-transition-name: none } }
 
 *, ::before, ::after { box-sizing: border-box }
 html { scroll-behavior: smooth; scroll-padding-top: 88px; -webkit-text-size-adjust: 100% }

@@ -1,0 +1,30 @@
+---
+// The river: cut paper, one sheet behind another, with a boat to push. On the first page the sun goes down behind it.
+// src/play/river.ts lets it roll. Without scripts it stands still.
+import Boat from './Boat.astro';
+import { level, water, waves } from '../play/wave';
+interface Props { sun?: boolean }
+const { sun } = Astro.props;
+const still = (name: keyof typeof waves) => water((x) => level(waves[name], x, 0));
+// Stars, for dark mode: how far from the left, and above the water.
+const stars = [[4, 62], [11, 38], [19, 81], [27, 66], [36, 45], [43, 88], [52, 58], [61, 74], [69, 40], [78, 90], [86, 52], [95, 76]];
+---
+<div class:list={['river', { sunny: sun }]} data-river>
+  {sun && <svg class="stars" aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none"><path d={stars.map(([x, y]) => `M${x} ${100 - y}h.01`).join('')} /></svg>}
+  {sun && <button class="sun" type="button" disabled aria-label="Switch between light and dark"></button>}
+  <svg class="water" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="far" d={still('far')} /></svg>
+  <div class="boat"><Boat /></div>
+  <svg class="water" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="mid" d={still('mid')} /><path class="near" d={still('near')} /><path class="light" /></svg>
+</div>
+<script>import '../play/river';</script>
+<style>
+  .river { position: relative; width: 100%; height: clamp(150px, 15vw, 230px); margin-bottom: -1px; overflow-x: clip }
+  .water { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none } .water path { pointer-events: auto } .far { fill: light-dark(#bfe0e3, #17414b) } .mid { fill: light-dark(#7fbfc7, #114a55) } .near { fill: var(--deep) } .water .light { fill: light-dark(#ffb48f, #cfdedf); opacity: calc(var(--dusk, 0) * .85); pointer-events: none }
+  .boat { position: absolute; left: 62%; bottom: 46%; width: clamp(72px, 9vw, 146px); cursor: grab; touch-action: pan-y; transform-origin: 50% 90%; -webkit-user-select: none; user-select: none } .boat:active { cursor: grabbing }
+  .river:not(.sunny) .boat { width: clamp(60px, 7vw, 112px) } .boat :global(svg) { display: block; width: 100%; height: auto }
+  /* Moved by the script, it is placed from the corner. */
+  .moves .boat { left: 0; top: 0; bottom: auto; will-change: transform }
+
+  .river .sun { position: absolute; width: clamp(170px, 23vw, 350px); aspect-ratio: 1; right: clamp(10px, 2.5vw, 50px); bottom: 45%; padding: 0; border: 0; border-radius: 50%; background: light-dark(#ff9361, #dfe9ea); cursor: pointer } .river .sun:disabled { cursor: auto } .moves .sun { top: 0; bottom: auto; will-change: transform }
+  .stars { position: absolute; left: 0; bottom: 60%; width: 100%; height: 70svh; pointer-events: none; opacity: var(--dusk, 0) } .stars path { fill: none; stroke: light-dark(transparent, #c4dcdf); stroke-width: 3.5px; stroke-linecap: round; vector-effect: non-scaling-stroke }
+</style>

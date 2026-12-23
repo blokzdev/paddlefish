@@ -1,4 +1,6 @@
 /** Black boxes to pull off a sheet of paper. */
+import { bubbles } from './bubbles';
+
 const section = document.querySelector<HTMLElement>('.lift')!;
 const strips = [...section.querySelectorAll<HTMLButtonElement>('.strip')];
 const paper = section.querySelector<HTMLElement>('.paper')!, fish = section.querySelector<SVGElement>('.fish')!;
@@ -18,6 +20,7 @@ function pull(strip: HTMLButtonElement, x = 0, y = 0, push = 0) {
     return { transform: `translate(${x + away * t + Math.sin(t * 9) * 26 * t}px, ${y + 460 * t ** 1.4}px) rotate(${turn + Math.sin(t * 9 + 1) * 24 * t}deg)`, opacity: t < 0.6 ? 1 : (1 - t) / 0.4 };
   });
   strip.animate(still ? { opacity: [1, 0] } : sink, { duration: still ? 200 : 2600, fill: 'forwards' });
+  bubbles(paper, strip.closest<HTMLElement>('.row')!.offsetLeft + strip.parentElement!.offsetLeft + strip.offsetWidth / 2, strip.closest<HTMLElement>('.row')!.offsetTop + 26, 5);
   swim(strip);
   if (held) ([...strips.slice(strips.indexOf(strip)), ...strips].find((s) => !s.inert) ?? section.querySelector<HTMLElement>('.again')!).focus({ preventScroll: true });
 }

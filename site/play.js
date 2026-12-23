@@ -1,7 +1,7 @@
 // Uses everything there is to use on the first page, by mouse or finger and by keyboard. check.js runs it.
 
 /** @param {import('playwright-core').Page} page */
-export async function play(page, say, { touch, moves }) {
+export async function play(page, say, { touch, moves, audit }) {
   const need = (fine, what) => fine || say(what);
   const all = (where, how) => page.locator(where).evaluateAll(how);
   const press = (what) => (touch ? what.tap() : what.click());
@@ -39,10 +39,15 @@ export async function play(page, say, { touch, moves }) {
   await device.getByLabel('Paddle').check();
   await press(device.getByRole('button', { name: 'Type it' }));
   need((await device.locator('.typed').textContent()) === 'Robin Vale', "doesn't sign with a name");
-  need((await page.locator('.slip .typed').textContent()) === 'Robin Vale', "doesn't show the name further down");
   await press(device.getByRole('button', { name: 'Clear' }));
-  await drag(device.locator('.line'), ([x, y]) => [x + 70, y - 12]);
-  need((await all('.device .line path, .slip .ink path', (p) => p.length)) === 2, "doesn't show a drawn signature in both places");
+  // Two strokes, far larger than the line, and the second starts above it. They sit down on the line by themselves.
+  await drag(device.locator('.line'), ([x, y]) => [x + 90, y - 150]);
+  await drag(device.locator('.line'), ([x, y]) => [x - 80, y + 90]);
+  need((await all('.device .line path', (p) => p.length)) === 2, "doesn't show a drawn signature");
+  await page.waitForFunction(() => {
+    const line = document.querySelector('.line').getBoundingClientRect(), name = document.querySelector('.line g').getBoundingClientRect();
+    return name.height > 20 && name.top >= line.top - 1 && name.bottom <= line.bottom + 1 && name.left >= line.left - 1 && name.right <= line.right + 1;
+  }).catch(() => say("doesn't fit a large signature to its line"));
 
   await tool('Edit');
   await (touch ? word('sokcs').tap() : word('sokcs').click());
@@ -62,12 +67,18 @@ export async function play(page, say, { touch, moves }) {
   await tool('View');
   await press(device.getByRole('button', { name: 'Night paper' }));
   need((await device.locator('.sheet').getAttribute('data-paper')) === 'night', "doesn't change the paper");
-  await press(device.getByRole('button', { name: 'Close the document' }));
-  await press(page.getByRole('button', { name: 'Open River trip.pdf' }));
+  // Closed, it can be opened again as it was, or as a clean one.
+  const close = device.getByRole('button', { name: 'Close the document' });
+  await press(close);
+  await press(page.getByText('Open it again'));
+  need((await device.locator('.sheet').getAttribute('data-paper')) === 'night', 'forgets what was done when the document is closed');
+  await page.waitForTimeout(moves ? 600 : 50);
+  await press(close);
+  await press(page.getByRole('button', { name: 'Start over with a clean one' }));
   await device.getByText('maya.lindqvist@example.com').waitFor();
   if (!touch) {
     const width = () => device.evaluate((d) => d.offsetWidth), before = await width();
-    await page.getByText('Android', { exact: true }).first().click();
+    await page.getByText('On a phone', { exact: true }).click();
     await page.waitForTimeout(700);
     need((await width()) < before - 100, "doesn't turn into a phone");
   }
@@ -85,10 +96,57 @@ export async function play(page, say, { touch, moves }) {
   await page.keyboard.press('Enter');
   need((await strips.count()) === 3, "doesn't put the boxes back");
 
-  await page.locator('.slip').scrollIntoViewIfNeeded();
-  await page.waitForFunction(() => document.querySelector('.others').textContent !== '');
-  need((await page.locator('.others').textContent()) === '0', 'has asked another company for something');
-  need(/^\d+ files, \d+ KB$/.test(await page.locator('.ours').textContent()), "doesn't count its own files");
+  // Below the surface the bar at the top is dark as well.
+  await page.locator('#private').evaluate((e) => e.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  await page.waitForTimeout(300);
+  need(await has(page.locator('header'), 'under').catch(() => false), "doesn't take the bar under water");
+  await audit?.('under water: ');
+
+  // The document in the phone can be pulled out, and goes back in.
+  const file = page.getByRole('button', { name: 'Pull me out of the phone' }), told = page.locator('.pocket [role=status]');
+  await drag(file, ([x, y]) => [x + 40, y - 160]);
+  await told.getByText('it’s back in').waitFor();
+  await told.evaluate((t) => (t.textContent = ''));
+  await file.focus();
+  await page.keyboard.press('Enter');
+  await told.getByText('it’s back in').waitFor();
+
+  // Light and dark: like the system, or as chosen, and then on the next page too.
+  const system = await page.evaluate(() => (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')), other = system === 'dark' ? 'light' : 'dark';
+  // Asked for no motion, a colour still takes a frame to change.
+  const is = (want) => page.waitForFunction((want) => !document.querySelector('.turning') && (getComputedStyle(document.body).backgroundColor === 'rgb(17, 26, 29)') === (want === 'dark'), want, { timeout: 3000 }).then(() => true, () => false);
+  const pictures = () => page.locator('source[media=all]').count();
+  const choose = async (name) => {
+    await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+    await press(page.getByRole('button', { name: 'Light or dark', exact: true }));
+    await press(page.locator('#sky').getByRole('button', { name }));
+    await page.waitForFunction(() => !document.querySelector('#sky').matches(':popover-open'));
+  };
+  need(await is(system), "doesn't start like the system");
+  await choose(other === 'dark' ? 'Dark' : 'Light');
+  need(await is(other), `doesn't turn ${other}`);
+  need((await pictures()) > 0 === (other === 'dark'), `shows the wrong pictures when it is ${other}`);
+  await page.reload();
+  need(await is(other), 'forgets light or dark on the next page');
+  await choose('System');
+  need((await is(system)) && (await page.evaluate(() => localStorage.length)) === 0, "doesn't go back to the system's choice");
+  await page.locator('button.sun').focus();
+  await page.keyboard.press('Enter');
+  need(await is(other), "doesn't turn when the sun is pressed");
+  await page.keyboard.press('Enter');
+  need(await is(system), "doesn't turn back when the moon is pressed");
+
+  // The boat crosses the river on the way down, and can be pushed.
+  const boat = page.locator('.sunny .boat').first(), at = async () => (await boat.boundingBox()).x, end = () => page.evaluate(() => scrollTo({ top: document.querySelector('.hero').offsetHeight - innerHeight, behavior: 'instant' }));
+  const from = await at();
+  await end();
+  await page.waitForTimeout(moves ? 700 : 50);
+  const to = await at();
+  if (moves) {
+    need(to > from + 60, "doesn't let the boat sail");
+    await drag(boat, ([x, y]) => [x - 120, y]);
+    need((await at()) < to - 60, "doesn't let the boat be pushed");
+  } else need(to === from, 'moves the boat for someone who asked for no motion');
 
   await page.locator('.bill .total').evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await page.waitForFunction(() => getComputedStyle(document.querySelector('.stamp')).opacity === '1' && !document.querySelector('.waits .paper'));
@@ -115,7 +173,7 @@ export async function read(page, say) {
   for (const text of ['Open the PDF, fix it, sign it, done', 'maya.lindqvist@example.com', 'Paddlefish takes them out of the file', 'Nothing due', 'Scroll through it']) {
     if (!(await page.getByText(text).first().isVisible())) say(`doesn't show "${text}"`);
   }
-  for (const useless of ['.device button', '.slip', '.again', '.file']) {
+  for (const useless of ['.device button', '.again', '.file', '.sky', '.pocket .flag', 'main button:enabled']) {
     if (await page.locator(useless).first().isVisible()) say(`shows ${useless}, which does nothing`);
   }
 }

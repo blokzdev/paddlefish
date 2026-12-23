@@ -122,6 +122,17 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 - An element whose `visibility` fades in can't take the focus in the first frame. Let only the way out fade.
 - A deep `rootMargin` leaves things waiting that are plainly in view: with 35% at the bottom, the bill stayed blank for
   anyone who stopped scrolling early.
+- A CSS scroll animation counted from the top of the page (`scroll()`, 0 to 110vh) is over before a phone gets to what it
+  moves, because there everything sits one below the other. Count from where the thing itself is.
+- An `IntersectionObserver` whose margins leave a strip of no height (40px and 99%) sees nothing on a low screen, without
+  an error.
+- Strokes drawn by a finger go far outside a small box. Fit them (`getBBox`), and catch the next stroke above and below the
+  line too, or it scrolls the page.
+- `<picture media>` and `<meta media>` only know what the system wants. When the page has its own light and dark, a script
+  has to change their `media` too (`sky.ts`).
+- During a view transition an element with its own `view-transition-name` changes at once instead of with the circle.
+  Take its name away for that moment, with a rule stronger than Astro's scoped one.
+- A script without `import` or `export` shares its names with all others for the type checker. `moduleDetection: force`.
 - Guard scroll effects with `@supports (animation-timeline: view())` and `prefers-reduced-motion`, or it stays unfinished.
 - Other browsers: `apt-get install webkit2gtk-driver xvfb` gives Safari's engine and a WebDriver for it. Firefox from
   mozilla.org can be driven by `puppeteer-core`. A word clicked in the document is drawn anew, so look it up again.

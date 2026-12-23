@@ -138,3 +138,11 @@ river. Everything stays readable without scripts, still without movement when th
 - [x] Looked over with fresh eyes, on a slow phone, by keyboard and screen reader, in Firefox and Safari's engine
 - [x] Words that sound like a person, and room by what matters to most people
 - [x] CI uses everything there is to use
+
+## Phase 24 – Website: what a real phone showed
+- [x] A closed document says how to open it again, as it was or clean, and leaves no hole in the page
+- [x] A signature may be as large as you like, and sits down on its line
+- [x] A file on an elastic that springs back into the phone, instead of the visitor's signature a second time
+- [x] The boat sails across rolling waves and can be pushed, the sun goes down, and a fish follows
+- [x] System, light or dark, in the bar of every page, and by pressing the sun
+- [x] Download buttons for Windows and Android, each with a sign

@@ -6,7 +6,7 @@ import Head from '../../parts/Head.astro';
 import Prose from '../../parts/Prose.astro';
 import Frame from '../../parts/Frame.astro';
 import Screen from '../../parts/Screen.astro';
-import Icon from '../../parts/Icon.astro';
+import Get from '../../parts/Get.astro';
 export async function getStaticPaths() {
   const all = (await getCollection('guides')).sort((a, b) => a.data.order - b.data.order);
   return all.map((guide, i) => ({ params: { guide: guide.id }, props: { guide, next: all[(i + 1) % all.length]! } }));
@@ -34,7 +34,7 @@ const data = {
     <article><Prose><Content /></Prose></article>
   </div>
   <div class="wrap next">
-    <a class="button" href="/download"><Icon name="download" />Download Paddlefish</a>
+    <Get />
     <p>Next: <a href={`/guides/${next.id}`}>{next.data.name}</a></p>
   </div>
 </Base>

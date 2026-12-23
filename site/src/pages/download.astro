@@ -2,7 +2,7 @@
 import Base from '../parts/Base.astro';
 import Head from '../parts/Head.astro';
 import Prose from '../parts/Prose.astro';
-import Icon from '../parts/Icon.astro';
+import Get from '../parts/Get.astro';
 import Frame from '../parts/Frame.astro';
 import Screen from '../parts/Screen.astro';
 import { day, link, megabytes, release } from '../release';
@@ -15,27 +15,27 @@ const lead = !release
 <Base title="Download Paddlefish for Windows and Android" description="Get Paddlefish, the free PDF editor for Windows 10, Windows 11 and Android. It has no ads, and you don’t need an account.">
   <Head title="Get Paddlefish" {lead} />
   <div class="wrap cards">
-    <section class="windows" aria-labelledby="windows">
+    <section class="windows" id="windows" aria-labelledby="for-windows">
       <div class="look"><Frame kind="window"><Screen name="desktop-read" alt="Paddlefish on Windows with a field guide open" widths={[480, 960, 1440]} sizes="(min-width: 800px) 480px, 80vw" first /></Frame></div>
-      <h2 id="windows">Windows</h2>
+      <h2 id="for-windows">Windows</h2>
       <p>For Windows 10 and 11. Installs in a few seconds and needs no administrator.</p>
       {windows ? (
         <Fragment>
-          <a class="button" href={link(windows)}><Icon name="download" />Download for Windows</a>
+          <Get only="windows" href={link(windows)} />
           <p class="small">{megabytes(windows)}. <a href="#windows-warning">Windows may warn you first</a></p>
         </Fragment>
-      ) : <p class="soon">Coming soon</p>}
+      ) : <Get only="windows" />}
     </section>
-    <section class="android" aria-labelledby="android">
+    <section class="android" id="android" aria-labelledby="for-android">
       <div class="look"><Frame kind="phone"><Screen name="phone-read" alt="Paddlefish on a phone with the same guide" widths={[288, 576]} sizes="230px" first /></Frame></div>
-      <h2 id="android">Android</h2>
+      <h2 id="for-android">Android</h2>
       <p>For phones and tablets with Android 7 or newer.</p>
       {android ? (
         <Fragment>
-          <a class="button" href={link(android)}><Icon name="download" />Download for Android</a>
-          <p class="small">{megabytes(android)}. {older && <Fragment>Doesn’t install? <a href={link(older)}>Get the one for older phones</a></Fragment>}</p>
+          <Get only="android" href={link(android)} />
+          <p class="small">An APK file straight from us, {megabytes(android)}. {older && <Fragment>Doesn’t install? <a href={link(older)}>Get the one for older phones</a></Fragment>}</p>
         </Fragment>
-      ) : <p class="soon">Coming soon</p>}
+      ) : <Get only="android" />}
     </section>
   </div>
   <p class="wrap other">Not for iPhone, iPad or Mac yet. Android and Windows come first.</p>
@@ -84,8 +84,7 @@ const lead = !release
   .cards { display: grid; gap: 1.5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)) }
   section { background: var(--raised); border: 1px solid var(--hairline); border-radius: 26px; padding: clamp(1.6rem, 4vw, 2.6rem); display: grid; gap: 1.1rem; justify-items: start; grid-template-rows: auto auto 1fr auto; overflow: clip }
   .look { justify-self: stretch; height: clamp(190px, 22vw, 250px); margin: calc(clamp(1.6rem, 4vw, 2.6rem) * -1); margin-bottom: .6rem; overflow: clip; background: var(--river-soft); display: grid; justify-items: center; grid-auto-rows: max-content; padding-top: 2.2rem } .windows .look > :global(*) { width: min(84%, 30rem) } .android .look > :global(*) { width: 230px }
-  h2 { font-size: 2rem } section .button { margin-top: .5rem; width: 100% }
-  .soon { font-weight: 600; color: var(--quiet); border: 2px dashed var(--hairline); border-radius: 16px; min-height: 56px; width: 100%; display: grid; place-items: center; margin-top: .5rem }
+  h2 { font-size: 2rem } section :global(.get) { margin-top: .5rem } section { scroll-margin-top: 6.5rem }
   /* A phone is more likely to want the phone's app. */
   @media (pointer: coarse) { .android { order: -1 } }
   .other { color: var(--quiet); margin-top: 1.3rem }
