@@ -374,7 +374,17 @@ class PageMoves extends ChangeNotifier {
   void fit({bool whole = false}) {
     if (!pdf.isLaidOut) return;
     if (paged && whole) return goTo(_page, fit: true);
-    final sheet = pdf.layout.pageLayouts[_page - 1], zoom = whole ? _tall(sheet) : _wide(sheet);
+    final sheet = pdf.layout.pageLayouts[_page - 1];
+    _zoomTo(whole ? _tall(sheet) : _wide(sheet), whole: whole);
+  }
+
+  /// Shows the page as large as it is on paper.
+  void actualSize() {
+    if (pdf.isLaidOut) _zoomTo(pdf.currentZoom / scale);
+  }
+
+  void _zoomTo(double zoom, {bool whole = false}) {
+    final sheet = pdf.layout.pageLayouts[_page - 1];
     final top = whole ? sheet.top : sheet.top + _here.at.dy * sheet.height;
     final corner = Offset(sheet.center.dx - pdf.viewSize.width / 2 / zoom, top - covered.top / zoom);
     unawaited(_travel(_matrix(corner, zoom), _page, Motion.morph));

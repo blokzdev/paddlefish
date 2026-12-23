@@ -101,15 +101,22 @@ class _OrganizePageState extends State<OrganizePage> {
 
   // Changes -----------------------------------------------------------------------------------------------------------
 
-  void _change(List<_Leaf> next) => setState(() {
-    _past.add(_leaves);
-    _future.clear();
-    _leaves = next;
-    _picked.retainAll(next.map((l) => l.id));
-  });
+  void _change(List<_Leaf> next) {
+    _hush();
+    setState(() {
+      _past.add(_leaves);
+      _future.clear();
+      _leaves = next;
+      _picked.retainAll(next.map((l) => l.id));
+    });
+  }
+
+  /// What was said about the last change is no longer true, and its Undo would undo something else.
+  void _hush() => ScaffoldMessenger.of(context).hideCurrentSnackBar();
 
   void _step(List<List<_Leaf>> from, List<List<_Leaf>> to) {
     if (from.isEmpty) return;
+    _hush();
     setState(() {
       to.add(_leaves);
       _leaves = from.removeLast();
@@ -513,10 +520,12 @@ class _OrganizePageState extends State<OrganizePage> {
     id: some,
     children: some
         ? [
-            DockButton(icon: Icons.rotate_left_rounded, label: 'Left', name: 'Rotate left', onPressed: () => _turn(-1)),
+            // A phone has room for one of these. It gets everywhere, too.
+            if (context.isWide)
+              DockButton(icon: Icons.rotate_left_rounded, label: 'Rotate left', onPressed: () => _turn(-1)),
             DockButton(
               icon: Icons.rotate_right_rounded,
-              label: 'Right',
+              label: context.isWide ? 'Rotate right' : 'Rotate',
               name: 'Rotate right',
               onPressed: () => _turn(1),
             ),
@@ -536,8 +545,8 @@ class _OrganizePageState extends State<OrganizePage> {
                 onPressed: () => _export(from: at()),
               ),
             ),
-            _addButton('Add'),
             DockButton(icon: Icons.copy_all_rounded, label: 'Duplicate', onPressed: _duplicate),
+            _addButton('Add'),
           ]
         : [
             _addButton('Add pages'),

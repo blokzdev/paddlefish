@@ -184,8 +184,13 @@ void main() {
     final fit = zoom();
     await press(LogicalKeyboardKey.equal, ctrl: true);
     expect(zoom(), greaterThan(fit));
-    await press(LogicalKeyboardKey.digit0, ctrl: true);
+    await press(LogicalKeyboardKey.digit2, ctrl: true);
     expect(zoom(), closeTo(fit, 0.01));
+    await press(LogicalKeyboardKey.digit1, ctrl: true);
+    // As large as on paper, on a screen with 96 dots to the inch.
+    expect(zoom(), closeTo(96 / 72, 0.01));
+    await press(LogicalKeyboardKey.digit0, ctrl: true);
+    expect(zoom() * 792, lessThan(desktop.height));
 
     await press(LogicalKeyboardKey.keyG, ctrl: true);
     await stage.type('5');
@@ -208,6 +213,11 @@ void main() {
     await stage.tapTip('Settings');
     await stage.tapText('Keyboard shortcuts');
     await stage.shot('shortcuts');
+    // Escape goes back, step by step.
+    await press(LogicalKeyboardKey.escape);
+    expect(find.text('Appearance'), findsOneWidget);
+    await press(LogicalKeyboardKey.escape);
+    expect(find.text('Recent'), findsOneWidget);
     expect(tester.takeException(), isNull);
   }, variant: windows);
 }

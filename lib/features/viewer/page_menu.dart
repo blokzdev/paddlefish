@@ -8,6 +8,38 @@ import 'page_thumb.dart';
 import 'reader_page.dart';
 import 'viewer_model.dart';
 
+/// What the dock has no room for when words are selected.
+Future<void> showSelectionMenu(ViewerModel viewer, Rect from, {required bool isWide}) async {
+  final context = viewer.desk.currentContext!, all = viewer.pdf.textSelectionDelegate.selectAllText;
+  final choice = await showChoices<Function()>(
+    context,
+    from: from,
+    width: 260,
+    choices: [
+      if (!isWide) ...[
+        SheetChoice(() => viewer.markSelection(MarkTool.strikeout), MarkTool.strikeout.icon, 'Strike out'),
+        SheetChoice(viewer.redactSelection, Icons.visibility_off_outlined, 'Redact'),
+      ],
+      ?_searchFor(viewer),
+      SheetChoice(all, Icons.select_all_rounded, 'Select all text'),
+    ],
+  );
+  if (choice != null && context.mounted) await choice();
+}
+
+SheetChoice<Function()>? _searchFor(ViewerModel viewer) {
+  if (viewer.selection.length != 1 || viewer.selectedText.length >= 80) return null;
+  return SheetChoice(
+    () async {
+      final text = viewer.selectedText.replaceAll(RegExp(r'\s+'), ' ');
+      await viewer.clearSelection();
+      viewer.search.open(text);
+    },
+    Icons.search_rounded,
+    'Search for this',
+  );
+}
+
 /// What a right-click offers: things to do with the mark under it, the selected words, or the page.
 Future<void> showPageMenu(ViewerModel viewer, Offset at) async {
   // Opened from the pages themselves: whatever was clicked may be gone once something else is picked.
@@ -30,21 +62,17 @@ Future<void> showPageMenu(ViewerModel viewer, Offset at) async {
             SheetChoice(() => viewer.commentSelection(context), Icons.add_comment_outlined, 'Comment'),
             SheetChoice(viewer.editSelection, Icons.edit_note_rounded, 'Edit'),
             SheetChoice(viewer.redactSelection, Icons.visibility_off_outlined, 'Redact'),
-            if (words.length == 1 && viewer.selectedText.length < 80)
-              SheetChoice(
-                () async {
-                  final text = viewer.selectedText.replaceAll(RegExp(r'\s+'), ' ');
-                  await viewer.clearSelection();
-                  viewer.search.open(text);
-                },
-                Icons.search_rounded,
-                'Search for this',
-              ),
+            ?_searchFor(viewer),
           ]
         : [
-            viewer.bookmarks.contains(page)
-                ? SheetChoice(() => viewer.toggleBookmark(page), Icons.bookmark_rounded, 'Remove bookmark')
-                : SheetChoice(() => viewer.toggleBookmark(page), Icons.bookmark_outline_rounded, 'Bookmark this page'),
+            if (viewer.canBookmark)
+              viewer.bookmarks.contains(page)
+                  ? SheetChoice(() => viewer.toggleBookmark(page), Icons.bookmark_rounded, 'Remove bookmark')
+                  : SheetChoice(
+                      () => viewer.toggleBookmark(page),
+                      Icons.bookmark_outline_rounded,
+                      'Bookmark this page',
+                    ),
             SheetChoice(() => askPage(context, viewer), Icons.tag_rounded, 'Go to page'),
             SheetChoice(() => openReader(context, viewer), Icons.article_outlined, 'Reader view'),
             SheetChoice(viewer.pdf.textSelectionDelegate.selectAllText, Icons.select_all_rounded, 'Select all text'),

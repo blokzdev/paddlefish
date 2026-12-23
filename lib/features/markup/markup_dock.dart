@@ -30,7 +30,7 @@ class MarkupDock extends StatelessWidget {
       return Dock(
         id: 'typing',
         above: StyleOptions(model: model),
-        children: [DockButton(icon: Icons.check_rounded, label: 'Done', selected: true, onPressed: model.finishText)],
+        children: [DockButton(icon: Dock.doneIcon, label: 'Done', selected: true, onPressed: model.finishText)],
       );
     }
     if (picked != null) return _pickedDock(context, viewer, picked);

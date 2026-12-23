@@ -22,7 +22,12 @@ const _shortcuts = {
     'Next and previous match': 'F3, Shift F3',
     'Bookmark this page': 'Ctrl B',
   },
-  'Size': {'Zoom in and out': 'Ctrl +, Ctrl −', 'Fit to width': 'Ctrl 0', 'Fit whole page': 'Ctrl 1'},
+  'Size': {
+    'Zoom in and out': 'Ctrl +, Ctrl −',
+    'Fit whole page': 'Ctrl 0',
+    'Actual size': 'Ctrl 1',
+    'Fit to width': 'Ctrl 2',
+  },
   'Changes': {
     'Undo': 'Ctrl Z',
     'Redo': 'Ctrl Y',

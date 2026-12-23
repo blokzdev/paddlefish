@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 
 import '../../core/files.dart';
 import '../../core/library.dart';
@@ -44,10 +45,10 @@ class _LibraryPageState extends State<LibraryPage> {
   }
 
   Future<void> _open(DocumentSource source, {RecoveredDocument? recovered}) async {
-    if (!mounted) return;
-    await Navigator.push(context, DocumentPage.route(source, recovered: recovered));
-    if (mounted) setState(() => _recovered = RecoveredDocument.all(context.services.folders));
+    if (mounted) await _show(DocumentPage.route(source, recovered: recovered));
   }
+
+  String get _makes => context.services.files.canScan ? 'Make a PDF' : 'Combine files into a PDF';
 
   /// Starts a new document from files the user picks.
   Future<void> _make({Rect? from}) async {
@@ -61,8 +62,8 @@ class _LibraryPageState extends State<LibraryPage> {
           SheetChoice(
             false,
             Icons.library_add_outlined,
-            'From files',
-            detail: 'Pictures and PDFs, combined in any order',
+            'Combine files',
+            detail: 'Join PDFs and pictures into one PDF',
           ),
         ],
       );
@@ -71,14 +72,18 @@ class _LibraryPageState extends State<LibraryPage> {
     }
     final files = await attempt(context, () => Incoming.pick(context));
     if (files == null || files.isEmpty || !mounted) return;
-    await Navigator.push(context, CombinePage.route(files));
+    await _show(CombinePage.route(files));
   }
 
   Future<void> _scan() async {
-    final path = await scanPaper(context);
-    if (path == null || !mounted) return;
-    final saved = await saveScan(context, path);
-    if (saved != null) await _open(saved);
+    final scan = await scanPaper(context);
+    if (scan != null && mounted) await _show(DocumentPage.fresh(scan.name, scan.path));
+  }
+
+  Future<void> _show(Route<void> route) async {
+    await Navigator.push(context, route);
+    // Whatever went wrong there, the work isn't lost.
+    if (mounted) setState(() => _recovered = RecoveredDocument.all(context.services.folders));
   }
 
   void _endSearch() => setState(() {
@@ -121,7 +126,7 @@ class _LibraryPageState extends State<LibraryPage> {
                           Builder(
                             builder: (button) => FloatingActionButton(
                               heroTag: 'make',
-                              tooltip: 'Make a PDF',
+                              tooltip: _makes,
                               backgroundColor: context.palette.raised,
                               foregroundColor: context.colors.primary,
                               onPressed: () => _make(from: button.place),
@@ -159,7 +164,7 @@ class _LibraryPageState extends State<LibraryPage> {
                               Builder(
                                 builder: (button) => TextButton(
                                   onPressed: () => _make(from: button.place),
-                                  child: const Text('Make a PDF'),
+                                  child: Text(_makes),
                                 ),
                               ),
                             ],
@@ -186,20 +191,25 @@ class _LibraryPageState extends State<LibraryPage> {
                               Gap.l,
                               Gap.xxl * 3 + MediaQuery.paddingOf(context).bottom,
                             ),
-                            sliver: SliverGrid.builder(
-                              gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                                maxCrossAxisExtent: 210,
-                                mainAxisSpacing: Gap.xl,
-                                crossAxisSpacing: Gap.l,
-                                mainAxisExtent:
-                                    208 + MediaQuery.textScalerOf(context).scale(DocumentCard.roomy(context) ? 96 : 78),
-                              ),
-                              itemCount: shown.length,
-                              itemBuilder: (context, i) => DocumentCard(
-                                entry: shown[i],
-                                onOpen: () => _open(shown[i].source),
-                                onMore: (from) => _more(shown[i], from),
-                              ),
+                            sliver: SliverLayoutBuilder(
+                              builder: (context, space) {
+                                final columns = (space.crossAxisExtent / (210 + Gap.l)).ceil();
+                                final width = (space.crossAxisExtent - Gap.l * (columns - 1)) / columns;
+                                return SliverGrid.builder(
+                                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                                    crossAxisCount: columns,
+                                    mainAxisSpacing: Gap.xl,
+                                    crossAxisSpacing: Gap.l,
+                                    mainAxisExtent: width / DocumentCard.shape + DocumentCard.captionHeight(context),
+                                  ),
+                                  itemCount: shown.length,
+                                  itemBuilder: (context, i) => DocumentCard(
+                                    entry: shown[i],
+                                    onOpen: () => _open(shown[i].source),
+                                    onMore: (from) => _more(shown[i], from),
+                                  ),
+                                );
+                              },
                             ),
                           ),
                       ],
@@ -284,7 +294,7 @@ class _LibraryPageState extends State<LibraryPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Unsaved changes to "${r.source.title}" were kept',
+          r.source.isNew ? '"${r.source.title}" was not saved yet' : 'Unsaved changes to "${r.source.title}" were kept',
           style: context.text.titleMedium!.copyWith(color: context.colors.onSecondaryContainer),
         ),
         Row(
@@ -294,8 +304,10 @@ class _LibraryPageState extends State<LibraryPage> {
               onPressed: () async {
                 final sure = await confirm(
                   context,
-                  title: 'Throw these changes away?',
-                  body: 'The original document stays as it was last saved.',
+                  title: r.source.isNew ? 'Throw this PDF away?' : 'Throw these changes away?',
+                  body: r.source.isNew
+                      ? "It isn't kept anywhere else."
+                      : 'The original document stays as it was last saved.',
                   action: 'Throw away',
                 );
                 if (!sure || !mounted) return;
@@ -314,6 +326,20 @@ class _LibraryPageState extends State<LibraryPage> {
     ),
   );
 
+  Future<void> _rename(LibraryEntry e) async {
+    final typed = await askText(
+      context,
+      title: 'Rename',
+      action: 'Rename',
+      initial: e.source.title,
+      check: Files.checkName,
+    );
+    if (typed == null || typed.trim() == e.source.title || !mounted) return;
+    final services = context.services, name = '${typed.trim()}${p.extension(e.source.name)}';
+    final now = await attempt(context, () => services.files.rename(e.source, name));
+    if (now != null) services.library.move(e, now);
+  }
+
   Future<void> _more(LibraryEntry e, Rect from) async {
     final library = context.services.library;
     final choice = await showChoices<String>(
@@ -325,6 +351,7 @@ class _LibraryPageState extends State<LibraryPage> {
             ? const SheetChoice('star', Icons.star_rounded, 'Remove star')
             : const SheetChoice('star', Icons.star_outline_rounded, 'Star'),
         const SheetChoice('share', Icons.ios_share_rounded, 'Share'),
+        if (e.source.canWrite) const SheetChoice('rename', Icons.drive_file_rename_outline_rounded, 'Rename'),
         const SheetChoice(
           'remove',
           Icons.playlist_remove_rounded,
@@ -343,6 +370,8 @@ class _LibraryPageState extends State<LibraryPage> {
           await context.services.files.fetch(e.source, path);
           if (mounted) await context.services.files.share([(name: e.source.name, path: path)]);
         });
+      case 'rename':
+        await _rename(e);
       case 'remove':
         final cover = library.cover(e);
         final picture = cover.existsSync() ? cover.readAsBytesSync() : null;
@@ -368,8 +397,15 @@ class DocumentCard extends StatelessWidget {
   /// Asks for the menu, to open beside this place on the screen.
   final ValueChanged<Rect> onMore;
 
+  /// Covers are shaped like a sheet of paper, however long the names under them are.
+  static const shape = 1 / 1.3;
+
   /// Whether the text is so large that the line under the name needs two.
-  static bool roomy(BuildContext context) => MediaQuery.textScalerOf(context).scale(10) > 12;
+  static bool _isRoomy(BuildContext context) => MediaQuery.textScalerOf(context).scale(10) > 12;
+
+  /// How much room the name takes at most, with the line under it.
+  static double captionHeight(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(_isRoomy(context) ? 88 : 70);
 
   @override
   Widget build(BuildContext context) {
@@ -378,7 +414,8 @@ class DocumentCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
+          AspectRatio(
+            aspectRatio: shape,
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -464,7 +501,7 @@ class DocumentCard extends StatelessWidget {
                       _Name(entry.source.title),
                       Text(
                         [if (entry.page > 1) 'Page ${entry.page}', _when(entry.openedAt)].join(' · '),
-                        maxLines: roomy(context) ? 2 : 1,
+                        maxLines: _isRoomy(context) ? 2 : 1,
                         overflow: TextOverflow.ellipsis,
                         style: context.text.bodySmall,
                       ),

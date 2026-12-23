@@ -3,6 +3,7 @@ import 'dart:math';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:collection/collection.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +11,7 @@ import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 
 import '../../core/services.dart';
 import '../../core/files.dart';
+import '../../core/library.dart';
 import '../../core/settings.dart';
 import '../../engine/engine.dart';
 import '../../ui/feedback.dart';
@@ -26,6 +28,7 @@ import '../markup/text_lines.dart';
 import '../markup/tools.dart';
 import '../redact/redact_dock.dart';
 import '../redact/redact_model.dart';
+import '../scan/page_reader.dart';
 import 'night.dart' as night;
 import 'page_moves.dart';
 import 'page_spot.dart';
@@ -65,6 +68,7 @@ class ViewerModel extends ChangeNotifier {
       ..addListener(_typingChanged);
     form.addListener(notifyListeners);
     redact.addListener(notifyListeners);
+    reader.addListener(notifyListeners);
     edit.addListener(_typingChanged);
     _keepAwake();
     _lookAtPaper();
@@ -82,10 +86,12 @@ class ViewerModel extends ChangeNotifier {
   late final SearchModel search = SearchModel(pdf, moves);
   late final MarkupModel markup = MarkupModel(session, services.settings, pdf);
   late final FillModel form = FillModel(session, pdf, moves, onError: (e) => markup.onError?.call(e));
-  late final RedactModel redact = RedactModel(session, markup, pdf);
+  late final PageReader reader = PageReader(services, session);
+  late final RedactModel redact = RedactModel(session, markup, pdf, reader, onError: (e) => markup.onError?.call(e));
   late final EditModel edit = EditModel(
     session,
     pdf,
+    reader,
     onError: (e) => markup.onError?.call(e),
     onNote: (note) => onNote?.call(note),
   );
@@ -116,8 +122,26 @@ class ViewerModel extends ChangeNotifier {
       _noted = page;
       _placeTimer?.cancel();
       _placeTimer = Timer(const Duration(seconds: 1), rememberPlace);
+      _readSoon();
     }
     notifyListeners();
+  }
+
+  Timer? _readTimer;
+  bool _hasFailedToRead = false;
+
+  /// Reads the page if it is a scan and its words are about to be of use. Waits for the reader to stay on it.
+  void _readSoon() {
+    _readTimer?.cancel();
+    if (_mode != ViewerMode.edit && _mode != ViewerMode.redact) return;
+    _readTimer = Timer(const Duration(milliseconds: 300), () async {
+      try {
+        await reader.read(page);
+      } catch (e) {
+        if (!_hasFailedToRead) markup.onError?.call(e);
+        _hasFailedToRead = true;
+      }
+    });
   }
 
   Timer? _placeTimer;
@@ -130,6 +154,9 @@ class ViewerModel extends ChangeNotifier {
   Matrix4? _resumeAt;
   int _generation = 0;
   int _arrangement = 0;
+
+  /// Done once the version of the document that is being swapped in is the one on the desk.
+  Completer<void>? _swap;
 
   /// Takes a picture of the pages as they look right now, with or without what is drawn over them. Set by the canvas.
   ui.Image? Function({bool overlays})? takeLook;
@@ -182,6 +209,8 @@ class ViewerModel extends ChangeNotifier {
     if (session.document.pages.isNotEmpty) unawaited(_makeCover());
     search.lookAgain();
     unawaited(_readChapters());
+    _swap?.complete();
+    _swap = null;
   }
 
   /// Whether the pages are pictures of paper, which take another way to darken. Unknown until Night asks for it.
@@ -259,6 +288,7 @@ class ViewerModel extends ChangeNotifier {
   void _sessionChanged() {
     if (session.generation != _generation) {
       _generation = session.generation;
+      _swap ??= Completer();
       // Where pages moved or changed size, the same spot on the desk is another place in the document.
       final sameDesk = session.arrangement == _arrangement;
       _arrangement = session.arrangement;
@@ -338,6 +368,7 @@ class ViewerModel extends ChangeNotifier {
     if (search.isOpen) search.close();
     moves.settle();
     _mode = mode;
+    _readSoon();
     _bare = _tucked = false;
     notifyListeners();
   }
@@ -436,6 +467,10 @@ class ViewerModel extends ChangeNotifier {
       leaveField();
       return true;
     }
+    if (edit.typing?.selected != null) {
+      unawaited(finishWords());
+      return true;
+    }
     if (markup.stepBack() || edit.stepBack()) return true;
     if (redact.picked != null) {
       redact.pick(null);
@@ -464,6 +499,30 @@ class ViewerModel extends ChangeNotifier {
   }
 
   String get selectedText => _selection.map((r) => r.text).join('\n');
+
+  /// Selects the word at [at], a place on the desk where no words are known yet. If that's on a scan, it is read first.
+  Future<void> selectOnScan(BuildContext context, Offset at) async {
+    final spot = PageSpot.under(pdf, at);
+    if (spot == null || !await session.engine.looksScanned(session.document, spot.number) || !context.mounted) return;
+    unawaited(HapticFeedback.selectionClick());
+    final n = spot.number, here = spot.toPage(at);
+    if (!reader.isBlank(n)) {
+      final reading = reader.read(n);
+      say(context, 'Reading the words on this page', on: reader, isStale: () => !reader.isReading(n));
+      if (await attempt(context, () => reading) == null || _disposed || !context.mounted) return;
+    }
+    if (reader.isBlank(n)) return say(context, 'No words could be made out on this page.');
+    await _swap?.future;
+    if (_disposed || !pdf.isLaidOut) return;
+    // The word has to be hit exactly, and a finger rarely does.
+    final text = await pdf.pages[n - 1].loadStructuredText();
+    double off(PdfPageTextFragment w) =>
+        max(max(w.bounds.left - here.x, here.x - w.bounds.right), max(w.bounds.bottom - here.y, here.y - w.bounds.top));
+    final word = text.fragments.where((w) => w.text.trim().isNotEmpty && off(w) < 16).sortedBy(off).firstOrNull;
+    final spotNow = _disposed ? null : PageSpot.of(pdf, n);
+    if (word == null || spotNow == null || !isAtRest) return;
+    await pdf.textSelectionDelegate.selectWord(pdf.localToDocument(spotNow.box(word.bounds).center));
+  }
 
   Future<void> copySelection(BuildContext context) async {
     await Clipboard.setData(ClipboardData(text: selectedText));
@@ -507,17 +566,32 @@ class ViewerModel extends ChangeNotifier {
 
   /// Opens the text that the selected words are in, to change it.
   Future<void> editSelection() async {
-    final words = _selection.firstOrNull;
+    final words = _selection.firstOrNull, text = words?.text.trim();
     enter(ViewerMode.edit);
     final spot = words == null ? null : PageSpot.of(pdf, words.pageNumber);
     if (spot == null) return;
     await edit.read(spot.number);
     final at = PageSpot.of(pdf, spot.number)?.box(words!.bounds);
-    if (at != null) await edit.tapAt(at.centerLeft + const Offset(1, 0), opens: true);
+    if (at != null) await edit.tapAt(at.centerLeft + const Offset(1, 0), opens: true, selected: text);
+  }
+
+  /// Puts what is being typed into the page. If those words are all that editing was for, it is over.
+  Future<void> finishWords() async {
+    final wasAll = edit.typing?.selected != null;
+    if (await edit.finishTyping() && wasAll && !_disposed && _mode == ViewerMode.edit) enter(ViewerMode.read);
+  }
+
+  void cancelWords() {
+    final wasAll = edit.typing?.selected != null;
+    edit.cancelTyping();
+    if (wasAll) enter(ViewerMode.read);
   }
 
   /// Whether there is anything to save, counting what is half typed.
   bool get canSave => session.isDirty || edit.hasTyped;
+
+  /// Whether the top bar shows ways to undo and save, which on a phone leaves no room for others.
+  bool get hasChanges => canSave || canUndo;
 
   /// Marks the selected words to be redacted, and goes on to the rest of redacting.
   void redactSelection() {
@@ -536,6 +610,9 @@ class ViewerModel extends ChangeNotifier {
   List<int> get bookmarks => services.library.find(session.source)?.bookmarks ?? const [];
   bool get isBookmarked => bookmarks.contains(page);
 
+  /// Bookmarks are kept with the place where a document is, and one that was just made has none.
+  bool get canBookmark => !session.source.isNew;
+
   void toggleBookmark([int? page]) {
     final p = page ?? this.page;
     services.library.update(
@@ -549,6 +626,12 @@ class ViewerModel extends ChangeNotifier {
 
   // Saving and sending ------------------------------------------------------------------------------------------------
 
+  /// Says what was just done to the document and offers to undo it, for as long as it is the last thing that was done.
+  void sayDone(BuildContext context, String message) {
+    final at = session.position;
+    say(context, message, action: 'Undo', onAction: undo, on: session, isStale: () => session.position != at);
+  }
+
   /// Turns marks and form answers into plain page content that can't be changed.
   Future<void> flatten(BuildContext context) async {
     if (!await finishTyping() || !context.mounted) return;
@@ -561,14 +644,14 @@ class ViewerModel extends ChangeNotifier {
     });
     if (done == null || !context.mounted) return;
     if (!done) return say(context, 'Nothing to do. There are no answers, signatures or marks here.');
-    say(context, 'Made final. Nobody can change it once you save.', action: 'Undo', onAction: undo);
+    sayDone(context, 'Made final. Nobody can change it once you save.');
   }
 
   /// Empties the form.
   Future<void> clearForm(BuildContext context) async {
     form.leave();
     await attempt(context, session.clearFields);
-    if (context.mounted) say(context, 'Form cleared', action: 'Undo', onAction: undo);
+    if (context.mounted) sayDone(context, 'Form cleared');
   }
 
   /// Puts down anything half typed, so it counts as part of the document. False if that didn't work, in which case it
@@ -611,7 +694,8 @@ class ViewerModel extends ChangeNotifier {
   Future<bool> save(BuildContext context, {bool leaving = false, bool replacing = false}) async {
     if (!await _readyToSend(context) || !context.mounted) return false;
     if (!session.source.canWrite) {
-      return _saveElsewhere(context, name: session.isRedacted ? _redactedName : null, leaving: leaving);
+      final name = session.isRedacted && !session.source.isNew ? _redactedName : null;
+      return _saveElsewhere(context, name: name, leaving: leaving);
     }
     if (session.isRedacted && !replacing) {
       final copy = await showChoices<bool>(
@@ -635,6 +719,7 @@ class ViewerModel extends ChangeNotifier {
       if (copy == null || !context.mounted) return false;
       if (copy) return _saveElsewhere(context, name: _redactedName, leaving: leaving);
     }
+    final isFirst = session.original == null;
     final ok = await attemptSlowly(context, 'Saving', () async {
       await session.save();
       return true;
@@ -642,14 +727,27 @@ class ViewerModel extends ChangeNotifier {
     if (ok == null) return false;
     _noteLock();
     if (!context.mounted) return true;
-    final missing = form.isUsed ? form.missing.length : 0;
-    if (missing == 0) {
-      say(context, 'Saved');
-    } else {
-      final note = 'Saved. ${count(missing, 'required field is', 'required fields are')} still empty.';
+    final missing = form.isUsed ? form.missing.length : 0, replaced = isFirst && session.original != null;
+    // The first time, it may come as a surprise that there is no other version any more.
+    final saved = replaced && !leaving ? 'Saved over the original' : 'Saved';
+    if (missing > 0) {
+      final note = '$saved. ${count(missing, 'required field is', 'required fields are')} still empty.';
       leaving ? say(context, note) : say(context, note, action: 'Show', onAction: _showMissing);
+    } else if (replaced && !leaving) {
+      say(context, saved, action: 'Keep both', onAction: () => _keepOriginal(context));
+    } else {
+      say(context, saved);
     }
     return true;
+  }
+
+  /// Saves the file as it was before under another name.
+  Future<void> _keepOriginal(BuildContext context) async {
+    final path = session.original;
+    if (path == null || !context.mounted) return;
+    final name = '${copyName(session.source.title, as: 'original')}.pdf';
+    final kept = await attempt(context, () => services.files.saveAs(path, name: name));
+    if (kept != null && context.mounted) say(context, 'The original is now in "${kept.name}"');
   }
 
   void _showMissing() {
@@ -682,23 +780,32 @@ class ViewerModel extends ChangeNotifier {
       context.mounted &&
       await _saveElsewhere(
         context,
-        name: session.isRedacted ? _redactedName : '${copyName(session.source.title, as: 'copy')}.pdf',
+        name: session.source.isNew
+            ? null
+            : session.isRedacted
+            ? _redactedName
+            : '${copyName(session.source.title, as: 'copy')}.pdf',
         leaving: leaving,
       );
 
   String get _redactedName => '${copyName(session.source.title, as: 'redacted')}.pdf';
 
   Future<bool> _saveElsewhere(BuildContext context, {String? name, required bool leaving}) async {
-    final before = services.library.find(session.source);
+    final before = services.library.find(session.source), isNew = session.source.isNew, now = DateTime.now();
     final ok = await attempt(context, () => session.saveAs(name: name));
     if (ok != true) return false;
-    if (before != null) {
-      services.library.put(before.copyWith(source: session.source, openedAt: DateTime.now(), page: page));
-    }
+    services.library.put(
+      (before ?? LibraryEntry(source: session.source, openedAt: now)).copyWith(
+        source: session.source,
+        openedAt: now,
+        page: page,
+        pageCount: session.pageCount,
+      ),
+    );
     _noteLock();
     if (context.mounted) {
       final name = session.source.name;
-      say(context, leaving ? 'Saved as "$name"' : 'Saved. You are now working in "$name".');
+      say(context, leaving || isNew ? 'Saved as "$name"' : 'Saved. You are now working in "$name".');
     }
     notifyListeners();
     return true;
@@ -779,6 +886,7 @@ class ViewerModel extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _placeTimer?.cancel();
+    _readTimer?.cancel();
     final library = services.library, source = session.source, here = moves.here, count = session.pageCount;
     // The library page listens to this, and nothing may rebuild while widgets are being taken down.
     scheduleMicrotask(
@@ -793,6 +901,7 @@ class ViewerModel extends ChangeNotifier {
     form.dispose();
     redact.dispose();
     edit.dispose();
+    reader.dispose();
     _veilTimer?.cancel();
     _setVeil(null);
     veil.dispose();

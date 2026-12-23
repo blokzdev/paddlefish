@@ -137,6 +137,15 @@ class Library extends ChangeNotifier {
     _save();
   }
 
+  /// Keeps everything about [entry] when its document goes on as [to].
+  void move(LibraryEntry entry, DocumentSource to) {
+    final picture = cover(entry).existsSync() ? cover(entry).readAsBytesSync() : null, now = entry.copyWith(source: to);
+    _drop(entry);
+    _entries[to.uri] = now;
+    if (picture != null) saveCover(now, picture);
+    _save();
+  }
+
   void clear() {
     entries.forEach(_drop);
     _save();

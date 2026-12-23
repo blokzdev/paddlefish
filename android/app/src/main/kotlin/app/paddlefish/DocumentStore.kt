@@ -72,6 +72,17 @@ class DocumentStore(private val context: Context) {
         out.use { to -> source.inputStream().use { it.copyTo(to) } }
     }
 
+    /** Gives a document another name. Some places call it something else afterwards, so the way to it can change too. */
+    fun rename(source: String, name: String): Map<String, Any?> {
+        val uri = source.toUri()
+        val renamed = runCatching { DocumentsContract.renameDocument(resolver, uri, safeName(name)) }.getOrElse {
+            if (it is FileNotFoundException) throw it
+            throw IOException("Files in this place can't be renamed. Save a copy under another name.")
+        } ?: uri
+        if (renamed != uri) keepAccess(renamed)
+        return describe(renamed, writable = true)
+    }
+
     /** Writes [files], given as names and paths, into a [folder] the user picked. Returns what the folder is called. */
     fun fill(folder: Uri, files: List<Pair<String, String>>, mime: String): String {
         val parent = DocumentsContract.buildDocumentUriUsingTree(folder, DocumentsContract.getTreeDocumentId(folder))

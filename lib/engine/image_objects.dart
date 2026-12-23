@@ -72,6 +72,22 @@ Map<String, Object> jpegDict(int width, int height) => {
   '/Filter': const PdfAtom('/DCTDecode'),
 };
 
+/// A picture whose words changed, stored about as small as it was. [was] is how it was described.
+PdfData scanData(img.Image picture, Map<String, Object> was) {
+  final w = picture.width, h = picture.height;
+  if ('${was['/BitsPerComponent']}' != '1') return PdfData(jpegDict(w, h), img.encodeJpg(picture, quality: 92));
+  // Just black and white.
+  final row = (w + 7) ~/ 8, bits = Uint8List(row * h);
+  for (final p in picture) {
+    if (p.r + p.g + p.b > 382) bits[p.y * row + (p.x >> 3)] |= 0x80 >> (p.x & 7);
+  }
+  return PdfData.pack(bits, {
+    ...jpegDict(w, h)..remove('/Filter'),
+    '/ColorSpace': const PdfAtom('/DeviceGray'),
+    '/BitsPerComponent': const PdfAtom('1'),
+  });
+}
+
 /// The pixels of an image object, without any see-through parts. Null if PDFium can't unpack it.
 img.Image? pixelsOf(FPDF_PAGEOBJECT object) {
   final bitmap = pdf.FPDFImageObj_GetBitmap(object);

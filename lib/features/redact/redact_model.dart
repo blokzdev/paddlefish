@@ -9,6 +9,7 @@ import '../../engine/engine.dart';
 import '../document/session.dart';
 import '../markup/markup_model.dart';
 import '../markup/text_lines.dart';
+import '../scan/page_reader.dart';
 import '../viewer/page_spot.dart';
 import '../viewer/search_results.dart' show around;
 import 'finder.dart';
@@ -42,12 +43,16 @@ class Findings {
 
 /// Boxes marked for redaction. Nothing leaves the document until they are applied.
 class RedactModel extends ChangeNotifier {
-  RedactModel(this.session, this._markup, this.pdf) : _arrangement = session.arrangement, _position = session.position {
+  RedactModel(this.session, this._markup, this.pdf, this._reader, {required this._onError})
+    : _arrangement = session.arrangement,
+      _position = session.position {
     session.addListener(_sessionChanged);
   }
 
   final DocumentSession session;
   final MarkupModel _markup;
+  final PageReader _reader;
+  final void Function(Object error) _onError;
   final PdfViewerController pdf;
   final draft = ValueNotifier<RedactSpot?>(null);
   int _arrangement, _position;
@@ -155,7 +160,15 @@ class RedactModel extends ChangeNotifier {
 
   // Marking -----------------------------------------------------------------------------------------------------------
 
-  Future<void> loadText(int page) => _markup.loadText(page);
+  /// The words on [page]. If it is a scan, it is read first.
+  Future<PdfPageText> loadText(int page) async {
+    try {
+      await _reader.read(page);
+    } catch (e) {
+      _onError(e);
+    }
+    return _markup.loadText(page);
+  }
 
   /// Whether a swipe from here is about words. Anywhere else it draws a box, whichever tool is out: pictures and scans
   /// have no words to swipe over.
@@ -168,7 +181,17 @@ class RedactModel extends ChangeNotifier {
   void drag(PageSpot spot, Offset from, Offset to) {
     if (_picked != null) pick(null);
     if (_tool == RedactTool.area || !isOnWords(spot, from)) {
-      final box = Rect.fromPoints(spot.clamp(from), spot.clamp(to));
+      var box = Rect.fromPoints(spot.clamp(from), spot.clamp(to));
+      // Swiping along a line of a picture is meant for that line, so the box is never thinner than one.
+      final line = 14 * spot.zoom;
+      if (_tool == RedactTool.text && box.height < line && box.width > box.height * 2) {
+        box = Rect.fromLTRB(
+          box.left,
+          box.center.dy - line / 2,
+          box.right,
+          box.center.dy + line / 2,
+        ).intersect(spot.rect);
+      }
       draft.value = _answerAt(spot, from) ?? RedactSpot(spot.number, [spot.boxToPage(box)]);
       return;
     }
@@ -181,7 +204,7 @@ class RedactModel extends ChangeNotifier {
 
   /// Marks what lies between two points. Waits for the page's text, which a quick first swipe can outrun.
   Future<RedactSpot?> drop(PageSpot at, Offset from, Offset to) async {
-    if (_tool == RedactTool.text) await _markup.loadText(at.number);
+    if (_tool == RedactTool.text) await loadText(at.number);
     if (_disposed) return null;
     drag(at, from, to);
     final spot = draft.value;
@@ -197,7 +220,7 @@ class RedactModel extends ChangeNotifier {
   Future<RedactSpot?> markWord(PageSpot at, Offset where) async {
     var spot = _answerAt(at, where);
     if (spot == null && _tool == RedactTool.text) {
-      final text = await _markup.loadText(at.number), i = characterNear(text, at.toPage(where), reach: 6 / at.zoom);
+      final text = await loadText(at.number), i = characterNear(text, at.toPage(where), reach: 6 / at.zoom);
       if (i == null || _disposed) return null;
       final (start, end) = wholeWords(text, i, i + 1);
       spot = _textSpot(text, start, end);

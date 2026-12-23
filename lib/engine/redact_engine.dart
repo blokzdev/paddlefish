@@ -40,6 +40,8 @@ class RedactionReport {
     required this.trimmed,
     required this.elsewhere,
     required this.attachments,
+    required this.painted,
+    required this.unsearched,
   });
 
   /// Pages that had to become pictures.
@@ -53,6 +55,13 @@ class RedactionReport {
 
   /// Files that were tucked inside the document.
   final int attachments;
+
+  /// The page of each box that covers part of a picture, and no words that are known. Only people can tell whether such a
+  /// box covers enough.
+  final List<int> painted;
+
+  /// Pages with pictures in which nobody looked for the redacted words. Empty if there were no such words.
+  final List<int> unsearched;
 }
 
 /// Writes a copy of [from] to [to] without anything [what] covers, and without hidden details, which includes what lies
@@ -61,13 +70,17 @@ RedactionReport redactFile({required String from, String? password, required Red
   final work = '$to.cut', trimmed = <int>[];
   try {
     // First whatever lies on top of the pages, which PDFium handles well. The rest needs the file as plain data.
-    final areas = <int, List<PdfRect>>{}, under = <int, Set<String>>{};
+    final areas = <int, List<PdfRect>>{}, under = <int, Set<String>>{}, painted = <int>[];
     var chapters = const <PdfOutlineNode>[];
     final attachments = withFile(from, password: password, (doc) {
       what.areas.forEach((number, rects) {
         withPage(doc, number, (page) {
           final origin = PageOrigin.of(page);
-          final all = _wholeScannedWords(page, [for (final r in rects) origin.toRaw(r)]);
+          final raw = [for (final r in rects) origin.toRaw(r)], all = _wholeScannedWords(page, raw);
+          final pictures = _picturesOn(page);
+          for (final r in raw) {
+            if (pictures.any((p) => touch(p, r)) && _wordsUnder(page, [r]).isEmpty) painted.add(number);
+          }
           // An answer in a form goes whole, so its box grows to match.
           areas[number] = all..addAll(_removeMarks(page, all));
           under[number] = _wordsUnder(page, all);
@@ -172,11 +185,14 @@ RedactionReport redactFile({required String from, String? password, required Red
     final words = {...what.words, for (final some in under.values) ...some.where(_isTelling)};
     scrub(file, covered: under, words: words, chapters: chapters);
     File(to).writeAsBytesSync(file.write(), flush: true);
+    final (:elsewhere, :unsearched) = _prove(to, what.areas, words);
     return RedactionReport(
       pictured: failed.toList()..sort(),
       trimmed: trimmed,
-      elsewhere: _prove(to, what.areas, words),
+      elsewhere: elsewhere,
       attachments: attachments,
+      painted: painted..sort(),
+      unsearched: unsearched,
     );
   } catch (_) {
     if (File(to).existsSync()) File(to).deleteSync();
@@ -209,6 +225,16 @@ List<PdfRect> _wholeScannedWords(FPDF_PAGE page, List<PdfRect> areas) => withTex
     }
   }
   return out;
+});
+
+/// Where the pictures on [page] are.
+List<PdfRect> _picturesOn(FPDF_PAGE page) => using((a) {
+  final l = a<Float>(), b = a<Float>(), r = a<Float>(), t = a<Float>();
+  return [
+    for (final o in objectsOn(page))
+      if (pdf.FPDFPageObj_GetType(o) == FPDF_PAGEOBJ_IMAGE && pdf.FPDFPageObj_GetBounds(o, l, b, r, t) != 0)
+        PdfRect(l.value, t.value, r.value, b.value),
+  ];
 });
 
 /// What [areas] cover, line by line.
@@ -331,9 +357,14 @@ bool _isOn(PdfRect area, PdfRect mark) {
 
 // Checking and falling back -------------------------------------------------------------------------------------------
 
-/// Reads the finished file back. Throws if anything is left under a box, and says which of [words] are still elsewhere.
-Map<String, List<int>> _prove(String path, Map<int, List<PdfRect>> boxes, Set<String> words) => withFile(path, (doc) {
-  final elsewhere = <String, List<int>>{}, whole = {for (final w in words) w: Loose(w)};
+/// Reads the finished file back. Throws if anything is left under a box, and says which of [words] are still elsewhere
+/// and on which pages they could be in a picture.
+({Map<String, List<int>> elsewhere, List<int> unsearched}) _prove(
+  String path,
+  Map<int, List<PdfRect>> boxes,
+  Set<String> words,
+) => withFile(path, (doc) {
+  final elsewhere = <String, List<int>>{}, unsearched = <int>[], whole = {for (final w in words) w: Loose(w)};
   final parts = {
     for (final w in words)
       for (final p in _nameParts(w)) p: Loose(p),
@@ -344,6 +375,17 @@ Map<String, List<int>> _prove(String path, Map<int, List<PdfRect>> boxes, Set<St
       final areas = [for (final r in boxes[number] ?? const <PdfRect>[]) origin.toRaw(r)];
       withTextPage(page, (text) {
         final letters = lettersOf(text);
+        if (whole.isNotEmpty) {
+          // Smaller ones are logos and the like. One with words over it is a scan that has been read.
+          final least = origin.width * origin.height * 0.03;
+          final unread = _picturesOn(page).where(
+            (p) =>
+                p.width * p.height > least &&
+                covered(p, areas) < 0.95 &&
+                !letters.any((l) => !l.isBlank && l.isUnder([p])),
+          );
+          if (unread.isNotEmpty) unsearched.add(number);
+        }
         if (letters.any((l) => l.isUnder(areas))) {
           throw EngineException('Something on page $number could not be removed, so nothing was changed.');
         }
@@ -364,7 +406,7 @@ Map<String, List<int>> _prove(String path, Map<int, List<PdfRect>> boxes, Set<St
       });
     });
   }
-  return elsewhere;
+  return (elsewhere: elsewhere, unsearched: unsearched);
 });
 
 /// Replaces everything on the page with one picture of it, boxes painted in.

@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:collection/collection.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,7 +15,6 @@ import '../viewer/viewer_model.dart';
 import 'block_layout.dart';
 import 'edit_model.dart';
 
-/// Dark letters go on white, light ones on slate, so whatever the color, it can be read while typing.
 /// What to type on: the paper of the page, unless the letters would be hard to read there, as with a color just chosen.
 Color _paperFor(TypedText typing) {
   final ink = Color(0xFF000000 | typing.look.color).computeLuminance();
@@ -67,11 +67,18 @@ class _TypeOverState extends State<TypeOver> with WidgetsBindingObserver, AboveD
     _text = TextEditingController.fromValue(
       TextEditingValue(
         text: t.text,
-        selection: t.takesAll
-            ? TextSelection(baseOffset: 0, extentOffset: end)
-            : TextSelection.collapsed(offset: t.caret == null ? end : BlockLayout(t).letterAt(t.caret!)),
+        selection: t.takesAll ? TextSelection(baseOffset: 0, extentOffset: end) : _selected(t),
       ),
     );
+  }
+
+  /// The words that were selected on the page, or else the place that was tapped.
+  static TextSelection _selected(TypedText t) {
+    final at = t.caret == null ? t.text.length : BlockLayout(t).letterAt(t.caret!), words = t.selected ?? '';
+    final found = words.isEmpty ? const <Match>[] : words.allMatches(t.text);
+    if (found.isEmpty) return TextSelection.collapsed(offset: at);
+    final nearest = minBy(found, (m) => (m.start - at).abs())!;
+    return TextSelection(baseOffset: nearest.start, extentOffset: nearest.end);
   }
 
   @override
@@ -139,7 +146,8 @@ class _TypeOverState extends State<TypeOver> with WidgetsBindingObserver, AboveD
     }
     final width = room + 2 * pad + caretRoom, least = isLong ? box!.width : max(box?.width ?? 0, 48.0);
     final paper = BoxDecoration(
-      color: _paperFor(t),
+      // New text covers nothing, and shows that while it's typed.
+      color: block == null ? null : _paperFor(t),
       border: Border.all(color: context.palette.roe, width: 1.5, strokeAlign: BorderSide.strokeAlignOutside),
       borderRadius: BorderRadius.circular(3),
     );
@@ -187,7 +195,7 @@ class _TypeOverState extends State<TypeOver> with WidgetsBindingObserver, AboveD
       bindings: {
         const SingleActivator(LogicalKeyboardKey.tab): () => model.tab(1),
         const SingleActivator(LogicalKeyboardKey.tab, shift: true): () => model.tab(-1),
-        const SingleActivator(LogicalKeyboardKey.enter, control: true): model.finishTyping,
+        const SingleActivator(LogicalKeyboardKey.enter, control: true): viewer.finishWords,
         const SingleActivator(LogicalKeyboardKey.keyB, control: true): () => _restyle((l) => l.copyWith(bold: !l.bold)),
         const SingleActivator(LogicalKeyboardKey.keyI, control: true): () =>
             _restyle((l) => l.copyWith(italic: !l.italic)),

@@ -9,6 +9,7 @@ import '../../engine/engine.dart';
 import '../../engine/pictures.dart' show Picture;
 import '../document/session.dart';
 import '../markup/tools.dart' show inkColors;
+import '../scan/page_reader.dart';
 import '../viewer/page_spot.dart';
 import 'edit_part.dart';
 import 'reading_order.dart';
@@ -20,12 +21,15 @@ enum Miss { empty, scan }
 
 /// Changing the text and pictures that are part of the page. What can be changed is always read from the document.
 class EditModel extends ChangeNotifier {
-  EditModel(this.session, this.pdf, {required this.onError, required this.onNote}) : _revision = session.revision {
+  EditModel(this.session, this.pdf, this.reader, {required this.onError, required this.onNote})
+    : _revision = session.revision,
+      _position = session.position {
     session.addListener(_sessionChanged);
   }
 
   final DocumentSession session;
   final PdfViewerController pdf;
+  final PageReader reader;
   final void Function(Object error) onError;
   final void Function(String note) onNote;
   bool _disposed = false;
@@ -34,7 +38,7 @@ class EditModel extends ChangeNotifier {
 
   final _parts = <int, PageParts>{}, _loading = <int, Future<PageParts>>{};
   final _stale = <int>{};
-  int _revision;
+  int _revision, _position;
 
   /// What can be changed on [page]. Null until it has been read. Listeners hear when it is.
   PageParts? partsOn(int page) {
@@ -166,8 +170,9 @@ class EditModel extends ChangeNotifier {
   }
 
   /// Does what a tap at [at] should: puts text down, picks what is there, or lets go. [opens] goes straight into the
-  /// words, [adds] picks one more. Where the tap was on the frame of [on] and nothing else, that is what it's for.
-  Future<void> tapAt(Offset at, {bool opens = false, bool adds = false, EditPart? on}) async {
+  /// words, with those that are [selected] ready to be typed over. [adds] picks one more. Where the tap was on the frame
+  /// of [on] and nothing else, that is what it's for.
+  Future<void> tapAt(Offset at, {bool opens = false, bool adds = false, EditPart? on, String? selected}) async {
     // Quick readers tap on while the last change is still being made. Nothing is where it was before that's done.
     if (_nudge != Offset.zero) await landNudge();
     if (_restyle != null) await _applyLook();
@@ -186,13 +191,21 @@ class EditModel extends ChangeNotifier {
     if (part == null) {
       final isMiss = _picked.isEmpty;
       pick(null);
-      if (isMiss) _miss = spot != null && _scanOn(spot) != null ? Miss.scan : Miss.empty;
+      if (isMiss && spot != null) {
+        // On a scan there may be words here once it has been read.
+        final here = spot.toPage(at);
+        if (await _readScan(spot.number)) {
+          final now = _disposed ? null : PageSpot.of(pdf, spot.number)?.box(PdfRect(here.x, here.y, here.x, here.y));
+          return now == null ? null : tapAt(now.topLeft, opens: opens, adds: adds);
+        }
+      }
+      if (isMiss) _miss = spot != null && _scanOn(spot) != null && !_hasScanText(spot.number) ? Miss.scan : Miss.empty;
       return notifyListeners();
     }
     if (adds) return toggle(part);
     final again = picked == part;
     if (!again) pick(part);
-    if (opens || again) startTyping(at: spot?.toPage(at));
+    if (opens || again) startTyping(at: spot?.toPage(at), selected: selected);
   }
 
   /// Text comes first, as it often sits on a picture. Of several, the smallest is the one that's hard to hit. A picture of
@@ -217,6 +230,20 @@ class EditModel extends ChangeNotifier {
   }
 
   PagePicture? _scanOn(PageSpot spot) => _parts[spot.number]?.pictures.where((p) => isPaper(spot, p)).firstOrNull;
+
+  bool _hasScanText(int page) => _parts[page]?.texts.any((t) => t.scan != null) ?? false;
+
+  /// Reads the words on [page] if it is a scan. True if there are any that weren't known before.
+  Future<bool> _readScan(int page) async {
+    try {
+      if (!await reader.read(page) || _disposed) return false;
+      await _load(page);
+      return true;
+    } catch (e) {
+      onError(e);
+      return false;
+    }
+  }
 
   /// The picture that all of the page under [spot] is, if it is one.
   EditPart? paperOf(PageSpot spot) {
@@ -257,7 +284,7 @@ class EditModel extends ChangeNotifier {
   }
 
   /// Opens the picked text for typing, with the cursor [at] a point of the page or at the end.
-  void startTyping({PdfPoint? at, bool takesAll = false}) {
+  void startTyping({PdfPoint? at, bool takesAll = false, String? selected}) {
     final part = picked, block = part?.text;
     if (block == null || !block.canType || isBusy) return;
     _typing = TypedText(
@@ -270,6 +297,7 @@ class EditModel extends ChangeNotifier {
       area: _startOf(block, at),
       caret: at,
       takesAll: takesAll,
+      selected: selected,
     );
     _restyleTimer?.cancel();
     _restyle = null;
@@ -576,12 +604,24 @@ class EditModel extends ChangeNotifier {
     if (session.revision == _revision) return;
     _revision = session.revision;
     _stale.addAll(_parts.keys);
+    final onlyRead = session.position == _position;
+    _position = session.position;
     if (isBusy) {
       _typing = null; // It is in the document now.
+    } else if (onlyRead) {
+      final before = _picked;
+      if (before.isNotEmpty) unawaited(_load(before.first.page).then((_) => _keep(before)));
     } else {
       _picked = const []; // Undone, or changed from elsewhere, so it may be gone.
       _nudge = Offset.zero;
     }
+    notifyListeners();
+  }
+
+  /// Goes on with what was picked, after its page has been read again.
+  void _keep(List<EditPart> before) {
+    if (!identical(_picked, before)) return;
+    _picked = before.map(_find).nonNulls.toList();
     notifyListeners();
   }
 

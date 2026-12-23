@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:paddlefish/features/document/session.dart';
 import 'package:pdfrx_engine/pdfrx_engine.dart';
 
 import '../engine/support.dart';
@@ -61,19 +62,37 @@ void main() {
     await startEngine();
     final real = await PdfDocument.openFile('test/fixtures/report.pdf');
     await scanOf(real, 2);
-    final stage = await Stage.open(tester, reader: StageReader(real));
-    stage.files.nextScan = ['build/shots/engine/read-source-1.png', 'build/shots/engine/read-source-2.png'];
+    final stage = await Stage.open(
+      tester,
+      reader: StageReader(real),
+      nextScan: ['build/shots/engine/read-source-1.png', 'build/shots/engine/read-source-2.png'],
+    );
     await stage.tapText('Make a PDF');
     await stage.shot('scan_make');
     await stage.tapText('Scan paper');
-    // Backing out of saving doesn't lose the pages.
-    await stage.waitFor(find.text('Throw away this scan?'));
-    await stage.shot('scan_unsaved');
-    stage.files.nextSave = '${stage.root.path}/Scan.pdf';
-    await stage.tapText('Cancel');
+    // It opens right away, under what it seems to be about, and is safe before anyone has saved it.
     await stage.waitFor(find.byTooltip('Back'));
     await stage.settle(900);
+    await stage.shot('scan_fresh');
+    expect(find.textContaining('Chapter 1'), findsWidgets);
+    final kept = RecoveredDocument.all(stage.services.folders).single;
+    expect(kept.source.isNew, isTrue);
+    expect(await textOf(kept.file.path), contains('Maya Lindqvist'));
+    expect(stage.services.library.entries, isEmpty);
+    // Leaving asks, and backing out of the question or of saving loses nothing.
+    await stage.tapTip('Back');
+    expect(find.text('Save this new PDF?'), findsOneWidget);
+    await stage.shot('scan_leave');
+    await stage.tapText('Save');
+    expect(find.byTooltip('Back'), findsWidgets);
+    stage.files.nextSave = '${stage.root.path}/Scan.pdf';
+    await stage.tapText('Save');
+    await stage.settle();
     await stage.shot('scan_saved');
+    expect(stage.files.suggested, matches(r'^Chapter 1.* \d{4}-\d\d-\d\d\.pdf$'));
+    expect(find.text('Save'), findsNothing);
+    expect(stage.services.library.entries.single.source.name, 'Scan.pdf');
+    expect(RecoveredDocument.all(stage.services.folders), isEmpty);
     expect(await textOf(stage.files.nextSave!), contains('Maya Lindqvist'));
     expect(await textOf(stage.files.nextSave!, 2), isNotEmpty);
     expect(tester.takeException(), isNull);

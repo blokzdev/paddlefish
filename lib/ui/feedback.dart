@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/services.dart';
@@ -14,11 +15,20 @@ String explain(Object error) => switch (error) {
   _ => 'Something went wrong. Nothing was changed.',
 };
 
-void say(BuildContext context, String message, {String? action, VoidCallback? onAction}) {
+///
+/// It goes away early when [on] says that something happened and it [isStale] now.
+void say(
+  BuildContext context,
+  String message, {
+  String? action,
+  VoidCallback? onAction,
+  Listenable? on,
+  bool Function()? isStale,
+}) {
   // Clear of the dock, and no wider than reads well.
   final side = max(Gap.l, (MediaQuery.sizeOf(context).width - 440) / 2);
   final bar = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
-  bar.showSnackBar(
+  final shown = bar.showSnackBar(
     SnackBar(
       content: Text(message),
       margin: EdgeInsets.fromLTRB(side, 0, side, MediaQuery.paddingOf(context).bottom + Dock.height + Gap.xl),
@@ -28,6 +38,13 @@ void say(BuildContext context, String message, {String? action, VoidCallback? on
       action: action == null ? null : SnackBarAction(label: action, onPressed: onAction ?? () {}),
     ),
   );
+  if (on == null || isStale == null) return;
+  void check() {
+    if (isStale()) bar.hideCurrentSnackBar();
+  }
+
+  on.addListener(check);
+  unawaited(shown.closed.whenComplete(() => on.removeListener(check)));
 }
 
 /// Runs [work] and tells the user if it fails. Returns null in that case.
@@ -54,24 +71,24 @@ class Progress extends ValueNotifier<String> {
 
 /// Like [attempt], but holds the screen with a short explanation while slow work runs.
 Future<T?> attemptSlowly<T>(BuildContext context, String doing, Future<T> Function() work) =>
-    _hold(context, doing, null, false, () => attempt(context, work));
+    _hold(context, doing, null, null, () => attempt(context, work));
 
-/// Like [attemptSlowly], for jobs long enough to say how far they are. The user can stop them if [canStop].
+/// Like [attemptSlowly], for jobs long enough to say how far they are, with a button to [stop] them.
 Future<T?> attemptInSteps<T>(
   BuildContext context,
   String doing,
   Future<T> Function(Progress progress) work, {
-  bool canStop = true,
+  String stop = 'Stop',
 }) {
   final progress = Progress();
-  return _hold(context, doing, progress, canStop, () => attempt(context, () => work(progress)));
+  return _hold(context, doing, progress, stop, () => attempt(context, () => work(progress)));
 }
 
 Future<T?> _hold<T>(
   BuildContext context,
   String doing,
   Progress? progress,
-  bool canStop,
+  String? stop,
   Future<T?> Function() work,
 ) async {
   final navigator = Navigator.of(context, rootNavigator: true);
@@ -107,12 +124,12 @@ Future<T?> _hold<T>(
                         ),
                       ),
               ),
-              if (progress != null && canStop) ...[
+              if (progress != null && stop != null) ...[
                 const SizedBox(width: Gap.m),
                 ListenableBuilder(
                   listenable: progress,
                   builder: (_, _) =>
-                      TextButton(onPressed: progress.isStopped ? null : progress.stop, child: const Text('Stop')),
+                      TextButton(onPressed: progress.isStopped ? null : progress.stop, child: Text(stop)),
                 ),
               ],
             ],

@@ -6,8 +6,10 @@ import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 import '../../core/services.dart';
 import '../../engine/engine.dart';
 import '../../ui/feedback.dart';
+import '../../ui/keys.dart';
 import '../../ui/tokens.dart';
 import '../document/document_page.dart';
+import '../scan/camera_scan.dart';
 import 'incoming.dart';
 
 /// Joins PDFs and pictures into one PDF, in the order they are listed.
@@ -55,8 +57,13 @@ class _CombinePageState extends State<CombinePage> {
   }
 
   Future<void> _combine() async {
-    final services = context.services;
-    final path = await attemptSlowly(context, 'Combining', () async {
+    final services = context.services, photos = <int>{};
+    var n = 0;
+    for (final f in _files) {
+      if (f.isPicture) photos.add(n + 1);
+      n += f.pageCount;
+    }
+    final path = await attemptInSteps(context, 'Making a PDF', stop: 'Skip', (progress) async {
       final to = services.folders.workFile();
       await services.engine.arrange(
         from: _files.first.path,
@@ -66,11 +73,9 @@ class _CombinePageState extends State<CombinePage> {
         ],
         to: to,
       );
-      return to;
+      return photos.isEmpty ? to : (await readPictures(services, to, progress, pages: photos)).path;
     });
-    if (path == null || !mounted) return;
-    final saved = await attempt(context, () => services.files.saveAs(path, name: '$_name.pdf'));
-    if (saved != null && mounted) await Navigator.pushReplacement(context, DocumentPage.route(saved));
+    if (path != null && mounted) await Navigator.pushReplacement(context, DocumentPage.fresh(_name, path));
   }
 
   /// "Lunch", "Lunch and Taxi", "Lunch and 2 more".
@@ -98,7 +103,7 @@ class _CombinePageState extends State<CombinePage> {
   );
 
   Widget _page(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Make a PDF')),
+    appBar: AppBar(title: const Text('Combine files')),
     body: Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 640),
@@ -132,6 +137,14 @@ class _CombinePageState extends State<CombinePage> {
                       icon: const Icon(Icons.add_rounded),
                       label: const Text('Add PDFs or pictures'),
                     ),
+                    if (_files.where((f) => f.wasLocked).firstOrNull case final locked?) ...[
+                      const SizedBox(height: Gap.m),
+                      Text(
+                        '"${locked.name}" has a password, but the new PDF won\'t. You can set one under Tools.',
+                        style: context.text.bodyMedium!.copyWith(color: context.palette.quiet),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
                     const SizedBox(height: Gap.m),
                     FilledButton(
                       onPressed: _files.isEmpty ? null : _combine,
@@ -161,7 +174,8 @@ class _Row extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     type: MaterialType.transparency,
-    child: ReorderableDelayedDragStartListener(
+    // With a mouse, a row can be dragged right away. A finger may only want to scroll.
+    child: (hasKeyboard ? ReorderableDragStartListener.new : ReorderableDelayedDragStartListener.new)(
       index: index,
       child: ListTile(
         contentPadding: const EdgeInsets.fromLTRB(Gap.l, Gap.xs, Gap.s, Gap.xs),

@@ -71,6 +71,20 @@ Future<void> _handOver(
       }
     }
   }
+  if (save == null && context.mounted) {
+    // A tap beside the sheet closes it, which may not have been meant. The work folder is swept now and then.
+    final again = context;
+    say(
+      context,
+      several ? 'Those files were not saved' : 'That file was not saved',
+      action: 'Go back',
+      onAction: () {
+        if (!again.mounted) return;
+        _handOver(again, files, kind: kind, title: title, note: note, locked: locked, open: open);
+      },
+    );
+    return;
+  }
   for (final file in files) {
     if (File(file.path).existsSync()) File(file.path).deleteSync();
   }

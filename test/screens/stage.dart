@@ -86,6 +86,14 @@ class StageReader extends TextReader {
       (await readPerfectly(original, picture.page, picture)).words;
 }
 
+/// Makes out nothing, as with a photo of a wall.
+class BlindReader extends TextReader {
+  const BlindReader();
+
+  @override
+  Future<List<SeenWord>> read(ScanPicture picture) async => const [];
+}
+
 /// The real app on real PDFium, in a real-time test window.
 class Stage {
   Stage(this.tester, this.services, this.files, this.root);
@@ -100,6 +108,7 @@ class Stage {
     ThemeMode theme = ThemeMode.light,
     void Function(Folders)? before,
     TextReader reader = const TextReader(),
+    List<String>? nextScan,
   }) async {
     await loadFonts();
     await startEngine();
@@ -114,7 +123,7 @@ class Stage {
     final root = Directory.systemTemp.createTempSync('stage');
     final folders = Folders('${root.path}/data', '${root.path}/temp');
     before?.call(folders);
-    final files = StageFiles();
+    final files = StageFiles()..nextScan = nextScan;
     final services = Services(
       files: files,
       folders: folders,

@@ -152,7 +152,7 @@ List<String> _rewrite((String, String) m) {
   final (path, to) = m;
   final pages = withFile(path, pdf.FPDF_GetPageCount), out = <String>[];
   for (var n = 1; n <= pages && n <= 2; n++) {
-    final parts = withFile(path, (doc) => readParts(doc, n));
+    final parts = withFile(path, (doc) => readParts(doc, n, testFonts));
     void attempt(String what, PageEdit edit) {
       try {
         editPage(from: path, edit: edit, to: to, fonts: testFonts);

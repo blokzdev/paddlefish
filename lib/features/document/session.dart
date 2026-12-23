@@ -46,6 +46,8 @@ class DocumentSession extends ChangeNotifier {
     final session = DocumentSession._(files, folders, engine, source, document, password, path);
     if (recovered != null) session._savedAt = -1;
     session._listen();
+    // A document that was just made is nowhere else yet.
+    if (source.isNew) unawaited(session.keepForRecovery());
     return session;
   }
 
@@ -83,6 +85,9 @@ class DocumentSession extends ChangeNotifier {
   StreamSubscription<PdfDocumentEvent>? _events;
 
   PdfDocument get document => _document;
+
+  /// How large the file was when it was last written, in bytes.
+  int get size => File(_path).lengthSync();
   int get pageCount => _document.pages.length;
 
   /// A password chosen here, or its removal. It takes effect in what we write; the live document stays as it was.
@@ -445,6 +450,34 @@ class DocumentSession extends ChangeNotifier {
     changed: (words) => words > 0,
   );
 
+  /// Like [addReadings], but not as a step of its own: nothing looks any different, so there is nothing to undo, nor
+  /// anything to save. Null if the document has changed since it was read [at] that revision. What was read then may be
+  /// gone for good reason, and must not come back.
+  Future<int?> learn(PageReading reading, {required int at}) => _serial(() async {
+    if (at != _revision || _disposed) return null;
+    final before = _folders.workFile(), after = _folders.workFile();
+    try {
+      await engine.save(_document, before);
+      final words = await engine.addReadings(
+        from: before,
+        password: _password,
+        readings: [reading],
+        turnsPages: false,
+        to: after,
+      );
+      if (words == 0) {
+        _delete(after);
+        return 0;
+      }
+      if (_password != null) _newLock ??= (password: _password);
+      await _reopen(after, pagesStay: true);
+      _changed();
+      return words;
+    } finally {
+      _delete(before);
+    }
+  });
+
   /// Opens a copy of [page] with nothing cropped off, and says which part of it shows now. The caller closes it.
   Future<(PdfDocument, Rect)> openWhole(int page) => _serial(() async {
     final from = _folders.workFile(), to = _folders.workFile();
@@ -530,7 +563,8 @@ class DocumentSession extends ChangeNotifier {
         where = (page: field.page, area: field.rect);
       case _LockStep():
         back = _LockStep(step.label, _newLock);
-        _newLock = step.lock;
+        // The live document may have lost its password meanwhile. See [learn].
+        _newLock = step.lock ?? (_password == null || _document.isEncrypted ? null : (password: _password));
       case _SnapshotStep():
         final here = _folders.workFile();
         await engine.save(_document, here);
@@ -571,7 +605,8 @@ class DocumentSession extends ChangeNotifier {
     _notify();
     _recoveryTimer?.cancel();
     if (isDirty) {
-      _recoveryTimer = Timer(const Duration(seconds: 15), keepForRecovery);
+      // Soon, as a phone may stop an app at any time. Large files take a while to write, so those wait for a longer rest.
+      _recoveryTimer = Timer(const Duration(seconds: 2) + _keeping * 8, keepForRecovery);
     } else if (_recoveredRevision >= 0) {
       // Everything was undone. What was undone must not come back after a restart.
       unawaited(_serial(dropRecovery));
@@ -635,17 +670,38 @@ class DocumentSession extends ChangeNotifier {
     }
   }
 
-  /// Saves over the original.
+  /// Where the file is kept as it was before it was first saved over. Goes when the document is closed.
+  String? get original => _original;
+  String? _original;
+
+  /// Saves over the original, and keeps a copy of that at hand for as long as this is open.
   Future<void> save() => _store((path) async {
+    if (isRedacted) {
+      _dropOriginal();
+    } else if (_original == null) {
+      final was = _folders.workFile();
+      try {
+        await _files.fetch(source, was);
+        _original = was;
+      } on FileAccessException {
+        // Moved or deleted. Then there is nothing to keep, and saving puts it back.
+      }
+    }
     await _files.store(source, path);
     return true;
   });
+
+  void _dropOriginal() {
+    if (_original case final path?) _delete(path);
+    _original = null;
+  }
 
   /// Saves somewhere new and carries on working there. False if the user backed out.
   Future<bool> saveAs({String? name}) => _store((path) async {
     final target = await _files.saveAs(path, name: name ?? '${source.title}.pdf');
     if (target == null) return false;
     source = target;
+    _dropOriginal();
     return true;
   });
 
@@ -689,13 +745,20 @@ class DocumentSession extends ChangeNotifier {
   File get _recoveryNote => File(p.join(_folders.recovery, '$_recoveryId.json'));
   int _recoveredRevision = -1;
 
+  /// How long that took last time.
+  Duration _keeping = Duration.zero;
+
   /// Puts unsaved work somewhere safe, in case the app is closed or crashes.
   Future<void> keepForRecovery() => _serial(() async {
     if (_disposed || !isDirty || _recoveredRevision == _revision) return;
-    final revision = _revision;
-    await _write(_recoveryFile.path);
+    final revision = _revision, time = Stopwatch()..start();
+    // Half a file must never take the place of a whole one.
+    final partial = '${_recoveryFile.path}.part';
+    await _write(partial);
+    await File(partial).rename(_recoveryFile.path);
     await _recoveryNote.writeAsString(jsonEncode(source.toJson()));
     _recoveredRevision = revision;
+    _keeping = time.elapsed;
   });
 
   Future<void> dropRecovery() async {
@@ -727,6 +790,7 @@ class DocumentSession extends ChangeNotifier {
     unawaited(
       _queue.then((_) async {
         await dropRecovery();
+        _dropOriginal();
         // Let the viewer finish its last frame with the document.
         await Future<void>.delayed(const Duration(milliseconds: 500));
         await _document.dispose();

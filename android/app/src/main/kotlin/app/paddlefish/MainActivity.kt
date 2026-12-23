@@ -84,6 +84,9 @@ class MainActivity : FlutterActivity() {
                 store.copyOut(call.argument<String>("path")!!, call.argument<String>("uri")!!)
                 null
             }
+            "rename" -> background(result) {
+                listOf(store.rename(call.argument<String>("uri")!!, call.argument<String>("name")!!))
+            }
             "print" -> {
                 PdfPrintAdapter.print(this, call.argument<String>("path")!!, call.argument<String>("name")!!)
                 result.success(null)

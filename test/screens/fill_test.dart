@@ -174,7 +174,13 @@ void main() {
     await stage.shot('fill_signed_field');
     await key(LogicalKeyboardKey.keyS, holding: LogicalKeyboardKey.controlLeft);
     await stage.settle(1000);
-    expect(find.text('Saved'), findsOneWidget);
+    // The first time, it says that the original is gone, and offers to keep it.
+    expect(find.text('Saved over the original'), findsOneWidget);
+    await stage.shot('saved_over');
+    stage.files.nextSave = '${stage.root.path}/before.pdf';
+    await stage.tapText('Keep both');
+    expect(stage.files.suggested, endsWith(' (original).pdf'));
+    expect((await saved(stage, stage.files.nextSave!)).$1.where((f) => f.name == 'who').first.value, isEmpty);
 
     final (fields, marks) = await saved(stage, path);
     final who = fields.where((f) => f.name == 'who');
@@ -205,7 +211,7 @@ void main() {
 
     await stage.tapText('Save');
     await stage.settle(1000);
-    expect(find.text('Saved. 2 required fields are still empty.'), findsOneWidget);
+    expect(find.text('Saved over the original. 2 required fields are still empty.'), findsOneWidget);
     await stage.shot('fill_missing');
     await stage.tapText('Show');
     expect(find.text('Claimant'), findsOneWidget);

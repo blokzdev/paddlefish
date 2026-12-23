@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -17,14 +18,20 @@ import 'session.dart';
 
 /// Opens a document and shows it, or says plainly why it can't.
 class DocumentPage extends StatefulWidget {
-  const DocumentPage({super.key, required this.source, this.recovered});
+  const DocumentPage({super.key, required this.source, this.recovered, this.made});
   final DocumentSource source;
   final RecoveredDocument? recovered;
 
-  static Route<void> route(DocumentSource source, {RecoveredDocument? recovered}) => PageRouteBuilder(
+  /// Where the file of a new document is, which then goes.
+  final String? made;
+
+  /// Shows the PDF at [path], which was just made and isn't saved yet.
+  static Route<void> fresh(String name, String path) => route(DocumentSource.fresh('$name.pdf'), made: path);
+
+  static Route<void> route(DocumentSource source, {RecoveredDocument? recovered, String? made}) => PageRouteBuilder(
     transitionDuration: Motion.morph,
     reverseTransitionDuration: Motion.quick,
-    pageBuilder: (_, _, _) => DocumentPage(source: source, recovered: recovered),
+    pageBuilder: (_, _, _) => DocumentPage(source: source, recovered: recovered, made: made),
     transitionsBuilder: (_, animation, _, child) => FadeTransition(
       opacity: CurvedAnimation(parent: animation, curve: Motion.curve),
       child: child,
@@ -72,20 +79,26 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
         files: _services.files,
         folders: _services.folders,
         engine: _services.engine,
-        recovered: widget.recovered?.file.path,
+        recovered: widget.made ?? widget.recovered?.file.path,
         askPassword: ({required wrong}) => askPassword(context, widget.source.name, wrong: wrong),
       );
       if (!mounted) return session.dispose();
       final known = _services.library.find(widget.source);
-      _services.library.put(
-        (known ?? LibraryEntry(source: widget.source, openedAt: DateTime.now())).copyWith(
-          source: widget.source,
-          openedAt: DateTime.now(),
-          pageCount: session.pageCount,
-          locked: session.needsPassword,
-        ),
-      );
-      widget.recovered?.discard();
+      if (!widget.source.isNew) {
+        _services.library.put(
+          (known ?? LibraryEntry(source: widget.source, openedAt: DateTime.now())).copyWith(
+            source: widget.source,
+            openedAt: DateTime.now(),
+            pageCount: session.pageCount,
+            locked: session.needsPassword,
+          ),
+        );
+      }
+      if (widget.recovered case final before?) {
+        // Not before there is another copy, or the app could be stopped with none.
+        unawaited(session.keepForRecovery().then((_) => before.discard()));
+      }
+      if (widget.made case final path?) unawaited(File(path).delete());
       final viewer = ViewerModel(_services, session, start: Place(known?.page ?? 1, at: Offset(0, known?.down ?? 0)));
       viewer.markup.onError = (e) => mounted ? say(context, explain(e)) : null;
       viewer.onNote = (note) => mounted ? say(context, note) : null;
@@ -130,10 +143,18 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
       _viewer!.redact.clear();
     }
     if (!session.isDirty) return true;
+    final isNew = session.source.isNew;
     final choice = await showChoices<Future<bool> Function()>(
       context,
-      title: 'Save your changes?',
+      title: isNew ? 'Save this new PDF?' : 'Save your changes?',
       choices: [
+        if (isNew)
+          SheetChoice(
+            () => _viewer!.save(context, leaving: true),
+            Icons.save_outlined,
+            'Save',
+            detail: 'You choose where',
+          ),
         // Asks what to do with the original after redacting, so there is only one way to save here.
         if (session.source.canWrite && !session.isRedacted)
           SheetChoice(
@@ -142,12 +163,13 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
             'Save',
             detail: 'Replaces "${session.source.name}"',
           ),
-        SheetChoice(
-          () => _viewer!.saveCopy(context, leaving: true),
-          Icons.save_as_outlined,
-          session.isRedacted ? 'Save a redacted copy' : 'Save a copy',
-          detail: 'Leaves the original as it was',
-        ),
+        if (!isNew)
+          SheetChoice(
+            () => _viewer!.saveCopy(context, leaving: true),
+            Icons.save_as_outlined,
+            session.isRedacted ? 'Save a redacted copy' : 'Save a copy',
+            detail: 'Leaves the original as it was',
+          ),
         if (session.source.canWrite && session.isRedacted)
           SheetChoice(
             () => _viewer!.save(context, leaving: true, replacing: true),
@@ -161,8 +183,8 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
             return true;
           },
           Icons.delete_outline_rounded,
-          "Don't save",
-          detail: 'Your changes will be lost',
+          isNew ? 'Throw it away' : "Don't save",
+          detail: isNew ? "It isn't kept anywhere else" : 'Your changes will be lost',
           danger: true,
         ),
       ],

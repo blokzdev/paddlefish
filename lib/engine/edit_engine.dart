@@ -21,6 +21,9 @@ import 'page_look.dart';
 import 'page_parts.dart';
 import 'pictures.dart';
 import 'plain_pdf.dart';
+import 'scan_layout.dart';
+import 'scan_sheet.dart';
+import 'unseen_text.dart';
 
 /// One change to a page. Places are in page space.
 sealed class PageEdit {
@@ -171,6 +174,7 @@ EditReport _make({
         final objects = objectsOn(seen), code = PageCode.of(file, page)..match(objects);
         final editor = _Editor(file, page, code, seen, objects, fonts, '$to.font', makeRoom: makeRoom);
         final (results, touched) = editor.make(edit);
+        editor.finish();
         final contents = code.finish();
         page
           ..['/Resources'] = editor.tidy(contents)
@@ -299,8 +303,8 @@ class _Editor {
       final done = [for (final e in edits) make(e)];
       return ([for (final d in done) ...d.$1], [for (final d in done) ...d.$2]);
     }(),
-    ChangeText() => _changeText(edit),
-    RemoveText(:final block) => _changeText(ChangeText(edit.page, block, text: '')),
+    ChangeText(:final block) => block.scan == null ? _changeText(edit) : _changeScan(edit, block.scan!),
+    RemoveText(:final block) => make(ChangeText(edit.page, block, text: '')),
     AddText() => _addText(edit),
     ChangePicture() || SwapPicture() || RemovePicture() => _changePicture(edit),
     AddPicture(:final picture, :final to, :final turns) => () {
@@ -1064,6 +1068,136 @@ class _Editor {
 
   /// Settings such as see-through that were in force at [pen], for use where they are not.
   static String _looksOf(Pen pen) => [for (final (m, set) in pen.looks) '$m cm $set ${m.inverse} cm '].join();
+
+  // Scans -------------------------------------------------------------------------------------------------------------
+
+  /// Pictures with words in them that changed, by their number on the page.
+  final _scans = <int, ScanSheet>{};
+  late final _unseen = UnseenText(file);
+
+  _Done _changeScan(ChangeText edit, ScanText scan) {
+    final block = edit.block, sheet = _scans[scan.picture] ??= _openScan(scan.picture);
+    final text = (edit.text ?? block.text).replaceAll('\r\n', '\n').trimRight(), look = edit.look ?? block.look;
+    if (text != block.text && text.isNotEmpty && !block.canType) {
+      throw const EngineException("Some of these letters can't be read, so this text can't be changed.");
+    }
+    final words = text.isEmpty
+        ? const <PlacedWord>[]
+        : placeWords(block, text, look, fonts, dx: edit.dx, dy: edit.dy, width: edit.width);
+    final staying = {
+      for (final w in words)
+        if (w.old case final old?
+            when (w.start - old.start).abs() < 0.1 && (w.base - scan.baselines[old.line]).abs() < 0.1)
+          old,
+    };
+    final going = scan.words.where((w) => !staying.contains(w)).toList();
+    if (going.isEmpty && words.every((w) => w.old != null)) return ([origin.toRaw(block.rect)], const []);
+    final set = [
+          for (final w in words)
+            if (!staying.contains(w.old)) w,
+        ],
+        kept = {for (final w in words) ?w.old};
+    final isClear = sheet.change(
+      scan,
+      block.look.size,
+      redrawn: {
+        for (final w in going.sorted((a, b) => b.text.length - a.text.length).take(4))
+          w: ?DrawnWord.of(w.text, block.look, fonts),
+      },
+      gone: [
+        for (final w in going)
+          if (!kept.contains(w)) w,
+      ],
+      moved: {for (final w in set) ?w.old: (start: w.start, end: w.end, base: w.base)},
+      fresh: [
+        for (final w in set)
+          if (w.drawn case final drawn?) (word: drawn, look: look, at: (start: w.start, end: w.end, base: w.base)),
+      ],
+    );
+    if (!isClear) runsInto = true;
+
+    // What the page says has to match what it shows. All of it is said anew, in one go, so that it can be searched.
+    final said = {
+      for (final l in letters)
+        if (scan.words.any((w) => _isWithin(l.box, w.box))) l,
+    };
+    final done = <int>{};
+    Show? last;
+    for (final (i, s) in code.shows.indexed) {
+      if (done.contains(i) || !said.any((l) => l.object == s.object.address)) continue;
+      final found = code.lettersIn(i, letters);
+      if (found == null) throw const CannotFollow();
+      last = s;
+      final marked = [for (final l in found) l != null && said.contains(l)];
+      PageCode.widen(marked, found);
+      s.labels.forEach(code.silence);
+      done.addAll(code.strike(i, marked, found, skip: done).keys);
+    }
+    final size = look.size;
+    final says = _unseen.write(code, [
+      for (final row in groupBy(words, (w) => w.row).values)
+        (
+          words: [for (final w in row) (text: w.text, start: w.start, end: w.end)],
+          ux: scan.ux,
+          uy: scan.uy,
+          low: row.first.base - size * 0.22,
+          high: row.first.base + size * 0.78,
+        ),
+    ]);
+    if (last != null) code.putAfter(last, says);
+
+    PdfRect box(double start, double end, double base, double size) => around([
+      for (final (u, v) in [
+        (start, base - size * 0.22),
+        (end, base - size * 0.22),
+        (end, base + size * 0.78),
+        (start, base + size * 0.78),
+      ])
+        (u * scan.ux - v * scan.uy, u * scan.uy + v * scan.ux),
+    ]);
+    return (
+      [if (words.isNotEmpty) words.map((w) => box(w.start, w.end, w.base, size)).reduce((a, b) => a.merge(b))],
+      [
+        for (final w in going)
+          box(w.start, w.end, scan.baselines[w.line], block.look.size).inflate(size * 0.3, size * 0.3),
+        for (final w in set) box(w.start, w.end, w.base, size).inflate(size * 0.3, size * 0.3),
+      ],
+    );
+  }
+
+  static bool _isWithin(PdfRect letter, PdfRect word) {
+    final x = (letter.left + letter.right) / 2, y = (letter.top + letter.bottom) / 2;
+    return x > word.left - 0.01 && x < word.right + 0.01 && y > word.bottom - 0.01 && y < word.top + 0.01;
+  }
+
+  ScanSheet _openScan(int index) {
+    const layered = EngineException(
+      "The words on this page are part of a picture in layers, which Paddlefish can't change yet. You can add text on top.",
+    );
+    if (picturesOn(objects).length != code.pictures.length) throw const CannotFollow();
+    final Drawn(:data, :pen) = code.pictures[index];
+    if (data == null) throw const CannotFollow();
+    final hides = const ['/SMask', '/Mask', '/ImageMask'].map((k) => file.resolve(data.dict[k]));
+    if (hides.any((v) => v != null && '$v' != 'false')) throw layered;
+    final photos = [
+      for (final o in objects)
+        if (pdf.FPDFPageObj_GetType(o) == FPDF_PAGEOBJ_IMAGE) o,
+    ];
+    final picture = pixelsOf(photos[index]);
+    if (picture == null) throw const CannotFollow();
+    return ScanSheet(picture, pen.ctm);
+  }
+
+  /// Puts what is gathered while changing things into the page.
+  void finish() {
+    if (_scans.isEmpty) return;
+    for (final MapEntry(key: index, value: ScanSheet(:picture)) in _scans.entries) {
+      final Drawn(:op, :data) = code.pictures[index];
+      _dropped.add('${op.args.first}');
+      code.put(op.start, op.end, '${code.adopt(scanData(picture, data!.dict), prefix: '/Pic')} Do');
+    }
+    _unseen.finish();
+  }
 
   // Pictures ----------------------------------------------------------------------------------------------------------
 

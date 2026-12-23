@@ -12,7 +12,11 @@ import 'image_objects.dart';
 import 'native.dart';
 
 /// Draws a page without its rotation. [scale] is pixels per point, and [marks] draws what lies on top too.
-img.Image drawPage(FPDF_DOCUMENT doc, int number, double scale, {bool marks = false}) => withPage(doc, number, (page) {
+img.Image drawPage(FPDF_DOCUMENT doc, int number, double scale, {bool marks = false}) =>
+    withPage(doc, number, (page) => drawSeen(page, scale, marks: marks));
+
+/// The same for a page that is open.
+img.Image drawSeen(FPDF_PAGE page, double scale, {bool marks = false}) {
   final box = PageOrigin.of(page), turns = pdf.FPDFPage_GetRotation(page);
   final w = max(1, (box.width * scale).round()), h = max(1, (box.height * scale).round());
   final bitmap = pdf.FPDFBitmap_Create(w, h, 0);
@@ -25,7 +29,7 @@ img.Image drawPage(FPDF_DOCUMENT doc, int number, double scale, {bool marks = fa
   } finally {
     pdf.FPDFBitmap_Destroy(bitmap);
   }
-});
+}
 
 /// Whether page [number] still looks as it did, apart from [areas].
 bool looksTheSame(FPDF_DOCUMENT doc, FPDF_DOCUMENT original, int number, List<PdfRect> areas) {

@@ -15,9 +15,15 @@ import '../scan/camera_scan.dart';
 
 /// A file brought in to become pages: an unlocked PDF of our own, open for previews.
 class Incoming {
-  Incoming(this.name, this.path, this.document);
+  Incoming(this.name, this.path, this.document, {this.isPicture = false, this.wasLocked = false});
   final String name, path;
   final PdfDocument document;
+
+  /// Whether it came as a picture, so that its words aren't known yet.
+  final bool isPicture;
+
+  /// Whether it had a password, which its pages here are free of.
+  final bool wasLocked;
 
   int get pageCount => document.pages.length;
 
@@ -32,7 +38,7 @@ class Incoming {
     final picture = await preparePicture(await File(path).readAsBytes());
     if (picture == null) throw EngineException('Paddlefish can\'t read "${source.name}".');
     await services.engine.fromPictures([picture], path);
-    return Incoming(source.title, path, await PdfDocument.openFile(path));
+    return Incoming(source.title, path, await PdfDocument.openFile(path), isPicture: true);
   }
 
   /// Some PDFs have a little of something else in front.
@@ -48,14 +54,15 @@ class Incoming {
         path,
         ({required wrong}) => askPassword(context, source.name, wrong: wrong),
       );
-      if (document.isEncrypted) {
+      final wasLocked = document.isEncrypted;
+      if (wasLocked) {
         final unlocked = services.folders.workFile();
         await services.engine.save(document, unlocked, keepPassword: false);
         await document.dispose();
         path = unlocked;
         document = await PdfDocument.openFile(path);
       }
-      return Incoming(source.title, path, document);
+      return Incoming(source.title, path, document, wasLocked: wasLocked);
     } on PasswordNeeded {
       return null;
     }
@@ -63,8 +70,8 @@ class Incoming {
 
   /// Scans paper with the camera. Null if the user backs out.
   static Future<Incoming?> scan(BuildContext context) async {
-    final path = await scanPaper(context);
-    return path == null ? null : Incoming('Scan', path, await PdfDocument.openFile(path));
+    final scan = await scanPaper(context);
+    return scan == null ? null : Incoming(scan.name, scan.path, await PdfDocument.openFile(scan.path));
   }
 
   /// Lets the user pick PDFs and pictures, and takes them in.

@@ -53,7 +53,7 @@ Future<void> _ask(
     await session.print(kind == PrintKind.numbers ? 'Page numbers' : 'Watermark', kind, words);
     return true;
   });
-  if (ok != null && context.mounted) say(context, said, action: 'Undo', onAction: viewer.undo);
+  if (ok != null && context.mounted) viewer.sayDone(context, said);
 }
 
 /// Takes the printed words off again.
