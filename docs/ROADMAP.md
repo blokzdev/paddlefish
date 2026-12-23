@@ -115,4 +115,4 @@ features: ideas go to the backlog. Each of these phases does the same six things
 - [x] Fast on a slow phone, usable by keyboard and screen reader, nothing loaded from anyone else
 - [x] Found and shared well: titles, pictures for links, structured data, sitemap
 - [x] Checked by CI, and linked from the app, the readme and the store listing
-- [ ] Live on paddlefish.app
+- [x] Live on paddlefish.app

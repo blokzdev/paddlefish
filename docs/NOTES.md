@@ -118,6 +118,9 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 - Preloading the fonts delayed the first view on a slow phone (0.54 to 0.67 s) and gained nothing one could see.
 - The first build makes some 150 pictures and takes a minute. Later ones take seconds, thanks to `node_modules/.astro`.
 - Vercel, behind Cloudflare: the records there have to be "DNS only". With the orange cloud the site redirects forever.
+- Vercel builds this repository although it uses SHA-256, and a first build logs `fatal: bad revision ''`: that is the rule in
+  `vercel.json` finding nothing to compare with, and it goes on to build.
+- Claude's connection to Vercel may read projects, domains and build logs, but not create a project (403). The owner did.
 
 ## Real files
 
