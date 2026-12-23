@@ -44,8 +44,9 @@ foreach ($run in 'first', 'second', 'third') {
     '{0} start: {1} ms. Memory: {2:n0} MB in use, {3:n0} MB of its own.' -f $run, $took, ($app.WorkingSet64 / 1MB), ($app.PrivateMemorySize64 / 1MB)
 
     # This machine has the Visual C++ runtime. Not every PC does, so the app must use the one it brings.
-    $foreign = $app.Modules | Where-Object { $_.ModuleName -match '^(msvcp|vcruntime)' -and -not $_.FileName.StartsWith($folder) }
-    if ($foreign) { throw "It uses the system's $($foreign.FileName -join ', ')." }
+    $runtime = $app.Modules | Where-Object ModuleName -Match '^(msvcp|vcruntime|concrt)\d'
+    $foreign = $runtime | Where-Object { -not $_.FileName.StartsWith($folder) }
+    if (-not $runtime -or $foreign) { throw "It doesn't use its own runtime: $($foreign.FileName -join ', ')." }
 
     $screen = [Windows.Forms.Screen]::PrimaryScreen.Bounds
     $picture = [Drawing.Bitmap]::new($screen.Width, $screen.Height)
