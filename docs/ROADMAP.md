@@ -161,3 +161,7 @@ river. Everything stays readable without scripts, still without movement when th
 - [x] The phone plays: fill and sign, edit, mark up, redact, scan, pages, read. Pick one, pause it, or take the phone over
 - [x] About half as long: no bill, no boxes to pull off, and one row of links for everything else
 - [x] The boat and the sun stay clear of the words, from phone to wide screen
+
+## Out: 1.0.1, the first release, on December 23, 2026
+- [x] Windows and Android on GitHub and paddlefish.app, checked file by file, and downloaded with the buttons on the website
+- Next is the Google Play listing (`docs/STORE.md`). After that, see `docs/BACKLOG.md`

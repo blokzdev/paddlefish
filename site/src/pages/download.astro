@@ -86,6 +86,8 @@ const lead = !release
   section { background: var(--raised); border: 1px solid var(--hairline); border-radius: 26px; padding: clamp(1.6rem, 4vw, 2.6rem); display: grid; gap: 1.1rem; justify-items: start; grid-template-rows: auto auto 1fr auto; overflow: clip }
   .look { justify-self: stretch; height: clamp(190px, 22vw, 250px); margin: calc(clamp(1.6rem, 4vw, 2.6rem) * -1); margin-bottom: .6rem; overflow: clip; background: var(--river-soft); display: grid; justify-items: center; grid-auto-rows: max-content; padding-top: 2.2rem } .windows .look > :global(*) { width: min(84%, 30rem) } .android .look > :global(*) { width: 230px }
   h2 { font-size: 2rem } section :global(.get) { margin-top: .5rem } section { scroll-margin-top: 6.5rem }
+  /* Side by side there is nothing to jump to, and the title would end up under the menu. */
+  @media (min-width: 768px) { section { scroll-margin-top: 100vh } }
   /* A phone is more likely to want the phone's app. */
   @media (pointer: coarse) { .android { order: -1 } }
   .other { color: var(--quiet); margin-top: 1.3rem }
