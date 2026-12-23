@@ -321,10 +321,14 @@ class _Bookmarks extends StatelessWidget {
   Widget build(BuildContext context) {
     final viewer = context.viewer, marks = viewer.bookmarks;
     if (marks.isEmpty) {
-      return const Notice(
+      return Notice(
         icon: Icons.bookmark_outline_rounded,
         title: 'No bookmarks yet',
-        body: 'Tap the ribbon at the top on any page you want to find again.',
+        body: !viewer.canBookmark
+            ? 'Save this PDF first. Then you can mark the pages you want to find again.'
+            : context.isWide || !viewer.hasChanges
+            ? 'Tap the ribbon at the top on any page you want to find again.'
+            : 'On any page you want to find again, tap the three dots at the top, then "Bookmark this page".',
       );
     }
     return ListView(

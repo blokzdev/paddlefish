@@ -248,7 +248,8 @@ class _TryFiles extends DesktopFiles {
   }
 
   @override
-  Future<void> print(String path, {required String name}) => _tell('[System] Print dialog for "$name"');
+  Future<void> print(String path, {required String name, required int page}) =>
+      _tell('[System] Print dialog for "$name"');
 }
 
 /// Reads with Tesseract, which is close enough to a phone's reader to try things out.

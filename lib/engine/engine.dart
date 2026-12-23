@@ -206,8 +206,9 @@ class Engine {
       redact.redactFile(from: m.$1, password: m.$2, what: m.$3, to: m.$4);
 
   /// What can be edited on a page.
-  Future<parts.PageParts> readParts(PdfDocument doc, int page) async => onEngine(_readParts, (await doc.address, page));
-  static parts.PageParts _readParts((int, int) m) => parts.readParts(docAt(m.$1), m.$2);
+  Future<parts.PageParts> readParts(PdfDocument doc, int page) async =>
+      onEngine(_readParts, (await doc.address, page, fonts));
+  static parts.PageParts _readParts((int, int, FontPaths) m) => parts.readParts(docAt(m.$1), m.$2, m.$3);
 
   /// Writes a copy to [to] with one change made to a page. See [edits.editPage].
   Future<edits.EditReport> editPage({
@@ -223,6 +224,16 @@ class Engine {
   Future<bool> looksScanned(PdfDocument doc, int page) async => onEngine(_looksScanned, (await doc.address, page));
   static bool _looksScanned((int, int) m) => withPage(docAt(m.$1), m.$2, scans.looksScanned);
 
+  /// Whether the unseen text of a scanned [page] lies beside its words. See [scans.hasSlipped].
+  Future<bool> hasSlipped(PdfDocument doc, int page) async => onEngine(_hasSlipped, (await doc.address, page));
+  static bool _hasSlipped((int, int) m) => withPage(docAt(m.$1), m.$2, scans.hasSlipped);
+
+  /// Writes a copy to [to] in which it lies under them. See [edits.settleScans].
+  Future<int> settleScans({required String from, String? password, required List<int> pages, required String to}) =>
+      onEngine(_settle, (from, password, pages, to, fonts));
+  static int _settle((String, String?, List<int>, String, FontPaths) m) =>
+      edits.settleScans(from: m.$1, password: m.$2, pages: m.$3, to: m.$4, fonts: m.$5);
+
   /// Draws [page] for a text reader, turned [turns] quarters further than it is shown.
   Future<scans.ScanPicture> drawForReading(PdfDocument doc, int page, {int turns = 0}) async =>
       onEngine(_drawForReading, (await doc.address, page, turns));
@@ -233,10 +244,11 @@ class Engine {
     required String from,
     String? password,
     required List<scans.PageReading> readings,
+    bool turnsPages = true,
     required String to,
-  }) => onEngine(_addReadings, (from, password, readings, to));
-  static int _addReadings((String, String?, List<scans.PageReading>, String) m) =>
-      scans.addReadings(from: m.$1, password: m.$2, readings: m.$3, to: m.$4);
+  }) => onEngine(_addReadings, (from, password, readings, turnsPages, to));
+  static int _addReadings((String, String?, List<scans.PageReading>, bool, String) m) =>
+      scans.addReadings(from: m.$1, password: m.$2, readings: m.$3, turnsPages: m.$4, to: m.$5);
 
   /// What the file says about itself, by plain-language label. Leaves out anything blank.
   Future<Map<String, String>> readDetails(PdfDocument doc) async => onEngine(_readDetails, await doc.address);

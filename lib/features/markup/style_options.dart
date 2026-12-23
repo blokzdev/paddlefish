@@ -316,3 +316,36 @@ class InkSwatch extends StatelessWidget {
     ),
   );
 }
+
+/// What to do with the tool in hand. Its options are one tap away.
+class ToolHint extends StatelessWidget {
+  const ToolHint({super.key, required this.model, required this.tool});
+  final MarkupModel model;
+  final MarkTool tool;
+
+  @override
+  Widget build(BuildContext context) => OptionRow([
+    if (tool.group == ToolGroup.ticks)
+      for (final t in tool.group.tools)
+        DockButton(icon: t.icon, label: t.label, selected: t == tool, onPressed: () => model.take(t, quietly: true))
+    else
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Gap.s),
+        child: SizedBox(
+          height: 48,
+          child: Center(
+            child: Text(switch (tool) {
+              MarkTool.sign => 'Tap where your signature goes',
+              MarkTool.date => 'Tap where the date goes',
+              MarkTool.note => 'Tap where your comment goes',
+              _ => 'Tap where you want to write',
+            }, style: context.text.bodyMedium),
+          ),
+        ),
+      ),
+    if (tool != MarkTool.sign) ...[
+      const DockDivider(),
+      DockButton(icon: Icons.palette_outlined, label: 'Style', onPressed: model.showOptions),
+    ],
+  ]);
+}

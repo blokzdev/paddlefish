@@ -38,7 +38,9 @@ void main() {
     final stage = await Stage.open(tester);
     await stage.openDocument(stage.fixture('report'));
     await stage.tapText('Mark up');
-    await stage.tapText('Note');
+    await stage.tapText('Comment');
+    expect(find.text('Tap where your comment goes'), findsOneWidget);
+    await stage.shot('comment_hint');
     final at = onScreen(tester, 300, 300);
     await tester.tapAt(at);
     await stage.settle();
@@ -75,7 +77,7 @@ void main() {
     stage.services.settings.author = 'Jamie';
     await stage.openDocument(stage.fixture('report'));
     await stage.tapText('Mark up');
-    await stage.tapText('Note');
+    await stage.tapText('Comment');
     await tester.tapAt(onScreen(tester, 300, 300));
     await stage.settle();
     await stage.type('Is this right?');
@@ -126,7 +128,7 @@ void main() {
     expect(under(marksOf(tester).last), 'autumn');
     // The button in use says what it does, and Highlight highlights again afterwards.
     expect(find.text('Underline'), findsWidgets);
-    await stage.tapText('Note');
+    await stage.tapText('Comment');
     await stage.tapText('Highlight');
     expect(viewer.markup.tool, MarkTool.highlight);
 
@@ -205,7 +207,7 @@ void main() {
     await stage.tapTip('Undo: erase');
     expect(marksOf(tester).single.strokes, hasLength(2));
     // Draw draws again, whatever was used last.
-    await stage.tapText('Note');
+    await stage.tapText('Comment');
     await stage.tapText('Draw');
     expect(viewerOf(tester).markup.tool, MarkTool.pen);
   });

@@ -74,10 +74,14 @@ void main() {
     await stage.tapText('Done');
     await settled(stage);
     expect(find.byType(TextField), findsNothing);
-    expect(viewerOf(tester).edit.picked?.text?.text, contains('little blue skiff'));
+    // A correction is done with that. One more leads back to reading.
+    expect(viewerOf(tester).edit.picked, isNull);
     await stage.shot('edit_typed');
 
     // Style it.
+    await tester.tapAt(textBox(tester, 'Thank you').center);
+    await stage.settle();
+    expect(viewerOf(tester).edit.picked?.text?.text, contains('little blue skiff'));
     await stage.tapText('Style');
     await stage.shot('edit_style');
     await stage.tap(find.byTooltip('Bold'));
@@ -260,19 +264,23 @@ void main() {
     await stage.tapText('Edit');
     await settled(stage);
     expect(viewerOf(tester).edit.typing?.text, startsWith('Thank you'));
+    // The word that was held is still selected, so typing replaces it.
+    final field = tester.widget<EditableText>(find.byType(EditableText)).controller;
+    expect(field.selection.textInside(field.text), 'Thank');
     await stage.shot('edit_from_words');
-    // Nothing was changed, so there is nothing to save or undo.
+    // Nothing was changed, so there is nothing to save or undo. The word was all it was for, so editing is over too.
     await stage.tapText('Done');
     await settled(stage);
     expect(find.text('Save'), findsNothing);
+    expect(viewerOf(tester).mode, ViewerMode.read);
   });
 
-  testWidgets('says why the words of a scan cannot be changed', (tester) async {
-    final stage = await Stage.open(tester);
+  testWidgets('says so if no words can be made out on a scan', (tester) async {
+    final stage = await Stage.open(tester, reader: const BlindReader());
     await stage.openDocument(stage.fixture('scan', as: 'Old letter'));
     await stage.tapText('Edit');
     await settled(stage);
-    expect(find.textContaining('part of a picture'), findsOneWidget);
+    expect(find.textContaining('No words could be made out'), findsOneWidget);
     await tester.tapAt(const Offset(200, 400));
     await settled(stage);
     expect(viewerOf(tester).edit.picks, isEmpty);

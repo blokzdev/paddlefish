@@ -98,6 +98,12 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
         HapticFeedback.selectionClick();
         unawaited(viewer.edit.tapAt(tap.localPosition, adds: true));
         return true;
+      case PdfViewerGeneralTapType.longPress || PdfViewerGeneralTapType.doubleTap
+          when (_byMouse || tap.type == PdfViewerGeneralTapType.longPress) &&
+              tap.tapOn == PdfViewerPart.background &&
+              viewer.isAtRest:
+        unawaited(viewer.selectOnScan(context, tap.localPosition));
+        return true;
       case PdfViewerGeneralTapType.doubleTap:
         unawaited(
           _byMouse

@@ -374,7 +374,17 @@ class PageMoves extends ChangeNotifier {
   void fit({bool whole = false}) {
     if (!pdf.isLaidOut) return;
     if (paged && whole) return goTo(_page, fit: true);
-    final sheet = pdf.layout.pageLayouts[_page - 1], zoom = whole ? _tall(sheet) : _wide(sheet);
+    final sheet = pdf.layout.pageLayouts[_page - 1];
+    _zoomTo(whole ? _tall(sheet) : _wide(sheet), whole: whole);
+  }
+
+  /// Shows the page as large as it is on paper.
+  void actualSize() {
+    if (pdf.isLaidOut) _zoomTo(pdf.currentZoom / scale);
+  }
+
+  void _zoomTo(double zoom, {bool whole = false}) {
+    final sheet = pdf.layout.pageLayouts[_page - 1];
     final top = whole ? sheet.top : sheet.top + _here.at.dy * sheet.height;
     final corner = Offset(sheet.center.dx - pdf.viewSize.width / 2 / zoom, top - covered.top / zoom);
     unawaited(_travel(_matrix(corner, zoom), _page, Motion.morph));
@@ -460,6 +470,8 @@ class PageMoves extends ChangeNotifier {
     if (_trail.isEmpty || !pdf.isLaidOut) return;
     final to = _trail.removeLast(), sheet = pdf.layout.pageLayouts[to.page - 1];
     _jumpedTo = null;
+    // Back to what they were doing, for which they need the bars.
+    onRead?.call(onward: false);
     if (_isWhole || (paged && to.zoom == null)) return goTo(to.page);
     final zoom = to.zoom ?? pdf.currentZoom;
     final corner = sheet.topLeft + Offset(to.at.dx * sheet.width, to.at.dy * sheet.height - covered.top / zoom);

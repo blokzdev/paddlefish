@@ -14,8 +14,15 @@ FilesChannel::FilesChannel(flutter::BinaryMessenger* messenger, HWND window)
   ::DragAcceptFiles(window_, TRUE);
   channel_->SetMethodCallHandler([this](const auto& call, auto result) {
     if (call.method_name() == "choosePrinter") {
-      const auto* pages = std::get_if<int32_t>(call.arguments());
-      ChoosePrinter(pages ? *pages : 1, std::move(result));
+      // How many pages there are, and the one in view.
+      const auto* args = std::get_if<flutter::EncodableList>(call.arguments());
+      const auto number = [args](size_t at) {
+        const auto* n = args && args->size() > at
+                            ? std::get_if<int32_t>(&(*args)[at])
+                            : nullptr;
+        return n ? *n : 1;
+      };
+      ChoosePrinter(number(0), number(1), std::move(result));
     } else {
       result->NotImplemented();
     }
@@ -35,13 +42,13 @@ void FilesChannel::OnDrop(HDROP drop) {
 }
 
 void FilesChannel::ChoosePrinter(
-    int page_count, std::unique_ptr<flutter::MethodResult<Value>> result) {
+    int page_count, int page,
+    std::unique_ptr<flutter::MethodResult<Value>> result) {
   PRINTPAGERANGE range = {1, static_cast<DWORD>(page_count)};
   PRINTDLGEXW dialog = {};
   dialog.lStructSize = sizeof(dialog);
   dialog.hwndOwner = window_;
-  dialog.Flags = PD_RETURNDC | PD_USEDEVMODECOPIESANDCOLLATE | PD_NOSELECTION |
-                 PD_NOCURRENTPAGE;
+  dialog.Flags = PD_RETURNDC | PD_USEDEVMODECOPIESANDCOLLATE | PD_NOSELECTION;
   dialog.nMaxPageRanges = 1;
   dialog.lpPageRanges = &range;
   dialog.nMinPage = 1;
@@ -62,7 +69,13 @@ void FilesChannel::ChoosePrinter(
     return;
   }
 
-  const bool some = (dialog.Flags & PD_PAGENUMS) && dialog.nPageRanges > 0;
+  int from = 1, to = page_count;
+  if (dialog.Flags & PD_CURRENTPAGE) {
+    from = to = page;
+  } else if ((dialog.Flags & PD_PAGENUMS) && dialog.nPageRanges > 0) {
+    from = static_cast<int>(range.nFromPage);
+    to = static_cast<int>(range.nToPage);
+  }
   const HDC dc = dialog.hDC;
   result->Success(Value(flutter::EncodableMap{
       {Value("dc"), Value(static_cast<int64_t>(reinterpret_cast<intptr_t>(dc)))},
@@ -70,7 +83,7 @@ void FilesChannel::ChoosePrinter(
       {Value("height"), Value(::GetDeviceCaps(dc, VERTRES))},
       {Value("dpiX"), Value(::GetDeviceCaps(dc, LOGPIXELSX))},
       {Value("dpiY"), Value(::GetDeviceCaps(dc, LOGPIXELSY))},
-      {Value("from"), Value(some ? static_cast<int>(range.nFromPage) : 1)},
-      {Value("to"), Value(some ? static_cast<int>(range.nToPage) : page_count)},
+      {Value("from"), Value(from)},
+      {Value("to"), Value(to)},
   }));
 }

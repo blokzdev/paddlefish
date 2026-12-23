@@ -12,6 +12,8 @@ import 'fonts.dart';
 import 'markup.dart';
 import 'native.dart';
 import 'page_code.dart';
+import 'page_look.dart';
+import 'scan_ink.dart';
 
 /// How text looks.
 class TextLook {
@@ -65,6 +67,7 @@ class TextBlock {
     this.isJustified = false,
     this.roomBefore = 0,
     this.roomAfter = 0,
+    this.scan,
   });
 
   final int index;
@@ -96,6 +99,22 @@ class TextBlock {
   /// line without that.
   final bool isJustified;
   final double length;
+
+  /// Set when it is part of a picture, and only known from hidden text.
+  final ScanText? scan;
+}
+
+/// A word in a picture. It runs from [start] to [end] on [line]. [box] is where the hidden text has it.
+typedef ScanWord = ({String text, int line, double start, double end, PdfRect box});
+
+/// The words of a block that is part of the picture with number [picture]. Its lines run along ([ux], [uy]), and all
+/// places are in the page's own directions.
+class ScanText {
+  const ScanText(this.picture, this.words, this.baselines, this.ux, this.uy);
+  final int picture;
+  final List<ScanWord> words;
+  final List<double> baselines;
+  final double ux, uy;
 }
 
 /// A picture on a page. [rect] is the part that shows, in page space.
@@ -111,12 +130,12 @@ class PageParts {
   final List<PagePicture> pictures;
 }
 
-PageParts readParts(FPDF_DOCUMENT doc, int number) => withPage(doc, number, (page) {
-  final origin = PageOrigin.of(page), objects = objectsOn(page);
-  final blocks = readBlocks(page, objects, withTextPage(page, lettersOf));
+PageParts readParts(FPDF_DOCUMENT doc, int number, FontPaths fonts) => withPage(doc, number, (page) {
+  final origin = PageOrigin.of(page), objects = objectsOn(page), letters = withTextPage(page, lettersOf);
+  final blocks = readBlocks(page, objects, letters);
   return PageParts(
     [
-      for (final (i, b) in blocks.indexed)
+      for (final (i, b) in [...blocks, ...readScan(page, objects, letters, fonts)].indexed)
         if (b.isLegible) b.describe(i, origin),
     ],
     [
@@ -200,10 +219,11 @@ class ObjectStyle {
   /// Null for text that came with the document.
   final OwnText? own;
 
-  static ObjectStyle? of(FPDF_PAGEOBJECT o) => using((a) {
+  /// Null for text that isn't there to be seen, or, with [isHidden], for text that is.
+  static ObjectStyle? of(FPDF_PAGEOBJECT o, {bool isHidden = false}) => using((a) {
     final mode = pdf.FPDFTextObj_GetTextRenderMode(o).value;
     // Hidden text belongs to a scan, and text used as an edge can't be drawn anew.
-    if (mode < 0 || mode > 2) return null;
+    if (isHidden ? mode != 3 : mode < 0 || mode > 2) return null;
     final m = Matrix.of(o), along = sqrt(m.a * m.a + m.b * m.b);
     if (along == 0 || m.size.abs() < 1e-9) return null;
     final v = a<Float>();
@@ -261,7 +281,7 @@ class ObjectStyle {
   });
 }
 
-/// One or more letters drawn as one, or an empty stretch between two words.
+/// One or more letters drawn as one, a word in a scan, or an empty stretch between two words.
 class Sign {
   Sign(this.letter, this.text, this.u, this.v, this.end);
 
@@ -273,6 +293,18 @@ class Sign {
   final double u, v, end;
 
   bool get isBlank => text.trim().isEmpty;
+}
+
+class _ScanSign extends Sign {
+  _ScanSign(Letter? letter, String text, double u, double end, this.box, {this.isLoose = false})
+    : super(letter, text, u, 0, end);
+
+  /// Whether the file has no space before it, only a gap. Some scanners write the last letter of a word by itself, too far
+  /// from the others.
+  final bool isLoose;
+
+  /// Where the hidden text has the word.
+  final PdfRect box;
 }
 
 class _Line {
@@ -372,6 +404,9 @@ class Block {
   /// How far its lines may run, from where to where.
   late (double, double) room = (lowest, right);
 
+  /// The picture it is part of, if it is only known from hidden text.
+  int? picture;
+
   /// Whether its lines only end where someone ended them, so that they say nothing about its width.
   late final bool isLoose = length == 1 || [for (var i = 0; i + 1 < length; i++) breaksAfter(i)].every((n) => n > 0);
 
@@ -459,6 +494,20 @@ class Block {
       isJustified: isJustified,
       roomBefore: lowest - room.$1,
       roomAfter: room.$2 - right,
+      scan: switch (picture) {
+        final picture? => ScanText(
+          picture,
+          [
+            for (final (i, l) in _lines.indexed)
+              for (final s in l.signs)
+                if (s case _ScanSign(:final box)) (text: s.text, line: i, start: s.u, end: s.end, box: box),
+          ],
+          [for (final l in _lines) l.v],
+          ux,
+          uy,
+        ),
+        null => null,
+      },
     );
   }
 }
@@ -472,8 +521,144 @@ List<Block> readBlocks(FPDF_PAGE page, List<FPDF_PAGEOBJECT> objects, List<Lette
       if (style != null) styles[o.address] = style;
     }
   }
+  return _group(_mend(_readLines(asDrawn(letters), styles), styles), styles, PageOrigin.of(page));
+}
+
+/// Finds the text in the pictures of a page. Hidden text says what it reads and about where it is, and the picture itself
+/// how it looks.
+List<Block> readScan(FPDF_PAGE page, List<FPDF_PAGEOBJECT> objects, List<Letter> letters, FontPaths fonts) {
+  final hidden = <int, ObjectStyle>{}, pictures = picturesOn(objects);
+  for (final o in objects) {
+    if (pdf.FPDFPageObj_GetType(o) != FPDF_PAGEOBJ_TEXT) continue;
+    if (ObjectStyle.of(o, isHidden: true) case final style?) hidden[o.address] = style;
+  }
+  if (hidden.isEmpty || pictures.nonNulls.isEmpty) return const [];
+
+  // Where the words are, and which picture shows them. Some scans come in layers, which can't be changed one by one.
+  final lines = <({ObjectStyle style, List<_ScanSign> words, double low, double high, int picture})>[];
+  for (final l in _mend(_readLines(asDrawn(letters), hidden), hidden)) {
+    final style = l.style, words = <_ScanSign>[];
+    var isSpaced = true;
+    for (final signs in l.signs.splitBefore((s) => s.isBlank)) {
+      if (signs.first.isBlank && (signs.first.letter?.object ?? 0) != 0) isSpaced = true;
+      final own = [
+        for (final s in signs)
+          if (!s.isBlank) s,
+      ];
+      if (own.isEmpty) continue;
+      final box = own.map((s) => s.letter!.box).reduce((a, b) => a.merge(b));
+      final odd = own.where((s) => !s.letter!.readable).firstOrNull ?? own.first;
+      final text = own.map((s) => s.text).join(), end = own.map((s) => s.end).max;
+      words.add(_ScanSign(odd.letter, text, own.first.u, end, box, isLoose: !isSpaced));
+      isSpaced = false;
+    }
+    if (words.isEmpty) continue;
+    final box = words.map((w) => w.box).reduce((a, b) => a.merge(b));
+    final under = [
+      for (final (i, p) in pictures.indexed)
+        // Hidden text can be wider than what is seen, and run on past the edge of the paper.
+        if (p != null && covered(box, [p]) > 0.6) i,
+    ];
+    if (under.length != 1) continue;
+    final (low, high) = _reachOf([
+      for (final s in l.signs)
+        if (s.letter case final letter?) letter.box,
+    ], style);
+    lines.add((style: style, words: words, low: low, high: high, picture: under.single));
+  }
+  if (lines.isEmpty) return const [];
+  // A line may come in pieces.
+  lines.sortBy((l) => l.words.first.u);
+  for (var i = 0; i < lines.length; i++) {
+    for (var j = i + 1; j < lines.length; j++) {
+      final a = lines[i], b = lines[j], tall = min(a.high - a.low, b.high - b.low);
+      final gap = b.words.first.u - a.words.last.end, shared = min(a.high, b.high) - max(a.low, b.low);
+      final isOne = a.picture == b.picture && (a.style.ux - b.style.ux).abs() + (a.style.uy - b.style.uy).abs() < 0.01;
+      if (!isOne || shared < tall * 0.6 || gap < -tall * 0.5 || gap > tall * 0.8) continue;
+      lines[i] = (
+        style: a.style,
+        words: [...a.words, ...b.words],
+        low: min(a.low, b.low),
+        high: max(a.high, b.high),
+        picture: a.picture,
+      );
+      lines.removeAt(j);
+      j = i;
+    }
+  }
+
+  final origin = PageOrigin.of(page), scale = min(200 / 72, 2400 / max(origin.width, origin.height));
+  final looks = lookAtInk(drawSeen(page, scale), scale, origin, [
+    for (final l in lines)
+      InkLine(
+        [for (final w in l.words) (text: w.text, start: w.u, end: w.end)],
+        l.style.ux,
+        l.style.uy,
+        l.low - (l.high - l.low) * 0.15,
+        l.high + (l.high - l.low) * 0.15,
+      ),
+  ], fonts);
+  final found = [
+    for (final (i, l) in lines.indexed)
+      if (looks[i] case final seen?) (line: l, seen: seen, length: l.words.map((w) => w.text.length).sum),
+  ];
+  final styles = <int, ObjectStyle>{}, byPicture = <int, List<_Line>>{};
+  for (final (:line, :seen, length: _) in found) {
+    // No two lines of a scan look exactly the same, though they did when they were written.
+    final kin = found.where((o) => o.seen.look.sameLetters(seen.look)).where((o) {
+      int part(TextLook l, int shift) => l.color >> shift & 255;
+      return (o.seen.look.size / seen.look.size - 1).abs() < 0.07 &&
+          [16, 8, 0].every((s) => (part(o.seen.look, s) - part(seen.look, s)).abs() < 48);
+    }).toList();
+    double mean(double Function(TextLook look) of) =>
+        kin.map((o) => of(o.seen.look) * o.length).sum / kin.map((o) => o.length).sum;
+    int color(int shift) => mean((l) => (l.color >> shift & 255).toDouble()).round() << shift;
+    final look = seen.look.copyWith(
+      size: (mean((l) => l.size) * 10).round() / 10,
+      color: color(16) | color(8) | color(0),
+    );
+    final was = line.style;
+    final style = ObjectStyle(was.font, look.type.name, look, seen.ux, seen.uy, was.mirrored, null);
+    final out = _Line(style, seen.baseline)..fonts.add('$look'), words = <_ScanSign>[];
+    for (final (i, w) in line.words.indexed) {
+      final (text: _, :start, :end) = seen.words[i];
+      styles[w.letter!.object] = style;
+      // Without a gap in the ink either, it is one word.
+      final before = words.lastOrNull;
+      if (before != null && w.isLoose && (start - before.end).abs() < look.size * 0.16) {
+        final letter = before.letter!.readable ? w.letter : before.letter;
+        words.last = _ScanSign(letter, before.text + w.text, before.u, end, before.box.merge(w.box));
+      } else {
+        words.add(_ScanSign(w.letter, w.text, start, end, w.box));
+      }
+    }
+    for (final (i, w) in words.indexed) {
+      if (i > 0) out.add(Sign(null, ' ', out.right, seen.baseline, w.u));
+      out.add(w);
+    }
+    (byPicture[line.picture] ??= []).add(out);
+  }
+  return [
+    for (final MapEntry(key: picture, value: lines) in byPicture.entries)
+      for (final b in _group(lines, styles, origin)) b..picture = picture,
+  ];
+}
+
+/// How low and how high letters reach that run along [style]. [boxes] are upright, and so a little too big for a slanted line.
+(double, double) _reachOf(List<PdfRect> boxes, ObjectStyle style) {
+  final c = style.ux.abs(), s = style.uy.abs(), square = c * c - s * s, reach = <(double, double)>[];
+  for (final b in boxes) {
+    final height = square.abs() > 0.3 ? (b.height * c - b.width * s) / square : min(b.width, b.height);
+    final middle = (b.top + b.bottom) / 2 * style.ux - (b.left + b.right) / 2 * style.uy;
+    reach.add((middle - height / 2, middle + height / 2));
+  }
+  double usual(Iterable<double> all) => all.sorted((a, b) => a.compareTo(b))[boxes.length ~/ 2];
+  return (usual(reach.map((r) => r.$1)), usual(reach.map((r) => r.$2)));
+}
+
+/// Puts [lines] together that belong together.
+List<Block> _group(List<_Line> lines, Map<int, ObjectStyle> styles, PageOrigin sheet) {
   // From the top down, whatever order the page draws them in.
-  final lines = _mend(_readLines(asDrawn(letters), styles), styles);
   lines.sort((a, b) => a.v != b.v ? b.v.compareTo(a.v) : a.left.compareTo(b.left));
   final groups = <List<_Line>>[];
   for (final l in lines) {
@@ -491,7 +676,6 @@ List<Block> readBlocks(FPDF_PAGE page, List<FPDF_PAGEOBJECT> objects, List<Lette
       for (final lines in isPair || _isList(g, lines) ? g.map((l) => [l]) : [g]) Block(lines, styles),
     ]);
   }
-  final sheet = PageOrigin.of(page);
   for (final b in blocks) {
     final paper = sheet.along(b.ux, b.uy);
     b.align = _alignOf(b, lines, paper);
@@ -650,7 +834,10 @@ bool _continues(List<_Line> lines, _Line next) {
   if (!next.fonts.any(last.fonts.contains)) return false;
   final pitch = last.v - next.v;
   if (pitch < size * 0.8 || pitch > size * 2) return false;
-  if (lines.length > 1 && ((lines.first.v - last.v) / (lines.length - 1) - pitch).abs() > size * 0.12) return false;
+  // Lines of a scan aren't measured as well as those of a page that says where they are.
+  final give = next.signs.first is _ScanSign ? 2 : 1;
+  final usual = lines.length > 1 ? (lines.first.v - last.v) / (lines.length - 1) : pitch;
+  if ((usual - pitch).abs() > size * 0.12 * give) return false;
 
   // Short lines are more likely a list, a table or an address.
   final right = [...lines, next].map((l) => l.right).reduce(max),
@@ -663,7 +850,7 @@ bool _continues(List<_Line> lines, _Line next) {
   if (next.right > edge + size * 0.6) return false;
 
   final body = lines.length > 1 ? lines[1].left : null, center = (last.left + last.right) / 2;
-  if (body != null && (next.left - body).abs() < size * 0.15) return true;
+  if (body != null && (next.left - body).abs() < size * 0.15 * give) return true;
   if (((next.left + next.right) / 2 - center).abs() < size * 0.3 && (next.left - last.left).abs() > size * 0.3) {
     return true;
   }

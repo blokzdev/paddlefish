@@ -58,7 +58,7 @@ class _MarksListState extends State<MarksList> {
       return const Notice(
         icon: Icons.draw_outlined,
         title: 'No marks yet',
-        body: 'Highlights, drawings and notes will be listed here.',
+        body: 'Highlights, drawings and comments will be listed here.',
       );
     }
     return ListView.builder(

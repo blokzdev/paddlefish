@@ -5,7 +5,7 @@ import '../../ui/sheet.dart';
 
 /// Asks for a few words to go with a mark. However the sheet is closed, what was written is kept: losing it would be
 /// worse than an undo too many.
-Future<String> askComment(BuildContext context, {required String title, String initial = '', String? note}) async {
+Future<String> askComment(BuildContext context, {String title = 'Comment', String initial = '', String? note}) async {
   var text = initial;
   await showSheet<void>(context, builder: (_) => _CommentSheet(title, initial, note, (words) => text = words));
   return text.trim();

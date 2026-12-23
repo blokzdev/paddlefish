@@ -35,6 +35,18 @@ void main() {
     ]);
   });
 
+  test('knows headings that are no larger than the text', () async {
+    await startEngine();
+    final news = await PdfDocument.openFile('test/fixtures/news.pdf');
+    final blocks = reflow(await news.pages.first.loadStructuredText());
+    printOnFailure(blocks.join('\n'));
+    expect([
+      for (final b in blocks)
+        if (b.heading) b.text,
+    ], containsAll(['Eleven boats', 'Dates', 'Club dinner']));
+    await news.dispose();
+  });
+
   test('keeps list items on their own', () {
     final blocks = reflow(
       page([

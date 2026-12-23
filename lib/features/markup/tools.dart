@@ -19,7 +19,7 @@ enum MarkTool {
   line(Icons.horizontal_rule_rounded, 'Line', ToolGroup.shapes, MarkupType.line),
   arrow(Icons.north_east_rounded, 'Arrow', ToolGroup.shapes, MarkupType.arrow),
   text(Icons.text_fields_rounded, 'Text', ToolGroup.text, MarkupType.text),
-  note(Icons.sticky_note_2_outlined, 'Note', ToolGroup.note, MarkupType.note),
+  note(Icons.add_comment_outlined, 'Comment', ToolGroup.note, MarkupType.note),
   tick(Icons.check_rounded, 'Check', ToolGroup.ticks, MarkupType.pen),
   cross(Icons.close_rounded, 'X', ToolGroup.ticks, MarkupType.pen),
   dot(Icons.circle, 'Dot', ToolGroup.ticks, MarkupType.pen),
@@ -43,7 +43,7 @@ enum ToolGroup {
   draw('Draw'),
   shapes('Shapes'),
   text('Text'),
-  note('Note'),
+  note('Comment'),
   ticks('Check'),
   date('Date'),
   sign('Sign');

@@ -502,6 +502,20 @@ class PageCode {
 
   // Changing ----------------------------------------------------------------------------------------------------------
 
+  /// Adds [text], a whole piece of text with its own font and place, right after [show], so that it's read there too.
+  void putAfter(Show show, String text) {
+    var open = show.labels.length;
+    for (final op in readOps(Uint8List.sublistView(code, show.op.end, show.blockEnd))) {
+      if (op.name == 'BDC' || op.name == 'BMC') open++;
+      if (op.name == 'EMC') open--;
+      // Only where what comes next doesn't build on what came before.
+      if (op.name != 'Tm' || open > 0) continue;
+      final at = show.op.end + op.start;
+      return put(at, at, 'ET q ${show.pen.ctm.inverse} cm $text Q BT');
+    }
+    put(show.blockEnd, show.blockEnd, 'q ${show.pen.ctm.inverse} cm $text Q');
+  }
+
   /// Puts [text] in place of the instructions from [start] to [end].
   void put(int start, int end, [String text = '']) => _edits.add((start, end, latin1.encode(' $text ')));
 

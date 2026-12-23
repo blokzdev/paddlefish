@@ -24,7 +24,7 @@ class FilesChannel {
 
   // Shows the print dialog. Answers with a device context the app must delete,
   // or null if the user backs out.
-  void ChoosePrinter(int page_count,
+  void ChoosePrinter(int page_count, int page,
                      std::unique_ptr<flutter::MethodResult<Value>> result);
 
   HWND window_;

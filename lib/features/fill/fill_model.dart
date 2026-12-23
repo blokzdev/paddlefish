@@ -16,6 +16,7 @@ import 'signatures.dart';
 class FillModel extends ChangeNotifier {
   FillModel(this.session, this.pdf, this.moves, {required this.onError}) {
     session.addListener(_sessionChanged);
+    text.addListener(_textChanged);
   }
 
   final DocumentSession session;
@@ -65,6 +66,10 @@ class FillModel extends ChangeNotifier {
 
   /// Whether anything is filled in.
   bool get isFilled => session.fields.any((f) => f.isFillable && !f.isEmpty);
+
+  /// Whether [f] takes a number. Those that a total adds up do, even if the form doesn't say so.
+  bool isNumber(PdfField f) =>
+      f.rules.hint == FieldHint.number || session.fields.any((o) => o.rules.total?.uses(f.name) ?? false);
 
   /// Empty fields the form insists on.
   List<PdfField> get missing => stops.where((f) => f.required && isBlank(f)).toList();
@@ -125,6 +130,16 @@ class FillModel extends ChangeNotifier {
   /// What the document held when [text] was filled from it.
   String _loaded = '';
 
+  /// Whether something is half typed that isn't in the document yet.
+  bool get hasTyped => isTyping && text.text != current!.value;
+  bool _hadTyped = false;
+
+  void _textChanged() {
+    if (hasTyped == _hadTyped) return;
+    _hadTyped = hasTyped;
+    notifyListeners();
+  }
+
   PdfField? fieldAt(Offset at) {
     final spot = PageSpot.under(pdf, at);
     if (spot == null) return null;
@@ -166,6 +181,13 @@ class FillModel extends ChangeNotifier {
   void goToBlank() {
     final some = blanks.isEmpty ? stops : blanks;
     if (some.isNotEmpty) go(some.firstWhere((f) => f.page >= moves.page, orElse: () => some.first));
+  }
+
+  /// To the empty field after this one, the required ones before any others.
+  void goOn() {
+    final all = stops, here = current == null ? -1 : all.indexWhere((f) => _groupOf(f) == _groupOf(current!));
+    final some = missing.isEmpty ? blanks : missing;
+    if (some.isNotEmpty) go(some.firstWhere((f) => all.indexOf(f) > here, orElse: () => some.first));
   }
 
   void goToMissing() => missing.isEmpty ? null : go(missing.first);

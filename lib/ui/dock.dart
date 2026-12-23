@@ -18,6 +18,9 @@ class Dock extends StatelessWidget {
   /// Changes when the dock takes on another role, so it morphs instead of jumping.
   final Object id;
 
+  /// Not a plain tick, which is one of the things to put on a page.
+  static const doneIcon = Icons.check_circle_outline_rounded;
+
   /// How tall the dock on the screen is now, with its options. Notes appear above it.
   static double get height {
     final box = _Shown._all.lastOrNull?.context.findRenderObject() as RenderBox?;
@@ -65,7 +68,7 @@ class Dock extends StatelessWidget {
                     children: [
                       if (onDone != null) ...[
                         const SizedBox(width: 6),
-                        DockButton(icon: Icons.check_rounded, label: 'Done', onPressed: onDone),
+                        DockButton(icon: doneIcon, label: 'Done', onPressed: onDone),
                         const DockDivider(),
                       ],
                       Flexible(

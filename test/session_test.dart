@@ -5,7 +5,7 @@ import 'package:paddlefish/core/files.dart';
 import 'package:paddlefish/core/folders.dart';
 import 'package:paddlefish/engine/engine.dart';
 import 'package:paddlefish/features/document/session.dart';
-import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfPageBaseExtensions;
+import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfDocument, PdfPageBaseExtensions, PdfPasswordException;
 
 import 'engine/support.dart';
 
@@ -105,6 +105,74 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 100));
     expect(RecoveredDocument.all(folders), isEmpty);
     r.dispose();
+    s.dispose();
+  });
+
+  test('the original stays at hand once it has been saved over', () async {
+    final before = original.readAsBytesSync(), s = await open(original.path);
+    await s.changeMarks('Add', MarkupChange(add: [box('a')]));
+    await s.save();
+    await s.changeMarks('Add', MarkupChange(add: [box('b')]));
+    await s.save();
+    expect(File(s.original!).readAsBytesSync(), before);
+    expect(original.readAsBytesSync(), isNot(before));
+    // But never of something that was redacted since.
+    await s.redact(
+      const Redaction({
+        1: [PdfRect(72, 720, 200, 700)],
+      }),
+    );
+    final kept = s.original!;
+    await s.save();
+    expect(s.original, isNull);
+    expect(File(kept).existsSync(), isFalse);
+    s.dispose();
+  });
+
+  test('reading a scan is not a change', () async {
+    await startEngine();
+    final real = await PdfDocument.openFile('test/fixtures/report.pdf'), scan = await scanOf(real, 1);
+    final s = await open(File(scan).copySync('${folders.work}/letter.pdf').path);
+    await s.changeMarks('Add', MarkupChange(add: [box('a')]));
+    await s.save();
+    final reading = await readPerfectly(real, 1, await s.engine.drawForReading(s.document, 1));
+    // What was read before something changed may be gone for good reason.
+    expect(await s.learn(reading, at: s.revision - 1), isNull);
+    expect(await s.learn(reading, at: s.revision), greaterThan(50));
+    expect((await s.document.pages.first.loadStructuredText()).fullText, contains('Maya Lindqvist'));
+    expect(s.isDirty, isFalse);
+    expect(await ids(s), ['a']);
+    // Undoing goes on from there.
+    await s.undo();
+    expect(await ids(s), isEmpty);
+    expect((await s.document.pages.first.loadStructuredText()).fullText, contains('Maya Lindqvist'));
+    await real.dispose();
+    s.dispose();
+  });
+
+  test('a locked scan is still locked after it was read', () async {
+    await startEngine();
+    final real = await PdfDocument.openFile('test/fixtures/report.pdf'), scan = await scanOf(real, 1);
+    final path = '${folders.work}/locked letter.pdf';
+    File(scan).copySync(path);
+    await lockPdf(path, 'river');
+    final s = await DocumentSession.open(
+      DocumentSource.file(path),
+      files: DesktopFiles(),
+      folders: folders,
+      engine: const Engine(testFonts),
+      askPassword: ({required wrong}) async => 'river',
+    );
+    await s.setPassword('lake');
+    final reading = await readPerfectly(real, 1, await s.engine.drawForReading(s.document, 1));
+    await s.learn(reading, at: s.revision);
+    await s.undo();
+    expect(s.needsPassword, isTrue);
+    final copy = await s.export();
+    await expectLater(PdfDocument.openFile(copy), throwsA(isA<PdfPasswordException>()));
+    final opened = await PdfDocument.openFile(copy, passwordProvider: () => 'river');
+    await opened.dispose();
+    await real.dispose();
     s.dispose();
   });
 

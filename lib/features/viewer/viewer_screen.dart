@@ -20,6 +20,7 @@ import '../markup/tools.dart';
 import '../redact/redact_dock.dart';
 import '../settings/shortcuts_sheet.dart';
 import 'contents_panel.dart';
+import 'page_menu.dart';
 import 'page_thumb.dart';
 import 'search_bar.dart';
 import 'search_results.dart';
@@ -195,7 +196,7 @@ class _TopBar extends StatelessWidget {
 
   /// Whether the bar has room for everything. A phone's hasn't while there are changes to undo and save, so the menu
   /// takes some of it.
-  static bool hasRoom(BuildContext context, ViewerModel viewer) => context.isWide || !viewer.canSave && !viewer.canUndo;
+  static bool hasRoom(BuildContext context, ViewerModel viewer) => context.isWide || !viewer.hasChanges;
 
   @override
   Widget build(BuildContext context) {
@@ -205,11 +206,11 @@ class _TopBar extends StatelessWidget {
       shape: Border(bottom: BorderSide(color: context.palette.hairline)),
       child: SafeArea(
         bottom: false,
-        child: SizedBox(
-          height: ViewerScreen.barHeight,
-          child: viewer.search.isOpen
-              ? const ViewerSearchBar()
-              : Row(
+        child: viewer.search.isOpen
+            ? const ViewerSearchBar()
+            : SizedBox(
+                height: ViewerScreen.barHeight,
+                child: Row(
                   children: [
                     const SizedBox(width: Gap.xs),
                     IconButton(
@@ -218,7 +219,30 @@ class _TopBar extends StatelessWidget {
                       icon: const Icon(Icons.arrow_back_rounded),
                     ),
                     const SizedBox(width: Gap.xs),
-                    Expanded(child: FileName(session.source.title, style: context.text.titleMedium!)),
+                    Expanded(
+                      // Larger letters would leave room for hardly any of them.
+                      child: MediaQuery.withClampedTextScaling(
+                        maxScaleFactor: 1.15,
+                        child: FileName(session.source.title, style: context.text.titleMedium!),
+                      ),
+                    ),
+                    // Before undo and redo, so those stay where they are when it goes. A second click may land there.
+                    if (viewer.canSave)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: Gap.xs),
+                        child: Tooltip(
+                          message: withKeys('Save', 'Ctrl S'),
+                          excludeFromSemantics: true,
+                          child: FilledButton(
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(0, 40),
+                              padding: const EdgeInsets.symmetric(horizontal: Gap.l),
+                            ),
+                            onPressed: () => viewer.save(context),
+                            child: const Text('Save'),
+                          ),
+                        ),
+                      ),
                     if (viewer.canUndo || viewer.canRedo)
                       IconButton(
                         tooltip: withKeys(
@@ -238,35 +262,20 @@ class _TopBar extends StatelessWidget {
                         onPressed: viewer.canRedo ? () => attempt(context, viewer.redo) : null,
                         icon: const Icon(Icons.redo_rounded),
                       ),
-                    if (viewer.canSave)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: Gap.xs),
-                        child: Tooltip(
-                          message: withKeys('Save', 'Ctrl S'),
-                          excludeFromSemantics: true,
-                          child: FilledButton(
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size(0, 40),
-                              padding: const EdgeInsets.symmetric(horizontal: Gap.l),
-                            ),
-                            onPressed: () => viewer.save(context),
-                            child: const Text('Save'),
-                          ),
-                        ),
-                      ),
                     if (hasRoom(context, viewer)) ...[
                       IconButton(
                         tooltip: withKeys('Search in document', 'Ctrl F'),
                         onPressed: viewer.search.open,
                         icon: const Icon(Icons.search_rounded),
                       ),
-                      IconButton(
-                        tooltip: withKeys(viewer.isBookmarked ? 'Remove bookmark' : 'Bookmark this page', 'Ctrl B'),
-                        onPressed: viewer.toggleBookmark,
-                        isSelected: viewer.isBookmarked,
-                        icon: const Icon(Icons.bookmark_outline_rounded),
-                        selectedIcon: Icon(Icons.bookmark_rounded, color: context.palette.roe),
-                      ),
+                      if (viewer.canBookmark)
+                        IconButton(
+                          tooltip: withKeys(viewer.isBookmarked ? 'Remove bookmark' : 'Bookmark this page', 'Ctrl B'),
+                          onPressed: viewer.toggleBookmark,
+                          isSelected: viewer.isBookmarked,
+                          icon: const Icon(Icons.bookmark_outline_rounded),
+                          selectedIcon: Icon(Icons.bookmark_rounded, color: context.palette.roe),
+                        ),
                     ],
                     Builder(
                       builder: (button) => IconButton(
@@ -279,7 +288,7 @@ class _TopBar extends StatelessWidget {
                     const SizedBox(width: Gap.xs),
                   ],
                 ),
-        ),
+              ),
       ),
     );
   }
@@ -290,13 +299,13 @@ class _ViewerDock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final viewer = context.viewer;
+    final viewer = context.viewer, wide = context.isWide;
     if (viewer.selection.isNotEmpty) {
       return Dock(
         id: 'selection',
         children: [
           DockButton(icon: Icons.copy_rounded, label: 'Copy', onPressed: () => viewer.copySelection(context)),
-          for (final tool in const [MarkTool.highlight, MarkTool.underline, MarkTool.strikeout])
+          for (final tool in [MarkTool.highlight, MarkTool.underline, if (wide) MarkTool.strikeout])
             DockButton(
               icon: tool.icon,
               label: tool.label,
@@ -309,10 +318,13 @@ class _ViewerDock extends StatelessWidget {
             onPressed: () => viewer.commentSelection(context),
           ),
           DockButton(icon: Icons.edit_note_rounded, label: 'Edit', onPressed: viewer.editSelection),
-          DockButton(
-            icon: Icons.select_all_rounded,
-            label: 'All',
-            onPressed: () => viewer.pdf.textSelectionDelegate.selectAllText(),
+          if (wide) DockButton(icon: Icons.visibility_off_outlined, label: 'Redact', onPressed: viewer.redactSelection),
+          Builder(
+            builder: (button) => DockButton(
+              icon: Icons.more_horiz_rounded,
+              label: 'More',
+              onPressed: () => showSelectionMenu(viewer, button.place, isWide: wide),
+            ),
           ),
         ],
       );
@@ -379,7 +391,7 @@ class _Shortcuts extends StatelessWidget {
         if (viewer.edit.look case final look?) ...{
           ctrl(LogicalKeyboardKey.keyB): () => viewer.edit.restyle(look.copyWith(bold: !look.bold)),
           ctrl(LogicalKeyboardKey.keyI): () => viewer.edit.restyle(look.copyWith(italic: !look.italic)),
-        } else
+        } else if (viewer.canBookmark)
           ctrl(LogicalKeyboardKey.keyB): viewer.toggleBookmark,
         if (context.services.files.canPrint) ctrl(LogicalKeyboardKey.keyP): () => viewer.print(context),
         // Some keyboards need Shift for a plus.
@@ -389,9 +401,10 @@ class _Shortcuts extends StatelessWidget {
         },
         for (final minus in const [LogicalKeyboardKey.minus, LogicalKeyboardKey.numpadSubtract])
           ctrl(minus): () => moves.zoom(-1),
-        for (final zero in const [LogicalKeyboardKey.digit0, LogicalKeyboardKey.numpad0]) ctrl(zero): moves.fit,
-        for (final one in const [LogicalKeyboardKey.digit1, LogicalKeyboardKey.numpad1])
-          ctrl(one): () => moves.fit(whole: true),
+        for (final zero in const [LogicalKeyboardKey.digit0, LogicalKeyboardKey.numpad0])
+          ctrl(zero): () => moves.fit(whole: true),
+        for (final one in const [LogicalKeyboardKey.digit1, LogicalKeyboardKey.numpad1]) ctrl(one): moves.actualSize,
+        for (final two in const [LogicalKeyboardKey.digit2, LogicalKeyboardKey.numpad2]) ctrl(two): moves.fit,
         ctrl(LogicalKeyboardKey.pageDown): () => moves.step(1),
         ctrl(LogicalKeyboardKey.pageUp): () => moves.step(-1),
         const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true): moves.goBack,

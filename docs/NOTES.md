@@ -10,6 +10,7 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 - `PdfRect` is `(left, top, right, bottom)` with the origin at the bottom left, so `top > bottom`.
 - After an `await`, a context may be gone because its widget was replaced, not because the screen was left. A menu or
   sheet that changes what is picked should be opened from `viewer.desk.currentContext`.
+- `final a = x, (b, c) = y;` isn't Dart. A pattern needs a `final` of its own.
 - Changing a `ValueNotifier` in `dispose` fails while the tree is locked. Do it in a post-frame callback.
 
 ## pdfrx
@@ -74,6 +75,10 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   another test in the same file.
 - Look at the pictures. `SHOTS=1 flutter test test/screens/x_test.dart` writes them to `build/shots`.
 
+- The whole suite takes six minutes. Run it in a copy of the project (`rsync` without `build` and `.git`), and work on.
+- `find.text` on a changed scan finds nothing: its words are in the page. Ask `viewer.edit.partsOn(page)`.
+- `ViewerModel` has a method called `print`. To trace something in it, use `debugPrint`.
+
 ## Trying the app
 
 - `tool/try/try.sh` runs a release build for Linux, so `defaultTargetPlatform` stays Linux even as a phone. Only
@@ -95,6 +100,9 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   a bug.
 - What can be seen of a line ends before its last letter does: every letter has a blank edge, wide for a "1". Compare ink
   with ink and widths with widths, or lines look as if they didn't fit by a point or two.
+- Scanners write their hidden text in odd ways: a space of its own after each word, a word in two pieces, lines that run
+  past the paper, and (an Epson, `indirect-rotation.pdf` of PyMuPDF) up to three quarters of the words beside their ink.
+  `hasSlipped` counts how many lie on bare paper: 19% or more there, at most 3% in every other file.
 - A line may start with a star, a raised number or a blank of another size. Never take its size from its first letter.
 
 ## Git and GitHub

@@ -3,12 +3,12 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../ui/feedback.dart';
 import '../../ui/keys.dart';
 import '../../ui/tokens.dart';
 import '../scan/scan_reader.dart';
 import 'search_results.dart';
 import 'viewer_model.dart';
+import 'viewer_screen.dart';
 
 /// Takes the place of the top bar while searching.
 class ViewerSearchBar extends StatefulWidget {
@@ -19,34 +19,32 @@ class ViewerSearchBar extends StatefulWidget {
 }
 
 class _ViewerSearchBarState extends State<ViewerSearchBar> {
-  bool _offered = false;
+  /// Whether some pages are scans that were never read, as of version [_checked] of the document.
+  bool _hasScans = false;
+  int? _checked;
 
-  /// A search that finds nothing may just be looking at a scan. Says so, once.
-  Future<void> _offerToRead() async {
-    if (_offered) return;
-    _offered = true;
-    final viewer = context.viewer, session = viewer.session;
-    for (var n = 1; n <= session.pageCount; n++) {
-      if (!mounted) return;
-      if (!await session.engine.looksScanned(session.document, n)) continue;
-      if (!mounted) return;
-      // The offer can outlive the search bar.
-      final page = Scaffold.of(context).context;
-      return say(
-        context,
-        'Some pages are scans, so their words can\'t be found yet.',
-        action: 'Read them',
-        onAction: () {
-          if (page.mounted) makeSearchable(page, viewer);
-        },
-      );
+  /// Words in a scan can't be found before it has been read. Someone who misses them may not think of that.
+  Future<void> _lookForScans() async {
+    final session = context.viewer.session, version = session.generation;
+    if (_checked == version) return;
+    _checked = version;
+    var any = false;
+    for (var n = 1; n <= session.pageCount && !any; n++) {
+      any = await session.engine.looksScanned(session.document, n);
+      if (!mounted || version != session.generation) return;
     }
+    if (any != _hasScans) setState(() => _hasScans = any);
+  }
+
+  Future<void> _readScans() async {
+    // Whatever comes of it, there is no use in asking again.
+    if (await makeSearchable(context, context.viewer) && mounted) setState(() => _hasScans = false);
   }
 
   @override
   Widget build(BuildContext context) {
     final viewer = context.viewer, search = viewer.search, found = search.matches.length;
-    if (search.hasWords && search.isDone && found == 0) unawaited(_offerToRead());
+    if (search.hasWords && search.isDone) unawaited(_lookForScans());
     final status = !search.hasWords
         ? ''
         : found > 0
@@ -54,7 +52,7 @@ class _ViewerSearchBarState extends State<ViewerSearchBar> {
         : search.isDone
         ? 'No matches'
         : 'Searching';
-    return CallbackShortcuts(
+    final bar = CallbackShortcuts(
       bindings: {const SingleActivator(LogicalKeyboardKey.enter, shift: true): () => search.step(-1)},
       child: Row(
         children: [
@@ -133,6 +131,31 @@ class _ViewerSearchBarState extends State<ViewerSearchBar> {
           const SizedBox(width: Gap.xs),
         ],
       ),
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(height: ViewerScreen.barHeight, child: bar),
+        if (_hasScans)
+          Semantics(
+            liveRegion: true,
+            child: Container(
+              color: context.palette.desk,
+              padding: const EdgeInsets.only(left: Gap.l, right: Gap.s),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: Gap.m),
+                      child: Text("Words on the scanned pages can't be found yet.", style: context.text.bodyMedium),
+                    ),
+                  ),
+                  TextButton(onPressed: _readScans, child: const Text('Read them')),
+                ],
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

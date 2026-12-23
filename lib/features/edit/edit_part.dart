@@ -34,6 +34,7 @@ class TypedText {
     this.turns = 0,
     this.caret,
     this.takesAll = false,
+    this.selected,
   }) : text = block?.text ?? '';
   final int page;
   final TextBlock? block;
@@ -58,6 +59,10 @@ class TypedText {
 
   /// Whether typing replaces what is there, as when going from cell to cell in a table.
   final bool takesAll;
+
+  /// The words by [caret] that typing replaces, if someone came here with those selected. That is all they came for, so
+  /// editing is over once this is done.
+  final String? selected;
 
   /// What it is printed on, once that is known.
   Color? paper;

@@ -23,6 +23,9 @@ class DocumentSource {
 
   DocumentSource.file(String path) : uri = path, name = p.basename(path), canWrite = true;
 
+  /// A document that was just made here, and has no place of its own until it is saved.
+  DocumentSource.fresh(this.name) : uri = 'new:${DateTime.now().microsecondsSinceEpoch}', canWrite = false;
+
   final String uri;
   final String name;
 
@@ -30,6 +33,18 @@ class DocumentSource {
   final bool canWrite;
 
   bool get isContentUri => uri.startsWith('content://');
+  bool get isNew => uri.startsWith('new:');
+
+  /// The folder it is in, as people would call it. Null if that isn't known, such as for something in the cloud.
+  String? get folder {
+    if (isNew) return null;
+    if (!isContentUri) return canWrite ? p.dirname(uri) : null;
+    // Android calls it "primary:Documents/Bills/March.pdf".
+    final id = Uri.decodeComponent(uri.split('/').last), at = id.indexOf(':');
+    if (!uri.contains('com.android.externalstorage.documents') || at < 0) return null;
+    final path = p.posix.dirname(id.substring(at + 1));
+    return path == '.' ? 'Main storage' : path;
+  }
 
   /// The name without its extension.
   String get title => p.basenameWithoutExtension(name);
@@ -108,6 +123,16 @@ abstract class Files {
   /// Replaces the original with the file at [path].
   Future<void> store(DocumentSource source, String path);
 
+  /// Gives the document another name, in the place where it is.
+  Future<DocumentSource> rename(DocumentSource source, String name);
+
+  /// What is wrong with [name] for a file, if anything.
+  static String? checkName(String name) => name.trim().isEmpty
+      ? 'Type a name.'
+      : name.contains(RegExp(r'[\\/:*?"<>|\x00-\x1F]'))
+      ? 'A name can\'t have any of these: \\ / : * ? " < > |'
+      : null;
+
   /// Asks where to save, then writes the file at [path] there. Null if the user backs out.
   Future<DocumentSource?> saveAs(String path, {required String name, FileKind kind = FileKind.pdf});
 
@@ -128,7 +153,7 @@ abstract class Files {
   }
 
   bool get canPrint;
-  Future<void> print(String path, {required String name});
+  Future<void> print(String path, {required String name, required int page});
 }
 
 class AndroidFiles extends Files {
@@ -176,6 +201,10 @@ class AndroidFiles extends Files {
   Future<void> store(DocumentSource source, String path) => _call<void>('store', {'uri': source.uri, 'path': path});
 
   @override
+  Future<DocumentSource> rename(DocumentSource source, String name) async =>
+      _sources(await _call<Object>('rename', {'uri': source.uri, 'name': name})).single;
+
+  @override
   Future<DocumentSource?> saveAs(String path, {required String name, FileKind kind = FileKind.pdf}) async =>
       _sources(await _call<Object>('saveAs', {'path': path, 'name': name, 'mime': kind.mime})).firstOrNull;
 
@@ -192,7 +221,8 @@ class AndroidFiles extends Files {
   bool get canPrint => true;
 
   @override
-  Future<void> print(String path, {required String name}) => _call<void>('print', {'path': path, 'name': name});
+  Future<void> print(String path, {required String name, required int page}) =>
+      _call<void>('print', {'path': path, 'name': name});
 }
 
 class DesktopFiles extends Files {
@@ -247,6 +277,17 @@ class DesktopFiles extends Files {
     }
   });
 
+  @override
+  Future<DocumentSource> rename(DocumentSource source, String name) async {
+    final to = p.join(p.dirname(source.uri), name);
+    // Only the size of its letters may differ, which on Windows is still the same file.
+    if (to.toLowerCase() != source.uri.toLowerCase() && File(to).existsSync()) {
+      throw FileAccessException('There is another "$name" in that folder.');
+    }
+    await _guard(source, () => File(source.uri).rename(to));
+    return DocumentSource.file(to);
+  }
+
   static Future<void> _guard(DocumentSource source, Future<void> Function() body) async {
     try {
       await body();
@@ -292,10 +333,10 @@ class DesktopFiles extends Files {
   bool get canPrint => Platform.isWindows;
 
   @override
-  Future<void> print(String path, {required String name}) async {
+  Future<void> print(String path, {required String name, required int page}) async {
     final doc = await PdfDocument.openFile(path);
     try {
-      final chosen = await _channel.invokeMapMethod<String, int>('choosePrinter', doc.pages.length);
+      final chosen = await _channel.invokeMapMethod<String, int>('choosePrinter', [doc.pages.length, page]);
       if (chosen == null) return;
       await printOnWindows(
         doc,

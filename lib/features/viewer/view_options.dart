@@ -8,6 +8,7 @@ import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
 import '../pages/organize_page.dart';
 import '../settings/shortcuts_sheet.dart';
+import '../tools/exports.dart' show fileSize;
 import '../tools/tools_sheet.dart';
 import 'reader_page.dart';
 import 'viewer_model.dart';
@@ -106,10 +107,10 @@ class _ZoomRow extends StatelessWidget {
         Row(
           children: [
             for (final (label, keys, fit) in [
-              ('Fit to width', 'Ctrl 0', moves.fit),
-              ('Fit whole page', 'Ctrl 1', () => moves.fit(whole: true)),
+              ('Fit to width', 'Ctrl 2', moves.fit),
+              ('Fit whole page', 'Ctrl 0', () => moves.fit(whole: true)),
             ]) ...[
-              if (keys != 'Ctrl 0') const SizedBox(width: Gap.s),
+              if (keys != 'Ctrl 2') const SizedBox(width: Gap.s),
               Expanded(
                 child: Tooltip(
                   message: withKeys(label, keys),
@@ -129,8 +130,6 @@ class _ZoomRow extends StatelessWidget {
   }
 }
 
-const _toolsHint = 'Crop, watermark, password, split, export and more';
-
 Future<void> organizePages(BuildContext context, ViewerModel viewer) async {
   if (await viewer.finishTyping() && context.mounted) await Navigator.push(context, OrganizePage.route(viewer));
 }
@@ -146,9 +145,10 @@ Future<void> showViewerMenu(BuildContext context, {Rect? from, bool crowded = fa
     choices: [
       if (crowded) ...[
         SheetChoice(() async => viewer.search.open(), Icons.search_rounded, 'Search in document'),
-        viewer.isBookmarked
-            ? SheetChoice(() async => viewer.toggleBookmark(), Icons.bookmark_rounded, 'Remove bookmark')
-            : SheetChoice(() async => viewer.toggleBookmark(), Icons.bookmark_outline_rounded, 'Bookmark this page'),
+        if (viewer.canBookmark)
+          viewer.isBookmarked
+              ? SheetChoice(() async => viewer.toggleBookmark(), Icons.bookmark_rounded, 'Remove bookmark')
+              : SheetChoice(() async => viewer.toggleBookmark(), Icons.bookmark_outline_rounded, 'Bookmark this page'),
       ],
       SheetChoice(() => organizePages(context, viewer), Icons.grid_view_rounded, 'Organize pages'),
       if (!context.isWide) ...[
@@ -163,7 +163,7 @@ Future<void> showViewerMenu(BuildContext context, {Rect? from, bool crowded = fa
         () => showTools(context, viewer, from: from),
         Icons.construction_rounded,
         'Tools',
-        detail: _toolsHint,
+        detail: 'Crop, watermark, password, ${session.pageCount > 1 ? 'split' : 'smaller copy'} and more',
       ),
       SheetChoice(() => viewer.share(context), Icons.ios_share_rounded, 'Share'),
       if (context.services.files.canPrint) SheetChoice(() => viewer.print(context), Icons.print_outlined, 'Print'),
@@ -192,6 +192,8 @@ Future<void> _showDetails(BuildContext context, ViewerModel viewer) async {
             children: [
               for (final (label, value) in [
                 ('File', session.source.name),
+                if (session.source.folder case final folder?) ('Folder', folder),
+                ('Size', session.source.isNew ? '${fileSize(session.size)}, not saved yet' : fileSize(session.size)),
                 ('Pages', '${session.pageCount}, first is ${inches(first.width)} × ${inches(first.height)} in'),
                 ('Password', session.needsPassword ? 'Yes' : 'No'),
                 ...details.entries.map((e) => (e.key, e.value)),

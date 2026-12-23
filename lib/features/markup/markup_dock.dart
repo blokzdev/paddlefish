@@ -30,7 +30,7 @@ class MarkupDock extends StatelessWidget {
       return Dock(
         id: 'typing',
         above: StyleOptions(model: model),
-        children: [DockButton(icon: Icons.check_rounded, label: 'Done', selected: true, onPressed: model.finishText)],
+        children: [DockButton(icon: Dock.doneIcon, label: 'Done', selected: true, onPressed: model.finishText)],
       );
     }
     if (picked != null) return _pickedDock(context, viewer, picked);
@@ -38,7 +38,13 @@ class MarkupDock extends StatelessWidget {
     return Dock(
       id: 'markup',
       onDone: () => viewer.enter(ViewerMode.read),
-      above: model.options && tool != null ? StyleOptions(model: model) : null,
+      above: tool == null
+          ? null
+          : model.options
+          ? StyleOptions(model: model)
+          : tool == MarkTool.note
+          ? ToolHint(model: model, tool: tool)
+          : null,
       children: [
         for (final group in ToolGroup.markup)
           Builder(
@@ -49,7 +55,7 @@ class MarkupDock extends StatelessWidget {
                 label: group.tools.length > 1 && on ? shown.label : group.label,
                 selected: on,
                 tint: shown.type == null ? null : Color(0xFF000000 | model.styleOf(shown).color),
-                onPressed: () => model.take(shown),
+                onPressed: () => model.take(shown, quietly: shown == MarkTool.note),
               );
             },
           ),
@@ -260,11 +266,6 @@ Future<void> placePicture(ViewerModel viewer, Uint8List bytes, Size size, {requi
 
 Future<void> editComment(BuildContext context, ViewerModel viewer, Markup m) async {
   if (_isTheirs(viewer, m)) return _reply(context, viewer, m);
-  final text = await askComment(
-    context,
-    title: m.type == MarkupType.note ? 'Note' : 'Comment',
-    note: m.author.isEmpty ? null : m.author,
-    initial: m.text,
-  );
+  final text = await askComment(context, note: m.author.isEmpty ? null : m.author, initial: m.text);
   if (text != m.text) await viewer.markup.comment(m, text);
 }

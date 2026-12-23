@@ -1,20 +1,22 @@
 /// Making scans searchable: drawing pages for a text reader, and putting what it saw behind the picture as unseen text.
 library;
 
-import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:collection/collection.dart';
+import 'package:image/image.dart' as img;
 import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfRect;
 
 import 'fonts.dart' show Turn;
 import 'native.dart';
 import 'page_code.dart';
 import 'page_look.dart';
+import 'page_parts.dart' show picturesOn;
 import 'plain_pdf.dart';
+import 'unseen_text.dart';
 
 /// A page as a gray picture, one byte a pixel, turned as the reader sees it and then [turns] quarters more.
 class ScanPicture {
@@ -67,6 +69,44 @@ bool looksScanned(FPDF_PAGE page) {
   });
 }
 
+/// Whether the unseen text on [page] lies beside the words its picture shows. Some scanners only say roughly where a word
+/// is, and in the widths of another font, so that a line runs on over bare paper.
+bool hasSlipped(FPDF_PAGE page) {
+  if (picturesOn(objectsOn(page)).nonNulls.isEmpty) return false;
+  final modes = <int, int>{};
+  bool isUnseen(Letter l) =>
+      !l.isBlank &&
+      l.object != 0 &&
+      (modes[l.object] ??= pdf.FPDFTextObj_GetTextRenderMode(Pointer.fromAddress(l.object)).value) == 3;
+  final words = [
+    for (final w in withTextPage(
+      page,
+      lettersOf,
+    ).splitBetween((a, b) => !isUnseen(a) || !isUnseen(b) || (a.x - b.x).abs() + (a.y - b.y).abs() > b.box.height * 3))
+      if (isUnseen(w.first)) w.map((l) => l.box).reduce((a, b) => a.merge(b)),
+  ];
+  if (words.length < 10) return false;
+
+  final look = drawSeen(page, 1), origin = PageOrigin.of(page), w = look.width, h = look.height;
+  final colors = look.getBytes(order: img.ChannelOrder.rgb), light = Uint8List(w * h);
+  for (var i = 0; i < light.length; i++) {
+    light[i] = (colors[i * 3] * 3 + colors[i * 3 + 1] * 6 + colors[i * 3 + 2]) ~/ 10;
+  }
+  final paper = (light.toList()..sort())[light.length ~/ 2];
+  bool isBare(PdfRect box) {
+    final top = origin.y + origin.height;
+    for (var y = max(0, (top - box.top).floor()); y < min(h, (top - box.bottom).ceil()); y++) {
+      for (var x = max(0, (box.left - origin.x).floor()); x < min(w, (box.right - origin.x).ceil()); x++) {
+        if ((light[y * w + x] - paper).abs() > 40) return false;
+      }
+    }
+    return true;
+  }
+
+  // Good ones have up to 3 in 100 words on bare paper, such as specks taken for a dot. Those that slipped have 20.
+  return words.where(isBare).length > words.length * 0.1;
+}
+
 /// Draws page [number] at 300 dots per inch, or as sharp as a reader needs.
 ScanPicture drawForReading(FPDF_DOCUMENT doc, int number, {int turns = 0}) => withPage(doc, number, (page) {
   final all = pdf.FPDFPage_GetRotation(page) + turns, origin = PageOrigin.of(page);
@@ -93,43 +133,46 @@ ScanPicture drawForReading(FPDF_DOCUMENT doc, int number, {int turns = 0}) => wi
 });
 
 /// Writes a copy of [from] to [to] with the words of [readings] behind what the pages show. Pages that had
-/// to be turned to be read stay turned. Returns how many words went in. The copy has no password.
-int addReadings({required String from, String? password, required List<PageReading> readings, required String to}) =>
-    withFile(from, password: password, (before) {
-      saveDocument(before, to, keepSecurity: false, subsetFonts: false);
-      final file = PlainPdf.parse(File(to).readAsBytesSync());
-      final letters = <int, int>{}, numbers = file.pageNumbers;
-      final font = file.add(<String, Object>{});
-      var added = 0;
-      for (final reading in readings) {
-        withPage(before, reading.page, (seen) {
-          final page = file.dictOf(PdfRef(numbers[reading.page - 1]))!, code = PageCode.of(file, page);
-          final words = _write(reading, seen, code, font, letters);
-          if (words == 0) return;
-          added += words;
-          final contents = code.finish();
-          page
-            ..['/Rotate'] = PdfAtom('${reading.turns * 90}')
-            ..['/Resources'] = code.resources
-            ..['/Contents'] = file.add(PdfData.pack(contents));
-        });
-      }
-      file.dictOf(font)!.addAll(_unseenFont(file, letters.keys.toList()));
-      file.dropUnused();
-      File(to).writeAsBytesSync(file.write(), flush: true);
-      withFile(to, (after) {
-        for (final r in readings) {
-          if (!looksTheSame(after, before, r.page, const [])) {
-            throw EngineException("Page ${r.page} is built in a way Paddlefish can't add to. Nothing was changed.");
-          }
-        }
-      });
-      return added;
+/// to be turned to be read stay turned, if this [turnsPages]. Returns how many words went in. The copy has no password.
+int addReadings({
+  required String from,
+  String? password,
+  required List<PageReading> readings,
+  bool turnsPages = true,
+  required String to,
+}) => withFile(from, password: password, (before) {
+  saveDocument(before, to, keepSecurity: false, subsetFonts: false);
+  final file = PlainPdf.parse(File(to).readAsBytesSync());
+  final numbers = file.pageNumbers, unseen = UnseenText(file);
+  var added = 0;
+  for (final reading in readings) {
+    withPage(before, reading.page, (seen) {
+      final page = file.dictOf(PdfRef(numbers[reading.page - 1]))!, code = PageCode.of(file, page);
+      final words = _write(reading, seen, code, unseen);
+      if (words == 0) return;
+      added += words;
+      final contents = code.finish();
+      if (turnsPages) page['/Rotate'] = PdfAtom('${reading.turns * 90}');
+      page
+        ..['/Resources'] = code.resources
+        ..['/Contents'] = file.add(PdfData.pack(contents));
     });
+  }
+  unseen.finish();
+  file.dropUnused();
+  File(to).writeAsBytesSync(file.write(), flush: true);
+  withFile(to, (after) {
+    for (final r in readings) {
+      if (!looksTheSame(after, before, r.page, const [])) {
+        throw EngineException("Page ${r.page} is built in a way Paddlefish can't add to. Nothing was changed.");
+      }
+    }
+  });
+  return added;
+});
 
-/// Writes the words over their pictures, each stretched to the width it has there. [letters] gathers the code of each
-/// character.
-int _write(PageReading reading, FPDF_PAGE seen, PageCode code, PdfRef font, Map<int, int> letters) {
+/// Writes the words over their pictures. Returns how many went in.
+int _write(PageReading reading, FPDF_PAGE seen, PageCode code, UnseenText unseen) {
   final origin = PageOrigin.of(seen);
   final place = Turn(PdfRect(origin.x, origin.y + origin.height, origin.x + origin.width, origin.y), reading.turns);
   PagePoint point(SeenWord w, int corner) => place.map(
@@ -147,8 +190,7 @@ int _write(PageReading reading, FPDF_PAGE seen, PageCode code, PdfRef font, Map<
   }
 
   final fresh = reading.words.where((w) => w.text.trim().isNotEmpty && !isThere(w));
-  final out = StringBuffer();
-  var count = 0;
+  final lines = <UnseenLine>[];
   for (final words in fresh.splitBetween((a, b) => a.line != b.line)) {
     // Readers box each word by itself, so "on" comes out lower than "off". One line has one height and one direction.
     var x = 0.0, y = 0.0;
@@ -167,120 +209,14 @@ int _write(PageReading reading, FPDF_PAGE seen, PageCode code, PdfRef font, Map<
             (point(w, c).$1 * x + point(w, c).$2 * y, point(w, c).$2 * x - point(w, c).$1 * y),
         ]),
     ];
-    final low = spans.map((s) => s.bottom).reduce(min), high = spans.map((s) => s.top).reduce(max) - low;
-    if (high < 0.5) continue;
-    String show(String text, double width) {
-      final hex = StringBuffer();
-      var natural = 0;
-      for (final r in text.runes) {
-        natural += _widths[_shapeOf(r)];
-        hex.write((letters[r] ??= letters.length + 1).toRadixString(16).padLeft(4, '0'));
-      }
-      return '${(max(width, 0.1) / (natural / 1000 * high) * 100).toStringAsFixed(2)} Tz <$hex> Tj ';
-    }
-
-    out.writeln('${code.nameOf(font)} ${high.toStringAsFixed(2)} Tf');
-    for (final (i, w) in words.indexed) {
-      final span = spans[i], text = w.text.trim();
-      count++;
-      out
-        ..write('${Matrix(x, y, -y, x, span.left * x - low * y, span.left * y + low * x)} Tm ')
-        // Letters are placed from left to right, whichever way they are read.
-        ..write(
-          show(_toTheLeft.hasMatch(text) ? String.fromCharCodes(text.runes.toList().reversed) : text, span.width),
-        );
-      // The space fills the gap to the next word.
-      if (i + 1 < words.length && spans[i + 1].left > span.right) out.write(show(' ', spans[i + 1].left - span.right));
-      out.writeln();
-    }
+    lines.add((
+      words: [for (final (i, w) in words.indexed) (text: w.text.trim(), start: spans[i].left, end: spans[i].right)],
+      ux: x,
+      uy: y,
+      low: spans.map((s) => s.bottom).min,
+      high: spans.map((s) => s.top).max,
+    ));
   }
-  if (count > 0) code.append('q BT 3 Tr 0 Tc 0 Tw 0 Ts\n${out}ET Q');
-  return count;
+  if (lines.isNotEmpty) code.append('q ${unseen.write(code, lines)} Q');
+  return lines.map((l) => l.words.length).sum;
 }
-
-final _toTheLeft = RegExp('[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC]');
-
-/// Readers only say where whole words are. Typical widths put the letters within them about where they are drawn.
-const _widths = [280, 560, 720, 900];
-int _shapeOf(int rune) {
-  final c = String.fromCharCode(rune);
-  if (rune >= 0x1100 && !needsShaping(rune) || 'mwMW@%—…'.contains(c)) return 3;
-  if (" .,:;'!|()[]{}/\\-ijlftrIJ".contains(c)) return 0;
-  return c.toLowerCase() == c ? 1 : 2;
-}
-
-/// A font for text that is never shown, in which the code 1 stands for the first of [letters], and so on.
-Map<String, Object> _unseenFont(PlainPdf file, List<int> letters) {
-  String hex(int v) => v.toRadixString(16).padLeft(4, '0');
-  final meaning = StringBuffer(
-    '/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /Unseen def /CMapType 2 def\n'
-    '1 begincodespacerange <0000> <ffff> endcodespacerange\n',
-  );
-  for (var i = 0; i < letters.length; i += 100) {
-    final part = letters.sublist(i, min(i + 100, letters.length));
-    meaning.writeln('${part.length} beginbfchar');
-    for (final (n, r) in part.indexed) {
-      meaning.writeln('<${hex(i + n + 1)}> <${String.fromCharCode(r).codeUnits.map(hex).join()}>');
-    }
-    meaning.writeln('endbfchar');
-  }
-  meaning.write('endcmap end end');
-  final data = base64.decode(_blank);
-  final about = file.add(<String, Object>{
-    '/Type': const PdfAtom('/FontDescriptor'),
-    '/FontName': const PdfAtom('/Unseen'),
-    '/Flags': const PdfAtom('4'),
-    '/FontBBox': [const PdfAtom('0'), const PdfAtom('0'), const PdfAtom('900'), const PdfAtom('1000')],
-    '/ItalicAngle': const PdfAtom('0'),
-    '/Ascent': const PdfAtom('1000'),
-    '/Descent': const PdfAtom('0'),
-    '/CapHeight': const PdfAtom('1000'),
-    '/StemV': const PdfAtom('80'),
-    '/FontFile2': file.add(PdfData.pack(data, {'/Length1': PdfAtom('${data.length}')})),
-  });
-  return {
-    '/Type': const PdfAtom('/Font'),
-    '/Subtype': const PdfAtom('/Type0'),
-    '/BaseFont': const PdfAtom('/Unseen'),
-    '/Encoding': const PdfAtom('/Identity-H'),
-    '/ToUnicode': file.add(PdfData.pack(ascii.encode('$meaning'))),
-    '/DescendantFonts': [
-      file.add(<String, Object>{
-        '/Type': const PdfAtom('/Font'),
-        '/Subtype': const PdfAtom('/CIDFontType2'),
-        '/BaseFont': const PdfAtom('/Unseen'),
-        '/CIDSystemInfo': <String, Object>{
-          '/Registry': PdfText(ascii.encode('Adobe')),
-          '/Ordering': PdfText(ascii.encode('Identity')),
-          '/Supplement': const PdfAtom('0'),
-        },
-        '/FontDescriptor': about,
-        '/W': [
-          const PdfAtom('1'),
-          [for (final r in letters) PdfAtom('${_widths[_shapeOf(r)]}')],
-        ],
-        '/CIDToGIDMap': file.add(
-          PdfData.pack(
-            Uint8List.fromList([
-              0,
-              0,
-              for (final r in letters) ...[0, _shapeOf(r)],
-            ]),
-          ),
-        ),
-      }),
-    ],
-  };
-}
-
-/// Made by tool/make_blank_font.py.
-const _blank =
-    'AAEAAAAKAIAAAwAgT1MvMkTeRZMAAAEoAAAAYGNtYXAADABGAAABmAAAACxnbHlmo4zH6AAAAdAAAABgaGVhZGKaRMgAAACsAAAANmhoZWEHbQOJ'
-    'AAAA5AAAACRobXR4CZwAAAAAAYgAAAAQbG9jYQBIADAAAAHEAAAACm1heHAABgAGAAABCAAAACBuYW1l9ssctwAAAjAAAAB1cG9zdAADAAAAAAKo'
-    'AAAAIAABAAAAAQAA/yu1zF8PPPUAAwPoAAAAAAAAAAAAAAAAAAAAAAAAAAADhAPoAAAAAwACAAAAAAAAAAEAAAPoAAAAAAOEAAAAAAOEAAEAAAAA'
-    'AAAAAAAAAAAAAAAEAAEAAAAEAAQAAQAAAAAAAgAAAAAAAAAAAAAAAAAAAAAAAwJnAZAABQAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
-    'AAAAAAAAAAAAAAAAAAAAAAAAPz8/PwAAAAAAAAPoAAAAAAPoAAAAAAAAAAAAAAAAAAAAAAAgAAABGAAAAjAAAALQAAADhAAAAAAAAgAAAAMAAAAU'
-    'AAMAAQAAABQABAAYAAAAAgACAAAAAP//AAD//wABAAAAAAAMABgAJAAwAAAAAQAAAAABGAPoAAMAADERIREBGAPo/BgAAQAAAAACMAPoAAMAADER'
-    'IRECMAPo/BgAAQAAAAAC0APoAAMAADERIREC0APo/BgAAQAAAAADhAPoAAMAADERIREDhAPo/BgAAAAGAE4AAQAAAAAAAQAGAAAAAQAAAAAAAgAH'
-    'AAYAAQAAAAAABgAGAAAAAwABBAkAAQAMAA0AAwABBAkAAgAOABkAAwABBAkABgAMAA1VbnNlZW5SZWd1bGFyAFUAbgBzAGUAZQBuAFIAZQBnAHUA'
-    'bABhAHIAAAAAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==';

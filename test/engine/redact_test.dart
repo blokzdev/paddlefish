@@ -373,6 +373,33 @@ void main() {
     await after.dispose();
   });
 
+  test('nothing stays behind a scan whose words are not where they are seen', () async {
+    final real = await PdfDocument.openFile('test/fixtures/letter.pdf');
+    final from = await scanOf(real, 1), picture = await engine.drawForReading(await PdfDocument.openFile(from), 1);
+    final reading = await readPerfectly(real, 1, picture), good = tempPath('scan-good.pdf');
+    final bad = tempPath('scan-beside.pdf'), to = tempPath('scan-redacted.pdf');
+    await engine.addReadings(from: from, readings: [reading], to: good);
+    await engine.addReadings(from: from, readings: [slipped(picture, reading)], to: bad);
+    final text = await (await PdfDocument.openFile(good)).pages.first.loadStructuredText();
+    final at = text.fullText.indexOf('Lindqvist');
+    final box = text.charRects.sublist(at, at + 9).reduce((a, b) => a.merge(b));
+
+    final report = await engine.redactFile(
+      from: bad,
+      what: Redaction({
+        1: [box],
+      }),
+      to: to,
+    );
+    expect(report.pictured, [1]);
+    expect(report.painted, [1], reason: 'Only people can tell whether that is enough');
+    final after = await PdfDocument.openFile(to);
+    expect((await after.pages.first.loadStructuredText()).fullText.trim(), isEmpty);
+    final look = await snap(after, 1, 'redacted-beside', scale: 2), height = after.pages.first.height;
+    final middle = look.getPixel((box.center.x * 2).round(), ((height - box.center.y) * 2).round());
+    expect(middle.luminance, lessThan(20), reason: 'The box is where it was drawn');
+  });
+
   test('turns a page it cannot cut into a picture, still covered', () async {
     // A half-covered photo with soft edges can't be cut exactly.
     const rich = 'test/fixtures/rich.pdf', area = PdfRect(100, 400, 220, 300);

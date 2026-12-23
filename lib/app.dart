@@ -48,6 +48,8 @@ class _PaddlefishAppState extends State<PaddlefishApp> {
     unawaited(navigator.pushAndRemoveUntil(DocumentPage.route(sources.first), (r) => r.isFirst));
   }
 
+  void _back() => _navigator.currentState?.maybePop();
+
   @override
   Widget build(BuildContext context) => ServicesScope(
     services: widget.services,
@@ -66,7 +68,14 @@ class _PaddlefishAppState extends State<PaddlefishApp> {
             systemNavigationBarColor: Colors.transparent,
             systemNavigationBarContrastEnforced: false,
           ),
-          child: child!,
+          // Pages that have better uses for these keys take them first.
+          child: CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.escape): _back,
+              const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true): _back,
+            },
+            child: child!,
+          ),
         ),
         home: const LibraryPage(),
       ),

@@ -15,6 +15,7 @@ import '../../core/library.dart';
 import '../../core/services.dart';
 import '../../engine/engine.dart';
 import '../../ui/feedback.dart';
+import '../../ui/keys.dart';
 import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
 import '../library/covers.dart';
@@ -22,7 +23,8 @@ import '../viewer/viewer_model.dart';
 
 /// Offers [files] that were just made, to keep or to send on. Whatever is not taken goes.
 ///
-/// Saved PDFs join the library, and [open] shows one right away.
+/// Saved PDFs join the library, and [open] shows one right away. [saves] says that saving is what was asked for. At a
+/// computer that is all there is to it, and sharing is offered afterwards.
 Future<void> _handOver(
   BuildContext context,
   List<NewFile> files, {
@@ -30,32 +32,39 @@ Future<void> _handOver(
   required String title,
   String? note,
   bool locked = false,
+  bool saves = false,
   void Function(DocumentSource source)? open,
 }) async {
-  final services = context.services, several = files.length > 1;
-  final save = await showChoices<bool>(
-    context,
-    title: title,
-    note: note,
-    choices: [
-      SheetChoice(
-        true,
-        Icons.save_alt_rounded,
-        'Save',
-        detail: several ? 'All ${files.length} in a folder you choose' : files.single.name,
-      ),
-      const SheetChoice(false, Icons.share_outlined, 'Share', detail: 'Send it to someone, or to another app'),
-    ],
-  );
-  if (save == false && context.mounted) {
-    // The other app may read them later. The work folder is swept now and then.
-    await attempt(context, () => services.files.share(files, kind: kind));
-    return;
+  final services = context.services, several = files.length > 1, atOnce = saves && hasKeyboard;
+  final save = atOnce
+      ? true
+      : await showChoices<bool>(
+          context,
+          title: title,
+          note: note,
+          choices: [
+            SheetChoice(
+              true,
+              Icons.save_alt_rounded,
+              'Save',
+              detail: several ? 'All ${files.length} in a folder you choose' : files.single.name,
+            ),
+            const SheetChoice(false, Icons.share_outlined, 'Share', detail: 'Send it to someone, or to another app'),
+          ],
+        );
+  // The other app may read them later. The work folder is swept now and then.
+  Future<void> share() async {
+    if (context.mounted) await attempt(context, () => services.files.share(files, kind: kind));
   }
+
+  if (save == false) return share();
   if (save == true && context.mounted) {
     if (several) {
       final folder = await attempt(context, () => services.files.saveAll(files, kind: kind));
-      if (folder != null && context.mounted) say(context, '${files.length} files saved in "$folder"');
+      if (folder != null && context.mounted) {
+        say(context, '${files.length} files saved in "$folder"', action: atOnce ? 'Share' : null, onAction: share);
+        if (atOnce) return;
+      }
     } else {
       final file = files.single;
       final saved = await attempt(context, () => services.files.saveAs(file.path, name: file.name, kind: kind));
@@ -65,11 +74,30 @@ Future<void> _handOver(
         say(
           context,
           'Saved as "${saved.name}"',
-          action: canOpen ? 'Open' : null,
-          onAction: canOpen ? () => open(saved) : null,
+          action: canOpen
+              ? 'Open'
+              : atOnce
+              ? 'Share'
+              : null,
+          onAction: canOpen ? () => open(saved) : share,
         );
+        if (atOnce) return;
       }
     }
+  }
+  if (save == null && context.mounted) {
+    // A tap beside the sheet closes it, which may not have been meant. The work folder is swept now and then.
+    final again = context;
+    say(
+      context,
+      several ? 'Those files were not saved' : 'That file was not saved',
+      action: 'Go back',
+      onAction: () {
+        if (!again.mounted) return;
+        _handOver(again, files, kind: kind, title: title, note: note, locked: locked, saves: saves, open: open);
+      },
+    );
+    return;
   }
   for (final file in files) {
     if (File(file.path).existsSync()) File(file.path).deleteSync();
@@ -206,7 +234,7 @@ Future<void> exportPictures(BuildContext context, ViewerModel viewer) async {
   );
   if (made == null || !context.mounted) return;
   final ready = made.length == 1 ? 'Your picture is ready' : '${made.length} pictures are ready';
-  await _handOver(context, made, kind: kind, title: ready);
+  await _handOver(context, made, kind: kind, title: ready, saves: true);
 }
 
 /// Draws the pages that are in [names], by their number, under those names.
@@ -261,7 +289,7 @@ Future<void> exportText(BuildContext context, ViewerModel viewer) async {
   });
   if (path == null || !context.mounted) return;
   final file = (name: '${session.source.title}.txt', path: path);
-  await _handOver(context, [file], kind: FileKind.text, title: 'Your text file is ready');
+  await _handOver(context, [file], kind: FileKind.text, title: 'Your text file is ready', saves: true);
 }
 
 // Parts ---------------------------------------------------------------------------------------------------------------
@@ -366,10 +394,23 @@ String _fileName(String s) {
 // Smaller copies ------------------------------------------------------------------------------------------------------
 
 Future<void> makeSmaller(BuildContext context, ViewerModel viewer) async {
-  final session = viewer.session, services = context.services;
+  final session = viewer.session, services = context.services, isLoose = await session.hasLooseParts();
+  if (!context.mounted) return;
+  var fixed = isLoose;
   final choice = await showChoices<(int dpi, int quality)>(
     context,
     title: 'Make a smaller copy',
+    header: !isLoose
+        ? null
+        : StatefulBuilder(
+            builder: (context, setState) => SwitchListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: Gap.xl),
+              value: fixed,
+              onChanged: (v) => setState(() => fixed = v),
+              title: const Text('Final copy'),
+              subtitle: const Text('Nobody can change what is filled in, signed or marked'),
+            ),
+          ),
     choices: const [
       SheetChoice((200, 82), Icons.print_outlined, 'Good for printing', detail: 'Photos stay sharp on paper'),
       SheetChoice((144, 72), Icons.devices_rounded, 'Good for screens', detail: 'Right for email and reading'),
@@ -384,7 +425,7 @@ Future<void> makeSmaller(BuildContext context, ViewerModel viewer) async {
       before = await File(from).length();
       await services.engine.shrink(from, to, dpi: choice.$1, quality: choice.$2);
       return [to];
-    });
+    }, fixed: fixed);
     return (path: made.single, before: before, after: await File(made.single).length());
   });
   if (made == null || !context.mounted) return;

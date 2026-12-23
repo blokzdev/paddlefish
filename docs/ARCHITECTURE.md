@@ -156,6 +156,15 @@ line, stretched to sit exactly over the picture. Words that overlap real text ar
 same afterwards. `scan_reader.dart` tries the other ways up when a reading makes little sense, and the page is then
 turned upright.
 
+`PageReader` does this for one page as soon as its words are needed: when it is edited or redacted, or when the
+highlighter is in hand. The session swaps the document quietly (`_quietly`): no undo step, nothing to save. Scans that came
+with words are checked in passing. `hasSlipped` finds pages where these lie beside the ink, and `settleScans` puts them
+under it. `redactFile` makes a picture of a page where that didn't work.
+
+Words in a scan are changed in the picture itself. `scan_ink.dart` works out how a line looks and where the ink of each
+word is, `scan_layout.dart` where the words go, and `scan_sheet.dart` takes them off the paper, moves them and draws the
+new ones. The unseen text is then written anew for those lines.
+
 ## Platform code
 
 `app.paddlefish/files` handles files on both platforms, and `app.paddlefish/reader` reads the words in one gray picture. Android: system pickers, "Open with", share sheet, printing.

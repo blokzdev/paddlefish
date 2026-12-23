@@ -16,7 +16,7 @@ class EditDock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final viewer = context.viewer, model = viewer.edit;
-    if (model.typing != null) return _typingDock(model);
+    if (model.typing != null) return _typingDock(viewer, model);
     if (model.picks.isNotEmpty) return _pickedDock(context, viewer);
     final hint = _hint(viewer);
     return Dock(
@@ -44,25 +44,27 @@ class EditDock extends StatelessWidget {
     final model = viewer.edit, tap = hasKeyboard ? 'Click' : 'Tap';
     if (model.isPlacing) return '$tap where the text should start.';
     final parts = model.partsOn(viewer.page);
+    if (viewer.reader.isReading(viewer.page)) return 'Reading the words on this page…';
     if (parts == null) return 'Reading the page…';
     if (parts.texts.isEmpty) {
-      return parts.pictures.isEmpty
-          ? 'Nothing here can be changed, but you can add to it.'
-          : 'The words on this page are part of a picture. You can add text on top.';
+      if (viewer.reader.isBlank(viewer.page)) {
+        return 'No words could be made out on this page. You can add text on top.';
+      }
+      if (parts.pictures.isEmpty) return 'Nothing here can be changed, but you can add to it.';
     }
     return switch (model.miss) {
-      Miss.scan => "That is part of a picture of the page, so it can't be changed. You can add text on top.",
+      Miss.scan => 'No words could be made out there. You can add text on top.',
       Miss.empty => 'Nothing to change there. $tap something with a frame.',
       null => model.hasPicked ? null : '$tap text or a picture to change it.',
     };
   }
 
-  static Widget _typingDock(EditModel model) => Dock(
+  static Widget _typingDock(ViewerModel viewer, EditModel model) => Dock(
     id: 'edit typing',
     above: model.options ? _TextOptions(model: model) : null,
     children: [
-      DockButton(icon: Icons.close_rounded, label: 'Cancel', onPressed: model.isBusy ? null : model.cancelTyping),
-      _DoneButton(model: model, label: model.typing!.block == null ? 'Add' : 'Done', onPressed: model.finishTyping),
+      DockButton(icon: Icons.close_rounded, label: 'Cancel', onPressed: model.isBusy ? null : viewer.cancelWords),
+      _DoneButton(model: model, label: model.typing!.block == null ? 'Add' : 'Done', onPressed: viewer.finishWords),
       const DockDivider(),
       _styleButton(model),
     ],
@@ -133,7 +135,7 @@ class _DoneButton extends StatelessWidget {
             child: Center(child: SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.5))),
           ),
         )
-      : DockButton(icon: Icons.check_rounded, label: label, selected: model.typing != null, onPressed: onPressed);
+      : DockButton(icon: Dock.doneIcon, label: label, selected: model.typing != null, onPressed: onPressed);
 }
 
 /// Font, size and color of the text in hand.

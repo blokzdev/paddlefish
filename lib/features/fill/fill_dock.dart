@@ -4,7 +4,6 @@ import '../../engine/engine.dart';
 import '../../ui/dock.dart';
 import '../../ui/keys.dart';
 import '../../ui/tokens.dart';
-import '../markup/markup_model.dart';
 import '../markup/style_options.dart';
 import '../markup/tools.dart';
 import '../viewer/viewer_model.dart';
@@ -30,7 +29,7 @@ class FillDock extends StatelessWidget {
           ? null
           : model.options
           ? StyleOptions(model: model)
-          : _Hint(model: model, tool: tool),
+          : ToolHint(model: model, tool: tool),
       children: [
         if (form.hasFields)
           DockButton(
@@ -124,24 +123,37 @@ class _About extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: form.text,
     builder: (context, _) {
-      final needed = form.missing.length,
-          left = form.blanks.length,
-          typed = form.text.text,
+      final typed = form.text.text, isAnswered = form.isTyping && typed.trim().isNotEmpty;
+      // What is being typed counts already.
+      int count(List<PdfField> fields) => fields.where((f) => !(isAnswered && f.name == field.name)).length;
+      final needed = count(form.missing),
+          left = count(form.blanks),
           over = form.overflows,
-          most = field.maxLength;
+          most = field.maxLength,
+          written = form.isTyping ? typed : field.value;
+      // A date is only half there for as long as it is shorter than it should be, unless it can't become one.
+      final pattern = field.rules.datePattern, isOff = !pattern.contains('mmm') && typed.contains(RegExp('[A-Za-z]'));
+      final isHalf = form.isTyping && typed.length < pattern.length && !isOff;
+      final doubt = isHalf ? null : field.rules.doubt(written, counts: form.isNumber(field));
       final status = switch (field.rules.datePattern) {
         _ when over => 'Too long to show',
+        _ when doubt != null => doubt,
         _ when form.isTyping && most != null && most - typed.length < 6 => '${typed.length} of $most',
         final pattern when form.isTyping && typed.isEmpty && pattern.isNotEmpty => pattern,
         _ when needed > 0 => '$needed required left',
         _ => left == 0 ? 'All filled in' : '$left left',
       };
-      return Padding(
+      final isWrong = over || doubt != null, onward = !isWrong && status.endsWith(' left');
+      final about = Padding(
         padding: const EdgeInsets.symmetric(horizontal: Gap.s),
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width >= 480 ? 260 : (isAlone ? 190 : 136)),
+          constraints: BoxConstraints(
+            minHeight: 48,
+            maxWidth: MediaQuery.sizeOf(context).width >= 480 ? 260 : (isAlone ? 190 : 136),
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Text(
                 field.label,
@@ -154,44 +166,24 @@ class _About extends StatelessWidget {
               Text(
                 status,
                 maxLines: 1,
-                style: context.text.bodySmall!.copyWith(color: over ? context.colors.error : null),
+                style: context.text.bodySmall!.copyWith(
+                  color: isWrong
+                      ? context.colors.error
+                      : onward
+                      ? context.colors.primary
+                      : null,
+                ),
               ),
             ],
           ),
         ),
       );
+      return !onward
+          ? about
+          : Tooltip(
+              message: 'Go to the next empty field',
+              child: InkWell(borderRadius: BorderRadius.circular(Corner.m), onTap: form.goOn, child: about),
+            );
     },
   );
-}
-
-/// What to do with the tool in hand. Its options are one tap away.
-class _Hint extends StatelessWidget {
-  const _Hint({required this.model, required this.tool});
-  final MarkupModel model;
-  final MarkTool tool;
-
-  @override
-  Widget build(BuildContext context) => OptionRow([
-    if (tool.group == ToolGroup.ticks)
-      for (final t in tool.group.tools)
-        DockButton(icon: t.icon, label: t.label, selected: t == tool, onPressed: () => model.take(t, quietly: true))
-    else
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: Gap.s),
-        child: SizedBox(
-          height: 48,
-          child: Center(
-            child: Text(switch (tool) {
-              MarkTool.sign => 'Tap where your signature goes',
-              MarkTool.date => 'Tap where the date goes',
-              _ => 'Tap where you want to write',
-            }, style: context.text.bodyMedium),
-          ),
-        ),
-      ),
-    if (tool != MarkTool.sign) ...[
-      const DockDivider(),
-      DockButton(icon: Icons.palette_outlined, label: 'Style', onPressed: model.showOptions),
-    ],
-  ]);
 }

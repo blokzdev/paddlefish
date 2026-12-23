@@ -23,7 +23,7 @@ class RedactDock extends StatelessWidget {
     return Dock(
       id: 'redact',
       onDone: () => _done(context, viewer),
-      above: marked == 0 ? _Hint(model.tool) : _Marked(viewer),
+      above: marked == 0 ? _Hint(model.tool, isReading: viewer.reader.isReading(viewer.page)) : _Marked(viewer),
       children: [
         DockButton(icon: Icons.manage_search_rounded, label: 'Find', onPressed: () => showFind(context, viewer)),
         DockButton(
@@ -109,14 +109,17 @@ class RedactDock extends StatelessWidget {
 }
 
 class _Hint extends StatelessWidget {
-  const _Hint(this.tool);
+  const _Hint(this.tool, {required this.isReading});
   final RedactTool tool;
+  final bool isReading;
 
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: Gap.l, vertical: Gap.m),
     child: Text(
-      tool == RedactTool.text
+      tool == RedactTool.text && isReading
+          ? 'Reading the words on this page…'
+          : tool == RedactTool.text
           ? '${hasKeyboard ? 'Click' : 'Tap'} a word, or ${hasKeyboard ? 'drag' : 'swipe'} over more, to mark it.'
           : 'Drag a box over anything to mark it.',
       style: context.text.bodyMedium,
@@ -165,11 +168,11 @@ Future<bool> applyRedactions(BuildContext context, ViewerModel viewer) async {
   // The dock this came from closes on the way, so talk through something that stays.
   context = Navigator.of(context).context;
   ScaffoldMessenger.of(context).hideCurrentSnackBar();
-  final boxes = viewer.redact.spots.length, drawn = viewer.redact.spots.any((s) => s.isBox);
+  final boxes = viewer.redact.spots.length;
   final report = await attemptSlowly(context, 'Removing for good', viewer.redact.apply);
   if (report == null) return false;
   viewer.enter(ViewerMode.read);
-  if (context.mounted) await _showReport(context, viewer, report, boxes, drawn: drawn);
+  if (context.mounted) await _showReport(context, viewer, report, boxes);
   return true;
 }
 
@@ -184,30 +187,40 @@ Future<void> removeHiddenDetails(BuildContext context, ViewerModel viewer) async
   if (report.attachments > 0 || report.trimmed.isNotEmpty || report.pictured.isNotEmpty) {
     return _showReport(context, viewer, report, 0);
   }
-  say(context, 'Hidden details removed. Save to finish.', action: 'Undo', onAction: viewer.undo);
+  viewer.sayDone(context, 'Hidden details removed. Save to finish.');
 }
 
 /// Says what is gone after redacting [boxes] places, or only removing hidden details.
-Future<void> _showReport(
-  BuildContext context,
-  ViewerModel viewer,
-  RedactionReport report,
-  int boxes, {
-  bool drawn = false,
-}) {
+Future<void> _showReport(BuildContext context, ViewerModel viewer, RedactionReport report, int boxes) {
   final pages = report.pictured, elsewhere = report.elsewhere, trimmed = report.trimmed;
+  final painted = report.painted.length, onPictures = report.painted.toSet().toList(), unsearched = report.unsearched;
   return showSheet<void>(
     context,
     builder: (sheet) => SheetBody(
       title: boxes == 0 ? 'Hidden details removed' : 'Redacted ${count(boxes, 'place')}',
       children: [
-        if (boxes > 0)
+        if (boxes > painted)
           _Line(
             Icons.verified_outlined,
             'Checked',
-            'Paddlefish read the document again and found no text left under the boxes.'
-                '${drawn ? ' It painted over pictures too, but only you can see whether a box covers enough.' : ''}',
+            'Paddlefish read the document again and found no text left under the boxes.',
             color: sheet.palette.good,
+          ),
+        // Nothing here may look settled that only the reader can judge.
+        if (painted > 0)
+          _Line(
+            Icons.visibility_outlined,
+            'Take a look at ${_pages(onPictures)}',
+            '${painted == 1 ? 'One box covers' : '$painted boxes cover'} part of a picture. That part is gone for good, '
+                'but only you can see whether it was enough.',
+            color: sheet.palette.roeText,
+          ),
+        if (unsearched.isNotEmpty)
+          _Line(
+            Icons.image_search_rounded,
+            "Pictures weren't searched",
+            'Make sure that what you removed is not in a picture on ${_pages(unsearched)} as well.',
+            color: sheet.palette.roeText,
           ),
         _Line(
           Icons.info_outline_rounded,
