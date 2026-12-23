@@ -17,7 +17,7 @@ look() {
 
 adb uninstall "$app" >/dev/null 2>&1 || true
 adb install build/app/outputs/flutter-apk/app-release.apk
-adb logcat -c
+adb logcat -c || true # Now and then it refuses.
 for run in first second third; do
   adb shell am force-stop "$app"
   adb shell am start -W -n "$app/.MainActivity" | awk -v run="$run" '/TotalTime/ { print "The " run " start took " $2 " ms" }'
