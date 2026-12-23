@@ -169,7 +169,7 @@ void main() {
     // Boxes marked for redaction stay put through edits, and through taking them back.
     final viewer = viewerOf(tester);
     viewer.redact.add([
-      const RedactSpot(1, [PdfRect(72, 700, 200, 680)], 'Quote'),
+      const RedactSpot(1, [PdfRect(72, 700, 200, 680)], words: 'Quote'),
     ]);
     await tester.sendKeyEvent(LogicalKeyboardKey.delete);
     await settled(stage);

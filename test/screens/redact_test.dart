@@ -1,14 +1,21 @@
 import 'dart:io';
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:paddlefish/features/viewer/viewer_model.dart';
+import 'package:paddlefish/features/viewer/viewer_screen.dart';
 import 'package:pdfrx_engine/pdfrx_engine.dart';
 
 import 'stage.dart';
 
 void main() {
   LiveTestWidgetsFlutterBinding().framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
+
+  ViewerModel viewerOf(WidgetTester tester) => tester
+      .widget<ViewerScope>(find.ancestor(of: find.byType(ViewerScreen), matching: find.byType(ViewerScope)))
+      .notifier!;
 
   Future<String> textOf(String path, [int page = 1]) async {
     final doc = await PdfDocument.openFile(path);
@@ -27,58 +34,100 @@ void main() {
 
     await stage.tapText('Find');
     await stage.waitFor(find.textContaining('Email addresses'));
+    await stage.shot('redact_find');
+    // A date of birth is private, unlike other dates.
+    expect(find.textContaining('Dates of birth (1)'), findsOneWidget);
+    expect(find.text('Mark 5 places'), findsOneWidget);
+    // Looking for a name is about that name only, and the sheet stays for the next one.
     await stage.tap(find.byType(TextField));
     await stage.type('maya lindqvist');
     await stage.settle();
     expect(find.text('1 found'), findsOneWidget);
-    await stage.shot('redact_find');
-    await stage.tap(find.textContaining('Dates (1)'));
-    await stage.tap(find.textContaining('Mark ').last);
-    expect(find.text('Redact 6'), findsOneWidget);
+    await stage.shot('redact_find_name');
+    await stage.tapText('Mark 1 place');
+    expect(find.textContaining('Marked "maya lindqvist"'), findsOneWidget);
+    // One detail stays: the group opens to choose.
+    await stage.tapText('Phone numbers (1)');
+    await stage.shot('redact_find_open');
+    await stage.tap(find.byType(Checkbox).at(2));
+    await stage.tapText('Mark 4 places');
+    expect(find.text('5 places marked'), findsOneWidget);
     await stage.shot('redact_marked');
+    // What was left out isn't offered again as if it were forgotten.
+    await stage.tapText('Find');
+    await stage.waitFor(find.textContaining('Email addresses'));
+    await stage.shot('redact_find_again');
+    await stage.tapText('Done');
 
     // Saving now would send the text along, so the app speaks up.
     stage.files.nextSave = '${stage.root.path}/not yet.pdf';
     await stage.tapTip('More');
     await stage.tapText('Save a copy');
-    expect(find.text('6 boxes are not redacted yet'), findsOneWidget);
+    expect(find.text('5 boxes are not redacted yet'), findsOneWidget);
     await stage.shot('redact_warning');
     await tester.tapAt(const Offset(200, 100));
     await stage.settle();
     expect(File(stage.files.nextSave!).existsSync(), isFalse);
 
-    // Take one off again from the list, and draw an area over the photo.
-    await stage.tapText('Marked');
+    // Take one off again from the list, where it stays in place, and undo that.
+    await stage.tapText('5 places marked');
     await stage.shot('redact_list');
-    await stage.tap(find.byTooltip('Take off').at(3));
+    await stage.tap(find.byType(Checkbox).at(2));
+    expect(find.byType(Checkbox), findsNWidgets(5));
     await tester.tapAt(const Offset(200, 60));
     await stage.settle();
-    expect(find.text('Redact 5'), findsOneWidget);
-    await stage.tapText('Area');
-    await tester.dragFrom(const Offset(60, 480), const Offset(120, 40), kind: PointerDeviceKind.mouse);
-    await stage.settle();
-    expect(find.text('Redact 6'), findsOneWidget);
+    expect(find.text('4 places marked'), findsOneWidget);
+    await stage.tapTip('Undo: marking');
+    expect(find.text('5 places marked'), findsOneWidget);
+    await stage.tapTip('Redo: marking');
 
-    await stage.tapText('Redact 6');
-    await stage.waitFor(find.text('Redacted 6 places'));
+    // Draw an area over the photo, then make it wider.
+    await stage.tapText('Area');
+    await tester.dragFrom(const Offset(60, 430), const Offset(120, 60), kind: PointerDeviceKind.mouse);
+    await stage.settle();
+    expect(find.text('5 places marked'), findsOneWidget);
+    await tester.tapAt(const Offset(120, 460));
+    await stage.settle();
+    await stage.shot('redact_picked');
+    final before = viewerOf(tester).redact.picked!.boxes.single;
+    await tester.dragFrom(const Offset(184, 494), const Offset(40, 0), kind: PointerDeviceKind.mouse);
+    await stage.settle();
+    final after = viewerOf(tester).redact.picked!.boxes.single;
+    expect(after.width, greaterThan(before.width + 20));
+    expect(after.left, closeTo(before.left, 0.5));
+    await stage.tapText('Done');
+
+    await stage.tapText('Redact');
+    await stage.waitFor(find.text('Redacted 5 places'));
     await stage.shot('redact_report');
+    await stage.tapText('Keep working');
+
+    // One undo brings back both the text and the boxes.
+    await stage.tapTip('Undo: redact');
+    await stage.settle(1500);
+    expect(viewerOf(tester).redact.spots, hasLength(5));
+    await stage.tapTip('Redo: redact');
+    await stage.settle(1500);
+    expect(viewerOf(tester).redact.spots, isEmpty);
+
+    // The big button doesn't quietly replace the only file that still has everything.
     stage.files.nextSave = '${stage.root.path}/safe.pdf';
-    await stage.tapText('Save a copy');
+    await stage.tapText('Save');
+    await stage.shot('redact_keep');
+    await stage.tapText('Save a redacted copy');
     await stage.settle();
     await stage.shot('redact_done');
     expect(stage.files.suggested, endsWith(' (redacted).pdf'));
     final text = await textOf(stage.files.nextSave!);
-    for (final gone in ['Maya', 'example.com', '555', '4111', '1986']) {
+    for (final gone in ['Maya', 'example.com', '4111', '1986']) {
       expect(text, isNot(contains(gone)));
     }
-    expect(text, contains('Employee SSN 536-90-4399, card'));
+    expect(text, allOf(contains('555-0132'), contains('Employee SSN 536-90-4399, card')));
     expect(await textOf(original), contains('Maya Lindqvist'));
 
-    // Undo brings it back on screen, and leaving with it unsaved asks first.
-    await stage.tapTip('Undo: redact');
-    await stage.settle(1500);
-    await stage.tapTip('Back');
-    expect(find.text('Save your changes?'), findsOneWidget);
+    // Nothing can put the secrets into the redacted file again.
+    expect(find.byTooltip('Undo: redact'), findsNothing);
+    expect(viewerOf(tester).session.canUndo, isFalse);
   });
 
   testWidgets('marks by hand on a wide screen and points out leftovers', (tester) async {
@@ -92,16 +141,29 @@ void main() {
     await tester.dragFrom(Offset(left + 80, 56 + 8 + 88 * 1.6), const Offset(110, 0), kind: PointerDeviceKind.mouse);
     await stage.settle();
     await stage.shot('redact_swiped');
-    expect(find.text('Redact 1'), findsOneWidget);
-    await stage.tapText('Redact 1');
+    expect(find.text('1 place marked'), findsOneWidget);
+    // A click marks a word, and a second one on the box picks it.
+    await tester.tapAt(Offset(left + 20, 56 + 8 + 88 * 1.6), kind: PointerDeviceKind.mouse);
+    await stage.settle();
+    expect(find.text('2 places marked'), findsOneWidget);
+    await tester.tapAt(Offset(left + 20, 56 + 8 + 88 * 1.6), kind: PointerDeviceKind.mouse);
+    await stage.settle();
+    expect(find.text('Everywhere'), findsOneWidget);
+    await stage.shot('redact_word');
+    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+    await stage.settle();
+    expect(find.text('1 place marked'), findsOneWidget);
+    await stage.tapText('Redact');
     await stage.waitFor(find.text('Redacted 1 place'));
     await stage.shot('redact_leftovers');
     await stage.tapText('Mark those too');
     await stage.settle();
     await stage.shot('redact_again');
-    expect(find.textContaining('Redact '), findsWidgets);
-    // Leaving with boxes still only marked asks first.
+    expect(find.textContaining('marked'), findsWidgets);
+    // Being done with marking isn't being done, and leaving asks first.
     await stage.tapText('Done');
+    expect(find.textContaining('nothing is removed yet'), findsOneWidget);
+    await stage.shot('redact_not_done');
     await stage.tapTip('Back');
     expect(find.text('Leave without redacting?'), findsOneWidget);
   });

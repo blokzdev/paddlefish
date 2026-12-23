@@ -18,67 +18,119 @@ class Dock extends StatelessWidget {
   /// Changes when the dock takes on another role, so it morphs instead of jumping.
   final Object id;
 
+  /// How tall the dock on the screen is now, with its options. Notes appear above it.
+  static double get height {
+    final box = _Shown._all.lastOrNull?.context.findRenderObject() as RenderBox?;
+    return box != null && box.hasSize ? box.size.height : kDockHeight;
+  }
+
   @override
   Widget build(BuildContext context) {
     final still = MediaQuery.disableAnimationsOf(context);
     // Like the system's own bars, it doesn't grow without end: past this, tools would slide out of sight.
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.3,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AnimatedSwitcher(
-            duration: still ? Duration.zero : Motion.quick,
-            // Not a SizeTransition, which would cut off the shadow.
-            transitionBuilder: (child, a) => FadeTransition(
-              opacity: a,
-              child: AnimatedBuilder(
-                animation: a,
-                builder: (context, child) =>
-                    Align(alignment: Alignment.bottomCenter, widthFactor: 1, heightFactor: a.value, child: child),
-                child: child,
+      child: _Shown(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedSwitcher(
+              duration: still ? Duration.zero : Motion.quick,
+              // Not a SizeTransition, which would cut off the shadow.
+              transitionBuilder: (child, a) => FadeTransition(
+                opacity: a,
+                child: AnimatedBuilder(
+                  animation: a,
+                  builder: (context, child) =>
+                      Align(alignment: Alignment.bottomCenter, widthFactor: 1, heightFactor: a.value, child: child),
+                  child: child,
+                ),
               ),
+              child: above == null
+                  ? const SizedBox.shrink()
+                  : Padding(
+                      padding: const EdgeInsets.only(bottom: Gap.s),
+                      child: FloatingSurface(child: above!),
+                    ),
             ),
-            child: above == null
-                ? const SizedBox.shrink()
-                : Padding(
-                    padding: const EdgeInsets.only(bottom: Gap.s),
-                    child: FloatingSurface(child: above!),
-                  ),
-          ),
-          FloatingSurface(
-            child: AnimatedSize(
-              duration: still ? Duration.zero : Motion.morph,
-              curve: Motion.curve,
-              child: ConstrainedBox(
-                key: ValueKey(id),
-                constraints: const BoxConstraints(minHeight: kDockHeight),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (onDone != null) ...[
-                      const SizedBox(width: 6),
-                      DockButton(icon: Icons.check_rounded, label: 'Done', onPressed: onDone),
-                      const DockDivider(),
-                    ],
-                    Flexible(
-                      child: _FadingEdges(
-                        child: SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          padding: EdgeInsets.only(left: onDone == null ? 6 : 0, right: 6),
-                          child: Row(mainAxisSize: MainAxisSize.min, children: children),
+            FloatingSurface(
+              child: AnimatedSize(
+                duration: still ? Duration.zero : Motion.morph,
+                curve: Motion.curve,
+                child: ConstrainedBox(
+                  key: ValueKey(id),
+                  constraints: const BoxConstraints(minHeight: kDockHeight),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (onDone != null) ...[
+                        const SizedBox(width: 6),
+                        DockButton(icon: Icons.check_rounded, label: 'Done', onPressed: onDone),
+                        const DockDivider(),
+                      ],
+                      Flexible(
+                        child: _FadingEdges(
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            padding: EdgeInsets.only(left: onDone == null ? 6 : 0, right: 6),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: children),
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
+}
+
+/// Remembers which docks there are, the one on top last.
+class _Shown extends StatefulWidget {
+  const _Shown({required this.child});
+  final Widget child;
+  static final _all = <State<_Shown>>[];
+
+  @override
+  State<_Shown> createState() => _ShownState();
+}
+
+class _ShownState extends State<_Shown> {
+  double _height = 0;
+
+  /// A note already on the screen would lie over the options that open where it is.
+  bool _grown(SizeChangedLayoutNotification _) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final height = Dock.height, hasGrown = height > _height + Gap.l;
+      _height = height;
+      if (hasGrown) ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
+    });
+    return true;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _Shown._all.add(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _height = mounted ? Dock.height : 0);
+  }
+
+  @override
+  void dispose() {
+    _Shown._all.remove(this);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => NotificationListener<SizeChangedLayoutNotification>(
+    onNotification: _grown,
+    child: SizeChangedLayoutNotifier(child: widget.child),
+  );
 }
 
 /// Fades out the side where there is more to scroll to.

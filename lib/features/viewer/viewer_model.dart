@@ -11,6 +11,7 @@ import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 import '../../core/services.dart';
 import '../../core/files.dart';
 import '../../core/settings.dart';
+import '../../engine/engine.dart';
 import '../../ui/feedback.dart';
 import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
@@ -20,6 +21,7 @@ import '../fill/fill_model.dart';
 import '../markup/comment_sheet.dart';
 import '../library/covers.dart';
 import '../markup/markup_model.dart';
+import '../markup/text_lines.dart';
 import '../markup/tools.dart';
 import '../redact/redact_dock.dart';
 import '../redact/redact_model.dart';
@@ -57,7 +59,9 @@ class ViewerModel extends ChangeNotifier {
       ..onRead = _read
       ..addListener(_moved);
     search.addListener(notifyListeners);
-    markup.addListener(_typingChanged);
+    markup
+      ..onCover = _noteCover
+      ..addListener(_typingChanged);
     form.addListener(notifyListeners);
     redact.addListener(notifyListeners);
     edit.addListener(_typingChanged);
@@ -310,6 +314,7 @@ class ViewerModel extends ChangeNotifier {
     markup.take(null);
     form.leave();
     if (_mode == ViewerMode.edit && mode != ViewerMode.edit) edit.leave();
+    if (redact.picked != null) redact.pick(null);
     unawaited(clearSelection());
     if (search.isOpen) search.close();
     moves.settle();
@@ -413,6 +418,10 @@ class ViewerModel extends ChangeNotifier {
       return true;
     }
     if (markup.stepBack() || edit.stepBack()) return true;
+    if (redact.picked != null) {
+      redact.pick(null);
+      return true;
+    }
     if (_mode != ViewerMode.read) {
       enter(ViewerMode.read);
       return true;
@@ -454,6 +463,27 @@ class ViewerModel extends ChangeNotifier {
     if (text.isEmpty) return;
     await markup.markSelection(MarkTool.highlight, words, comment: text);
     await clearSelection();
+  }
+
+  /// Told, once for each document, that a shape hides something that is still in the file, with a way to put that right.
+  void Function(VoidCallback redact)? onCover;
+  bool _hasNotedCover = false;
+
+  Future<void> _noteCover(Markup shape) async {
+    if (_hasNotedCover) return;
+    final text = await markup.loadText(shape.page);
+    // A page without text may well be a scan of some.
+    if (_disposed || text.fullText.trim().isNotEmpty && wordsUnder(text, [shape.rect]).isEmpty) return;
+    _hasNotedCover = true;
+    onCover?.call(() async {
+      final now = session.mark(shape.id);
+      if (now == null || _disposed) return;
+      await markup.delete([now]);
+      redact.add([
+        RedactSpot(now.page, [now.rect]),
+      ]);
+      enter(ViewerMode.redact);
+    });
   }
 
   /// Marks the selected words to be redacted, and goes on to the rest of redacting.
@@ -543,10 +573,35 @@ class ViewerModel extends ChangeNotifier {
     return false;
   }
 
-  /// Saves over the original, or asks where to if we can't. False if nothing was saved.
-  Future<bool> save(BuildContext context, {bool leaving = false}) async {
+  /// Saves over the original, or asks where to if we can't. Once something is redacted the original is all that still has
+  /// it, so that asks first, unless the reader has already said that [replacing] it is fine. False if nothing was saved.
+  Future<bool> save(BuildContext context, {bool leaving = false, bool replacing = false}) async {
     if (!await _readyToSend(context) || !context.mounted) return false;
-    if (!session.source.canWrite) return _saveElsewhere(context, leaving: leaving);
+    if (!session.source.canWrite) {
+      return _saveElsewhere(context, name: session.isRedacted ? _redactedName : null, leaving: leaving);
+    }
+    if (session.isRedacted && !replacing) {
+      final copy = await showChoices<bool>(
+        context,
+        title: 'Keep the original?',
+        choices: [
+          SheetChoice(
+            true,
+            Icons.save_as_outlined,
+            'Save a redacted copy',
+            detail: '"${session.source.name}" stays as it was',
+          ),
+          const SheetChoice(
+            false,
+            Icons.save_outlined,
+            'Replace the original',
+            detail: 'What you redacted can never be brought back',
+          ),
+        ],
+      );
+      if (copy == null || !context.mounted) return false;
+      if (copy) return _saveElsewhere(context, name: _redactedName, leaving: leaving);
+    }
     final ok = await attemptSlowly(context, 'Saving', () async {
       await session.save();
       return true;
@@ -570,12 +625,18 @@ class ViewerModel extends ChangeNotifier {
     form.goToMissing();
   }
 
+  // Boxes for redacting aren't part of the document yet, but they are undone like everything else.
+  bool get canUndo => redact.canUndo || session.canUndo;
+  bool get canRedo => redact.canRedo || session.canRedo;
+  String? get undoLabel => redact.canUndo ? 'Marking' : session.undoLabel;
+  String? get redoLabel => redact.canRedo ? 'Marking' : session.redoLabel;
+
   /// Undoes the last thing done, counting whatever is half typed as done.
   Future<void> undo() async {
-    if (await finishTyping()) _showChange(await session.undo());
+    if (await finishTyping()) _showChange(redact.canUndo ? redact.undo() : await session.undo());
   }
 
-  Future<void> redo() async => _showChange(await session.redo());
+  Future<void> redo() async => _showChange(redact.canRedo ? redact.redo() : await session.redo());
 
   /// A change nobody sees might as well not have happened.
   void _showChange(Spot? at) {
@@ -588,9 +649,11 @@ class ViewerModel extends ChangeNotifier {
       context.mounted &&
       await _saveElsewhere(
         context,
-        name: '${copyName(session.source.title, as: session.isRedacted ? 'redacted' : 'copy')}.pdf',
+        name: session.isRedacted ? _redactedName : '${copyName(session.source.title, as: 'copy')}.pdf',
         leaving: leaving,
       );
+
+  String get _redactedName => '${copyName(session.source.title, as: 'redacted')}.pdf';
 
   Future<bool> _saveElsewhere(BuildContext context, {String? name, required bool leaving}) async {
     final before = services.library.find(session.source);

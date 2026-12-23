@@ -36,6 +36,10 @@ String _everything(String path) {
   return '$out';
 }
 
+List<String> _titles(List<PdfOutlineNode> nodes) => [
+  for (final n in nodes) ...[n.title, ..._titles(n.children)],
+];
+
 void main() {
   setUpAll(startEngine);
   const engine = Engine(testFonts);
@@ -243,12 +247,18 @@ void main() {
     await engine.redactFile(
       from: filled,
       what: Redaction({
-        field.page: [field.rect],
+        // Only a part of it, which can't be cut out of an answer.
+        field.page: [PdfRect(field.rect.left, field.rect.top, field.rect.left + 40, field.rect.bottom)],
       }),
       to: to,
     );
     expect(_everything(to).contains('4471'), isFalse);
     final after = await PdfDocument.openFile(to);
+    // It is black where the answer was, all of it.
+    final shot = await snap(after, field.page, 'redact-form'), black = field.rect.toRect(page: after.pages.first);
+    for (final at in [black.center, black.topLeft + const Offset(3, 3), black.bottomRight - const Offset(3, 3)]) {
+      expect(shot.getPixel(at.dx.round(), at.dy.round()).g, lessThan(20));
+    }
     final names = (await engine.readFields(after)).map((f) => f.name);
     expect(names, isNotEmpty);
     expect(names, isNot(contains(field.name)));
@@ -276,6 +286,89 @@ void main() {
     }
     final text = await textOf(after, 1);
     expect(text, allOf(contains('Patient'), contains('was here'), isNot(contains('4471'))));
+    await before.dispose();
+    await after.dispose();
+  });
+
+  test('a redacted heading goes from the chapters too, and only there', () async {
+    const report = 'test/fixtures/report.pdf';
+    final before = await PdfDocument.openFile(report), to = tempPath('chapters.pdf');
+    final titles = _titles(await before.loadOutline());
+    expect(titles, containsAll(['Chapter 2', 'Chapter 3']));
+    // The whole heading of one page, and a single word of another.
+    final done = await engine.redactFile(
+      from: report,
+      what: Redaction({2: await find(before, 2, 'Chapter 2: Survey notes'), 3: await find(before, 3, 'Chapter')}),
+      to: to,
+    );
+    expect(done.pictured, isEmpty);
+    final after = await PdfDocument.openFile(to), left = _titles(await after.loadOutline());
+    expect(left, hasLength(titles.length));
+    expect(left[titles.indexOf('Chapter 2')], '█' * 9);
+    expect(left[titles.indexOf('Chapter 3')], '█' * 9);
+    expect(
+      [...left]..removeWhere((t) => t.contains('█')),
+      [...titles]..removeWhere(['Chapter 2', 'Chapter 3'].contains),
+    );
+    await before.dispose();
+    await after.dispose();
+  });
+
+  test('a comment goes without what it is written about', () async {
+    const report = 'test/fixtures/report.pdf';
+    final doc = await PdfDocument.openFile(report), noted = tempPath('noted.pdf'), to = tempPath('unnoted.pdf');
+    final line = (await find(doc, 1, 'The river was low')).first;
+    final mark = Markup(
+      id: 'theirs',
+      type: MarkupType.highlight,
+      page: 1,
+      rect: line,
+      quads: [line],
+      color: 0xFFD84D,
+      text: 'Ask Otterbein',
+    );
+    await engine.applyMarkup(doc, MarkupChange(add: [mark]));
+    await engine.save(doc, noted);
+    await doc.dispose();
+    expect(_everything(noted), contains('Otterbein'));
+    await engine.redactFile(
+      from: noted,
+      what: const Redaction(
+        {},
+        marks: {
+          1: {'theirs'},
+        },
+        words: {'Otterbein'},
+      ),
+      to: to,
+    );
+    expect(_everything(to), isNot(contains('Otterbein')));
+    final after = await PdfDocument.openFile(to);
+    expect(await textOf(after, 1), contains('The river was low'));
+    expect(await engine.readMarkup(after, 1), isEmpty);
+    await after.dispose();
+  });
+
+  test('a box leaves links on the next line alone, and names people by either name', () async {
+    final before = await PdfDocument.openFile(from), to = tempPath('near.pdf');
+    Future<int> links(PdfDocument d) async => (await d.pages.first.loadLinks()).length;
+    expect(await links(before), 1);
+    final link = (await before.pages.first.loadLinks()).first.rects.first;
+    final report = await engine.redactFile(
+      from: from,
+      // Reaches a point into the link from above.
+      what: Redaction(
+        {
+          1: [PdfRect(link.left, link.top + 12, link.right, link.top - 1)],
+        },
+        words: {'Bram Otterbein'},
+      ),
+      to: to,
+    );
+    // Nobody is called that here, but the last name is everywhere.
+    expect(report.elsewhere.keys, ['Otterbein']);
+    final after = await PdfDocument.openFile(to);
+    expect(await links(after), 1);
     await before.dispose();
     await after.dispose();
   });

@@ -10,7 +10,8 @@ enum Detail {
   card('Card numbers', Icons.credit_card_rounded),
   bank('Bank accounts', Icons.account_balance_outlined),
   id('ID and account numbers', Icons.badge_outlined),
-  date('Dates', Icons.event_outlined),
+  birth('Dates of birth', Icons.cake_outlined),
+  date('Other dates', Icons.event_outlined),
   link('Web addresses', Icons.link_rounded);
 
   const Detail(this.label, this.icon);
@@ -42,12 +43,46 @@ List<Finding> findDetails(String text) {
   return found..sort((a, b) => a.start - b.start);
 }
 
+/// Personal details in each of [texts]. A number that its label gives away in one place is found in the others too.
+List<List<Finding>> findEverywhere(List<String> texts) {
+  final found = [for (final t in texts) findDetails(t)];
+  final known = {
+    for (final (i, list) in found.indexed)
+      for (final f in list)
+        if (f.kind == Detail.id || f.kind == Detail.birth) _loosely(texts[i].substring(f.start, f.end)): f.kind,
+  };
+  if (known.isEmpty) return found;
+  final kinds = known.values.toList();
+  final pattern = _r('(?<!\\w)(?:${known.keys.map((k) => '($k)').join('|')})(?!\\w)');
+  for (final (i, text) in texts.indexed) {
+    final list = found[i];
+    for (final m in pattern.allMatches(text)) {
+      final kind = kinds[List.generate(m.groupCount, (g) => g).firstWhere((g) => m[g + 1] != null)];
+      final same = list.where((f) => m.start < f.end && f.start < m.end).toList();
+      // Where nothing said so, a date of birth was a mere date and a policy number may have passed for a phone number.
+      bool isGuess(Finding f) =>
+          (f.kind == Detail.date || f.kind == Detail.phone) && m.start <= f.start && f.end <= m.end;
+      if (!same.every(isGuess)) continue;
+      list
+        ..removeWhere(same.contains)
+        ..add(Finding(kind, m.start, m.end));
+    }
+    list.sort((a, b) => a.start - b.start);
+  }
+  return found;
+}
+
+/// A pattern for [words] that doesn't mind how the lines break.
+String _loosely(String words) =>
+    words.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).map(RegExp.escape).join(r'\s+');
+
 /// Every place [words] appear in [text], whatever their capitals and however the lines break.
 List<(int, int)> findWords(String text, String words) {
-  final parts = words.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty);
-  if (parts.isEmpty) return const [];
-  final pattern = RegExp(parts.map(RegExp.escape).join(r'\s+'), caseSensitive: false, unicode: true);
-  return [for (final m in pattern.allMatches(text)) (m.start, m.end)];
+  final pattern = _loosely(words);
+  return [
+    if (pattern.isNotEmpty)
+      for (final m in _r(pattern).allMatches(text)) (m.start, m.end),
+  ];
 }
 
 const _month =
@@ -57,6 +92,12 @@ const _street =
     '(?:street|st|avenue|ave|road|rd|boulevard|blvd|lane|ln|drive|dr|court|ct|place|pl|square|sq|terrace|ter|way|'
     'parkway|pkwy|highway|hwy|circle|cir|close|crescent|row)';
 
+const _date =
+    r'(?:\b\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])\b'
+    r'|(?<![\d./-])(?:0?[1-9]|[12]\d|3[01])([/.-])(?:0?[1-9]|[12]\d|3[01])\1(?:(?:19|20)\d{2}|\d{2})\b'
+    '|\\b$_month\\.? \\d{1,2}(?:st|nd|rd|th)?,? \\d{4}\\b'
+    '|\\b\\d{1,2}(?:st|nd|rd|th)?(?: of)? $_month\\.?,? \\d{4}\\b)';
+
 RegExp _r(String source) => RegExp(source, caseSensitive: false, unicode: true);
 
 final _patterns = <(Detail, RegExp, bool Function(String)?)>[
@@ -64,28 +105,22 @@ final _patterns = <(Detail, RegExp, bool Function(String)?)>[
   (Detail.link, _r(r'(?:https?://|www\.)[^\s<>"]*[^\s<>".,;:!?)\]}]'), null),
   (Detail.bank, _r(r'\b[a-z]{2}\d{2}(?: ?[a-z0-9]{4}){2,7}(?: ?[a-z0-9]{1,3})?\b'), _isIban),
   (Detail.card, _r(r'(?<![\d-])\d(?:[ -]?\d){12,18}(?![\d-])'), _isCard),
+  (Detail.card, _r(r'(?<=\bcard\b[^.\d]{0,20}\bending (?:in |with )?)\d{4}\b'), null),
   // US Social Security numbers.
   (Detail.id, _r(r'(?<![\d-])(?!000|666|9)\d{3}([- ])(?!00)\d{2}\1(?!0000)\d{4}(?![\d-])'), null),
-  // Numbers that say what they are: "Passport no. X1234567", "Account: 0012345".
+  // Numbers that say what they are: "Passport no. X1234567", "Account: 0012 3456".
   (
     Detail.id,
     _r(
-      r"(?<=\b(?:passport|licen[cs]e|account|acct|member(?:ship)?|patient|policy|customer|employee|medical record|mrn|"
-      r"national insurance|social security|ssn|nino|tax|tin|ein|vat|id)"
-      r"(?: (?:number|num|no|id))?\.?[ :#]{1,3})(?=[a-z0-9-]*\d)[a-z0-9][a-z0-9-]{4,19}\b",
+      r"(?<=\b(?:passport|licen[cs]e|account|acct|routing|sort|member(?:ship)?|patient|policy|insurance|claim|customer|"
+      r"employee|medical record|mrn|national insurance|social security|ssn|nino|tax|tin|ein|vat|id)"
+      r"(?: (?:number|num|no|code|id))?\.?[ :#]{1,3})(?!(?:number|num|no|code|id|of|in|on|for|from|and|or|to|is)\b)"
+      r"(?=(?:[a-z]{1,4}[ -]?)?\d)[a-z0-9-]+(?: [a-z0-9-]*\d[a-z0-9-]*(?![.,/]\d)){0,5}\b(?![.,/]\d)",
     ),
-    null,
+    (s) => s.length > 4 && s.length < 30,
   ),
-  (
-    Detail.date,
-    _r(
-      r'\b\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])\b'
-      r'|(?<![\d./-])(?:0?[1-9]|[12]\d|3[01])([/.-])(?:0?[1-9]|[12]\d|3[01])\1(?:(?:19|20)\d{2}|\d{2})\b'
-      '|\\b$_month\\.? \\d{1,2}(?:st|nd|rd|th)?,? \\d{4}\\b'
-      '|\\b\\d{1,2}(?:st|nd|rd|th)?(?: of)? $_month\\.?,? \\d{4}\\b',
-    ),
-    null,
-  ),
+  (Detail.birth, _r(r'(?<=\b(?:born|birth|birthday|dob|d\.o\.b)\b\.?(?: on)?[ :,-]{1,3})' + _date), null),
+  (Detail.date, _r(_date), null),
   (
     Detail.address,
     _r(
@@ -93,12 +128,22 @@ final _patterns = <(Detail, RegExp, bool Function(String)?)>[
       r'(?:,? (?:apt|apartment|suite|ste|unit|floor|fl|#)\.? ?[\w-]+)?'
       r"(?:,? [\p{L}'. -]{2,30},? [a-z]{2} \d{5}(?:-\d{4})?\b)?",
     ),
-    null,
+    _isAddress,
   ),
   (Detail.phone, _r(r'(?<![\w+.,/-])(?:\+|00)?\(?\d[\d ().-]{6,18}\d(?![\w/-])(?!\.\d)'), _isPhone),
 ];
 
+/// Streets have names: "3 Harbor Street", not "3 minutes down the road".
+bool _isAddress(String s) {
+  final name = s.split(' ').skip(1).toList();
+  final last = name.lastIndexWhere((w) => RegExp('^$_street\\b', caseSensitive: false).hasMatch(w));
+  final words = name.take(last < 1 ? 1 : last).toList(), small = RegExp(r'^\p{Ll}', unicode: true);
+  return !words.any(small.hasMatch) || words.length == 1 && !words.single.endsWith('s');
+}
+
 bool _isCard(String s) {
+  // Four groups of four are a card, even if someone mistyped it.
+  if (RegExp(r'^\d{4}([ -])\d{4}\1\d{4}\1\d{4}$').hasMatch(s)) return true;
   final digits = s.replaceAll(RegExp(r'\D'), '');
   var sum = 0;
   for (var i = 0; i < digits.length; i++) {

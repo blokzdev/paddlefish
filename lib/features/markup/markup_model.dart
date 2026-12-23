@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 
@@ -33,6 +34,9 @@ class MarkupModel extends ChangeNotifier {
 
   /// Set by the screen, which has a place to show it.
   void Function(Object error)? onError;
+
+  /// Told when a filled shape has come to lie over the page.
+  void Function(Markup shape)? onCover;
 
   // Tools -------------------------------------------------------------------------------------------------------------
 
@@ -443,6 +447,8 @@ class MarkupModel extends ChangeNotifier {
   Future<void> _change(String label, MarkupChange change, {Object? during}) async {
     try {
       await session.changeMarks(label, change, during: during);
+      final cover = change.add.firstWhereOrNull((m) => m.type.isShape && m.fill != null);
+      if (cover != null && !change.remove.any((m) => m.fill != null)) onCover?.call(cover);
     } catch (e) {
       onError?.call(e);
     }

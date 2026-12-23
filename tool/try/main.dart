@@ -16,6 +16,7 @@ import 'package:paddlefish/core/settings.dart';
 import 'package:paddlefish/core/text_reader.dart';
 import 'package:paddlefish/engine/engine.dart';
 import 'package:paddlefish/features/settings/settings_page.dart';
+import 'package:paddlefish/ui/keys.dart';
 import 'package:path/path.dart' as p;
 import 'package:pdfrx/pdfrx.dart' show pdfrxFlutterInitialize;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -27,6 +28,8 @@ final _textScale = double.parse(_env['TRY_TEXT'] ?? '1');
 
 Future<void> main(List<String> arguments) async {
   _isTouch ? _TouchBinding() : WidgetsFlutterBinding.ensureInitialized();
+  // ignore: invalid_use_of_visible_for_testing_member
+  standInKeyboard = !_isTouch;
   DesktopFiles.arguments = arguments;
   SettingsPage.registerLicenses();
   pdfrxFlutterInitialize();

@@ -148,14 +148,15 @@ void main() {
     Future<bool> says(DocumentSession s, String words) async =>
         (await s.document.pages.first.loadStructuredText()).fullText.contains(words);
 
-    final s = await open('test/fixtures/locked.pdf', password: 'river');
+    final file = File('test/fixtures/locked.pdf').copySync('${original.parent.path}/locked.pdf');
+    final s = await open(file.path, password: 'river');
     final text = await s.document.pages.first.loadStructuredText();
     final word = text.fullText.split(RegExp(r'\s+')).firstWhere((w) => w.length > 4);
     final at = text.fullText.indexOf(word);
-    final box = text.charRects.sublist(at, at + word.length).reduce((a, b) => a.merge(b));
+    final area = text.charRects.sublist(at, at + word.length).reduce((a, b) => a.merge(b));
     await s.redact(
       Redaction({
-        1: [box],
+        1: [area],
       }),
     );
     expect(await says(s, word), isFalse);
@@ -168,6 +169,29 @@ void main() {
     again.dispose();
     await s.undo();
     expect(await says(s, word), isTrue);
+
+    // Once saved, no undo can bring it back into the file.
+    await s.changeMarks('Add', MarkupChange(add: [box('a')]));
+    await s.redo();
+    await s.redact(
+      Redaction({
+        1: [area],
+      }),
+    );
+    await s.changeMarks('Add', MarkupChange(add: [box('b')]));
+    expect(s.isRedacted, isTrue);
+    // Not even by someone who works on while it is being saved.
+    final saving = s.save();
+    await s.undo();
+    await s.undo();
+    await s.changeMarks('Add', MarkupChange(add: [box('c')]));
+    await saving;
+    expect(s.isRedacted, isFalse);
+    expect(s.isDirty, isTrue);
+    await s.undo();
+    expect(await ids(s), ['a']);
+    expect(s.canUndo, isFalse);
+    expect(await says(s, word), isFalse);
     s.dispose();
   });
 

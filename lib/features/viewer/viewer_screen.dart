@@ -8,6 +8,7 @@ import '../../core/settings.dart';
 import '../../engine/engine.dart' show FieldType;
 import '../../ui/dock.dart';
 import '../../ui/feedback.dart';
+import '../../ui/file_name.dart';
 import '../../ui/keys.dart';
 import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
@@ -194,7 +195,8 @@ class _TopBar extends StatelessWidget {
 
   /// Whether the bar has room for everything. A phone's hasn't while there are changes to undo and save, so the menu
   /// takes some of it.
-  static bool hasRoom(BuildContext context, ViewerModel viewer) => context.isWide || !viewer.session.isDirty;
+  static bool hasRoom(BuildContext context, ViewerModel viewer) =>
+      context.isWide || !viewer.session.isDirty && !viewer.canUndo;
 
   @override
   Widget build(BuildContext context) {
@@ -217,31 +219,24 @@ class _TopBar extends StatelessWidget {
                       icon: const Icon(Icons.arrow_back_rounded),
                     ),
                     const SizedBox(width: Gap.xs),
-                    Expanded(
-                      child: Text(
-                        session.source.title,
-                        style: context.text.titleMedium,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (session.canUndo || session.canRedo)
+                    Expanded(child: FileName(session.source.title, style: context.text.titleMedium!)),
+                    if (viewer.canUndo || viewer.canRedo)
                       IconButton(
                         tooltip: withKeys(
-                          session.canUndo ? 'Undo: ${session.undoLabel!.toLowerCase()}' : 'Undo',
+                          viewer.canUndo ? 'Undo: ${viewer.undoLabel!.toLowerCase()}' : 'Undo',
                           'Ctrl Z',
                         ),
-                        onPressed: session.canUndo ? () => attempt(context, viewer.undo) : null,
+                        onPressed: viewer.canUndo ? () => attempt(context, viewer.undo) : null,
                         icon: const Icon(Icons.undo_rounded),
                       ),
                     // Always beside undo. If it only came when needed, it would land under a finger tapping undo twice.
-                    if (session.canUndo || session.canRedo)
+                    if (viewer.canUndo || viewer.canRedo)
                       IconButton(
                         tooltip: withKeys(
-                          session.canRedo ? 'Redo: ${session.redoLabel!.toLowerCase()}' : 'Redo',
+                          viewer.canRedo ? 'Redo: ${viewer.redoLabel!.toLowerCase()}' : 'Redo',
                           'Ctrl Y',
                         ),
-                        onPressed: session.canRedo ? () => attempt(context, viewer.redo) : null,
+                        onPressed: viewer.canRedo ? () => attempt(context, viewer.redo) : null,
                         icon: const Icon(Icons.redo_rounded),
                       ),
                     if (session.isDirty)
@@ -419,6 +414,9 @@ class _Shortcuts extends StatelessWidget {
             ctrl(LogicalKeyboardKey.keyC): () => viewer.markup.copy(picked),
           },
           ctrl(LogicalKeyboardKey.keyV): () => viewer.markup.paste(viewer.page),
+          if (viewer.redact.picked case final box?)
+            for (final away in const [LogicalKeyboardKey.delete, LogicalKeyboardKey.backspace])
+              key(away): () => viewer.redact.remove(box),
           if (viewer.edit.picked != null) ...{
             key(LogicalKeyboardKey.delete): viewer.edit.delete,
             key(LogicalKeyboardKey.backspace): viewer.edit.delete,

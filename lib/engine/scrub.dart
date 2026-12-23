@@ -1,13 +1,21 @@
 /// Removes what a finished file says without showing it.
 library;
 
+import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfOutlineNode;
+
 import 'plain_pdf.dart';
 
 /// Takes out the author, dates, thumbnails, attached files, scripts and editing leftovers.
 ///
-/// [pages] had something redacted, so descriptions written for screen readers go there too. [words] are also blanked in
-/// the outline and in any description elsewhere.
-void scrub(PlainPdf file, {Set<int> pages = const {}, Set<String> words = const {}}) {
+/// [covered] is what was redacted, by page, so descriptions written for screen readers go there too, and [chapters] that
+/// lead there lose the same words. Those among them that say something anywhere are [words]. They are blanked wherever
+/// the file has them outside its pages: in chapters, descriptions, and the names of fields, links and people.
+void scrub(
+  PlainPdf file, {
+  Map<int, Set<String>> covered = const {},
+  Set<String> words = const {},
+  List<PdfOutlineNode> chapters = const [],
+}) {
   final root = file.root;
   file.trailer.remove('/Info');
   file.trailer.remove('/ID');
@@ -40,16 +48,61 @@ void scrub(PlainPdf file, {Set<int> pages = const {}, Set<String> words = const 
         for (final m in marks)
           if (m is PdfRef) m.number,
   };
-  _outline(file, file.dictOf(root['/Outlines'])?['/First'], blanker, {});
+  _outline(file, file.dictOf(root['/Outlines'])?['/First'], chapters, blanker, covered, {});
+  final pages = covered.keys.toSet();
   _descriptions(file, file.dictOf(root['/StructTreeRoot'])?['/K'], null, numbers, pages, blanker, onPages, {});
+  if (words.isNotEmpty) {
+    for (final o in file.objects.values) {
+      _names(o, blanker);
+    }
+  }
   file.dropUnused();
 }
 
-void _outline(PlainPdf file, Object? item, _Blanker blanker, Set<Object> seen) {
+void _outline(
+  PlainPdf file,
+  Object? item,
+  List<PdfOutlineNode> chapters,
+  _Blanker blanker,
+  Map<int, Set<String>> covered,
+  Set<Object> seen,
+) {
+  var i = 0;
   for (var dict = file.dictOf(item); dict != null && seen.add(dict); dict = file.dictOf(dict['/Next'])) {
-    final title = file.resolve(dict['/Title']);
-    if (title is PdfText) dict['/Title'] = blanker.blank(title);
-    _outline(file, dict['/First'], blanker, seen);
+    final chapter = chapters.elementAtOrNull(i++), title = file.resolve(dict['/Title']);
+    if (title is PdfText) {
+      final here = covered[chapter?.dest?.pageNumber] ?? const {};
+      dict['/Title'] = here.any((line) => _isMostly(title.words, line))
+          ? PdfText.of('█' * title.words.length)
+          : _Blanker(here).blank(blanker.blank(title));
+    }
+    _outline(file, dict['/First'], chapter?.children ?? const [], blanker, covered, seen);
+  }
+}
+
+/// Whether hardly anything of [title] is left without [line].
+bool _isMostly(String title, String line) {
+  final all = _squash(title), gone = _squash(line);
+  return all.isNotEmpty && (gone.contains(all) || all.contains(gone) && gone.length > all.length * 0.7);
+}
+
+/// Blanks the names that forms, links and comments go by. They show in other apps, or to screen readers.
+void _names(Object? value, _Blanker blanker) {
+  if (value is PdfData) return _names(value.dict, blanker);
+  if (value is List<Object>) {
+    for (final v in value) {
+      if (v is Map || v is List) _names(v, blanker);
+    }
+  }
+  if (value is! Map<String, Object>) return;
+  for (final MapEntry(:key, value: v) in value.entries.toList()) {
+    if (v is PdfText) {
+      if (const {'/T', '/TU', '/TM', '/Dest', '/D'}.contains(key)) value[key] = blanker.blank(v);
+    } else if (v is List<Object> && const {'/Names', '/Limits'}.contains(key)) {
+      value[key] = [for (final n in v) n is PdfText ? blanker.blank(n) : n];
+    } else {
+      _names(v, blanker);
+    }
   }
 }
 
@@ -85,16 +138,31 @@ void _descriptions(
 }
 
 class _Blanker {
-  _Blanker(Set<String> words)
-    : _patterns = [
-        for (final w in words)
-          if (w.trim().length > 2) RegExp(RegExp.escape(w.trim()), caseSensitive: false, unicode: true),
-      ];
-  final List<RegExp> _patterns;
+  _Blanker(Iterable<String> words) : _words = [for (final w in words) Loose(w)];
+  final List<Loose> _words;
 
   PdfText blank(PdfText text) {
     final before = text.words;
-    final after = _patterns.fold(before, (s, p) => s.replaceAllMapped(p, (m) => '█' * m[0]!.length));
+    final after = _words.fold(before, (s, w) => w.replaceIn(s, (found) => '█' * found.length));
     return after == before ? text : PdfText.of(after);
   }
+}
+
+String _squash(String s) => s.toLowerCase().replaceAll(RegExp(r'\s+'), '');
+
+/// Words to look for, whatever their capitals and however the lines break. Short ones only count as whole words.
+class Loose {
+  Loose(String words) : _pattern = _of(words.replaceAll(RegExp(r'\s+'), ''));
+  final RegExp? _pattern;
+
+  static RegExp? _of(String solid) {
+    if (solid.length < 2) return null;
+    final source = solid.runes.map((r) => RegExp.escape(String.fromCharCode(r))).join(r'\s*');
+    final edged = solid.length > 4 ? source : '(?<![\\p{L}\\d])$source(?![\\p{L}\\d])';
+    return RegExp(edged, caseSensitive: false, unicode: true);
+  }
+
+  bool isIn(String text) => _pattern != null && text.contains(_pattern);
+  String replaceIn(String text, String Function(String found) by) =>
+      _pattern == null ? text : text.replaceAllMapped(_pattern, (m) => by(m[0]!));
 }

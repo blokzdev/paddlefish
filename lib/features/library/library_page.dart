@@ -7,6 +7,7 @@ import '../../core/files.dart';
 import '../../core/library.dart';
 import '../../core/services.dart';
 import '../../ui/feedback.dart';
+import '../../ui/file_name.dart';
 import '../../ui/mark.dart';
 import '../../ui/sheet.dart';
 import '../../ui/takes_focus.dart';
@@ -516,12 +517,7 @@ class _Name extends StatelessWidget {
       // A name without spaces has to break somewhere.
       final fit = (box.maxWidth / (widest.width + 1)).clamp(0.7, 1.0);
       widest.dispose();
-      return Text(
-        name,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: style.copyWith(fontSize: style.fontSize! * fit),
-      );
+      return FileName(name, maxLines: 2, style: style.copyWith(fontSize: style.fontSize! * fit));
     },
   );
 }
