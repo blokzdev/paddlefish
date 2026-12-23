@@ -95,4 +95,24 @@ features: ideas go to the backlog. Each of these phases does the same six things
 - [x] Stress test on awkward real-world PDFs: 373 of them, through the engine and every part of the app
 - [x] Start-up time and memory, on every push (`tool/smoke/`). CI's machines stand in for a modest phone and laptop
 - [x] Privacy policy, store listing and its pictures
-- [ ] Signed release builds. CI is ready for them and waits for the owner's key, see `docs/RELEASE.md`
+- [ ] Signed release builds for Android. CI is ready for them and waits for the owner's key, see `docs/RELEASE.md`
+
+## Phase 16 – Downloads
+- [x] A Windows installer that needs no administrator, offers Paddlefish for PDFs and removes itself without a trace
+- [x] Everything the app needs comes with it, also on a new PC. CI installs, uses and removes what people download
+- [x] A tag publishes a version, with names that never change and what's new in it
+
+## Phase 17 – Website: foundation and home page
+- [x] `site/` with the app's own colors, letters and mark, light and dark, from phone to desktop
+- [x] A home page that shows the real app at work
+
+## Phase 18 – Website: the other pages
+- [x] Download, always for the newest version, with what to expect while installing
+- [x] Guides for the main jobs: read, edit, fill and sign, redact, scan, organize
+- [x] Privacy (the same text as in the app), help, what's new, and a page for wrong addresses
+
+## Phase 19 – Website: launch
+- [x] Fast on a slow phone, usable by keyboard and screen reader, nothing loaded from anyone else
+- [x] Found and shared well: titles, pictures for links, structured data, sitemap
+- [x] Checked by CI, and linked from the app, the readme and the store listing
+- [ ] Live on paddlefish.app

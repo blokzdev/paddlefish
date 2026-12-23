@@ -25,8 +25,8 @@ All of this stays in a folder of its own on your device:
 - Working copies, among your device's other temporary files. Paddlefish cleans them up by itself.
 
 On Android, other apps can't read this folder, it isn't part of backups, and removing the app removes it. On Windows,
-people who use your Windows account can read it, and it stays when you delete the app. It is called Paddlefish, and it is
-in the folder that opens when you type %APPDATA% in the address bar of File Explorer.
+people who use your Windows account can read it, and when you uninstall the app, it asks whether this folder should go too.
+It is called Paddlefish, and it is in the folder that opens when you type %APPDATA% in the address bar of File Explorer.
 
 ## Scanning paper on Android
 
@@ -49,6 +49,12 @@ What happens there is up to them.
 
 A PDF can carry more than you see: who wrote it, when, attached files, the name on your comments. "Remove hidden details"
 in Tools takes that out before you share it.
+
+## Our website and the downloads
+
+Our website sets no cookies, counts nobody and loads nothing from other companies. Still, somebody has to deliver it:
+Vercel does, and GitHub delivers the downloads. As with any website, they see the internet address that asks, and may log
+it. The app itself never asks them for anything.
 
 ## Questions, and changes to this page
 

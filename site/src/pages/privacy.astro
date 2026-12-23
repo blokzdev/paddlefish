@@ -1,0 +1,15 @@
+---
+import Base from '../parts/Base.astro';
+import Head from '../parts/Head.astro';
+import Prose from '../parts/Prose.astro';
+import { doc } from '../doc';
+const html = await doc('privacy');
+---
+<Base title="Privacy: Paddlefish" description="Paddlefish collects nothing. What stays on your device, what the app keeps, and the one thing to know about scanning.">
+  <Head title="Privacy" />
+  <div class="wrap page"><Prose><Fragment set:html={html} /></Prose></div>
+</Base>
+<style>
+  .page { padding-bottom: clamp(4rem, 9vw, 7rem) }
+  .page :global(p:first-child) { font-size: 1.3rem; line-height: 1.5; margin-top: 0 }
+</style>

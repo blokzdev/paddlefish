@@ -1,0 +1,18 @@
+---
+// tool/brand/mark.svg, in the colors that suit what it lies on.
+interface Props { on?: 'surface' | 'river'; size?: number }
+const { on = 'surface', size = 40 } = Astro.props;
+const half = 'M226 0 C96 28 76 98 -16 98 C-72 98 -104 62 -122 34 C-142 62 -172 94 -216 112 C-214 66 -200 26 -166 0 Z';
+---
+<svg class:list={['mark', on]} viewBox="66 66 380 380" width={size} height={size} aria-hidden="true">
+  <g transform="translate(260 252) rotate(-42)" stroke-width="8" stroke-linejoin="round">
+    <path class="belly" d={half} /><path class="back" d={half} transform="scale(1 -1)" />
+  </g>
+</svg>
+<style>
+  .mark { overflow: visible }
+  .belly { fill: var(--roe); stroke: var(--roe) }
+  .back { fill: light-dark(#0f6674, #fff); stroke: light-dark(#0f6674, #fff) }
+  .river .back { fill: #fff; stroke: #fff }
+  .river .belly { fill: #ff8f57; stroke: #ff8f57 }
+</style>

@@ -1,0 +1,100 @@
+// Opens every page of the built site the way Vercel serves it (vercel.json), at two sizes and in light and dark, and
+// complains about anything broken: links, blocked or missing files, text that is hard to read, pages that scroll sideways.
+// Run: npm test, which does this for the site before and after a release. CHROME is the browser to use, if it isn't an
+// installed Chrome.
+import { AxeBuilder } from '@axe-core/playwright';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { extname, join } from 'node:path';
+import { chromium } from 'playwright-core';
+
+const root = new URL('.', import.meta.url).pathname;
+const dist = join(root, 'dist');
+const rules = JSON.parse(readFileSync(join(root, 'vercel.json'), 'utf8')).headers;
+const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.svg': 'image/svg+xml', '.xml': 'text/xml', '.txt': 'text/plain' };
+
+/** The file for a path, with clean addresses. */
+function fileFor(path) {
+  if (path === '/') return join(dist, 'index.html');
+  for (const file of [join(dist, path), join(dist, `${path}.html`)]) {
+    if (existsSync(file) && statSync(file).isFile()) return file;
+  }
+  return null;
+}
+
+const server = createServer((request, response) => {
+  const path = new URL(request.url, 'http://here').pathname;
+  const file = fileFor(path) ?? join(dist, '404.html');
+  for (const { source, headers } of rules) {
+    if (new RegExp(`^${source}$`).test(path)) for (const { key, value } of headers) response.setHeader(key, value);
+  }
+  response.statusCode = fileFor(path) ? 200 : 404;
+  response.setHeader('Content-Type', types[extname(file)] ?? 'application/octet-stream');
+  response.end(readFileSync(file));
+});
+await new Promise((done) => server.listen(0, done));
+const here = `http://localhost:${server.address().port}`;
+
+const problems = [];
+const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' });
+const map = readFileSync(join(dist, 'sitemap-0.xml'), 'utf8');
+const paths = [...map.matchAll(/<loc>https:\/\/www\.paddlefish\.app(.*?)<\/loc>/g)].map(([, path]) => path || '/');
+const links = new Map(), anchors = new Map();
+
+async function look(path, { width, colorScheme }) {
+  const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme, reducedMotion: 'reduce' });
+  const page = await context.newPage();
+  const say = (what) => problems.push(`${path} (${width}, ${colorScheme}): ${what}`);
+  page.on('console', (m) => m.type() === 'error' && !(path === '/lost' && m.text().includes('404')) && say(m.text()));
+  page.on('request', (r) => r.url().startsWith(here) || say(`asks another server: ${r.url()}`));
+  page.on('response', (r) => r.status() >= 400 && path !== '/lost' && say(`${r.status()} for ${r.url()}`));
+  await page.goto(here + path);
+  const found = await page.evaluate(() => ({
+    sideways: document.documentElement.scrollWidth - innerWidth,
+    titles: document.querySelectorAll('h1').length,
+    title: document.title.length,
+    description: document.querySelector('meta[name=description]')?.content.length ?? 0,
+    links: [...document.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')),
+    ids: [...document.querySelectorAll('[id]')].map((e) => e.id),
+  }));
+  if (found.sideways > 0) say(`scrolls sideways by ${found.sideways}`);
+  if (found.titles !== 1) say(`has ${found.titles} main titles`);
+  if (found.title > 70) say(`has a title of ${found.title} letters`);
+  if (found.description < 25 || found.description > 165) say(`has a description of ${found.description} letters`);
+  anchors.set(path, found.ids);
+  for (const link of found.links) if (!/^https?:/.test(link)) links.set(link, path);
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  for (const v of violations) say(`${v.help}: ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`);
+  if (path === '/') await play(page, say);
+  await context.close();
+}
+
+/** What moves on the first page. */
+async function play(page, say) {
+  for (const name of ['Read', 'Mark up', 'Fill & sign', 'Edit', 'Redact']) {
+    await page.getByText(name, { exact: true }).first().click();
+    const shown = await page.locator('.job').evaluateAll((all) => all.filter((e) => getComputedStyle(e).visibility === 'visible').length);
+    if (shown !== 1) say(`shows ${shown} screens for "${name}"`);
+    const picture = page.locator('.job img').and(page.locator(':visible')).first();
+    await picture.scrollIntoViewIfNeeded();
+    const loaded = await picture.evaluate((i) => i.decode().then(() => i.naturalWidth > 0, () => false));
+    if (!loaded) say(`has no picture for "${name}"`);
+  }
+  await page.getByText('Lift the boxes').click();
+  const moved = await page.locator('.covered .secret em').first().evaluate((e) => getComputedStyle(e).transform !== 'none');
+  if (!moved) say("doesn't lift the boxes");
+}
+
+const looks = [...paths, '/lost'].flatMap((path) => [[path, { width: 1280, colorScheme: 'light' }], [path, { width: 360, colorScheme: 'dark' }]]);
+await Promise.all(Array.from({ length: 4 }, async () => {
+  for (let next = looks.shift(); next; next = looks.shift()) await look(...next);
+}));
+for (const [link, from] of links) {
+  const [path, anchor] = link.split('#');
+  if (path && !fileFor(path)) problems.push(`${from}: links to ${link}, which isn't there`);
+  else if (anchor && !anchors.get(path || from)?.includes(anchor)) problems.push(`${from}: ${link} has no such part`);
+}
+await browser.close();
+server.close();
+console.log(problems.length ? problems.join('\n') : `${paths.length} pages, all fine.`);
+process.exitCode = problems.length ? 1 : 0;

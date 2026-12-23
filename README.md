@@ -20,7 +20,8 @@ leave your device: the Android app doesn't even ask for internet access.
 - **Scan** paper, and find, copy and change the words in it.
 - **Organize**, combine, split, lock, shrink and print.
 
-What it keeps and what it doesn't is in [Privacy](docs/PRIVACY.md).
+**[www.paddlefish.app](https://www.paddlefish.app)** has the download, guides and help. What the app keeps and what it
+doesn't is in [Privacy](docs/PRIVACY.md).
 
 ## Build
 
@@ -34,6 +35,14 @@ flutter build windows --release   # on Windows
 ```
 
 Every push also builds both apps. Download them from the latest run on the Actions tab.
+
+The website is in `site/`:
+
+```bash
+cd site && npm install
+npm run dev                       # see it while changing it
+npm test                          # build it, and open every page in a browser
+```
 
 ## More
 

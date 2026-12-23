@@ -1,0 +1,90 @@
+---
+import '../styles/base.css';
+import Mark from './Mark.astro';
+interface Props { title: string; description: string; data?: object; hidden?: boolean }
+const { title, description, data, hidden } = Astro.props;
+const here = Astro.url.pathname.replace(/\.html$/, '').replace(/\/index$/, '/');
+const address = new URL(here === '/' ? '' : here, Astro.site).href.replace(/\/$/, here === '/' ? '/' : '');
+const picture = new URL('/card.png', Astro.site).href;
+const places = [['/guides', 'Guides'], ['/privacy', 'Privacy'], ['/help', 'Help']] as const;
+const at = (path: string) => (here === path || here.startsWith(`${path}/`) ? 'page' : undefined);
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {hidden ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={address} />}
+    <meta name="theme-color" content="#f2f6f6" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#111a1d" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" media="(prefers-color-scheme: light)" />
+    <link rel="icon" href="/icon-dark.svg" type="image/svg+xml" media="(prefers-color-scheme: dark)" />
+    <link rel="apple-touch-icon" href="/touch.png" />
+    <meta property="og:site_name" content="Paddlefish" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={address} />
+    <meta property="og:image" content={picture} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Paddlefish. Tap a PDF and it opens." />
+    <meta name="twitter:card" content="summary_large_image" />
+    {data && <script type="application/ld+json" set:html={JSON.stringify(data)} />}
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to the content</a>
+    <header>
+      <div class="wrap">
+        <a class="home" href="/" aria-label="Paddlefish, home"><Mark size={40} /><span>Paddlefish</span></a>
+        <nav aria-label="Main">{places.map(([to, name]) => <a href={to} aria-current={at(to)}>{name}</a>)}</nav>
+        <a class="button slim" href="/download" aria-current={at('/download')}>Download</a>
+      </div>
+    </header>
+    <main id="content"><slot /></main>
+    <footer>
+      <div class="wrap">
+        <div class="about">
+          <Mark on="river" size={52} />
+          <p>A free PDF app for Android and Windows. Your documents stay on your device.</p>
+        </div>
+        <nav aria-label="Everything here">
+          <div><h2>Paddlefish</h2><a href="/download">Download</a><a href="/whats-new">What’s new</a><a href="/privacy">Privacy</a><a href="/help">Help</a></div>
+          <div><h2>Guides</h2><a href="/guides/edit-a-pdf">Edit a PDF</a><a href="/guides/sign-a-pdf">Sign a PDF</a><a href="/guides/redact-a-pdf">Redact a PDF</a><a href="/guides">All guides</a></div>
+          <div><h2>In the open</h2><a href="https://github.com/blokzdev/paddlefish">The code</a><a href="https://github.com/blokzdev/paddlefish/issues">Report a problem</a></div>
+        </nav>
+        <p class="end">This website sets no cookies and counts nobody.</p>
+      </div>
+    </footer>
+  </body>
+</html>
+<style>
+  .skip { position: absolute; left: 1rem; top: -5rem; z-index: 3; background: var(--raised); padding: .8rem 1.2rem; border-radius: 12px }
+  .skip:focus { top: 1rem }
+  header { position: sticky; top: 0; z-index: 2; background: var(--surface); border-bottom: 1px solid transparent; animation: line linear both; animation-timeline: scroll(); animation-range: 0 60px }
+  @keyframes line { to { border-color: var(--hairline) } }
+  header .wrap { display: flex; align-items: center; gap: clamp(.4rem, 2vw, 1.6rem); min-height: 72px }
+  .home { display: flex; align-items: center; gap: .6rem; margin-right: auto; color: inherit; text-decoration: none; font: 700 1.45rem/1 var(--head); letter-spacing: -.02em; min-height: 48px }
+  header nav { display: flex }
+  header nav a { display: flex; align-items: center; min-height: 48px; padding: 0 .85rem; color: var(--ink); text-decoration: none; border-radius: 12px }
+  header nav a:hover { background: light-dark(#e3eaea, #1f2c31) }
+  header nav a[aria-current] { color: var(--river); font-weight: 600 }
+  @media (max-width: 719px) {
+    header { position: static }
+    header .wrap { flex-wrap: wrap; padding: .6rem 0; min-height: 0 }
+    header nav { order: 3; width: 100%; margin-left: -.85rem }
+  }
+  @media (max-width: 345px) { .home { font-size: 1.2rem; gap: .4rem } }
+  footer { background: var(--deep); color: #dcebed; padding: 4rem 0 2.5rem }
+  footer .wrap { display: grid; gap: 3rem }
+  .about { display: grid; gap: 1rem; max-width: 19rem }
+  footer nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 2rem }
+  footer nav div { display: grid; align-content: start }
+  footer h2 { font: 600 1rem/1.4 var(--body); letter-spacing: 0; color: #fff; margin-bottom: .4rem }
+  footer a { color: #dcebed; text-decoration: none; padding: .5rem 0; min-height: 44px; display: flex; align-items: center }
+  footer a:hover { text-decoration: underline; color: #fff }
+  .end { font-size: .94rem; color: #b5d3d7 }
+  @media (min-width: 860px) { footer .wrap { grid-template-columns: 1fr 2fr } .end { grid-column: 1 / -1 } }
+</style>

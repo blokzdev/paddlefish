@@ -1,0 +1,19 @@
+---
+// Around a screen: the window or the phone it would be seen in.
+interface Props { kind: 'window' | 'phone' }
+---
+<div class={Astro.props.kind}>
+  {Astro.props.kind === 'window' && (
+    <div class="bar" aria-hidden="true"><span>Paddlefish</span>
+      <svg viewBox="0 0 92 12" width="92" height="12" fill="none" stroke="currentColor"><path d="M1 6.5h10M41.5 1.5h9v9h-9zM81 1l10 10M91 1 81 11" /></svg>
+    </div>
+  )}
+  <slot />
+</div>
+<style>
+  .window { border-radius: 14px; overflow: hidden; background: light-dark(#fbfcfc, #1b262a); border: 1px solid light-dark(#b8c6c8, #33444a); box-shadow: 0 30px 60px -22px light-dark(#0a465066, #000c) }
+  .bar { display: flex; justify-content: space-between; align-items: center; height: 34px; padding: 0 16px; font-size: .8rem; color: var(--quiet) }
+  .phone { border: 9px solid #10191b; border-radius: 38px; overflow: hidden; background: #10191b; box-shadow: 0 30px 60px -20px light-dark(#0a465088, #000), 0 0 0 1px light-dark(transparent, #44575d) }
+  .phone :global(img) { border-radius: 28px }
+  .window :global(img), .phone :global(img) { width: 100%; height: auto }
+</style>

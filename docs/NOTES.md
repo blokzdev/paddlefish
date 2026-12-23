@@ -103,6 +103,22 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 - Look at the pictures too (`pictures-android`, `pictures-windows`). The Windows machine has a screen of 1024 × 768, and
   that is how we saw that our window was larger than a small laptop's screen. The script checks that now.
 
+## Windows
+
+- A new Windows lacks the Visual C++ runtime, and then a Flutter app doesn't even start. CI's machine has it, so nothing
+  showed. `windows/CMakeLists.txt` now ships it, and `tool/smoke/windows.ps1` looks at which copy is in use.
+
+- `msvcp_win.dll` looks like the runtime but belongs to Windows.
+
+## The website
+
+- `astro check` must run before `astro build` to find mistakes in the pages; the build alone doesn't look for them.
+- GitHub-style Markdown turns a bare `www.` address into a link with `http://`. Write the whole address or none.
+- A page with `script-src 'none'` can still hold JSON-LD: that is data, not a script.
+- Preloading the fonts delayed the first view on a slow phone (0.54 to 0.67 s) and gained nothing one could see.
+- The first build makes some 150 pictures and takes a minute. Later ones take seconds, thanks to `node_modules/.astro`.
+- Vercel, behind Cloudflare: the records there have to be "DNS only". With the orange cloud the site redirects forever.
+
 ## Real files
 
 - Real files find what fixtures don't. The source packages of pypdf, pikepdf and PyMuPDF carry hundreds of odd PDFs in

@@ -26,6 +26,12 @@ quiet, smooth, streamlined, with the tool appearing exactly when it is needed.
 - **The way back**: any jump (a chapter, a link, a match, a page number) offers "Back to page 4" until reading goes on.
 - **Reader view** shows just the words, in columns joined in reading order, without running titles and page numbers.
 
+## The website
+
+The app's own look, with more air. One idea per section, and real screens instead of drawings of screens. A section may
+do one thing with a wink, like the bill over $0.00, but it has to make a point. No scripts: tabs are radio buttons, the
+black boxes hang on a switch. Guides use the exact words of the app, so when one changes, look for it in `site/src/guides`.
+
 ## Rules
 - One primary action per screen.
 - Sentence case. Buttons say what happens ("Save a copy", "Remove for good").

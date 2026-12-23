@@ -1,0 +1,53 @@
+---
+import Base from '../parts/Base.astro';
+import Head from '../parts/Head.astro';
+import { release } from '../release';
+const topics: { name: string; questions: [string, string][] }[] = [
+  { name: 'Your documents', questions: [
+    ['Where are my documents?', '<p>Where you saved them. Paddlefish opens files in their own place and doesn’t move or copy them into a library. The first screen is a list of what you opened, not a folder.</p><p>If a document is gone from the list, choose <strong>Open PDF</strong> and look in the folder where it was.</p>'],
+    ['The app closed before I saved. Is my work lost?', '<p>Most likely not. Paddlefish keeps unsaved work on your device. Open the app, and the first screen offers to <strong>Continue</strong> where you stopped.</p>'],
+    ['How do I get the original back?', '<p>While the document is open, the arrow at the top undoes everything, one step at a time. After saving and closing, the file holds your changes. If you want to keep the original, choose <strong>Save a copy</strong> under the three dots instead of <strong>Save</strong>.</p>'],
+    ['I forgot the password of a PDF. Can you open it?', '<p>No, and neither can anyone else. That’s what the password is for. Ask whoever sent you the file for one without it.</p>'],
+  ] },
+  { name: 'When something doesn’t work', questions: [
+    ['I can’t select or search the text', '<p>Then the pages are pictures, from a scanner for example. Open the three dots, then <strong>Tools</strong> and <strong>Make scans searchable</strong>. <a href="/guides/scan-to-pdf">More on scans</a></p>'],
+    ['Some text can’t be changed', '<p>Text in scripts that join their letters or run from right to left can be moved and deleted, but not typed yet. The same goes for text inside some nested drawings. You can cover it with <strong>Add text</strong>.</p>'],
+    ['The new letters look a little different', '<p>A PDF brings along only the letters it uses. If you type one that isn’t there, Paddlefish takes the closest font it has. <strong>Style</strong> lets you pick another.</p>'],
+    ['Someone can’t see my marks or answers', '<p>Some simple viewers, such as the preview in an email app, leave them out. Open the three dots, then <strong>Tools</strong> and <strong>Make final</strong>, and send that. Then everything is part of the page.</p>'],
+    ...(release?.files.windows ? [['Windows says that it protected my PC', '<p>It says that about every app that is new to it. <a href="/download#windows-warning">What to do, and why it happens</a></p>'] as [string, string]] : []),
+  ] },
+  { name: 'The app itself', questions: [
+    ['Is it really free? What’s the catch?', '<p>It’s free. There is no paid version, there are no ads, and there is nothing about you to sell, because we never get anything. The code is there for anyone to check.</p>'],
+    ['Does it work without the internet?', '<p>Always. On Android it couldn’t go online if it wanted to. <a href="/privacy">More on privacy</a></p>'],
+    ['How do I get a new version?', '<p>Paddlefish doesn’t go online, so it can’t tell you that there is one. Look at <a href="/whats-new">what’s new</a> now and then, and <a href="/download">install it</a> over the old one. Everything stays: documents, signatures, settings. If you got it from an app store, the store takes care of this.</p>'],
+    ['Is there one for iPhone, iPad or Mac?', '<p>Not yet. Android and Windows come first.</p>'],
+    ['Which languages does it speak?', '<p>The app itself speaks English for now. Your documents can be in any language.</p>'],
+    ['Are there keyboard shortcuts?', '<p>Plenty. With a keyboard, open the three dots and choose <strong>Keyboard shortcuts</strong>.</p>'],
+    ['How do I remove it?', '<p>Like any other app. On Android, that removes everything it kept. On Windows, it asks whether your signatures, bookmarks and settings should go too. Your documents stay where they are.</p>'],
+  ] },
+];
+---
+<Base title="Help: Paddlefish" description="Answers about Paddlefish: finding your documents, unsaved work, scans, passwords, warnings from Windows, and what to do when something goes wrong.">
+  <Head title="Help" lead="Looking for how to do something? The guides show it step by step."><a class="button slim" href="/guides">See the guides</a></Head>
+  <div class="wrap">
+    {topics.map(({ name, questions }) => (
+      <section><h2>{name}</h2><div>{questions.map(([q, a]) => <details><summary>{q}</summary><div class="answer" set:html={a} /></details>)}</div></section>
+    ))}
+    <section class="else">
+      <h2>Something else?</h2>
+      <div><p>Tell us what you did, what happened, and whether it was on Android or Windows. Anyone can read what is written there, so leave out private documents.</p>
+      <a class="button slim" href="https://github.com/blokzdev/paddlefish/issues">Report it on GitHub</a></div>
+    </section>
+  </div>
+</Base>
+<style>
+  .wrap:last-child { display: grid; gap: 3.5rem; padding-bottom: clamp(4rem, 9vw, 7rem) } h2 { font-size: 1.6rem }
+  section { display: grid; gap: 1.2rem 3rem } @media (min-width: 860px) { section { grid-template-columns: 17rem 1fr } }
+  details { border-top: 1px solid var(--hairline) } details:last-child { border-bottom: 1px solid var(--hairline) }
+  summary { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 60px; padding: .8rem 0; font-weight: 600; font-size: 1.125rem; cursor: pointer; list-style: none }
+  summary::-webkit-details-marker { display: none }
+  summary::after { content: ''; flex: none; width: .65rem; height: .65rem; margin-right: .4rem; border: solid var(--river); border-width: 0 2px 2px 0; rotate: 45deg; translate: 0 -.2rem; transition: rotate var(--quick), translate var(--quick) }
+  [open] summary::after { rotate: 225deg; translate: 0 .15rem } summary:hover { color: var(--river) }
+  .answer { max-width: 42rem; padding-bottom: 1.5rem } .answer :global(p + p) { margin-top: .8rem }
+  .else p { max-width: 42rem; margin-bottom: 1.2rem }
+</style>

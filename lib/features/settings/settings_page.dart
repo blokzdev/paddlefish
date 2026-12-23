@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/services.dart';
 import '../../ui/feedback.dart';
 import '../../ui/keys.dart';
+import '../../ui/link.dart';
 import '../../ui/mark.dart';
 import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
@@ -99,6 +100,12 @@ class SettingsPage extends StatelessWidget {
                   },
                 ),
                 heading('About'),
+                ListTile(
+                  contentPadding: inset,
+                  title: const Text('Help and new versions'),
+                  subtitle: const Text('On our website, in your browser'),
+                  onTap: () => openLink(context, Uri.https('www.paddlefish.app', '/help')),
+                ),
                 ListTile(
                   contentPadding: inset,
                   leading: const PaddlefishMark(size: 40),
