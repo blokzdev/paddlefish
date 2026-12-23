@@ -129,15 +129,25 @@ void main() {
   });
 
   test('prints watermarks and page numbers upright on turned pages', () async {
-    var doc = await open('odd');
-    await engine.print(doc, {
-      for (final p in doc.pages)
-        p.pageNumber: const PrintedWords('Confidential', span: 0.6, angle: null, color: 0xC4321F, opacity: 0.25),
-    });
-    await engine.print(doc, {
-      for (final p in doc.pages) p.pageNumber: PrintedWords('Page ${p.pageNumber}', place: PrintPlace.bottomRight),
-    });
-    doc = await through(doc, 'printed');
+    final marked = tempPath('marked.pdf'), printed = tempPath('printed.pdf'), again = tempPath('printed-again.pdf');
+    await engine.print(
+      from: 'test/fixtures/odd.pdf',
+      kind: PrintKind.watermark,
+      words: {
+        for (var n = 1; n <= 5; n++)
+          n: const PrintedWords('Confidential', span: 0.6, angle: null, color: 0xC4321F, opacity: 0.25),
+      },
+      to: marked,
+    );
+    Map<int, PrintedWords> numbers(int first) => {
+      for (var n = 1; n <= 5; n++) n: PrintedWords('Page ${n + first - 1}', place: PrintPlace.bottomRight),
+    };
+    await engine.print(from: marked, kind: PrintKind.numbers, words: numbers(7), to: printed);
+    // A second time replaces the first, and leaves the watermark as faint as it was.
+    await engine.print(from: printed, kind: PrintKind.numbers, words: numbers(1), to: again);
+    expect(File(again).lengthSync(), closeTo(File(printed).lengthSync(), 600));
+    final doc = await PdfDocument.openFile(again);
+    expect(await engine.printedKinds(doc), {PrintKind.numbers, PrintKind.watermark});
     for (final p in doc.pages) {
       final shot = await snap(doc, p.pageNumber, 'printed-${p.pageNumber}');
       bool ink(img.Pixel px) => px.r > px.g + 20;
@@ -146,6 +156,41 @@ void main() {
       expect(corner.where((px) => px.g < 100).length, greaterThan(20), reason: 'number missing on ${p.pageNumber}');
     }
     await doc.dispose();
+
+    // Taking both off gives back the pages as they were.
+    final less = tempPath('printed-less.pdf'), bare = tempPath('printed-bare.pdf');
+    await engine.print(from: again, kind: PrintKind.watermark, words: const {}, to: less);
+    await engine.print(from: less, kind: PrintKind.numbers, words: const {}, to: bare);
+    final plain = await PdfDocument.openFile(bare), first = await open('odd');
+    expect(await engine.printedKinds(plain), isEmpty);
+    for (var n = 1; n <= 5; n++) {
+      final was = await snap(first, n, 'odd-first-$n'), now = await snap(plain, n, 'odd-bare-$n');
+      expect(now.where((px) => px.g != was.getPixel(px.x, px.y).g), isEmpty, reason: 'page $n');
+    }
+    await plain.dispose();
+    await first.dispose();
+  });
+
+  test('finds its own page numbers again after the page was edited', () async {
+    final numbered = tempPath('n1.pdf'), edited = tempPath('n2.pdf'), again = tempPath('n3.pdf');
+    Future<void> number(String from, String words, String to) => engine.print(
+      from: from,
+      kind: PrintKind.numbers,
+      words: {1: PrintedWords(words, place: PrintPlace.bottomRight, size: 40)},
+      to: to,
+    );
+    await number('test/fixtures/report.pdf', '88', numbered);
+    var doc = await PdfDocument.openFile(numbered);
+    final block = (await engine.readParts(doc, 1)).texts.first;
+    await doc.dispose();
+    await engine.editPage(from: numbered, edit: RemoveText(1, block), to: edited);
+    await number(edited, '1', again);
+    doc = await PdfDocument.openFile(again);
+    final shot = await snap(doc, 1, 'numbered-after-edit');
+    await doc.dispose();
+    // An 8 is far inkier than a 1, so any left behind would show.
+    final corner = img.copyCrop(shot, x: shot.width - 110, y: shot.height - 70, width: 90, height: 50);
+    expect(corner.where((px) => px.g < 100).length, inInclusiveRange(50, 260));
   });
 
   test('joins files and makes pages from pictures', () async {
@@ -226,8 +271,14 @@ void main() {
 
   test('prints words and flattens without touching the page beneath', () async {
     final before = await open('rich'), was = await snap(before, 1, 'rich-before');
-    final live = await open('rich');
-    await engine.print(live, const {1: PrintedWords('Page 1', place: PrintPlace.bottomRight)});
+    final numbered = tempPath('rich-numbered.pdf');
+    await engine.print(
+      from: 'test/fixtures/rich.pdf',
+      kind: PrintKind.numbers,
+      words: const {1: PrintedWords('Page 1', place: PrintPlace.bottomRight)},
+      to: numbered,
+    );
+    final live = await PdfDocument.openFile(numbered);
     await engine.flatten(live);
     final after = await through(live, 'rich-printed'), now = await snap(after, 1, 'rich-printed');
     var printed = 0;

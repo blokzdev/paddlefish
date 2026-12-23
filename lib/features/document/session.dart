@@ -372,57 +372,63 @@ class DocumentSession extends ChangeNotifier {
     _push(_SnapshotStep(label, before));
   });
 
-  /// Takes [what] out for good, along with the document's hidden details. See [Engine.redactFile].
-  Future<RedactionReport> redact(Redaction what, {String label = 'Redact'}) => _serial(() async {
+  /// Swaps the document for one that [work] writes from it, as one step. If [work] fails, or [changed] says it made no
+  /// difference, everything stays as it was.
+  Future<T> _remake<T>(
+    String label,
+    Future<T> Function(String from, String to) work, {
+    bool pagesStay = false,
+    bool Function(T result)? changed,
+  }) => _serial(() async {
     final before = _folders.workFile(), after = _folders.workFile();
     await engine.save(_document, before);
-    final report = await engine.redactFile(from: before, password: _password, what: what, to: after);
-    // The new version comes back without its password, so put it on again when saving.
-    if (_password != null) _newLock ??= (password: _password);
-    await _reopen(after);
-    _push(_SnapshotStep(label, before));
-    return report;
-  });
-
-  /// Changes the text or a picture of a page. See [Engine.editPage].
-  Future<EditReport> editPage(String label, PageEdit edit) => _serial(() async {
-    final before = _folders.workFile(), after = _folders.workFile();
-    await engine.save(_document, before);
-    final EditReport report;
+    final T result;
     try {
-      report = await engine.editPage(from: before, password: _password, edit: edit, to: after);
+      result = await work(before, after);
     } catch (_) {
       _delete(before);
       rethrow;
     }
-    if (_password != null) _newLock ??= (password: _password);
-    await _reopen(after, pagesStay: true);
-    _push(_SnapshotStep(label, before, pagesStay: true));
-    return report;
-  });
-
-  /// Puts text behind scanned pages. Returns how many words that were not there before. See [Engine.addReadings].
-  Future<int> addReadings(List<PageReading> readings) => _serial(() async {
-    final before = _folders.workFile(), after = _folders.workFile();
-    await engine.save(_document, before);
-    final int words;
-    try {
-      words = await engine.addReadings(from: before, password: _password, readings: readings, to: after);
-    } catch (_) {
-      _delete(before);
-      rethrow;
-    }
-    if (words == 0) {
+    if (changed != null && !changed(result)) {
       _delete(before);
       _delete(after);
-      return 0;
+      return result;
     }
+    // The new version comes back without its password, so put it on again when saving.
     if (_password != null) _newLock ??= (password: _password);
-    final stay = readings.every((r) => r.turns == _document.pages[r.page - 1].rotation.index);
-    await _reopen(after, pagesStay: stay);
-    _push(_SnapshotStep('Make searchable', before, pagesStay: stay));
-    return words;
+    await _reopen(after, pagesStay: pagesStay);
+    _push(_SnapshotStep(label, before, pagesStay: pagesStay));
+    return result;
   });
+
+  /// Takes [what] out for good, along with the document's hidden details. See [Engine.redactFile].
+  Future<RedactionReport> redact(Redaction what, {String label = 'Redact'}) => _remake(
+    label,
+    (from, to) => engine.redactFile(from: from, password: _password, what: what, to: to),
+    pagesStay: true,
+  );
+
+  /// Changes the text or a picture of a page. See [Engine.editPage].
+  Future<EditReport> editPage(String label, PageEdit edit) => _remake(
+    label,
+    (from, to) => engine.editPage(from: from, password: _password, edit: edit, to: to),
+    pagesStay: true,
+  );
+
+  /// Prints [words] on the pages, in place of what was printed as [kind] before. See [Engine.print].
+  Future<void> print(String label, PrintKind kind, Map<int, PrintedWords> words) => _remake(
+    label,
+    (from, to) => engine.print(from: from, password: _password, kind: kind, words: words, to: to),
+    pagesStay: true,
+  );
+
+  /// Puts text behind scanned pages. Returns how many words that were not there before. See [Engine.addReadings].
+  Future<int> addReadings(List<PageReading> readings) => _remake(
+    'Make searchable',
+    (from, to) => engine.addReadings(from: from, password: _password, readings: readings, to: to),
+    pagesStay: readings.every((r) => r.turns == _document.pages[r.page - 1].rotation.index),
+    changed: (words) => words > 0,
+  );
 
   /// Asks for [password] whenever the document is opened from now on. Null takes the password off.
   Future<void> setPassword(String? password) => _serial(() async {

@@ -154,7 +154,7 @@ void main() {
     await stage.tapTip('Undo: crop');
 
     await tool(stage, 'Page numbers');
-    await stage.tapText('1 of 9');
+    await stage.tapText('1 of 8');
     await stage.tapText('Right');
     await stage.shot('numbers');
     await stage.tapText('Add page numbers');

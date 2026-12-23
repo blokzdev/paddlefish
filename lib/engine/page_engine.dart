@@ -1,4 +1,4 @@
-/// Works on whole pages: their order, their edges, what is printed across them, and how much room their pictures take.
+/// Works on whole pages: their order, their edges, and how much room their pictures take.
 library;
 
 import 'dart:ffi';
@@ -9,7 +9,6 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:image/image.dart' as img;
 
-import 'fonts.dart';
 import 'image_objects.dart';
 import 'native.dart';
 import 'plain_pdf.dart';
@@ -167,8 +166,8 @@ void _generate(FPDF_PAGE page) {
 }
 
 /// A page as the reader sees it, turned upright, and the way back to raw PDF coordinates.
-class _Shown {
-  _Shown(FPDF_PAGE page) : box = PageOrigin.of(page), turns = pdf.FPDFPage_GetRotation(page) & 3;
+class ShownPage {
+  ShownPage(FPDF_PAGE page) : box = PageOrigin.of(page), turns = pdf.FPDFPage_GetRotation(page) & 3;
   final PageOrigin box;
   final int turns;
 
@@ -195,123 +194,12 @@ void cropPages(
 }) {
   for (final n in pages) {
     withPage(doc, n, (page) {
-      final s = _Shown(page);
+      final s = ShownPage(page);
       final (ax, ay) = s.raw(left * s.width, (1 - bottom) * s.height);
       final (bx, by) = s.raw(right * s.width, (1 - top) * s.height);
       pdf.FPDFPage_SetCropBox(page, min(ax, bx), min(ay, by), max(ax, bx), max(ay, by));
     });
   }
-}
-
-/// Where on the page printed words go.
-enum PrintPlace {
-  topLeft(0, 1),
-  top(0.5, 1),
-  topRight(1, 1),
-  middle(0.5, 0.5),
-  bottomLeft(0, 0),
-  bottom(0.5, 0),
-  bottomRight(1, 0);
-
-  const PrintPlace(this.x, this.y);
-
-  /// Fractions across and up the page.
-  final double x, y;
-}
-
-/// Words to print on pages, such as a watermark or a page number.
-class PrintedWords {
-  const PrintedWords(
-    this.text, {
-    this.place = PrintPlace.middle,
-    this.size = 11,
-    this.span,
-    this.angle = 0,
-    this.color = 0x1B2A30,
-    this.opacity = 1,
-  });
-  final String text;
-  final PrintPlace place;
-
-  /// In points. Ignored when [span] is set.
-  final double size;
-
-  /// Makes the words this fraction of the page's width, or of its diagonal when they are at an [angle].
-  final double? span;
-
-  /// Degrees anticlockwise. Null follows the page's own diagonal.
-  final double? angle;
-  final int color;
-  final double opacity;
-}
-
-/// Where words land on a page of [width] by [height]: their middle, measured from the bottom left, and their size.
-/// [unitWidth] is how wide they are at size 1.
-({double x, double y, double size, double angle}) layWords(
-  PrintedWords w,
-  double width,
-  double height,
-  double unitWidth,
-) {
-  final angle = w.angle == null ? atan2(height, width) : w.angle! * pi / 180;
-  final reach = w.angle == null ? sqrt(width * width + height * height) : width;
-  final size = w.span == null ? w.size : min(w.span! * reach / unitWidth, height * 0.25);
-  const margin = 28.0;
-  double within(double at, double length, double half) =>
-      at == 0.5 ? length / 2 : margin + half + at * (length - 2 * (margin + half));
-  return (
-    x: within(w.place.x, width, unitWidth * size / 2),
-    y: within(w.place.y, height, size * capHeight / 2),
-    size: size,
-    angle: angle,
-  );
-}
-
-/// Capitals stand about this much of the font size tall.
-const capHeight = 0.7;
-
-/// Prints words on pages, keyed by page number. They are drawn as shapes, so they look the same everywhere.
-void printWords(FPDF_DOCUMENT doc, Map<int, PrintedWords> words, FontPaths fonts) {
-  final unit = TextShaper([fonts.sans, fonts.serif], 1);
-  words.forEach((number, w) {
-    withPage(doc, number, (page) {
-      final shown = _Shown(page), wide = unit.measure(w.text.runes);
-      if (wide <= 0) return;
-      final (:x, :y, :size, :angle) = layWords(w, shown.width, shown.height, wide);
-      final path = _wordsPath(unit, w.text, (px, py) {
-        final dx = (px - wide / 2) * size, dy = (py - capHeight / 2) * size;
-        return shown.raw(x + dx * cos(angle) - dy * sin(angle), y + dx * sin(angle) + dy * cos(angle));
-      });
-      if (path == null) return;
-      final c = w.color;
-      pdf
-        ..FPDFPath_SetDrawMode(path, FPDF_FILLMODE_WINDING, 0)
-        ..FPDFPageObj_SetFillColor(path, c >> 16 & 0xFF, c >> 8 & 0xFF, c & 0xFF, (w.opacity * 255).round())
-        ..FPDFPage_InsertObject(page, path);
-      _generate(page);
-    });
-  });
-}
-
-/// The outlines of [text] set at size 1 from the origin, each point sent through [place].
-FPDF_PAGEOBJECT? _wordsPath(TextShaper shaper, String text, (double, double) Function(double x, double y) place) {
-  FPDF_PAGEOBJECT? path;
-  shaper.trace(text.runes, (type, points, closes) {
-    final p = [for (final (x, y) in points) place(x, y)];
-    if (type == FPDF_SEGMENT_MOVETO) {
-      if (path == null) {
-        path = pdf.FPDFPageObj_CreateNewPath(p[0].$1, p[0].$2);
-      } else {
-        pdf.FPDFPath_MoveTo(path!, p[0].$1, p[0].$2);
-      }
-    } else if (path != null && type == FPDF_SEGMENT_LINETO) {
-      pdf.FPDFPath_LineTo(path!, p[0].$1, p[0].$2);
-    } else if (path != null) {
-      pdf.FPDFPath_BezierTo(path!, p[0].$1, p[0].$2, p[1].$1, p[1].$2, p[2].$1, p[2].$2);
-    }
-    if (closes && path != null) pdf.FPDFPath_Close(path!);
-  });
-  return path;
 }
 
 /// Writes a copy of [from] to [to] with its photos stored more tightly. Leaves alone anything that would lose its

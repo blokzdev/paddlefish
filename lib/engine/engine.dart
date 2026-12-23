@@ -14,6 +14,7 @@ import 'native.dart';
 import 'page_engine.dart' as pages;
 import 'page_parts.dart' as parts;
 import 'pictures.dart';
+import 'print_engine.dart' as prints;
 import 'read_engine.dart' as scans;
 import 'redact_engine.dart' as redact;
 
@@ -24,9 +25,10 @@ export 'form_engine.dart' show FieldChange, FieldFill, FieldType, PdfField;
 export 'form_rules.dart' show FieldHint, numberIn;
 export 'markup.dart';
 export 'native.dart' show EngineException;
-export 'page_engine.dart' show PageSlot, PrintPlace, PrintedWords, capHeight, layWords;
+export 'page_engine.dart' show PageSlot;
 export 'page_parts.dart' show PagePicture, PageParts, TextBlock, TextLook;
 export 'pdf_crypt.dart' show lockPdf;
+export 'print_engine.dart' show PrintKind, PrintPlace, PrintedWords, capHeight, layWords;
 export 'read_engine.dart' show PageReading, ScanPicture, SeenWord;
 export 'redact_engine.dart' show Redaction, RedactionReport;
 
@@ -142,10 +144,19 @@ class Engine {
   static void _crop((int, List<int>, double, double, double, double) m) =>
       pages.cropPages(docAt(m.$1), m.$2, left: m.$3, top: m.$4, right: m.$5, bottom: m.$6);
 
-  /// Prints words on pages, by page number.
-  Future<void> print(PdfDocument doc, Map<int, pages.PrintedWords> words) async =>
-      onEngine(_print, (await doc.address, words, fonts));
-  static void _print((int, Map<int, pages.PrintedWords>, FontPaths) m) => pages.printWords(docAt(m.$1), m.$2, m.$3);
+  /// Writes a copy with words printed on its pages. See [prints.printFile].
+  Future<void> print({
+    required String from,
+    String? password,
+    required prints.PrintKind kind,
+    required Map<int, prints.PrintedWords> words,
+    required String to,
+  }) => onEngine(_print, (from, password, kind, words, to, fonts));
+  static void _print((String, String?, prints.PrintKind, Map<int, prints.PrintedWords>, String, FontPaths) m) =>
+      prints.printFile(from: m.$1, password: m.$2, kind: m.$3, words: m.$4, to: m.$5, fonts: m.$6);
+
+  Future<Set<prints.PrintKind>> printedKinds(PdfDocument doc) async => onEngine(_printedKinds, await doc.address);
+  static Set<prints.PrintKind> _printedKinds(int address) => prints.printedKinds(docAt(address));
 
   /// Writes a copy with photos stored more tightly, and returns how many changed.
   Future<int> shrink(String from, String to, {required int dpi, required int quality}) =>

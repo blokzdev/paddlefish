@@ -136,28 +136,18 @@ int? cutPage(
 
 /// Paints black [boxes] over everything on the page.
 void coverPage(PlainPdf file, Map<String, Object> page, List<PdfRect> boxes) {
-  Uint8List code(String text) => ascii.encode(text);
-  // Pages may leave things turned or scaled at their end. Go back to a clean start first.
-  var depth = 0, lowest = 0;
   final contents = file.resolve(page['/Contents']);
-  try {
-    for (final op in readOps(codeOf(file, page))) {
-      if (op.name == 'q') depth++;
-      if (op.name == 'Q') lowest = min(lowest, --depth);
-    }
-  } on Exception {
-    // Unreadable to us is fine here. Nothing of the page's own is changed.
-  }
-  final paint = StringBuffer('\n${'Q ' * (depth - lowest + 1)}q 0 g\n');
+  final (:before, :after) = bracketsFor(file, page);
+  final paint = StringBuffer('${after}q 0 g\n');
   for (final r in boxes) {
     paint.writeln(
       [r.left, r.bottom, r.width, r.height].map((v) => v.toStringAsFixed(3)).followedBy(['re f']).join(' '),
     );
   }
   page['/Contents'] = <Object>[
-    file.add(PdfData.pack(code('q ' * (1 - lowest)))),
+    file.add(PdfData.pack(ascii.encode(before))),
     if (contents is List<Object>) ...contents else ?page['/Contents'],
-    file.add(PdfData.pack(code('${paint}Q\n'))),
+    file.add(PdfData.pack(ascii.encode('${paint}Q\n'))),
   ];
 }
 
