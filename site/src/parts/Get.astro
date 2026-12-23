@@ -16,7 +16,7 @@ const out = (on: keyof typeof names) => !!release?.files[on];
 <div class:list={['get', { one: only }]}>
   {both.map((on) => {
     const Tag = only && !out(on) ? 'p' : 'a';
-    return <Tag class:list={['to', on]} href={Tag === 'a' ? href ?? `/download#${on}` : undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={signs[on]} />{on === 'windows' && <g transform="translate(12 10.2) rotate(-24) scale(.031)"><path d={fish} /><path d={fish} transform="scale(1 -1)" /></g>}</svg><span><small>{out(on) ? 'Download for' : 'Coming soon'}</small> {names[on]}</span></Tag>;
+    return <Tag class:list={['to', on]} href={Tag === 'a' ? href ?? `/download#${on}` : undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={signs[on]} />{on === 'windows' && <g transform="translate(12.4 9.25) rotate(-24) scale(.027)" stroke="currentColor" stroke-width="4"><path d={fish} /><path d={fish} transform="scale(1 -1)" /></g>}</svg><span><small>{out(on) ? 'Download for' : 'Coming soon'}</small> {names[on]}</span></Tag>;
   })}
 </div>
 <style>

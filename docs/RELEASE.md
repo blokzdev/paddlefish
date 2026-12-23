@@ -10,6 +10,13 @@ GitHub Actions builds both apps on every push. The files are under **Actions →
 1. Raise `version:` in `pubspec.yaml`, and say what's new in `docs/CHANGES.md`. Merge that into `main`.
 2. On GitHub: [**Actions → Build**](https://github.com/blokzdev/paddlefish/actions/workflows/build.yml) → **Run
    workflow** → **Run workflow**.
+3. Look at what came out: every file downloads, its SHA-256 is the one in `release.json`, and `apksigner verify
+   --print-certs` names `CN=Paddlefish` for both Android files.
+4. Have the website built again (below), and follow its download buttons to the new files.
+
+Claude does all of this by default, and says so: which version goes out with the link to its run, then that it is out and
+the buttons work. A failed check, a file that isn't right, or any doubt about what the version contains is a reason to stop
+and ask.
 
 It runs every check first, then makes the tag and publishes the release. A version that is out already is refused. The names
 of the files never change, so `https://github.com/blokzdev/paddlefish/releases/latest/download/Paddlefish-Setup.exe` is
