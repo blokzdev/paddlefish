@@ -8,7 +8,7 @@ GitHub Actions builds both apps on every push. The files are under **Actions →
 ## Publishing a version
 
 1. Raise `version:` in `pubspec.yaml`, and say what's new in `docs/CHANGES.md`. Merge that into `main`.
-2. Tag that commit and push the tag: `git tag v1.0.0 && git push origin v1.0.0`.
+2. Tag that commit and push the tag: `git tag v1.0.1 && git push origin v1.0.1`.
 
 CI runs every check first and then publishes the release. The names of the files never change, so
 `https://github.com/blokzdev/paddlefish/releases/latest/download/Paddlefish-Setup.exe` is always the newest. The Android
@@ -36,11 +36,11 @@ computer, and never send it to anyone, put it in a chat or commit it.
    open a new window. Then, in PowerShell:
 
    ```
-   keytool -genkeypair -keystore paddlefish.jks -storetype PKCS12 -keyalg RSA -keysize 4096 -validity 10000 -alias paddlefish
+   keytool -genkeypair -keystore paddlefish.jks -storetype PKCS12 -keyalg RSA -keysize 4096 -validity 10000 -alias paddlefish -dname "CN=Paddlefish"
    ```
 
-   Choose a long password of letters and digits. What you answer to the questions about your name can be read by anyone who
-   has the app; "Paddlefish" will do for all of them.
+   Choose a long password of letters and digits. The name in the key (`CN=Paddlefish`) can be read by anyone who has the app
+   and stays there for good, so it holds no person, company or place. Nobody checks it; what counts is the key.
 2. Keep two copies, such as one in a password manager and one on a USB stick, each with the password. **If the key is lost,
    the app from the website can never be updated again.** Google Play could go on with its own copy (below).
 3. On GitHub, add two secrets under **Settings → Secrets and variables → Actions**:
@@ -74,5 +74,6 @@ Google is starting to ask for a verified developer behind every app, also outsid
 concerns a few stores in a few countries, not downloads from a website; the rest of the world is announced for 2027. Add the
 package name and the key to the verified account by then ([details](https://developer.android.com/developer-verification)).
 
-Raise both parts of `version:` in `pubspec.yaml` for every upload, such as `1.0.1+2`. Everything to fill in is in
-[the store listing](STORE.md).
+Raise both parts of `version:` in `pubspec.yaml` for every upload, such as `1.0.2+3`. The number after the `+` is the one
+Android compares. It's the same in our APKs and in the bundle, so that people can change over to Play. Everything to fill
+in is in [the store listing](STORE.md).

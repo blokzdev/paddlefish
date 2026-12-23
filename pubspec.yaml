@@ -2,7 +2,7 @@ name: paddlefish
 description: Read, mark up, sign and edit PDFs. Free, private, and all on your device.
 publish_to: none
 
-version: 1.0.0+1
+version: 1.0.1+2
 
 environment:
   sdk: ^3.14.4

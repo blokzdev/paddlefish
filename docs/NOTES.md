@@ -109,6 +109,15 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   showed. `windows/CMakeLists.txt` now ships it, and `tool/smoke/windows.ps1` looks at which copy is in use.
 
 - `msvcp_win.dll` looks like the runtime but belongs to Windows.
+- The installer runs on Linux under Wine, which shows a change in seconds. `apt-get install wine wine32:i386`, then Inno
+  Setup, which is inside its Chocolatey package. Start Wine with `env -i` and only `HOME`, `PATH`, `DISPLAY` and
+  `WINEPREFIX`: with this machine's own variables it crashes at once.
+- Look at the installer in the dark too. Leaving its pictures empty isn't enough there: without `WizardImageFileDynamicDark=`
+  and `WizardSmallImageFileDynamicDark=`, Inno Setup puts its own box over our words.
+- Inno Setup moves the finishing page's text and checkboxes just before showing them, so they are placed in
+  `CurPageChanged`.
+- Wine isn't enough to judge the installer. The page for an open Paddlefish never came up there, and only the pictures of
+  `pictures-windows` (`setup-*.png`) showed a red sign and a button "Back" on it, and a strip of river behind a checkbox.
 
 ## The website
 

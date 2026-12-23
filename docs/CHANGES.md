@@ -2,7 +2,7 @@
 
 <!-- For the people who use Paddlefish. A release shows the part with its version, and the website all of it. -->
 
-## 1.0.0
+## 1.0.1
 
 The first Paddlefish, for Android and Windows.
 
@@ -14,4 +14,4 @@ The first Paddlefish, for Android and Windows.
 - **Scan** paper on Android, and search what you scanned.
 - **Organize** pages, combine files, add page numbers, lock with a password, and more.
 
-It’s free, it has no ads, and you don’t need an account. Your documents stay on your device.
+It all happens on your own device, with or without the internet.

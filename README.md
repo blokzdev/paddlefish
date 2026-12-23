@@ -2,8 +2,8 @@
 
 ![Paddlefish](store/feature.png)
 
-Read, mark up, sign and edit PDFs on Android and Windows. Free, with no accounts, ads or tracking. Your documents never
-leave your device: the Android app doesn't even ask for internet access.
+Read, mark up, sign, edit and redact PDFs on Android and Windows. It all happens on your own device: the Android app
+doesn't even ask for internet access.
 
 <p>
 <img src="store/2-edit.jpg" width="24%" alt="Changing a paragraph on a phone">

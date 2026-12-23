@@ -9,14 +9,14 @@ Paddlefish: PDF editor & sign
 
 ## Short description
 
-Read, sign, edit, scan and redact PDFs. Free, private, no ads, no account.
+Read, sign, edit, scan and redact PDFs, right on your own device.
 
 ## Description
 
-Tap a PDF and it opens. No sign-up, no ads, no "upgrade to continue".
+Tap a PDF and it opens. Read it, sign it, fix a typo, or black out what nobody else should see.
 
-Paddlefish does what you would otherwise pay for, and does it on your own device. The Android app can't even go online: it
-doesn't have the permission.
+Paddlefish brings what you'd expect from a big desktop program to your phone. Nothing is uploaded for it: the Android app
+doesn't even have permission to go online.
 
 READ
 • Smooth scrolling, pages side by side, warm and night paper
@@ -51,8 +51,8 @@ PAGES AND TOOLS
 • Lock with a password, remove hidden details, save pages as pictures
 
 PRIVATE BY DESIGN
-• No account, no ads, no tracking, no cloud
-• Your documents never leave your device unless you send them
+• Your documents stay on your device until you send them somewhere
+• Everything works without the internet, and without an account
 • The code is open for anyone to read
 
 ## Details
@@ -61,7 +61,7 @@ PRIVATE BY DESIGN
 | --- | --- |
 | Category | Productivity |
 | Tags | PDF, document editor, signature, scanner |
-| Price | Free. No purchases inside the app, no ads |
+| Price | Free. No purchases inside the app, no ads. Say so only in these fields: [Google wants no such words](https://support.google.com/googleplay/android-developer/answer/13393723) in the texts and pictures |
 | Privacy policy | https://www.paddlefish.app/privacy |
 | Website | https://www.paddlefish.app |
 | Audience | 13 and over. Nothing in it is made for children |
