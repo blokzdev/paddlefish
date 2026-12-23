@@ -7,13 +7,15 @@ import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 
-import '../../core/files.dart';
 import '../../core/services.dart';
 import '../../engine/engine.dart';
 import '../../ui/dock.dart';
 import '../../ui/feedback.dart';
+import '../../ui/keys.dart';
 import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
+import '../redact/redact_dock.dart' show count;
+import '../tools/exports.dart';
 import '../tools/incoming.dart';
 import '../viewer/viewer_model.dart';
 
@@ -64,6 +66,12 @@ class _OrganizePageState extends State<OrganizePage> {
 
   /// The page a range starts from when Shift is held.
   int? _anchor;
+
+  /// The page the arrow keys are on. Null until they are used.
+  int? _cursor;
+
+  /// Whether something was just done with the chosen pages. The next one chosen then starts a new choice.
+  bool _isDealt = false;
   final _guests = <Incoming>[];
   var _nextId = 0;
   bool _busy = false;
@@ -109,19 +117,30 @@ class _OrganizePageState extends State<OrganizePage> {
     });
   }
 
-  void _turn() =>
-      _change([for (final l in _leaves) _picked.contains(l.id) ? _Leaf(l.id, l.slot.turned(1), l.document) : l]);
+  void _undo() => _step(_past, _future);
 
-  void _duplicate() => _change([
-    for (final l in _leaves) ...[l, if (_picked.contains(l.id)) _Leaf(_nextId++, l.slot, l.document)],
-  ]);
+  void _turn(int by) {
+    _change([for (final l in _leaves) _picked.contains(l.id) ? _Leaf(l.id, l.slot.turned(by), l.document) : l]);
+    _isDealt = true;
+  }
+
+  void _duplicate() {
+    final many = _picked.length;
+    _change([
+      for (final l in _leaves) ...[l, if (_picked.contains(l.id)) _Leaf(_nextId++, l.slot, l.document)],
+    ]);
+    _isDealt = true;
+    say(context, '${count(many, 'page')} duplicated', action: 'Undo', onAction: _undo);
+  }
 
   void _delete() {
-    if (_chosen.length == _leaves.length) return say(context, 'A document needs at least one page.');
+    final many = _picked.length;
+    if (many == _leaves.length) return say(context, 'A document needs at least one page.');
     _change([
       for (final l in _leaves)
         if (!_picked.contains(l.id)) l,
     ]);
+    say(context, '${count(many, 'page')} deleted', action: 'Undo', onAction: _undo);
   }
 
   /// Puts [moving] before the page now at [gap].
@@ -144,45 +163,68 @@ class _OrganizePageState extends State<OrganizePage> {
     _change(next);
   }
 
-  Future<void> _askWhere() async {
-    final count = _leaves.length - _picked.length + 1;
-    final answer = await askText(
+  Future<void> _askWhere({required Rect from}) async {
+    final one = _picked.length == 1, moving = {..._picked}, count = _leaves.length;
+    final gap = await showChoices<Future<int?> Function()>(
       context,
-      title: _picked.length == 1 ? 'Move this page' : 'Move ${_picked.length} pages',
-      body: 'Which place should ${_picked.length == 1 ? 'it' : 'they'} start at, from 1 to $count?',
-      hint: 'Page number',
-      action: 'Move',
-      keyboard: TextInputType.number,
+      from: from,
+      title: one ? 'Move this page' : 'Move ${_picked.length} pages',
+      choices: [
+        SheetChoice(() async => 0, Icons.first_page_rounded, 'To the front'),
+        SheetChoice(() async => count, Icons.last_page_rounded, 'To the end'),
+        SheetChoice(
+          () async {
+            int? place(String typed) => switch (int.tryParse(typed.trim())) {
+              final n? when n >= 1 && n <= count => n,
+              _ => null,
+            };
+            final typed = await askText(
+              context,
+              title: 'Before which page?',
+              hint: 'From 1 to $count',
+              action: 'Move',
+              keyboard: TextInputType.number,
+              check: (typed) => place(typed) == null ? 'Choose a page from 1 to $count' : null,
+            );
+            return typed == null ? null : place(typed)! - 1;
+          },
+          Icons.input_rounded,
+          'Before another page',
+          detail: hasKeyboard ? 'Or drag them there' : 'Or hold and drag them there',
+        ),
+      ],
     );
-    final place = int.tryParse(answer ?? '');
+    final place = await gap?.call();
     if (place == null || !mounted) return;
-    // Count past the pages that stay put.
-    var gap = 0;
-    for (var stay = 0; gap < _leaves.length && stay < place.clamp(1, count) - 1; gap++) {
-      if (!_picked.contains(_leaves[gap].id)) stay++;
-    }
-    _moveTo(gap, {..._picked});
+    _moveTo(place, moving);
+    _isDealt = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _show(_leaves.indexWhere((l) => moving.contains(l.id))));
   }
 
   static Future<List<Incoming>> _noFiles() async => const [];
 
   Future<void> _add({required Rect from}) async {
+    // New pages follow the last chosen one, or go at the end.
+    final last = _leaves.lastIndexWhere((l) => _picked.contains(l.id));
+    final at = last < 0 ? _leaves.length : last + 1;
     final choice = await showChoices<Future<List<Incoming>> Function()?>(
       context,
       from: from,
       title: 'Add pages',
+      note: last < 0 ? 'At the end. Pick a page first to add them after it.' : 'After page $at',
       choices: [
         if (context.services.files.canScan)
           SheetChoice(() async => [?await Incoming.scan(context)], Icons.document_scanner_outlined, 'Scan paper'),
-        SheetChoice(() => Incoming.pick(context, FileKind.pdf), Icons.picture_as_pdf_outlined, 'From another PDF'),
-        SheetChoice(() => Incoming.pick(context, FileKind.image), Icons.image_outlined, 'From pictures'),
-        SheetChoice(_noFiles, Icons.note_add_outlined, 'Empty page'),
+        SheetChoice(
+          () => Incoming.pick(context),
+          Icons.library_add_outlined,
+          'From files',
+          detail: 'PDFs and pictures',
+        ),
+        const SheetChoice(_noFiles, Icons.note_add_outlined, 'Empty page'),
       ],
     );
     if (choice == null || !mounted) return;
-    // New pages follow the last chosen one, or go at the end.
-    final last = _leaves.lastIndexWhere((l) => _picked.contains(l.id));
-    final at = last < 0 ? _leaves.length : last + 1;
     final List<_Leaf> added;
     if (choice == _noFiles) {
       final like = _leaves[at - 1].size;
@@ -209,24 +251,54 @@ class _OrganizePageState extends State<OrganizePage> {
       _picked
         ..clear()
         ..addAll(added.map((l) => l.id));
+      _isDealt = true;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => _show(at));
   }
 
-  Future<void> _extract() async {
-    final plan = [for (final l in _chosen) l.slot];
-    final services = context.services;
-    final made = await attemptSlowly(context, 'Making a new PDF', () async {
-      return _session.derive((from) async {
-        final to = services.folders.workFile();
-        await services.engine.arrange(from: from, plan: plan, to: to);
-        return [to];
+  Future<void> _export({required Rect from}) => exportPages(
+    context,
+    widget.viewer,
+    plan: [for (final l in _chosen) l.slot],
+    numbers: [
+      for (final (i, l) in _leaves.indexed)
+        if (_picked.contains(l.id)) i + 1,
+    ],
+    from: from,
+    // Opening it would leave this page, and what was arranged here along with it.
+    open: _changed ? null : widget.viewer.onOpenAnother,
+  );
+
+  /// Everything for the chosen pages, at the pointer.
+  Future<void> _showMenu(int id, Offset at) async {
+    if (!_picked.contains(id)) {
+      setState(() {
+        _picked
+          ..clear()
+          ..add(id);
+        _anchor = id;
       });
-    });
-    if (made == null || !mounted) return;
-    final name = '${_session.source.title} (${plan.length == 1 ? '1 page' : '${plan.length} pages'}).pdf';
-    final saved = await attempt(context, () => services.files.saveAs(made.single, name: name));
-    if (saved != null && mounted) say(context, 'Saved as "${saved.name}"');
+    }
+    final from = at & Size.zero, some = _picked.length > 1;
+    final choice = await showChoices<VoidCallback>(
+      context,
+      from: from,
+      width: 280,
+      choices: [
+        SheetChoice(() => _turn(1), Icons.rotate_right_rounded, 'Rotate right'),
+        SheetChoice(() => _turn(-1), Icons.rotate_left_rounded, 'Rotate left'),
+        SheetChoice(_duplicate, Icons.copy_all_rounded, 'Duplicate'),
+        SheetChoice(() => _askWhere(from: from), Icons.low_priority_rounded, 'Move'),
+        SheetChoice(() => _add(from: from), Icons.add_rounded, 'Add pages after'),
+        SheetChoice(
+          () => _export(from: from),
+          Icons.file_copy_outlined,
+          some ? 'Save or share these pages' : 'Save or share this page',
+        ),
+        SheetChoice(_delete, Icons.delete_outline_rounded, 'Delete', danger: true),
+      ],
+    );
+    if (mounted) choice?.call();
   }
 
   // Leaving -----------------------------------------------------------------------------------------------------------
@@ -268,6 +340,9 @@ class _OrganizePageState extends State<OrganizePage> {
   final _gridKey = GlobalKey();
   Timer? _scrollTimer;
   Set<int> _dragging = const {};
+
+  /// How far a held page has been taken. A page that is held and let go was only meant to be chosen.
+  double _carried = 0;
   int? _gap;
   int _columns = 1;
   double _row = 1;
@@ -282,6 +357,7 @@ class _OrganizePageState extends State<OrganizePage> {
 
   /// Rolls the table along when a page is held near its top or bottom.
   void _dragged(DragUpdateDetails d) {
+    _carried += d.delta.distance;
     final box = _gridKey.currentContext?.findRenderObject() as RenderBox?;
     if (box == null) return;
     final y = box.globalToLocal(d.globalPosition).dy;
@@ -301,26 +377,63 @@ class _OrganizePageState extends State<OrganizePage> {
     setState(() {
       _gap = null;
       _dragging = const {};
+      if (_carried < 12) _picked.addAll(moving);
     });
-    if (gap != null) _moveTo(gap, moving);
+    if (_carried >= 12 && gap != null) _moveTo(gap, moving);
   }
 
   // Screen ------------------------------------------------------------------------------------------------------------
 
-  void _tap(int id) {
+  void _tap(int id) => setState(() {
+    if (HardwareKeyboard.instance.isShiftPressed && _anchor != null) return _pickTo(id);
+    if (_isDealt && !_picked.contains(id)) _picked.clear();
+    _isDealt = false;
+    _picked.contains(id) ? _picked.remove(id) : _picked.add(id);
+    _anchor = id;
+    if (_cursor != null) _cursor = id;
+  });
+
+  /// Chooses everything between the anchor and [id].
+  void _pickTo(int id) {
     final from = _leaves.indexWhere((l) => l.id == _anchor), to = _leaves.indexWhere((l) => l.id == id);
-    setState(() {
-      if (HardwareKeyboard.instance.isShiftPressed && from >= 0) {
-        _picked.addAll([for (var i = min(from, to); i <= max(from, to); i++) _leaves[i].id]);
-      } else {
-        _picked.contains(id) ? _picked.remove(id) : _picked.add(id);
-        _anchor = id;
-      }
-    });
+    if (from < 0 || to < 0) return;
+    _picked.addAll([for (var i = min(from, to); i <= max(from, to); i++) _leaves[i].id]);
   }
 
-  void _pickAll() =>
-      setState(() => _picked.length == _leaves.length ? _picked.clear() : _picked.addAll(_leaves.map((l) => l.id)));
+  /// Moves the cursor of the arrow keys by [by] pages. With Shift held it takes along what it passes.
+  void _walk(int by) {
+    final now = _leaves.indexWhere((l) => l.id == _cursor);
+    final start = now < 0 ? _leaves.indexWhere((l) => l.id == _anchor) : now;
+    final next = start < 0 ? widget.viewer.page - 1 : start + (now < 0 ? 0 : by);
+    final to = next.clamp(0, _leaves.length - 1);
+    setState(() {
+      _cursor = _leaves[to].id;
+      if (!HardwareKeyboard.instance.isShiftPressed) return;
+      _anchor ??= _leaves[start < 0 ? to : start].id;
+      _pickTo(_cursor!);
+    });
+    _keepInView(to);
+  }
+
+  void _keepInView(int index) {
+    if (!_scroll.hasClients) return;
+    final at = _scroll.position, top = (index ~/ _columns) * _row, room = _dockRoom(context);
+    if (top < at.pixels) _scroll.jumpTo(max(0, top));
+    if (top + _row > at.pixels + at.viewportDimension - room) {
+      _scroll.jumpTo(min(at.maxScrollExtent, top + _row - at.viewportDimension + room));
+    }
+  }
+
+  void _pickAll() => setState(() {
+    _picked.length == _leaves.length ? _picked.clear() : _picked.addAll(_leaves.map((l) => l.id));
+    _isDealt = false;
+  });
+
+  /// What the dock covers at the bottom.
+  static double _dockRoom(BuildContext context) =>
+      MediaQuery.paddingOf(context).bottom +
+      MediaQuery.textScalerOf(context).scale(kDockHeight).clamp(kDockHeight, 84) +
+      Gap.xl;
 
   @override
   Widget build(BuildContext context) {
@@ -336,14 +449,16 @@ class _OrganizePageState extends State<OrganizePage> {
       child: CallbackShortcuts(
         bindings: {
           ctrl(LogicalKeyboardKey.keyA): _pickAll,
-          ctrl(LogicalKeyboardKey.keyZ): () => _step(_past, _future),
+          ctrl(LogicalKeyboardKey.keyZ): _undo,
           ctrl(LogicalKeyboardKey.keyY): () => _step(_future, _past),
           ctrl(LogicalKeyboardKey.keyZ, shift: true): () => _step(_future, _past),
           if (some) const SingleActivator(LogicalKeyboardKey.delete): _delete,
+          if (some) ctrl(LogicalKeyboardKey.keyR): () => _turn(1),
+          if (some) ctrl(LogicalKeyboardKey.keyR, shift: true): () => _turn(-1),
           const SingleActivator(LogicalKeyboardKey.escape): () => Navigator.maybePop(context),
         },
         child: Focus(
-          autofocus: true,
+          skipTraversal: true,
           child: Scaffold(
             backgroundColor: context.palette.desk,
             appBar: AppBar(
@@ -352,7 +467,7 @@ class _OrganizePageState extends State<OrganizePage> {
                 onPressed: () => Navigator.maybePop(context),
                 icon: const Icon(Icons.close_rounded),
               ),
-              title: Text(some ? '${_picked.length} selected' : 'Organize'),
+              title: Text(some ? '${_picked.length} selected' : 'Pages'),
               actions: [
                 if (_past.isNotEmpty || _future.isNotEmpty) ...[
                   IconButton(
@@ -398,12 +513,31 @@ class _OrganizePageState extends State<OrganizePage> {
     id: some,
     children: some
         ? [
-            DockButton(icon: Icons.rotate_right_rounded, label: 'Rotate', onPressed: _turn),
-            DockButton(icon: Icons.copy_all_rounded, label: 'Duplicate', onPressed: _duplicate),
-            DockButton(icon: Icons.low_priority_rounded, label: 'Move', onPressed: _askWhere),
-            DockButton(icon: Icons.file_copy_outlined, label: 'Extract', onPressed: _extract),
-            _addButton('Add'),
+            DockButton(icon: Icons.rotate_left_rounded, label: 'Left', name: 'Rotate left', onPressed: () => _turn(-1)),
+            DockButton(
+              icon: Icons.rotate_right_rounded,
+              label: 'Right',
+              name: 'Rotate right',
+              onPressed: () => _turn(1),
+            ),
+            _from(
+              (at) => DockButton(
+                icon: Icons.low_priority_rounded,
+                label: 'Move',
+                onPressed: () => _askWhere(from: at()),
+              ),
+            ),
             DockButton(icon: Icons.delete_outline_rounded, label: 'Delete', onPressed: _delete),
+            _from(
+              (at) => DockButton(
+                icon: Icons.file_copy_outlined,
+                label: 'Save as',
+                name: 'Save or share these pages',
+                onPressed: () => _export(from: at()),
+              ),
+            ),
+            _addButton('Add'),
+            DockButton(icon: Icons.copy_all_rounded, label: 'Duplicate', onPressed: _duplicate),
           ]
         : [
             _addButton('Add pages'),
@@ -411,15 +545,42 @@ class _OrganizePageState extends State<OrganizePage> {
           ],
   );
 
-  Widget _addButton(String label) => Builder(
-    builder: (button) => DockButton(
+  Widget _addButton(String label) => _from(
+    (at) => DockButton(
       icon: Icons.add_rounded,
       label: label,
-      onPressed: _busy ? null : () => _add(from: button.place),
+      onPressed: _busy ? null : () => _add(from: at()),
     ),
   );
 
-  Widget _table() => LayoutBuilder(
+  /// A button that can say where it is, for what opens beside it.
+  Widget _from(Widget Function(Rect Function() at) button) =>
+      Builder(builder: (context) => button(() => context.place));
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is KeyUpEvent || HardwareKeyboard.instance.isControlPressed) return KeyEventResult.ignored;
+    final go = switch (event.logicalKey) {
+      LogicalKeyboardKey.arrowLeft => -1,
+      LogicalKeyboardKey.arrowRight => 1,
+      LogicalKeyboardKey.arrowUp => -_columns,
+      LogicalKeyboardKey.arrowDown => _columns,
+      LogicalKeyboardKey.home => -_leaves.length,
+      LogicalKeyboardKey.end => _leaves.length,
+      _ => null,
+    };
+    if (go != null) {
+      _walk(go);
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey != LogicalKeyboardKey.space || _cursor == null) return KeyEventResult.ignored;
+    if (event is KeyDownEvent) _tap(_cursor!);
+    return KeyEventResult.handled;
+  }
+
+  /// One stop for Tab, with the arrow keys to get around inside.
+  Widget _table() => Focus(autofocus: true, onKeyEvent: _onKey, child: _grid());
+
+  Widget _grid() => LayoutBuilder(
     key: _gridKey,
     builder: (context, box) {
       _columns = max(2, (box.maxWidth - Gap.s * 2) ~/ 150);
@@ -427,7 +588,7 @@ class _OrganizePageState extends State<OrganizePage> {
       _row = width * 1.3 + 28;
       return GridView.builder(
         controller: _scroll,
-        padding: EdgeInsets.fromLTRB(Gap.s, Gap.m, Gap.s, MediaQuery.paddingOf(context).bottom + kDockHeight + Gap.xxl),
+        padding: EdgeInsets.fromLTRB(Gap.s, Gap.m, Gap.s, _dockRoom(context)),
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: _columns, mainAxisExtent: _row),
         itemCount: _leaves.length,
         itemBuilder: (context, i) => _place(i, Size(width, _row)),
@@ -437,7 +598,14 @@ class _OrganizePageState extends State<OrganizePage> {
 
   Widget _place(int i, Size size) {
     final leaf = _leaves[i], picked = _picked.contains(leaf.id);
-    final tile = _Tile(leaf: leaf, number: i + 1, picked: picked, onTap: () => _tap(leaf.id));
+    final tile = _Tile(
+      leaf: leaf,
+      number: i + 1,
+      picked: picked,
+      hasCursor: _cursor == leaf.id,
+      onTap: () => _tap(leaf.id),
+      onMenu: (at) => _showMenu(leaf.id, at),
+    );
     return DragTarget<int>(
       key: ValueKey(leaf.id),
       onMove: (d) {
@@ -461,7 +629,10 @@ class _OrganizePageState extends State<OrganizePage> {
               child: _PageDraggable(
                 data: leaf.id,
                 dragAnchorStrategy: (_, _, _) => Offset(size.width / 2, size.height / 2),
-                onDragStarted: () => setState(() => _dragging = picked ? {..._picked} : {leaf.id}),
+                onDragStarted: () => setState(() {
+                  _carried = 0;
+                  _dragging = picked ? {..._picked} : {leaf.id};
+                }),
                 onDragUpdate: _dragged,
                 onDragEnd: (_) => _dropped(),
                 feedback: _Held(
@@ -567,11 +738,21 @@ class _Held extends StatelessWidget {
 }
 
 class _Tile extends StatelessWidget {
-  const _Tile({required this.leaf, required this.number, required this.picked, required this.onTap});
+  const _Tile({
+    required this.leaf,
+    required this.number,
+    required this.picked,
+    this.hasCursor = false,
+    required this.onTap,
+    this.onMenu,
+  });
   final _Leaf leaf;
   final int? number;
-  final bool picked;
+
+  /// Whether it is chosen, and whether the arrow keys are on it.
+  final bool picked, hasCursor;
   final VoidCallback onTap;
+  final ValueChanged<Offset>? onMenu;
 
   @override
   Widget build(BuildContext context) {
@@ -584,8 +765,16 @@ class _Tile extends StatelessWidget {
       onTap: onTap,
       child: InkWell(
         onTap: onTap,
+        onSecondaryTapUp: onMenu == null ? null : (d) => onMenu!(d.globalPosition),
+        canRequestFocus: false,
         borderRadius: BorderRadius.circular(Corner.m),
-        child: Padding(
+        child: Container(
+          decoration: hasCursor
+              ? BoxDecoration(
+                  border: Border.all(color: context.colors.primary, width: 2),
+                  borderRadius: BorderRadius.circular(Corner.m),
+                )
+              : null,
           padding: const EdgeInsets.fromLTRB(Gap.s, Gap.s, Gap.s, 0),
           child: Column(
             children: [

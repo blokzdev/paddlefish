@@ -231,6 +231,7 @@ class _Beside extends SingleChildLayoutDelegate {
 Future<T?> showChoices<T>(
   BuildContext context, {
   String? title,
+  String? note,
   Widget? header,
   Rect? from,
   double width = 340,
@@ -241,6 +242,7 @@ Future<T?> showChoices<T>(
   width: width,
   builder: (context) => SheetBody(
     title: title,
+    note: note,
     flush: true,
     children: [
       ?header,

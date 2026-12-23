@@ -9,6 +9,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:image/image.dart' as img;
 
+import 'chapters.dart';
 import 'image_objects.dart';
 import 'native.dart';
 import 'plain_pdf.dart';
@@ -56,6 +57,7 @@ void arrangePages({required String from, String? password, required List<PageSlo
     final order = List<int>.filled(plan.length, -1), used = <int>{};
     final copies = <String, List<int>>{};
     var end = count;
+    final chapters = readChapters(doc);
     for (final (i, slot) in plan.indexed) {
       if (slot.page == null) {
         final page = pdf.FPDFPage_New(doc, end, slot.width, slot.height);
@@ -94,6 +96,12 @@ void arrangePages({required String from, String? password, required List<PageSlo
         });
       }
       saveDocument(doc, to, subsetFonts: false);
+      if (gone.isEmpty || chapters.isEmpty) return;
+      final now = <int, int>{};
+      for (final (i, slot) in plan.indexed) {
+        if (slot.file == null && slot.page != null) now.putIfAbsent(slot.page! - 1, () => i);
+      }
+      mendChapters(to, chapters, count, now);
     }
 
     // Each source stays open until everything is saved.
@@ -165,7 +173,7 @@ void _generate(FPDF_PAGE page) {
   if (pdf.FPDFPage_GenerateContent(page) == 0) throw const EngineException('This page could not be changed.');
 }
 
-/// A page as the reader sees it, turned upright, and the way back to raw PDF coordinates.
+/// A page as the reader sees it, turned upright, and the way back to raw PDF coordinates and from them.
 class ShownPage {
   ShownPage(FPDF_PAGE page) : box = PageOrigin.of(page), turns = pdf.FPDFPage_GetRotation(page) & 3;
   final PageOrigin box;
@@ -181,9 +189,25 @@ class ShownPage {
     3 => (box.x + y, box.y + box.height - x),
     _ => (box.x + x, box.y + y),
   };
+
+  /// Where the raw point ([x], [y]) shows, in points from the bottom left.
+  (double, double) shown(double x, double y) => switch (turns) {
+    1 => (y - box.y, box.x + box.width - x),
+    2 => (box.x + box.width - x, box.y + box.height - y),
+    3 => (box.y + box.height - y, x - box.x),
+    _ => (x - box.x, y - box.y),
+  };
 }
 
-/// Trims pages. The edges are fractions of the page as shown, measured from its top left.
+/// Shows all of page [number], whatever was cropped off it, and gives it back that way.
+ShownPage _uncrop(FPDF_DOCUMENT doc, int number) {
+  // PDFium keeps this within the paper, which it knows better than we do: pages can inherit their size.
+  withPage(doc, number, (page) => pdf.FPDFPage_SetCropBox(page, -1e6, -1e6, 1e6, 1e6));
+  return withPage(doc, number, ShownPage.new);
+}
+
+/// Shows only a part of each page. The edges are fractions of the whole page as shown, measured from its top left, and
+/// count from there however it was cropped before.
 void cropPages(
   FPDF_DOCUMENT doc,
   List<int> pages, {
@@ -193,13 +217,37 @@ void cropPages(
   required double bottom,
 }) {
   for (final n in pages) {
-    withPage(doc, n, (page) {
-      final s = ShownPage(page);
-      final (ax, ay) = s.raw(left * s.width, (1 - bottom) * s.height);
-      final (bx, by) = s.raw(right * s.width, (1 - top) * s.height);
-      pdf.FPDFPage_SetCropBox(page, min(ax, bx), min(ay, by), max(ax, bx), max(ay, by));
-    });
+    final s = _uncrop(doc, n);
+    final (ax, ay) = s.raw(left * s.width, (1 - bottom) * s.height);
+    final (bx, by) = s.raw(right * s.width, (1 - top) * s.height);
+    withPage(doc, n, (page) => pdf.FPDFPage_SetCropBox(page, min(ax, bx), min(ay, by), max(ax, bx), max(ay, by)));
   }
+}
+
+/// Writes a document to [to] with just page [number] of [from], uncropped. Returns the part that shows now, the way
+/// [cropPages] takes it.
+({double left, double top, double right, double bottom}) wholePage({
+  required String from,
+  String? password,
+  required int number,
+  required String to,
+}) {
+  arrangePages(from: from, password: password, plan: [PageSlot(number)], to: to);
+  final work = '$to.whole';
+  final part = withFile(to, password: password, (doc) {
+    final now = withPage(doc, 1, ShownPage.new).box, whole = _uncrop(doc, 1);
+    final (ax, ay) = whole.shown(now.x, now.y);
+    final (bx, by) = whole.shown(now.x + now.width, now.y + now.height);
+    saveDocument(doc, work, keepSecurity: false, subsetFonts: false);
+    return (
+      left: (min(ax, bx) / whole.width).clamp(0.0, 1.0),
+      top: (1 - max(ay, by) / whole.height).clamp(0.0, 1.0),
+      right: (max(ax, bx) / whole.width).clamp(0.0, 1.0),
+      bottom: (1 - min(ay, by) / whole.height).clamp(0.0, 1.0),
+    );
+  });
+  File(work).renameSync(to);
+  return part;
 }
 
 /// Writes a copy of [from] to [to] with its photos stored more tightly. Leaves alone anything that would lose its

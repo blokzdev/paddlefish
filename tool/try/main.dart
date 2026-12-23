@@ -216,9 +216,32 @@ class _TryFiles extends DesktopFiles {
   );
 
   @override
-  Future<void> share(String path, {required String name, String mime = 'application/pdf'}) async {
-    File(path).copySync('$_place/shared-$name');
-    await _tell('[System] Share sheet for "$name"');
+  Future<String?> saveAll(List<NewFile> files, {required FileKind kind}) async {
+    final typed = TextEditingController(text: 'New folder');
+    final to = await _dialog<String>(
+      (context) => AlertDialog(
+        title: const Text('[System] Choose a folder'),
+        content: TextField(controller: typed),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('[Cancel]')),
+          TextButton(onPressed: () => Navigator.pop(context, typed.text), child: const Text('[Use this folder]')),
+        ],
+      ),
+    );
+    if (to == null) return null;
+    final folder = Directory(p.join(_folder.path, to))..createSync(recursive: true);
+    for (final file in files) {
+      await store(DocumentSource.file(DesktopFiles.freePath(folder.path, file.name)), file.path);
+    }
+    return to;
+  }
+
+  @override
+  Future<void> share(List<NewFile> files, {FileKind kind = FileKind.pdf}) async {
+    for (final f in files) {
+      File(f.path).copySync('$_place/shared-${f.name}');
+    }
+    await _tell('[System] Share sheet for ${files.map((f) => '"${f.name}"').join(', ')}');
   }
 
   @override

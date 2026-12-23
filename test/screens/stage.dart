@@ -27,6 +27,12 @@ class StageFiles extends DesktopFiles {
   List<String> nextPick = [];
   String? nextSave;
 
+  /// The name offered for the last file saved.
+  String? suggested;
+
+  /// The folder that will be chosen for several files.
+  String? nextFolder;
+
   /// Pictures the camera will come back with. Null on a device without one.
   List<String>? nextScan;
   final shared = <String>[];
@@ -49,6 +55,7 @@ class StageFiles extends DesktopFiles {
 
   @override
   Future<DocumentSource?> saveAs(String path, {required String name, FileKind kind = FileKind.pdf}) async {
+    suggested = name;
     final to = nextSave;
     if (to == null) return null;
     File(path).copySync(to);
@@ -56,7 +63,17 @@ class StageFiles extends DesktopFiles {
   }
 
   @override
-  Future<void> share(String path, {required String name, String mime = 'application/pdf'}) async => shared.add(path);
+  Future<String?> saveAll(List<NewFile> files, {required FileKind kind}) async {
+    final folder = Directory(nextFolder!)..createSync();
+    for (final file in files) {
+      File(file.path).copySync(DesktopFiles.freePath(folder.path, file.name));
+    }
+    return p.basename(folder.path);
+  }
+
+  @override
+  Future<void> share(List<NewFile> files, {FileKind kind = FileKind.pdf}) async =>
+      shared.addAll(files.map((f) => f.path));
 }
 
 /// Stands in for the reader on a phone, which a test here can't reach. Knows its pages because it has the original.

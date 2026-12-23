@@ -6,6 +6,7 @@ import '../../core/files.dart';
 import '../../core/library.dart';
 import '../../core/services.dart';
 import '../../ui/feedback.dart';
+import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
 import '../redact/redact_dock.dart' show count;
 import '../viewer/page_moves.dart';
@@ -99,10 +100,10 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
     }
   }
 
-  Future<void> _openAnother() async {
-    final picked = await attempt(context, () => _services.files.pick(FileKind.pdf));
-    if (picked == null || picked.isEmpty || !mounted || !await _mayLeave() || !mounted) return;
-    await Navigator.pushAndRemoveUntil(context, DocumentPage.route(picked.first), (r) => r.isFirst);
+  Future<void> _openAnother([DocumentSource? source]) async {
+    source ??= (await attempt(context, () => _services.files.pick(FileKind.pdf)))?.firstOrNull;
+    if (source == null || !mounted || !await _mayLeave() || !mounted) return;
+    await Navigator.pushAndRemoveUntil(context, DocumentPage.route(source), (r) => r.isFirst);
   }
 
   Future<void> _close() async {
@@ -126,26 +127,36 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
       _viewer!.redact.clear();
     }
     if (!session.isDirty) return true;
-    final choice = await showDialog<bool>(
-      context: context,
-      builder: (context) => Question(
-        title: 'Save your changes?',
-        body: Text('"${session.source.title}" has changes that are not saved yet.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text("Don't save")),
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          FilledButton(
-            autofocus: true,
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(session.source.canWrite ? 'Save' : 'Save a copy'),
+    final choice = await showChoices<Future<bool> Function()>(
+      context,
+      title: 'Save your changes?',
+      choices: [
+        if (session.source.canWrite)
+          SheetChoice(
+            () => _viewer!.save(context, leaving: true),
+            Icons.save_outlined,
+            'Save',
+            detail: 'Replaces "${session.source.name}"',
           ),
-        ],
-      ),
+        SheetChoice(
+          () => _viewer!.saveCopy(context, leaving: true),
+          Icons.save_as_outlined,
+          'Save a copy',
+          detail: 'Leaves the original as it was',
+        ),
+        SheetChoice(
+          () async {
+            await session.abandon();
+            return true;
+          },
+          Icons.delete_outline_rounded,
+          "Don't save",
+          detail: 'Your changes will be lost',
+          danger: true,
+        ),
+      ],
     );
-    if (choice == null || !mounted) return false;
-    if (choice) return _viewer!.save(context, leaving: true);
-    await session.abandon();
-    return true;
+    return choice != null && mounted && await choice();
   }
 
   @override

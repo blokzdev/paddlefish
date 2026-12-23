@@ -32,6 +32,14 @@ const _shortcuts = {
     'Move it further': 'Shift and arrows',
     'Delete a mark': 'Delete',
   },
+  'Organize pages': {
+    'Get around': 'Arrows, Home, End',
+    'Pick a page': 'Space',
+    'Pick a range': 'Shift and arrows, Shift click',
+    'Pick all': 'Ctrl A',
+    'Rotate right and left': 'Ctrl R, Ctrl Shift R',
+    'Delete': 'Delete',
+  },
   'Forms': {'Next and previous field': 'Tab, Shift Tab', 'Check, choose or sign': 'Space', 'Done with a field': 'Esc'},
 };
 

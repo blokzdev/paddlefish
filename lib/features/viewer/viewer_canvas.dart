@@ -159,6 +159,7 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
               scrollHorizontallyByMouseWheel: paged && _sideways,
               paging: paged ? const PdfPaging() : null,
               boundaryMargin: paged ? EdgeInsets.zero : padding / fit,
+              normalizeMatrix: paged ? null : viewer.moves.keepInSight,
               darkMode: night && !scan ? nightText : null,
               pageImageColorFilter: switch (settings.tone) {
                 PageTone.sepia => _sepia,

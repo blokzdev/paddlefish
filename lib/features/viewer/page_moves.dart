@@ -105,6 +105,19 @@ class PageMoves extends ChangeNotifier {
   /// Until we have gone where we should start, the view being somewhere else means nothing.
   bool _hasStarted = false;
 
+  /// The document is being swapped for another version of itself, which starts at its top until it is put back.
+  void pause() {
+    _hasStarted = false;
+    _before = null;
+    _run = 0;
+  }
+
+  /// Puts the view back where it was before [pause].
+  void resume(Matrix4 at) {
+    _hasStarted = true;
+    pdf.value = at;
+  }
+
   /// The pages may be fewer now.
   void keepWithin(int count) {
     if (_page > count) startAt(max(1, count));
@@ -134,6 +147,21 @@ class PageMoves extends ChangeNotifier {
     if (step.abs() < 0.1) return;
     _run = _run * step < 0 ? step : _run + step;
     if (_run.abs() > 24) onRead?.call(onward: _run > 0 && _along(seen.bottomRight) < _along(sheets.last.bottomRight));
+  }
+
+  /// Keeps the pages in sight, with room at their ends for what the bars cover. The viewer's own margins are part of the
+  /// page and shrink along with it, which would leave its top under the bar.
+  Matrix4 keepInSight(Matrix4 to, Size view, PdfPageLayout layout, PdfViewerController? _) {
+    final seen = to.calcVisibleRect(view), zoom = to.zoom, pages = layout.documentSize;
+    double within(double from, double length, double whole, double before, double after) {
+      final spare = length - before - after - whole;
+      return spare >= 0 ? -before - spare / 2 : from.clamp(-before, whole + after - length);
+    }
+
+    final left = within(seen.left, seen.width, pages.width, 0, 0);
+    final top = within(seen.top, seen.height, pages.height, covered.top / zoom, covered.bottom / zoom);
+    if ((left - seen.left).abs() * zoom < 0.01 && (top - seen.top).abs() * zoom < 0.01) return to;
+    return to.clone()..translateByDouble(seen.left - left, seen.top - top, 0, 1);
   }
 
   double _along(Offset at) => _sideways ? at.dx : at.dy;

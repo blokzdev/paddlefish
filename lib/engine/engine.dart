@@ -138,11 +138,19 @@ class Engine {
   Future<void> fromPictures(List<Picture> pictures, String path) => onEngine(_fromPictures, (pictures, path));
   static void _fromPictures((List<Picture>, String) m) => pages.picturesToPdf(m.$1, m.$2);
 
-  /// Trims pages to [area], in fractions of the page as shown, from its top left.
+  /// Shows only [area] of each page, in fractions of the whole page as shown, from its top left.
   Future<void> crop(PdfDocument doc, List<int> numbers, Rect area) async =>
       onEngine(_crop, (await doc.address, numbers, area.left, area.top, area.right, area.bottom));
   static void _crop((int, List<int>, double, double, double, double) m) =>
       pages.cropPages(docAt(m.$1), m.$2, left: m.$3, top: m.$4, right: m.$5, bottom: m.$6);
+
+  /// Writes just one page to [to], uncropped, and returns the part of it that shows now. See [pages.wholePage].
+  Future<Rect> wholePage({required String from, String? password, required int page, required String to}) =>
+      onEngine(_wholePage, (from, password, page, to));
+  static Rect _wholePage((String, String?, int, String) m) {
+    final part = pages.wholePage(from: m.$1, password: m.$2, number: m.$3, to: m.$4);
+    return Rect.fromLTRB(part.left, part.top, part.right, part.bottom);
+  }
 
   /// Writes a copy with words printed on its pages. See [prints.printFile].
   Future<void> print({
@@ -223,7 +231,6 @@ class Engine {
       'Keywords': meta('Keywords'),
       'Made with': meta('Creator').isEmpty ? meta('Producer') : meta('Creator'),
       'Created': date('CreationDate'),
-      'Changed': date('ModDate'),
     }..removeWhere((_, value) => value.isEmpty);
   });
 }

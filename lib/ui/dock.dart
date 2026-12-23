@@ -155,10 +155,14 @@ class DockButton extends StatelessWidget {
     this.compact = false,
     this.tint,
     this.keys,
-  });
+    String? name,
+  }) : name = name ?? label;
 
   final IconData icon;
   final String label;
+
+  /// What it is called where there is more room, and for screen readers.
+  final String name;
   final VoidCallback? onPressed;
   final bool selected, compact;
 
@@ -177,15 +181,15 @@ class DockButton extends StatelessWidget {
         : context.colors.onSurface;
     // A tip that only repeats the label would be in the way.
     return TooltipVisibility(
-      visible: compact || keys != null && hasKeyboard,
+      visible: compact || name != label || keys != null && hasKeyboard,
       child: Tooltip(
-        message: keys == null ? label : withKeys(label, keys!),
+        message: keys == null ? name : withKeys(name, keys!),
         excludeFromSemantics: true,
         child: Semantics(
           button: true,
           selected: selected,
           enabled: onPressed != null,
-          label: label,
+          label: name,
           excludeSemantics: true,
           onTap: onPressed,
           child: Padding(

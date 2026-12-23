@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show Rect;
 
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
@@ -297,6 +298,7 @@ class DocumentSession extends ChangeNotifier {
   bool get canUndo => _undo.isNotEmpty;
   bool get canRedo => _redo.isNotEmpty;
   bool get isDirty => _position != _savedAt;
+  bool get isRedacted => _undo.any((s) => s.label == redacted);
   String? get undoLabel => _undo.lastOrNull?.label;
   String? get redoLabel => _redo.lastOrNull?.label;
 
@@ -401,8 +403,10 @@ class DocumentSession extends ChangeNotifier {
     return result;
   });
 
+  static const redacted = 'Redact';
+
   /// Takes [what] out for good, along with the document's hidden details. See [Engine.redactFile].
-  Future<RedactionReport> redact(Redaction what, {String label = 'Redact'}) => _remake(
+  Future<RedactionReport> redact(Redaction what, {String label = redacted}) => _remake(
     label,
     (from, to) => engine.redactFile(from: from, password: _password, what: what, to: to),
     pagesStay: true,
@@ -429,6 +433,18 @@ class DocumentSession extends ChangeNotifier {
     pagesStay: readings.every((r) => r.turns == _document.pages[r.page - 1].rotation.index),
     changed: (words) => words > 0,
   );
+
+  /// Opens a copy of [page] with nothing cropped off, and says which part of it shows now. The caller closes it.
+  Future<(PdfDocument, Rect)> openWhole(int page) => _serial(() async {
+    final from = _folders.workFile(), to = _folders.workFile();
+    try {
+      await engine.save(_document, from);
+      final part = await engine.wholePage(from: from, password: _password, page: page, to: to);
+      return (await PdfDocument.openFile(to), part);
+    } finally {
+      _delete(from);
+    }
+  });
 
   /// Asks for [password] whenever the document is opened from now on. Null takes the password off.
   Future<void> setPassword(String? password) => _serial(() async {
@@ -556,11 +572,11 @@ class DocumentSession extends ChangeNotifier {
   });
 
   /// Whether there are answers or marks on the pages that others could still change. Gives up on long documents after a
-  /// moment, for nobody should wait for this.
-  Future<bool> hasLooseParts() async {
+  /// moment, unless someone is [patient].
+  Future<bool> hasLooseParts({bool patient = false}) async {
     if (_fields.any((f) => f.isFillable && !f.isEmpty)) return true;
     final time = Stopwatch()..start();
-    for (var page = 1; page <= pageCount && time.elapsedMilliseconds < 400; page++) {
+    for (var page = 1; page <= pageCount && (patient || time.elapsedMilliseconds < 400); page++) {
       if ((await loadMarks(page)).isNotEmpty) return true;
     }
     return false;
@@ -574,11 +590,11 @@ class DocumentSession extends ChangeNotifier {
 
   /// Makes new files out of this document. [work] gets an unlocked copy and returns the paths it wrote. They come back
   /// with this document's password on them, if it has one.
-  Future<List<String>> derive(Future<List<String>> Function(String from) work) async {
+  Future<List<String>> derive(Future<List<String>> Function(String from) work, {bool unlocked = false}) async {
     final from = await export(unlocked: true);
     try {
       final made = await work(from), password = _newLock == null ? _password : _newLock!.password;
-      if (password != null) {
+      if (password != null && !unlocked) {
         for (final path in made) {
           await lockPdf(path, password);
         }

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
@@ -7,6 +8,7 @@ import '../../core/files.dart';
 import '../../core/services.dart';
 import '../../engine/engine.dart';
 import '../../engine/pictures.dart';
+import '../../ui/feedback.dart';
 import '../document/password.dart';
 import '../document/session.dart';
 import '../scan/camera_scan.dart';
@@ -19,12 +21,28 @@ class Incoming {
 
   int get pageCount => document.pages.length;
 
-  /// Takes in a PDF, asking for its password if it has one. Null if the user gives up on that.
-  static Future<Incoming?> pdf(BuildContext context, DocumentSource source) async {
-    final services = context.services;
-    var path = services.folders.workFile();
+  /// Takes in a PDF or a picture, whichever it turns out to be. Null if the user gives up on its password.
+  static Future<Incoming?> take(BuildContext context, DocumentSource source) async {
+    final services = context.services, path = services.folders.workFile();
     await services.files.fetch(source, path);
     if (!context.mounted) return null;
+    final isPdf = await _isPdf(path);
+    if (!context.mounted) return null;
+    if (isPdf) return _pdf(context, source, path);
+    final picture = await preparePicture(await File(path).readAsBytes());
+    if (picture == null) throw EngineException('Paddlefish can\'t read "${source.name}".');
+    await services.engine.fromPictures([picture], path);
+    return Incoming(source.title, path, await PdfDocument.openFile(path));
+  }
+
+  /// Some PDFs have a little of something else in front.
+  static Future<bool> _isPdf(String path) async {
+    final start = await File(path).openRead(0, 1024).expand((b) => b).toList();
+    return latin1.decode(start).contains('%PDF-');
+  }
+
+  static Future<Incoming?> _pdf(BuildContext context, DocumentSource source, String path) async {
+    final services = context.services;
     try {
       var (document, _) = await DocumentSession.openPdf(
         path,
@@ -43,37 +61,26 @@ class Incoming {
     }
   }
 
-  /// Takes in a picture as a one-page PDF.
-  static Future<Incoming> picture(Services services, DocumentSource source) async {
-    final raw = services.folders.workFile('picture'), path = services.folders.workFile();
-    await services.files.fetch(source, raw);
-    final picture = await preparePicture(await File(raw).readAsBytes());
-    await File(raw).delete();
-    if (picture == null) throw EngineException('"${source.name}" is a kind of picture Paddlefish can\'t read.');
-    await services.engine.fromPictures([picture], path);
-    return Incoming(source.title, path, await PdfDocument.openFile(path));
-  }
-
   /// Scans paper with the camera. Null if the user backs out.
   static Future<Incoming?> scan(BuildContext context) async {
     final path = await scanPaper(context);
     return path == null ? null : Incoming('Scan', path, await PdfDocument.openFile(path));
   }
 
-  /// Lets the user pick files of [kind] and takes them in.
-  static Future<List<Incoming>> pick(BuildContext context, FileKind kind) async {
-    final sources = await context.services.files.pick(kind, many: true);
-    return context.mounted ? takeAll(context, kind, sources) : const [];
+  /// Lets the user pick PDFs and pictures, and takes them in.
+  static Future<List<Incoming>> pick(BuildContext context) async {
+    final sources = await context.services.files.pick(FileKind.pages, many: true);
+    if (sources.isEmpty || !context.mounted) return const [];
+    return await attemptSlowly(context, 'Getting files', () => takeAll(context, sources)) ?? const [];
   }
 
   /// All of [sources], or none if one can't be read.
-  static Future<List<Incoming>> takeAll(BuildContext context, FileKind kind, List<DocumentSource> sources) async {
-    final services = context.services, taken = <Incoming>[];
+  static Future<List<Incoming>> takeAll(BuildContext context, List<DocumentSource> sources) async {
+    final taken = <Incoming>[];
     try {
       for (final source in sources) {
         if (!context.mounted) break;
-        final one = kind == FileKind.image ? await picture(services, source) : await pdf(context, source);
-        if (one != null) taken.add(one);
+        if (await take(context, source) case final one?) taken.add(one);
       }
       return taken;
     } catch (_) {

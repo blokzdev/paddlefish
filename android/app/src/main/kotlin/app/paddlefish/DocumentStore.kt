@@ -72,6 +72,18 @@ class DocumentStore(private val context: Context) {
         out.use { to -> source.inputStream().use { it.copyTo(to) } }
     }
 
+    /** Writes [files], given as names and paths, into a [folder] the user picked. Returns what the folder is called. */
+    fun fill(folder: Uri, files: List<Pair<String, String>>, mime: String): String {
+        val parent = DocumentsContract.buildDocumentUriUsingTree(folder, DocumentsContract.getTreeDocumentId(folder))
+        for ((name, path) in files) {
+            // Where the name is taken, the system finds another.
+            val made = DocumentsContract.createDocument(resolver, parent, mime, safeName(name))
+                ?: throw IOException("Nothing can be saved in that folder. Choose another.")
+            copyOut(path, made.toString())
+        }
+        return describe(parent, writable = false)["name"] as String
+    }
+
     fun explain(error: Throwable): String = when (error) {
         is FileNotFoundException -> "That file has been moved or deleted."
         is SecurityException -> "Paddlefish no longer has permission to open that file. Open it again to continue."

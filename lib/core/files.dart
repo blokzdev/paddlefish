@@ -50,15 +50,30 @@ class DocumentSource {
   int get hashCode => uri.hashCode;
 }
 
+/// A file of ours that is ready to go somewhere, under [name].
+typedef NewFile = ({String name, String path});
+
 enum FileKind {
   pdf('PDF', 'application/pdf', ['pdf']),
+  pages('PDFs and pictures', 'application/pdf|image/*', [
+    'pdf',
+    'jpg',
+    'jpeg',
+    'png',
+    'webp',
+    'bmp',
+    'gif',
+    'tif',
+    'tiff',
+  ]),
   image('Images', 'image/*', ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'gif', 'tif', 'tiff']),
   jpeg('JPEG picture', 'image/jpeg', ['jpg']),
   png('PNG picture', 'image/png', ['png']),
-  text('Text', 'text/plain', ['txt']),
-  zip('Zip', 'application/zip', ['zip']);
+  text('Text', 'text/plain', ['txt']);
 
   const FileKind(this.label, this.mime, this.extensions);
+
+  /// Kinds of content, with a bar between them if there are more.
   final String label, mime;
   final List<String> extensions;
 }
@@ -96,22 +111,24 @@ abstract class Files {
   /// Asks where to save, then writes the file at [path] there. Null if the user backs out.
   Future<DocumentSource?> saveAs(String path, {required String name, FileKind kind = FileKind.pdf});
 
-  Future<void> share(String path, {required String name, String mime = 'application/pdf'});
+  /// Asks for a folder, then writes [files] there without replacing anything. Returns the folder's name, or null if the
+  /// user backs out.
+  Future<String?> saveAll(List<NewFile> files, {required FileKind kind});
 
-  bool get canPrint;
-  Future<void> print(String path, {required String name});
-
-  Future<void> shareFile(String path, String name, String mime) async {
+  Future<void> share(List<NewFile> files, {FileKind kind = FileKind.pdf}) async {
     final result = await SharePlus.instance.share(
       ShareParams(
-        files: [XFile(path, name: name, mimeType: mime)],
-        fileNameOverrides: [name],
+        files: [for (final f in files) XFile(f.path, name: f.name, mimeType: kind.mime)],
+        fileNameOverrides: [for (final f in files) f.name],
       ),
     );
     if (result.status == ShareResultStatus.unavailable) {
       throw const FileAccessException("Sharing isn't available on this device.");
     }
   }
+
+  bool get canPrint;
+  Future<void> print(String path, {required String name});
 }
 
 class AndroidFiles extends Files {
@@ -163,8 +180,13 @@ class AndroidFiles extends Files {
       _sources(await _call<Object>('saveAs', {'path': path, 'name': name, 'mime': kind.mime})).firstOrNull;
 
   @override
-  Future<void> share(String path, {required String name, String mime = 'application/pdf'}) =>
-      shareFile(path, name, mime);
+  Future<String?> saveAll(List<NewFile> files, {required FileKind kind}) async =>
+      (await _call<List<Object?>>('saveAll', {
+            'paths': [for (final f in files) f.path],
+            'names': [for (final f in files) f.name],
+            'mime': kind.mime,
+          }))?.firstOrNull
+          as String?;
 
   @override
   bool get canPrint => true;
@@ -247,8 +269,24 @@ class DesktopFiles extends Files {
   }
 
   @override
-  Future<void> share(String path, {required String name, String mime = 'application/pdf'}) =>
-      shareFile(path, name, mime);
+  Future<String?> saveAll(List<NewFile> files, {required FileKind kind}) async {
+    final folder = await getDirectoryPath();
+    if (folder == null) return null;
+    for (final file in files) {
+      await store(DocumentSource.file(freePath(folder, file.name)), file.path);
+    }
+    return p.basename(folder);
+  }
+
+  /// Where [name] can go in [folder]: "Page 1.jpg", or "Page 1 (2).jpg" if that is taken.
+  static String freePath(String folder, String name) {
+    final title = p.basenameWithoutExtension(name), extension = p.extension(name);
+    var path = p.join(folder, name);
+    for (var n = 2; FileSystemEntity.typeSync(path) != FileSystemEntityType.notFound; n++) {
+      path = p.join(folder, '$title ($n)$extension');
+    }
+    return path;
+  }
 
   @override
   bool get canPrint => Platform.isWindows;
