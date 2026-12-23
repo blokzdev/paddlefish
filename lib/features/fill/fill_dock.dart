@@ -104,7 +104,7 @@ class FillDock extends StatelessWidget {
             keys: hasKeyboard && !form.isTyping ? 'Space' : null,
             onPressed: () => actOn(context, viewer, field),
           ),
-        if (field.type == FieldType.text && form.wantsSignature(field))
+        if (field.type == FieldType.text && form.wantsSignature(field) && form.isBlank(field))
           DockButton(icon: Icons.keyboard_rounded, label: 'Type', onPressed: () => form.typeInstead(field)),
       ],
     );

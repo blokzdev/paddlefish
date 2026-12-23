@@ -253,8 +253,9 @@ class PageMoves extends ChangeNotifier {
     if (fontSize > 0) {
       // Big enough to read and clear of the keyboard already? Then leave the page be.
       final clear = Rect.fromLTRB(0, covered.top, view.width, view.height * 0.5);
-      if (fontSize * zoom >= 11 && _shows(clear, box)) return;
-      final readable = min(15 / fontSize, view.width * 0.7 / max(box.width, 1));
+      if (fontSize * zoom >= 12 && _shows(clear, box)) return;
+      // Wide fields leave room for what is printed beside them.
+      final readable = min(15 / fontSize, view.width * 0.62 / max(box.width, 1));
       zoom = max(zoom, min(readable, 3));
     }
     // Labels usually sit to the left, so show the area at the right edge of the screen when that fits.

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/services.dart';
 import '../../core/settings.dart';
+import '../../engine/engine.dart' show FieldType;
 import '../../ui/dock.dart';
 import '../../ui/feedback.dart';
 import '../../ui/keys.dart';
@@ -473,6 +474,10 @@ class _PageKeysState extends State<_PageKeys> {
       final picked = marks.selected;
       if (picked != null && moves.sees(picked.page, picked.rect) && marks.nudge(by * step)) return;
       if (form.choose((by.dx + by.dy).toInt())) return;
+      if (field?.type == FieldType.dropdown && by.dy > 0) {
+        actOn(context, viewer, field!);
+        return;
+      }
       moves.nudge(by);
     }
 
@@ -490,17 +495,19 @@ class _PageKeysState extends State<_PageKeys> {
           },
           key(LogicalKeyboardKey.pageDown): () => moves.turn(1),
           key(LogicalKeyboardKey.pageUp): () => moves.turn(-1),
-          key(LogicalKeyboardKey.space): () => moves.turn(1),
-          key(LogicalKeyboardKey.space, shift: true): () => moves.turn(-1),
-          key(LogicalKeyboardKey.home): () => moves.jump(() => moves.goTo(1)),
-          key(LogicalKeyboardKey.end): () => moves.jump(() => moves.goTo(viewer.session.pageCount, down: 1)),
-          if (field != null)
+          // Every binding that fits a key runs, so a key can only be listed for one thing at a time.
+          if (field == null) ...{
+            key(LogicalKeyboardKey.space): () => moves.turn(1),
+            key(LogicalKeyboardKey.space, shift: true): () => moves.turn(-1),
+          } else
             for (final act in const [
               LogicalKeyboardKey.space,
               LogicalKeyboardKey.enter,
               LogicalKeyboardKey.numpadEnter,
             ])
               key(act): () => actOn(context, viewer, field),
+          key(LogicalKeyboardKey.home): () => moves.jump(() => moves.goTo(1)),
+          key(LogicalKeyboardKey.end): () => moves.jump(() => moves.goTo(viewer.session.pageCount, down: 1)),
         },
         // In a form Tab goes from field to field, as on paper, and not to the buttons around it. Escape gives it back.
         if (viewer.mode == ViewerMode.fill && form.hasFields && marks.typing == null && marks.selected == null)

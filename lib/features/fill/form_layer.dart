@@ -50,6 +50,7 @@ class FormLayer extends StatelessWidget {
                 child: _FieldTint(
                   field: f,
                   current: identical(f, current),
+                  needed: f.required && form.isBlank(f),
                   wantsSignature: form.wantsSignature(f) && form.isBlank(f),
                   onTap: () => useField(context, viewer, f),
                 ),
@@ -135,14 +136,20 @@ bool fillWith(BuildContext context, ViewerModel viewer, MarkTool tool, PdfField 
 
 /// A light wash over an empty field. It lets touches through; [onTap] is for screen readers.
 class _FieldTint extends StatelessWidget {
-  const _FieldTint({required this.field, required this.current, required this.wantsSignature, required this.onTap});
+  const _FieldTint({
+    required this.field,
+    required this.current,
+    required this.needed,
+    required this.wantsSignature,
+    required this.onTap,
+  });
   final PdfField field;
-  final bool current, wantsSignature;
+  final bool current, needed, wantsSignature;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final needed = field.required && field.isEmpty, palette = context.palette;
+    final palette = context.palette;
     final toggles = field.type == FieldType.checkbox || field.type == FieldType.radio;
     return Semantics(
       label: needed ? '${field.label}, required' : field.label,

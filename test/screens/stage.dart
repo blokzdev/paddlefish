@@ -144,8 +144,12 @@ class Stage {
 
   Future<void> tapText(String text) => tap(find.text(text).last);
 
-  /// Desktops add the shortcut to a tip.
-  static Finder tip(String tip) => find.byTooltip(RegExp('^${RegExp.escape(tip)}( \\(.*\\))?\$'));
+  /// Desktops add the shortcut to a tip. The finder that comes with Flutter misses tips kept from screen readers.
+  static Finder tip(String tip) {
+    final words = RegExp('^${RegExp.escape(tip)}( \\(.*\\))?\$');
+    return find.byWidgetPredicate((w) => w is Tooltip && words.hasMatch(w.message ?? ''), description: 'tip "$tip"');
+  }
+
   Future<void> tapTip(String tip) => tap(Stage.tip(tip).last);
 
   Future<void> openDocument(String path) async {

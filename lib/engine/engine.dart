@@ -89,6 +89,9 @@ class Engine {
             marks.commentMarkup(page, x);
           }
         }
+        if (remove.followedBy(add).any((m) => m.type == MarkupType.signature)) {
+          marks.uncoverSignatures(doc, page, number);
+        }
         settleAppearances(page);
       });
     }
