@@ -183,10 +183,15 @@ instead of copying: the privacy text and the list of changes come from `docs/`, 
 release on GitHub, the pictures from the real app (`tool/site/pictures.sh`, and then `tool/site/card.js` for the picture
 that shows with links). Its colors, letters and icons are the app's.
 
-The first page has things to use, and `src/play` has a small script for each, about 25 KB in all and without a library. `try.ts`
-is the document: pages of words, a list of earlier states to undo, and tools that change them. Redacting replaces the
-words and throws the earlier states away, as the app does. Scrolling effects are CSS where the browser can do it, and without
-scripts every page is there to read.
+The first page has things to use, and `src/play` has a small script for each, under 30 KB in all and without a library.
+`try.ts` is the document: pages of words, a list of earlier states to undo, and tools that change them. Redacting replaces
+the words and throws the earlier states away, as the app does. Scrolling effects are CSS where the browser can do it, and
+without scripts every page is there to read.
+
+`show.ts` plays scenes on that document. A scene is a list of steps with a length, run by one clock, so that it can be
+paused anywhere, and jumps to its end where no motion is wanted. It presses the real buttons and drags with the same
+function as a visitor's finger, so a scene can't show what the document doesn't do. While it plays, the phone's insides
+are `inert` and one button lies over all of them: "Try it yourself".
 
 The river (`River.astro`) is at the top of the first page and at the foot of every page. `wave.ts` says how high the water
 is at any place. The build draws the still river with it, and `river.ts` the moving one, so that both are the same and the
@@ -197,7 +202,7 @@ page and in `localStorage`. `public/sky.js` puts it back before the first paint,
 
 `site/vercel.json` forbids everything a page doesn't need: scripts and pictures from elsewhere, requests by a script to
 anyone, sending a form, being put into a frame. `npm test` serves the pages under the same rules and opens each of them,
-wide and light as well as narrow and dark. `play.js` uses everything on the first page.
+wide and light as well as narrow and dark. `play.js` plays every scene and uses everything on the first page.
 
 ## Tests
 

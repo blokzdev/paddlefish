@@ -1,27 +1,27 @@
-/** The document in the first view. It works like one in the app, on what is written in this page and nothing else. */
+/** The document in the phone. It works like one in the app, on what is written in this page and nothing else.
+ * show.ts plays scenes on it with the same functions, until a visitor takes it over. */
 import { ink, type Point } from './ink';
 
 type Tool = 'mark' | 'sign' | 'edit' | 'redact' | 'view';
-interface Word { text: string; color?: string; marked?: boolean; box?: number }
+interface Word { text: string; color?: string; marked?: boolean; box?: number; caret?: number }
 interface Page { parts: Word[][]; name: string; lent: boolean[]; signature: string[]; typed: string; paper: string }
 
-const device = document.querySelector<HTMLElement>('.device')!;
-const one = <T extends Element = HTMLElement>(what: string) => device.querySelector<T>(what)!;
+export const device = document.querySelector<HTMLElement>('.device')!;
+export const one = <T extends Element = HTMLElement>(what: string) => device.querySelector<T>(what)!;
 const all = <T extends Element = HTMLElement>(what: string) => [...device.querySelectorAll<T>(what)];
-const sheet = one('.sheet'), file = document.querySelector<HTMLButtonElement>('.file')!, announce = one('.announce');
+const sheet = one('.sheet'), announce = one('.announce');
 const name = one<HTMLInputElement>('.name'), lent = all<HTMLInputElement>('.lend input');
-const line = one<HTMLElement>('.line'), pen = one<SVGGElement>('.line g');
-const place = document.querySelector<HTMLElement>('.place')!, anew = place.querySelector<HTMLButtonElement>('.anew')!;
+export const line = one<HTMLElement>('.line');
+const pen = one<SVGGElement>('.line g');
 const undo = one<HTMLButtonElement>('.undo'), redo = one<HTMLButtonElement>('.redo');
 const parts = all('[data-part]');
 const finger = matchMedia('(pointer: coarse)').matches;
-const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const typo = 'sokcs';
 const split = (text: string): Word[] => (text.match(/\S+/g) ?? []).map((word) => ({ text: word }));
 const fresh = (): Page => ({ parts: written.map(split), name: '', lent: lent.map(() => false), signature: [], typed: '', paper: 'white' });
 const written = parts.map((part) => part.textContent!);
-let page = fresh();
+export let page = fresh();
 let past: string[] = [], future: string[] = [];
 let tool: Tool = 'mark';
 let color = 'yellow';
@@ -30,11 +30,11 @@ let editing: HTMLElement | null = null;
 
 // What is on the page
 
-const flat = () => page.parts.flat();
+export const flat = () => page.parts.flat();
 const signed = () => page.signature.length > 0 || page.typed !== '';
-const spans = () => all('.word');
+export const spans = () => all('.word');
 
-function draw() {
+export function draw() {
   parts.forEach((part, p) => {
     if (part === editing) return;
     part.replaceChildren(...page.parts[p].map((word, i, words) => {
@@ -45,6 +45,7 @@ function draw() {
       span.className = ['word', word.color && `lit ${word.color}`, word.marked && 'marked', word.box && 'box',
         lit && !alike(words[i - 1]) && 'first', lit && !joined && 'last'].filter(Boolean).join(' ');
       span.textContent = word.text + (joined ? ' ' : '');
+      if (word.caret !== undefined) span.replaceChildren(word.text.slice(0, word.caret), document.createElement('i'), word.text.slice(word.caret));
       if (word.box) {
         span.style.setProperty('--w', `${word.box}em`);
         span.contentEditable = 'false';
@@ -72,7 +73,7 @@ function stroke(d: string) {
   return path;
 }
 
-function change(how: () => void) {
+export function change(how: () => void) {
   past.push(JSON.stringify(page));
   future = [];
   how();
@@ -87,7 +88,7 @@ function go(from: string[], to: string[]) {
   draw();
 }
 
-function restart() {
+export function restart() {
   editing?.blur();
   page = fresh();
   past = [];
@@ -115,7 +116,7 @@ function hint() {
   one('.tool[data-for=redact]').classList.toggle('some', marked > 0);
 }
 
-function use(next: Tool) {
+export function use(next: Tool) {
   editing?.blur();
   if (tool === 'redact' && next !== 'redact') flat().forEach((w) => delete w.marked);
   tool = device.dataset.tool = next;
@@ -163,32 +164,40 @@ function mark(a: number, b: number) {
   for (const w of some) tool === 'mark' ? (w.color = color) : (w.marked = true);
 }
 
+/** From a word to wherever a finger or the mouse goes. */
+export function drag(from: number) {
+  const before = JSON.stringify(page);
+  let to = -1;
+  return {
+    reach(x: number, y: number) {
+      const next = nearest(x, y);
+      if (next === to) return;
+      to = next;
+      page = JSON.parse(before);
+      mark(from, to);
+      draw();
+    },
+    done(keep = true) {
+      if (keep) {
+        past.push(before);
+        future = [];
+      } else page = JSON.parse(before);
+      draw();
+    },
+  };
+}
+
 sheet.addEventListener('pointerdown', (e) => {
   const target = e.target as Element;
   if ((tool !== 'mark' && tool !== 'redact') || e.button || target.closest('input, label, .line')) return;
   const from = nearest(e.clientX, e.clientY, 40);
   if (from < 0) return;
-  stop();
-  const before = JSON.stringify(page);
-  let to = -1;
-  const reach = (x: number, y: number) => {
-    const next = nearest(x, y);
-    if (next === to) return;
-    to = next;
-    page = JSON.parse(before);
-    mark(from, to);
-    draw();
-  };
+  const { reach, done } = drag(from);
   const finish = (e: PointerEvent) => {
     sheet.removeEventListener('pointermove', move);
-    if (e.type === 'pointercancel') page = JSON.parse(before);
-    else {
-      if (to < 0) reach(e.clientX, e.clientY);
-      past.push(before);
-      future = [];
-      say(from);
-    }
-    draw();
+    if (e.type !== 'pointercancel') reach(e.clientX, e.clientY);
+    done(e.type !== 'pointercancel');
+    say(from);
   };
   const move = (e: PointerEvent) => reach(e.clientX, e.clientY);
   sheet.setPointerCapture(e.pointerId);
@@ -220,7 +229,6 @@ sheet.addEventListener('keydown', (e) => {
     cursor = Math.min(to, last);
     point();
   } else if ((e.key === ' ' || e.key === 'Enter') && cursor >= 0) {
-    stop();
     change(() => mark(cursor, cursor));
   } else return;
   e.preventDefault();
@@ -311,6 +319,13 @@ lent.forEach((box, i) => box.addEventListener('change', () => {
 }));
 
 let settling = 0;
+/** After the last stroke the signature sits down on its line. */
+export function settle() {
+  settling = 0;
+  line.classList.add('settles');
+  line.classList.remove('writes');
+  fit();
+}
 /** A signature may be written as large as one likes. It is made to fit the line, as in the app. */
 function fit() {
   const { x, y, width, height } = pen.getBBox();
@@ -328,7 +343,6 @@ new ResizeObserver(() => settling || fit()).observe(line);
 line.addEventListener('pointerdown', (e) => {
   if (e.button) return;
   e.preventDefault();
-  stop();
   if (tool !== 'sign') use('sign');
   clearTimeout(settling);
   const into = pen.getScreenCTM()!.inverse();
@@ -353,13 +367,8 @@ line.addEventListener('pointerdown', (e) => {
     line.removeEventListener('pointermove', move);
     line.removeEventListener('pointerup', finish);
     line.removeEventListener('pointercancel', finish);
-    // Whoever signs writes several strokes. After the last one the signature sits down on its line.
-    settling = window.setTimeout(() => {
-      settling = 0;
-      line.classList.add('settles');
-      line.classList.remove('writes');
-      fit();
-    }, 1100);
+    // Whoever signs writes several strokes.
+    settling = window.setTimeout(settle, 1100);
     change(() => {
       page.typed = '';
       page.signature.push(ink(points));
@@ -382,58 +391,14 @@ all<HTMLButtonElement>('[data-paper-is]').forEach((b) => b.addEventListener('cli
 
 // Around it
 
+const desk = one('.desk'), dock = one('.below');
 all<HTMLButtonElement>('.dock button').forEach((b) => b.addEventListener('click', () => {
-  stop();
   use(b.dataset.tool as Tool);
+  // Who wants to sign should see the line.
+  const under = line.getBoundingClientRect().bottom + 24 - dock.getBoundingClientRect().top;
+  if (tool === 'sign' && under > 0 && !desk.inert) desk.scrollBy({ top: under, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }));
 undo.addEventListener('click', () => go(past, future));
 redo.addEventListener('click', () => go(future, past));
-one('.back').addEventListener('click', () => {
-  stop();
-  tall(410);
-  device.classList.add('closed');
-  device.inert = true;
-  file.disabled = false;
-  anew.hidden = !past.length && !gone;
-  file.focus({ preventScroll: true });
-});
-/** On a phone, a closed document needs less room than an open one. */
-function tall(to?: number) {
-  if (innerWidth >= 1000 && !place.style.height) return;
-  place.style.height = `${place.offsetHeight}px`;
-  void place.offsetHeight;
-  place.style.height = `${to ?? device.offsetHeight}px`;
-  if (!to) setTimeout(() => (place.style.height = ''), 500);
-}
-function open() {
-  device.classList.remove('closed');
-  tall();
-  device.inert = false;
-  file.disabled = true;
-  one<HTMLButtonElement>('.back').focus({ preventScroll: true });
-}
-file.addEventListener('click', open);
-anew.addEventListener('click', () => {
-  restart();
-  open();
-});
 
-// The first highlight draws itself, to show how it's done, unless the visitor is quicker.
-
-let showing = 0;
-function stop() {
-  clearTimeout(showing);
-}
-function show(from: number, to: number) {
-  if (from > to) return;
-  flat()[from].color = 'yellow';
-  draw();
-  showing = window.setTimeout(show, 70, from + 1, to);
-}
-
-device.classList.add('live');
 use('mark');
-const words = flat().map((w) => w.text);
-const first = words.indexOf('something'), last = words.indexOf('eat.');
-if (still) flat().slice(first, last + 1).forEach((w) => (w.color = 'yellow')), draw();
-else showing = window.setTimeout(show, 1700, first, last);

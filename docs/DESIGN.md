@@ -28,17 +28,29 @@ quiet, smooth, streamlined, with the tool appearing exactly when it is needed.
 
 ## The website
 
-The app's own look, with more air. One idea per section, and real screens instead of drawings of screens. A section may
-do one thing with a wink, like the bill over $0.00, but it has to make a point. How much room something gets follows how
-much it matters to most people: redacting is one slip of paper, not a chapter. Guides use the exact words of the app, so
-when one changes, look for it in `site/src/guides`.
+The app's own look, with more air. The first page is short: the phone, that we never see your files, one row of what else
+there is, the download. Whatever wants a section of its own has to say something the phone can't show. That it's free
+stands in the first lines, and nowhere is it argued. Guides use the exact words of the app, so when one changes, look for
+it in `site/src/guides`.
+
+**The phone plays, until you take it.** Seven short scenes, one for each thing people come for, on the same document and
+with the same buttons a visitor gets. A finger shows what is done.
+
+- One round by itself, then it rests. A scene that somebody picked plays alone. The orange line under the names says how
+  far it is, and next to it is the button to pause. Out of sight, it stands still.
+- One tap on the phone and the document is theirs, as far as the scene has come. That tap does what it was meant to do.
+  The arrow in the corner leads back to the show.
+- With "reduce motion" nothing plays: picking a scene shows how it ends.
+- A scene is ten seconds at most, ends on something to look at, and shows nothing the app can't do.
 
 **One river runs down the page.** It stays at the foot of the screen while the document passes. The boat sails across, the
 sun goes down, and then you are below the surface, where nobody sees your files. At the bottom the sheet folds into the
 fish. Everything is flat cut paper, moved by scrolling or by hand.
 
-- What can be tried is tried on the thing itself: pull the box off, sign the line. No switch or tab beside it.
+- What can be tried is tried on the thing itself: sign the line, pull the file out of the phone.
 - Motion follows the hand or the scroll, or runs once when it comes into sight. Nothing loops, except the fish's tail.
+- The boat and the sun never stand behind words that have to be read. They wait until there is room for them. The light
+  water may, the dark water not.
 - What moves can be touched: the boat is pushed, the water ripples, the file springs back into the phone, the fish comes to
   see who is there. None of it stands between a reader and the words, so text never waits for it.
 - Light and dark follow the system. The menu in the bar has all three by name (System, Light, Dark), because an unnamed

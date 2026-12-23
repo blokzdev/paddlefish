@@ -1,0 +1,39 @@
+---
+// What the phone is playing: a scene to pick, one to pause, and what the app does there. src/play/show.ts
+// Without scripts nothing plays, and it is a list of what the app can do.
+const scenes = [
+  ['sign', 'Fill & sign', 'Type your answers, tick the boxes and sign with your finger or the mouse. If you like your signature on paper better, take a photo of it and use that.', 'sign-a-pdf', 'How to sign a PDF'],
+  ['edit', 'Edit', 'Fix a typo or an old phone number right on the page, and the rest of the paragraph moves along. You can swap pictures too, and even change words in a scan.', 'edit-a-pdf', 'How to edit a PDF'],
+  ['mark', 'Mark up', 'Highlight a paragraph, circle the total, leave a comment for whoever gets it next. It’s all saved in the PDF, so they’ll see it in their own app.', 'mark-up-a-pdf', 'How to mark up a PDF'],
+  ['redact', 'Redact', 'Black out your address or card number before you pass something on. The words are taken out of the file, so nobody can copy them from under the box.', 'redact-a-pdf', 'How to redact a PDF'],
+  ['scan', 'Scan', 'Point your Android phone at a sheet of paper and you get a clean PDF that you can search. It can also read the old scans you already have.', 'scan-to-pdf', 'How to scan paper'],
+  ['pages', 'Pages', 'Put pages in order, throw out the blank ones, make one file out of five.', 'combine-pdfs', 'How to arrange pages'],
+  ['read', 'Read', 'Scroll through it, search it, and bookmark the page you’ll need again. At night you can switch to dark paper, and if the print is too small, reader view turns it into one easy column.', 'read-a-pdf', 'How to read a PDF'],
+] as const;
+---
+<div class="scenes">
+  <div class="pick" role="group" aria-label="What the phone shows">
+    {scenes.map(([id, name]) => <button type="button" data-scene={id} aria-pressed="false">{name}</button>)}
+    <button class="play" type="button" aria-label="Play"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path class="go" d="M8 5.2v13.6a.6.6 0 0 0 .92.5l10.6-6.8a.6.6 0 0 0 0-1L8.92 4.7A.6.6 0 0 0 8 5.2z" /><path class="halt" d="M7 5h3.4v14H7zM13.6 5H17v14h-3.4z" /></svg></button>
+  </div>
+  <ul>
+    {scenes.map(([id, , text, guide, how]) => <li data-about={id}>{text} <a href={`/guides/${guide}`}>{how}</a></li>)}
+    <li class="own" data-about="own">It’s yours now. Sign it, scribble on it, fix the typo. What you write stays in this window.</li>
+  </ul>
+</div>
+<script>import '../play/show';</script>
+<style>
+  .scenes { --line: light-dark(#0b556124, #7ccbd433); display: grid; align-content: start; gap: 1rem; width: 100%; scroll-margin-bottom: 1rem }
+  .pick { display: flex; flex-wrap: wrap; align-items: center } button { min-height: 50px; border: 0; background: none; color: var(--ink); cursor: pointer }
+  /* One line runs under all of them and fills up as the scenes go by. */
+  [data-scene] { position: relative; padding: 0 1.15rem 3px 0; font: 700 clamp(1.25rem, 1.1rem + .6vw, 1.55rem)/1 var(--head); letter-spacing: -.02em; transition: color var(--quick) } [data-scene]:not(:hover, [aria-pressed=true]) { color: color-mix(in srgb, var(--ink), var(--quiet) 60%) }
+  [data-scene]::before, [data-scene]::after { content: ''; position: absolute; left: 0; bottom: 0; width: 100%; height: 3px; background: var(--line) } [data-scene]::after { background: var(--roe); transform: scaleX(0); transform-origin: 0 50% }
+  [data-scene]:has(~ [aria-pressed=true])::after { transform: none } [aria-pressed=true]::after { transform: scaleX(var(--done, 0)) }
+  .play { width: 50px; padding: 0; margin-left: .4rem; border-radius: 50%; display: grid; place-items: center; transition: background var(--quick) } .play:hover { background: var(--river-soft) } .play:not(.on) .halt, .play.on .go { display: none }
+  ul { list-style: none; margin: 0; padding: 0; max-width: 36rem; font-size: clamp(1.0625rem, 1rem + .25vw, 1.17rem); line-height: 1.5 } a { white-space: nowrap; color: var(--ink) }
+  /* One at a time, in the room of the longest, so that nothing below it moves. */
+  @media (scripting: enabled) { ul { display: grid } li { grid-area: 1 / 1; visibility: hidden } .now { visibility: visible; animation: come 320ms var(--water) } }
+  @media (scripting: none) { .pick, .own { display: none } li { padding: .5rem 0; border-top: 1px solid var(--hairline) } }
+  @keyframes come { from { opacity: 0; translate: 0 6px } }
+  @media (prefers-reduced-motion: reduce) { .now { animation: none } .play { display: none } }
+</style>

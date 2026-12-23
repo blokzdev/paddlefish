@@ -8,7 +8,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join } from 'node:path';
 import { chromium } from 'playwright-core';
-import { play, read } from './play.js';
+import { names, play, read, show } from './play.js';
 
 const root = new URL('.', import.meta.url).pathname;
 const dist = join(root, process.env.DIST ?? 'dist');
@@ -43,7 +43,7 @@ const map = readFileSync(join(dist, 'sitemap-0.xml'), 'utf8');
 const paths = [...map.matchAll(/<loc>https:\/\/www\.paddlefish\.app(.*?)<\/loc>/g)].map(([, path]) => path || '/');
 const links = new Map(), anchors = new Map(), titles = new Map();
 
-async function look(path, { width, colorScheme, moves = false, scripts = true }) {
+async function look(path, { width, colorScheme, moves = false, scripts = true, only }) {
   const touch = width < 800;
   const context = await browser.newContext({
     viewport: { width, height: 900 }, colorScheme, reducedMotion: moves ? 'no-preference' : 'reduce', hasTouch: touch, javaScriptEnabled: scripts,
@@ -84,8 +84,9 @@ async function look(path, { width, colorScheme, moves = false, scripts = true })
   if (scripts && !moves) await audit();
   if (path === '/') {
     try {
-      if (scripts) await play(page, say, { touch, moves, audit: moves ? undefined : audit });
-      else await read(page, say);
+      if (scripts && (only || !moves)) await show(page, say, { touch, moves, audit: moves ? undefined : audit, only });
+      if (scripts && !only) await play(page, say, { touch, moves, audit: moves ? undefined : audit });
+      if (!scripts) await read(page, say);
     } catch (e) {
       say(`can't be used: ${e.message.split('\n').slice(0, 3).join(' ')}`);
     }
@@ -95,7 +96,8 @@ async function look(path, { width, colorScheme, moves = false, scripts = true })
 }
 
 const looks = [
-  ['/', { width: 1280, colorScheme: 'light', moves: true }], ['/', { width: 390, colorScheme: 'light', moves: true }],
+  // Seven scenes take a minute, so several browsers share them.
+  ...[1280, 390].flatMap((width) => [names.slice(0, 2), names.slice(2, 5), names.slice(5), undefined].map((only) => ['/', { width, colorScheme: 'light', moves: true, only }])),
   ['/', { width: 1280, colorScheme: 'light', scripts: false }], ['/', { width: 320, colorScheme: 'dark' }],
   ...[...paths, '/lost'].flatMap((path) => [[path, { width: 1280, colorScheme: 'light' }], [path, { width: 360, colorScheme: 'dark' }]]),
 ];

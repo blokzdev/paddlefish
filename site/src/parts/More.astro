@@ -1,0 +1,16 @@
+---
+// The rest of it, one line of links. The big things are in the scenes above: Scenes.astro
+const more = [['combine-pdfs', 'Merge files'], ['make-a-pdf-smaller', 'Shrink one for email'], ['pictures-to-pdf', 'Turn photos into a PDF'], ['number-pdf-pages', 'Number the pages'], ['lock-a-pdf', 'Lock it']] as const;
+---
+<section class="wrap more" aria-labelledby="more">
+  <h2 id="more">What else it can do</h2>
+  <ul>{more.map(([guide, what]) => <li><a href={`/guides/${guide}`}>{what}</a></li>)}</ul>
+  <p><a href="/guides">All guides</a> <a href="/acrobat-alternative">How it compares with Acrobat</a></p>
+</section>
+<style>
+  .more { display: grid; gap: 1.1rem; padding-block: clamp(3rem, 6vw, 5rem) clamp(4rem, 8vw, 6.5rem) }
+  h2 { color: var(--quiet); font: 600 1.13rem/1.4 var(--body); letter-spacing: 0 }
+  ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .1em 1em; font: 700 clamp(1.6rem, 1.1rem + 2.3vw, 3rem)/1.3 var(--head); letter-spacing: -.025em }
+  ul a { color: var(--ink); text-decoration-color: var(--roe); text-decoration-thickness: .075em; text-underline-offset: .16em; transition: color var(--quick) } ul a:hover { color: var(--river) }
+  p { display: flex; flex-wrap: wrap; gap: 0 1.6rem } p a { display: inline-flex; align-items: center; min-height: 48px }
+</style>

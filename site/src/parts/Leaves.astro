@@ -1,0 +1,30 @@
+---
+// The app's "Organize pages", as the phone shows it in one of its scenes: a page is moved, a blank one goes. src/play/show.ts
+import Icon from './Icon.astro';
+const lines = (from: number, to = 118, wide = 80) => Array.from({ length: Math.floor((to - from) / 7) }, (_, i) => `M10 ${from + i * 7}h${i % 4 === 3 ? wide * 0.6 : wide}`).join('');
+---
+<div class="leaves" aria-hidden="true">
+  <div class="over"><Icon name="close" /><b>Organize pages</b><span>Done</span></div>
+  <div class="grid">
+    <div class="leaf"><svg viewBox="0 0 100 129"><path fill="#0b5561" d="M0 0h100v129H0z" /><circle cx="72" cy="66" r="12" fill="#ff9361" /><path fill="#17707e" d="M0 84Q30 66 60 78T100 70v59H0z" /><path fill="#2b8895" d="M0 98Q34 86 62 96T100 90v39H0z" /><path fill="#fff" d="M10 16h52v7H10zM10 28h34v7H10z" /></svg><i></i></div>
+    <div class="leaf"><svg viewBox="0 0 100 129"><path class="head" d="M10 12h46v6H10z" /><path class="text" d={lines(28, 60)} /><svg x="10" y="66" width="80" height="52" viewBox="10 66 80 52"><path fill="#d9eaec" d="M10 66h80v52H10z" /><path fill="none" stroke="#7fbfc7" stroke-width="11" d="M4 108Q26 72 46 92T96 74" /><circle cx="46" cy="91" r="3" fill="#eb6a2f" /></svg></svg><i></i></div>
+    <div class="leaf blank"><svg viewBox="0 0 100 129"></svg><i></i></div>
+    <div class="leaf list"><svg viewBox="0 0 100 129"><path class="head" d="M10 12h38v6H10z" />{[30, 44, 58, 72, 86].map((y, i) => <><rect x="10.7" y={y} width="7" height="7" rx="1.4" fill="none" stroke="#0b5561" stroke-width="1.4" /><path class="text" d={`M23 ${y + 3.5}h${[50, 38, 58, 44, 30][i]}`} /></>)}</svg><i></i></div>
+    <div class="leaf"><svg viewBox="0 0 100 129"><path fill="#ffd9c7" d="M0 0h100v62H0z" /><circle cx="30" cy="40" r="11" fill="#eb6a2f" /><path fill="#4d929c" d="M0 46Q24 34 50 44T100 36v26H0z" /><path class="head" d="M10 72h30v6H10z" /><path class="text" d={lines(88)} /></svg><i></i></div>
+    <div class="leaf"><svg viewBox="0 0 100 129"><path class="head" d="M10 12h42v6H10z" /><path class="text" d={lines(28)} /></svg><i></i></div>
+  </div>
+  <div class="bin"><Icon name="trash" /><span>Delete</span></div>
+</div>
+<style>
+  .leaves { position: absolute; inset: 0; z-index: 2; background: light-dark(#dfe6e6, #0a1012); opacity: 0; visibility: hidden } :global(.sorting) .leaves { opacity: 1; visibility: visible; transition: opacity 320ms }
+  .over { display: flex; align-items: center; gap: .9rem; height: 58px; padding: 0 .5rem 0 1rem; background: light-dark(#f7fafa, #162023); border-bottom: 1px solid var(--hairline) } .over b { flex: 1; font: 600 1.1rem/1 var(--body) } .over span { padding: .75rem 1rem; border-radius: 13px; background: var(--river); color: var(--on-river); font: 600 .97rem/1 var(--body) }
+  .grid { position: relative; margin: 18px 18px 0 }
+  .leaf { position: absolute; width: calc(50% - 8px); transform: translate(calc(var(--x, 0) * (100% + 16px)), calc(var(--y, 0) * (100% + 8px))); transition: transform 460ms var(--water), translate 460ms var(--water), opacity 220ms }
+  .leaf > svg { width: 100%; background: #fff; border-radius: 2px; box-shadow: 0 1px 2px #0a465033, 0 10px 20px -14px light-dark(#0a465088, #000); transition: box-shadow 220ms, scale 220ms }
+  .leaf i { display: block; height: 30px; padding-top: 5px; text-align: center; font: 600 .86rem/1.5 var(--body); color: var(--quiet) }
+  .head { fill: #0b5561 } .text { fill: none; stroke: #b4c5c8; stroke-width: 2.2; stroke-linecap: round }
+  /* Only the paper grows. On the page itself, it would stretch the way to its place as well. */
+  .held { z-index: 1; transition: none } .held > svg { scale: 1.07; box-shadow: 0 24px 34px -14px light-dark(#0a4650aa, #000) }
+  .picked svg { box-shadow: 0 0 0 4px var(--roe) } .gone { scale: .5; opacity: 0 }
+  .bin { position: absolute; left: 50%; bottom: 16px; display: grid; justify-items: center; gap: 2px; padding: .6rem 1.5rem; border-radius: 22px; background: var(--raised); border: 1px solid var(--hairline); box-shadow: 0 8px 24px -10px light-dark(#0a465066, #000); font: 500 .8rem/1.2 var(--body); translate: -50% 120px; transition: translate 320ms var(--water) } .leaves:has(.picked:not(.gone)) .bin { translate: -50% 0 }
+</style>

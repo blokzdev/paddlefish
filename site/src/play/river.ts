@@ -48,12 +48,12 @@ function flow(river: HTMLElement) {
     for (const [path, wave] of paths) path.setAttribute('d', water((x) => level(wave, x, shift) - lifted(x) * (wave === waves.mid ? 1 : 0.55)));
 
     // Screens past the moment in which the document has gone and only the river is left.
-    const past = (scroll - end) / view, small = wide < 1000;
+    const past = (scroll - end) / view, first = -end / view, small = wide < 1000;
     let x: number;
     if (hero) {
-      // On a phone there is only room for it once the document has passed. Until then it waits outside.
-      const [from, by, off] = small ? [-0.15 * wide, -0.15 * wide, -0.72] : [0.5 * wide - 115, 0.5 * wide - 20, -0.5];
-      x = mix(mix(from, by, part(past, -end / view, off)), 1.1 * wide, part(past, off, 0.62));
+      // Between the words and the phone, if there is room. If not, it waits outside until they have passed.
+      const room = wide >= 1200;
+      x = mix(room ? 0.5 * wide + 125 : -0.15 * wide, 1.1 * wide, part(past, Math.max(room ? -0.5 : -0.3, first), 0.62));
     } else x = mix(-0.12, 0.74, part(scroll, start, start + long)) * wide;
     const size = boat.offsetWidth;
     if (held) pushed = between(x + pushed, size / 2, wide - size / 2) - x;
@@ -63,14 +63,14 @@ function flow(river: HTMLElement) {
     boat.style.transform = `translate(${(x - size / 2).toFixed(1)}px, ${((rides(h) / 100) * high - boat.offsetHeight * 0.87).toFixed(1)}px) rotate(${(Math.atan(slope) * 42).toFixed(2)}deg)`;
 
     if (sun && hero) {
-      const size = sun.offsetWidth, sky = small ? -size - 0.1 * view : high - view + 130;
-      // On a phone it would stand behind the words at first. It comes up behind the document.
-      const up = small ? soft(part(scroll, 0.35 * view, 0.9 * view)) : 1;
-      const down = soft(part(past, -0.42, 0.42));
+      const size = sun.offsetWidth, sky = small ? -0.55 * size : high - 0.6 * view;
+      // It looks over the phone's shoulder. On a small screen there are words all around, so it comes when they have gone.
+      const up = small ? soft(part(past, -0.36, -0.06)) : 1;
+      const down = soft(part(past, small ? 0 : -0.42, 0.42));
       const aside = -0.05 * wide * down;
       sun.style.transform = `translate(${aside.toFixed(1)}px, ${mix(mix(high * 0.35, sky, up), high * 0.35, down).toFixed(1)}px)`;
       shine((sun.offsetLeft + size / 2 + aside) / wide * 100, (size / wide) * 100, shift);
-      const dusk = soft(part(past, -0.55, 0)).toFixed(3);
+      const dusk = soft(part(past, Math.max(-0.55, first), 0)).toFixed(3);
       hero.style.setProperty('--dusk', dusk);
       // Further down the page, the bar is in daylight again.
       bar.style.setProperty('--dusk', past < 1 ? dusk : '0');
