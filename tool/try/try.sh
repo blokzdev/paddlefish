@@ -2,7 +2,10 @@
 # Tries the real app on a machine without a screen: tap, type and look at pictures of it.
 #
 #   tool/try/try.sh build                                     once, and after each change
-#   tool/try/try.sh start NAME phone|tablet|desktop [dark] [text=1.6] [file.pdf]
+#   tool/try/try.sh start NAME KIND [dark] [text=1.6] [file.pdf]
+#       KIND: phone, small (phone), side (phone on its side), folded, unfolded, tablet-7, tablet, tablet-10 (on its side),
+#             chromebook, desktop
+#   tool/try/try.sh NAME size KIND|WxH                        folds, turns or resizes it while the app runs
 #   tool/try/try.sh NAME shot [picture.png]                   prints the path of the picture
 #   tool/try/try.sh NAME tap X Y | double X Y | hold X Y | drag X1 Y1 X2 Y2 | wheel X Y up|down [N]
 #   tool/try/try.sh NAME shift X Y | ctrl X Y | right X Y        clicks with a key held, or the right button
@@ -15,6 +18,23 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 root=$PWD app=build/try-app
+
+size_of() {
+  case $1 in
+    phone) echo 393x852 ;;
+    small) echo 320x568 ;;
+    side) echo 852x393 ;;
+    folded) echo 368x864 ;;
+    unfolded) echo 832x864 ;;
+    tablet-7) echo 600x960 ;;
+    tablet) echo 834x1112 ;;
+    tablet-10) echo 1280x800 ;;
+    chromebook) echo 1366x720 ;;
+    desktop) echo 1280x800 ;;
+    [0-9]*x[0-9]*) echo "$1" ;;
+    *) echo "No such screen: $1" >&2; exit 1 ;;
+  esac
+}
 
 if [[ $1 == build ]]; then
   flutter build linux --release -t tool/try/main.dart | tail -1
@@ -31,17 +51,15 @@ if [[ $1 == start ]]; then
   mkdir -p "$dir"/{files,paper,temp,home}
   [[ -n $(ls "$dir/files") ]] || cp test/fixtures/*.pdf "$dir/files/"
   [[ -n $(ls "$dir/paper") ]] || cp tool/try/paper/* "$dir/paper/"
-  case $kind in
-    phone) w=393 h=852 touch=1 ;;
-    tablet) w=834 h=1112 touch=1 ;;
-    desktop) w=1280 h=800 touch=0 ;;
-  esac
+  size=$(size_of "$kind") touch=1
+  case $kind in chromebook | desktop) touch=0 ;; esac
   dark=0 text=1 open=()
   for a in "$@"; do
     case $a in dark) dark=1 ;; text=*) text=${a#text=} ;; *) open=("$(realpath "$a")") ;; esac
   done
   # Xvfb picks a free screen number itself and writes it down.
-  Xvfb -displayfd 3 -screen 0 "${w}x${h}x24" -nolisten tcp 3>"$dir/display" >/dev/null 2>&1 &
+  # It is as large as any of the sizes, and the pictures show only the app's part.
+  Xvfb -displayfd 3 -screen 0 1440x1440x24 -nolisten tcp 3>"$dir/display" >/dev/null 2>&1 &
   echo $! >"$dir/screen.pid"
   until [[ -s $dir/display ]]; do sleep 0.1; done
   export DISPLAY=:$(cat "$dir/display") HOME=$dir/home XDG_DATA_HOME=$dir/home LIBGL_ALWAYS_SOFTWARE=1
@@ -53,9 +71,11 @@ if [[ $1 == start ]]; then
     [[ -z $window ]] || break
     sleep 0.2
   done
-  xdotool windowmove "$window" 0 0 windowsize "$window" "$w" "$h" windowfocus "$window"
+  echo "$window" >"$dir/window"
+  echo "$size" >"$dir/size"
+  xdotool windowmove "$window" 0 0 windowsize "$window" ${size/x/ } windowfocus "$window"
   sleep 3
-  echo "Started $name ($kind, ${w}x$h). Files: $dir/files. Log: $dir/log.txt"
+  echo "Started $name ($kind, $size). Files: $dir/files. Log: $dir/log.txt"
   exit
 fi
 
@@ -68,8 +88,14 @@ case $does in
   memory) awk '/VmRSS|VmHWM/ { printf "%s %d MB  ", $1, $2 / 1024 } END { print "" }' "/proc/$(cat "$dir/app.pid")/status" ;;
   shot)
     to=${1:-$dir/shot.png}
-    import -window root "$to"
+    import -window root -crop "$(cat "$dir/size")+0+0" +repage "$to"
     echo "$to"
+    ;;
+  size)
+    size=$(size_of "$1")
+    echo "$size" >"$dir/size"
+    xdotool windowsize "$(cat "$dir/window")" ${size/x/ }
+    settle 1.5
     ;;
   tap) xdotool mousemove "$1" "$2" sleep 0.05 mousedown 1 sleep 0.06 mouseup 1; settle ;;
   shift | ctrl) xdotool mousemove "$1" "$2" sleep 0.2 keydown "$does" sleep 0.2 click 1 sleep 0.2 keyup "$does"; settle ;;
@@ -88,6 +114,6 @@ case $does in
   wait) settle "$1" ;;
   stop)
     kill "$(cat "$dir/app.pid")" "$(cat "$dir/screen.pid")" 2>/dev/null || true
-    rm -f "${dir:?}/app.pid" "${dir:?}/screen.pid" "${dir:?}/display"
+    rm -f "${dir:?}"/{app.pid,screen.pid,display,window,size}
     ;;
 esac
