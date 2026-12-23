@@ -92,7 +92,7 @@ void main() {
       List<String> list(List<PdfOutlineNode> nodes, String under) => [
         for (final n in nodes) ...['$under${n.title} ${n.dest?.pageNumber}', ...list(n.children, '${n.title} > ')],
       ];
-      final all = list(await doc.loadOutline(), '');
+      final all = list(await engine.readChapters(doc), '');
       await doc.dispose();
       return all;
     }
@@ -110,6 +110,13 @@ void main() {
     final left = PlainPdf.parse(File(out).readAsBytesSync());
     expect(left.objects.values.whereType<Map<String, Object>>().where((o) => o.containsKey('/Dest')), hasLength(1));
     expect(await chapters([3]), ['Spring 1', 'Spring > April 1']);
+    // March is gone and April stays, so Spring leads there though April began on a page of its own.
+    expect(await chapters([3, 4]), ['Spring 1', 'Spring > April 1', 'Summer 2']);
+
+    // A broken outline that goes in circles still ends.
+    entry('Autumn', 6, prev: 'Summer', next: 'Spring');
+    File(from).writeAsBytesSync(file.write());
+    expect(await chapters([1, 4, 6]), hasLength(4));
   });
 
   test('copies look exactly like the pages they came from', () async {

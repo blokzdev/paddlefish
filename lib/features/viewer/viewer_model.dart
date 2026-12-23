@@ -384,12 +384,7 @@ class ViewerModel extends ChangeNotifier {
 
   Future<void> _readChapters() async {
     final document = session.document;
-    List<PdfOutlineNode> found;
-    try {
-      found = await document.loadOutline();
-    } on PdfException {
-      found = const []; // Damaged. The pages still work.
-    }
+    final found = await services.engine.readChapters(document);
     if (_disposed || document != session.document) return;
     _chapters = found;
     notifyListeners();

@@ -3,8 +3,9 @@ library;
 
 import 'dart:ui' show Rect;
 
-import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfDocument;
+import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfDocument, PdfOutlineNode;
 
+import 'chapters.dart' as chapters;
 import 'edit_engine.dart' as edits;
 import 'fonts.dart';
 import 'form_engine.dart' as forms;
@@ -52,6 +53,9 @@ class MarkupChange {
 class Engine {
   const Engine(this.fonts);
   final FontPaths fonts;
+
+  Future<List<PdfOutlineNode>> readChapters(PdfDocument doc) async => onEngine(_readChapters, await doc.address);
+  static List<PdfOutlineNode> _readChapters(int doc) => chapters.readChapters(docAt(doc));
 
   Future<List<Markup>> readMarkup(PdfDocument doc, int page) async => onEngine(_readMarkup, (await doc.address, page));
   static List<Markup> _readMarkup((int, int) m) => marks.readMarkup(docAt(m.$1), m.$2);

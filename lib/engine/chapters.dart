@@ -1,74 +1,95 @@
-/// Keeps a document's outline, its list of chapters, true when pages go.
+/// Reads a document's outline, its list of chapters, and keeps it true when pages go.
 library;
 
 import 'dart:ffi';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfDest, PdfDestCommand, PdfOutlineNode;
+
 import 'native.dart';
 import 'plain_pdf.dart';
 
-/// An entry of the outline: the page it leads to, counted from 0 and below that if it leads to none, and what is
-/// listed under it.
-class Chapter {
-  const Chapter(this.page, this.inside);
-  final int page;
-  final List<Chapter> inside;
-
-  Iterable<Chapter> get andInside => [this].followedBy(inside.expand((c) => c.andInside));
-}
-
-List<Chapter> readChapters(FPDF_DOCUMENT doc) {
+/// The outline of [doc]. pdfrx can read it too, but never stops when a broken one goes in circles.
+List<PdfOutlineNode> readChapters(FPDF_DOCUMENT doc) {
   final seen = <int>{};
-  List<Chapter> under(FPDF_BOOKMARK parent) {
-    final found = <Chapter>[];
+  List<PdfOutlineNode> under(FPDF_BOOKMARK parent, int depth) {
+    final found = <PdfOutlineNode>[];
+    if (depth > 50) return found;
     var at = pdf.FPDFBookmark_GetFirstChild(doc, parent);
-    // A broken outline can go in circles.
     while (at != nullptr && seen.add(at.address)) {
-      final to = pdf.FPDFBookmark_GetDest(doc, at);
-      found.add(Chapter(to == nullptr ? -1 : pdf.FPDFDest_GetDestPageIndex(doc, to), under(at)));
-      at = pdf.FPDFBookmark_GetNextSibling(doc, at);
+      final entry = at;
+      found.add(
+        PdfOutlineNode(
+          title: readWide((to, bytes) => pdf.FPDFBookmark_GetTitle(entry, to.cast(), bytes)),
+          dest: _destOf(doc, pdf.FPDFBookmark_GetDest(doc, entry)),
+          children: under(entry, depth + 1),
+        ),
+      );
+      at = pdf.FPDFBookmark_GetNextSibling(doc, entry);
     }
     return found;
   }
 
-  return under(nullptr);
+  return under(nullptr, 0);
 }
 
+/// Where [dest] leads. Its page is 0 if that is not in the document.
+PdfDest? _destOf(FPDF_DOCUMENT doc, FPDF_DEST dest) => dest == nullptr
+    ? null
+    : using((a) {
+        final count = a<UnsignedLong>(), numbers = a<FS_FLOAT>(4);
+        final view = pdf.FPDFDest_GetView(dest, count, numbers);
+        return PdfDest(pdf.FPDFDest_GetDestPageIndex(doc, dest) + 1, PdfDestCommand.values[view], [
+          for (var i = 0; i < count.value; i++) numbers[i],
+        ]);
+      });
+
 /// Mends the outline of the file at [path], which had the chapters [before] and [count] pages, until all but those in
-/// [now] went. That says where each page is now, counted from 0. A chapter that lost its first page leads to the next
-/// one it still has. One without pages goes, name and all.
-void mendChapters(String path, List<Chapter> before, int count, Map<int, int> now) {
+/// [now] went. That says which number each has now. A chapter that lost its first page leads to the next one it still
+/// has. One without pages goes, name and all.
+void mendChapters(String path, List<PdfOutlineNode> before, int count, Map<int, int> now) {
   final file = PlainPdf.parse(File(path).readAsBytesSync()), pages = file.pageNumbers;
   final top = file.dictOf(file.root['/Outlines']);
   if (top == null) return;
-  final inOrder = [for (final c in before) ...c.andInside];
+  Iterable<PdfOutlineNode> andInside(PdfOutlineNode c) => [c].followedBy(c.children.expand(andInside));
+  int pageOf(PdfOutlineNode c) => c.dest?.pageNumber ?? 0;
+  final inOrder = [for (final c in before) ...andInside(c)];
+  // Two entries can say the same and still be two.
+  final places = Map<PdfOutlineNode, int>.identity();
+  for (final (i, c) in inOrder.indexed) {
+    places[c] = i;
+  }
 
   /// The first page left of [c], or null.
-  int? left(Chapter c) {
+  int? left(PdfOutlineNode c) {
+    final from = pageOf(c);
     // It ends where the next one outside it starts.
-    final after = inOrder.skip(inOrder.indexOf(c) + c.andInside.length).where((n) => n.page >= c.page).firstOrNull;
-    final end = after == null ? count : max(c.page + 1, after.page);
-    return [for (var p = c.page; p < end; p++) ?now[p]].firstOrNull;
+    final after = inOrder.skip(places[c]! + andInside(c).length).where((n) => pageOf(n) >= from).firstOrNull;
+    final end = after == null ? count + 1 : max(from + 1, pageOf(after));
+    for (var p = from; p < end; p++) {
+      if (now[p] case final page?) return page;
+    }
+    return c.children.map(left).nonNulls.firstOrNull;
   }
 
   /// Mends what is listed under [parent] and returns how many entries show there.
-  int mend(Map<String, Object> parent, List<Chapter> chapters) {
+  int mend(Map<String, Object> parent, List<PdfOutlineNode> chapters) {
     final kept = <PdfRef>[];
     var showing = 0;
     Object? at = parent['/First'];
     for (final c in chapters) {
       final entry = file.dictOf(at);
       if (at is! PdfRef || entry == null) break;
-      final below = mend(entry, c.inside), to = c.page < 0 ? null : left(c);
-      if (to != null && !now.containsKey(c.page)) {
+      final leads = pageOf(c) > 0, below = mend(entry, c.children), to = leads ? left(c) : null;
+      if (to != null && !now.containsKey(pageOf(c))) {
         const stay = PdfAtom('null');
         entry
           ..remove('/A')
-          ..['/Dest'] = [PdfRef(pages[to]), const PdfAtom('/XYZ'), stay, stay, stay];
+          ..['/Dest'] = [PdfRef(pages[to - 1]), const PdfAtom('/XYZ'), stay, stay, stay];
       }
       // Headings that never led anywhere themselves stay for what is under them.
-      if (to != null || below > 0 || c.page < 0 && c.inside.isEmpty) {
+      if (to != null || below > 0 || !leads && c.children.isEmpty) {
         kept.add(at);
         showing += 1 + (asNumber(file.resolve(entry['/Count'])) > 0 ? below : 0);
       }

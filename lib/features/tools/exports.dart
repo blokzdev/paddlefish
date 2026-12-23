@@ -272,7 +272,7 @@ typedef _Part = ({String? name, int from, int to});
 Future<void> splitDocument(BuildContext context, ViewerModel viewer) async {
   final session = viewer.session, services = context.services, count = session.pageCount, here = viewer.page;
   final chapters = <({int page, String title})>[];
-  for (final node in await session.document.loadOutline()) {
+  for (final node in await services.engine.readChapters(session.document)) {
     final page = node.dest?.pageNumber;
     if (page != null && (chapters.isEmpty ? page >= 1 : page > chapters.last.page)) {
       chapters.add((page: page, title: node.title.trim()));

@@ -99,7 +99,7 @@ void arrangePages({required String from, String? password, required List<PageSlo
       if (gone.isEmpty || chapters.isEmpty) return;
       final now = <int, int>{};
       for (final (i, slot) in plan.indexed) {
-        if (slot.file == null && slot.page != null) now.putIfAbsent(slot.page! - 1, () => i);
+        if (slot.file == null && slot.page != null) now.putIfAbsent(slot.page!, () => i + 1);
       }
       mendChapters(to, chapters, count, now);
     }
