@@ -54,6 +54,7 @@ class TextBlock {
     required this.text,
     required this.rect,
     required this.lines,
+    required this.starts,
     required this.look,
     required this.start,
     required this.angle,
@@ -70,6 +71,9 @@ class TextBlock {
   final String text;
   final PdfRect rect;
   final List<PdfRect> lines;
+
+  /// Where in [text] each line starts.
+  final List<int> starts;
 
   /// The look most of it has.
   final TextLook look;
@@ -423,11 +427,16 @@ class Block {
 
   TextBlock describe(int index, PageOrigin origin) {
     final (x, y) = place(_lines.first.left, _lines.first.v);
+    final starts = [0];
+    for (var i = 0; i + 1 < length; i++) {
+      starts.add(starts.last + _lines[i].text.length + joinAfter(i).length);
+    }
     return TextBlock(
       index: index,
       text: text,
       rect: origin.toPage(area),
       lines: [for (var i = 0; i < length; i++) origin.toPage(boxOf(i))],
+      starts: starts,
       look: look,
       start: PdfPoint(x - origin.x, y - origin.y),
       angle: atan2(uy, ux),

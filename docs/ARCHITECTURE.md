@@ -139,7 +139,12 @@ file, like redacting:
 
 Text we write carries a `/PfText` note with its line breaks and alignment, so it is still one block the next time.
 
-On screen, `EditModel` holds what is picked or being typed; blocks are always read fresh from the document. After an edit
+A paragraph that grows takes everything below it in its column along (`makeRoom`), up to the next thing that is in the way.
+
+On screen, `EditModel` holds what is picked or being typed; blocks are always read fresh from the document. What is picked
+is known by identity (`EditPart`), so after an edit it is looked up again by where the edit put it. `PartFrames` draws
+frames and takes drags, `TypeOver` is the text field on the page, and `BlockLayout` fits our fonts to the document's so that
+lines break in the same places. `inReadingOrder` decides where Tab goes. After an edit
 the viewer opens the new file underneath a picture of the old view (`ViewerModel.veil`), which lifts once the new pages
 have been drawn, so nothing flashes.
 

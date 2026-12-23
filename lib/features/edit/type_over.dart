@@ -116,8 +116,7 @@ class _TypeOverState extends State<TypeOver> with WidgetsBindingObserver, AboveD
         MarkupAlign.center => (box.center.dx - reach, 2 * reach),
         MarkupAlign.right => (low, box.right - low),
       };
-      // The letters only come close to the document's, so a line that just fits there may need a little more here.
-      if (isLong) room *= 1.01;
+      if (isLong) room *= BlockLayout.give;
     } else {
       (left, room) = (start.dx, (t.width + (block?.roomAfter ?? 0)) * zoom);
     }

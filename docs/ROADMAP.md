@@ -80,10 +80,13 @@ features: ideas go to the backlog. Each of these phases does the same six things
 - [x] Finding, marking, checking and applying; the report afterwards
 
 ## Phase 13 – Refine: editing
-- [ ] Text and picture editing, styles, and what is said when something can't be changed
+- [x] Text and picture editing, styles, and what is said when something can't be changed
+- [x] Typing that looks like the page, going from text to text, several parts at once, lining up, room for longer text
 
 ## Phase 14 – Refine: scanning, and the app as a whole
 - [ ] Scan to saved document in as few steps as possible
+- [ ] Changing words in a scan
+- [ ] Saving says what became of the original, and offers to keep it
 - [ ] Walk through the ten most common tasks from start to finish, on a phone and on a desktop
 
 # Shipping
