@@ -131,11 +131,14 @@ class ViewerModel extends ChangeNotifier {
   Timer? _readTimer;
   bool _hasFailedToRead = false;
 
+  /// Whether the tool in hand marks words, such as the highlighter.
+  bool _marksWords = false;
+
   /// Reads the page if it is a scan and its words are about to be of use, or sees to it that those it has are in place.
   /// Waits for the reader to stay on it.
   void _readSoon() {
     _readTimer?.cancel();
-    final needsWords = _mode == ViewerMode.edit || _mode == ViewerMode.redact;
+    final needsWords = _mode == ViewerMode.edit || _mode == ViewerMode.redact || _marksWords;
     _readTimer = Timer(const Duration(milliseconds: 300), () async {
       // Not while there is something in hand, as it would slip out of it.
       final isBusy = _selection.isNotEmpty || markup.draft.value != null || markup.typing != null;
@@ -258,6 +261,11 @@ class ViewerModel extends ChangeNotifier {
 
   /// Leans in while text is typed onto the page, then goes back to how things were.
   void _typingChanged() {
+    final marksWords = markup.tool?.group == ToolGroup.words;
+    if (marksWords != _marksWords) {
+      _marksWords = marksWords;
+      if (marksWords) _readSoon();
+    }
     final mark = markup.typing, words = edit.typing;
     final Object? id = mark?.id ?? words;
     if (id != null && _typingView?.$2 != id && pdf.isLaidOut) {
@@ -583,8 +591,11 @@ class ViewerModel extends ChangeNotifier {
 
   /// Puts what is being typed into the page. If those words are all that editing was for, it is over.
   Future<void> finishWords() async {
-    final wasAll = edit.typing?.selected != null;
-    if (await edit.finishTyping() && wasAll && !_disposed && _mode == ViewerMode.edit) enter(ViewerMode.read);
+    final wasAll = edit.typing?.selected != null, wasThere = edit.typing?.block != null;
+    if (!await edit.finishTyping() || _disposed || _mode != ViewerMode.edit) return;
+    if (wasAll) return enter(ViewerMode.read);
+    // What was just added may still have to be moved into place. A correction is done.
+    if (wasThere) edit.pick(null);
   }
 
   void cancelWords() {

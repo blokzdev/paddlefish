@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:paddlefish/engine/engine.dart' show Engine;
+import 'package:paddlefish/engine/engine.dart' show Engine, MarkupType;
 import 'package:paddlefish/features/viewer/page_spot.dart';
 import 'package:paddlefish/features/viewer/viewer_model.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfPoint;
@@ -32,6 +32,14 @@ void main() {
       if (viewer.edit.partsOn(1)?.texts.isNotEmpty ?? false) break;
     }
     await stage.settle(400);
+  }
+
+  /// Where [word] is on the screen, whether or not the scan has been read.
+  Future<Rect> seen(WidgetTester tester, String word) async {
+    final real = await PdfDocument.openFile('test/fixtures/report.pdf');
+    final text = await real.pages.first.loadStructuredText(), i = text.fullText.indexOf(word);
+    final box = text.charRects.sublist(i, i + word.length).reduce((a, b) => a.merge(b));
+    return PageSpot.of(viewerOf(tester).pdf, 1)!.box(box);
   }
 
   /// Where the words are on the screen.
@@ -112,15 +120,29 @@ void main() {
     expect(spots.first.boxes.first.right, closeTo(there.right, 4));
   });
 
+  testWidgets('words in a scan can be highlighted', (tester) async {
+    final stage = await openScan(tester);
+    await stage.tapText('Mark up');
+    await stage.tapText('Highlight');
+    // Quicker than the page can be read.
+    await tester.tapAt((await seen(tester, 'Chapter')).center);
+    await stage.waitFor(find.byTooltip('Undo: highlight'));
+    final (from, to) = ((await seen(tester, 'Contact')).center, (await seen(tester, 'Lindqvist')).center);
+    await tester.dragFrom(from, to - from, kind: PointerDeviceKind.mouse);
+    await stage.settle(900);
+    await stage.shot('scan_highlighted');
+    final marks = viewerOf(tester).session.marksOn(1);
+    expect(marks, hasLength(2));
+    expect(marks.every((m) => m.type == MarkupType.highlight && m.quads.length == 1), isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('words in a scan are marked and redacted like any others', (tester) async {
     final stage = await openScan(tester);
     await stage.tapTip('More');
     await stage.tapText('Redact');
     // Quicker than the page can be read.
-    final viewer = viewerOf(tester), spot = PageSpot.of(viewer.pdf, 1)!;
-    final real = await PdfDocument.openFile('test/fixtures/report.pdf');
-    final text = await real.pages.first.loadStructuredText(), i = text.fullText.indexOf('Maya');
-    final box = spot.box(text.charRects.sublist(i, i + 4).reduce((a, b) => a.merge(b)));
+    final viewer = viewerOf(tester), box = await seen(tester, 'Maya');
     await tester.tapAt(box.center);
     await stage.waitFor(find.text('1 place marked'));
     await stage.shot('scan_redact_word');
@@ -160,10 +182,7 @@ void main() {
 
   testWidgets('holding a word in a scan selects it', (tester) async {
     final stage = await openScan(tester);
-    final viewer = viewerOf(tester), spot = PageSpot.of(viewer.pdf, 1)!;
-    final real = await PdfDocument.openFile('test/fixtures/report.pdf');
-    final text = await real.pages.first.loadStructuredText(), i = text.fullText.indexOf('Maya');
-    final box = spot.box(text.charRects.sublist(i, i + 4).reduce((a, b) => a.merge(b)));
+    final viewer = viewerOf(tester), box = await seen(tester, 'Maya');
     await tester.longPressAt(box.center);
     await stage.waitFor(find.text('Copy'));
     await stage.settle(600);

@@ -74,10 +74,14 @@ void main() {
     await stage.tapText('Done');
     await settled(stage);
     expect(find.byType(TextField), findsNothing);
-    expect(viewerOf(tester).edit.picked?.text?.text, contains('little blue skiff'));
+    // A correction is done with that. One more leads back to reading.
+    expect(viewerOf(tester).edit.picked, isNull);
     await stage.shot('edit_typed');
 
     // Style it.
+    await tester.tapAt(textBox(tester, 'Thank you').center);
+    await stage.settle();
+    expect(viewerOf(tester).edit.picked?.text?.text, contains('little blue skiff'));
     await stage.tapText('Style');
     await stage.shot('edit_style');
     await stage.tap(find.byTooltip('Bold'));

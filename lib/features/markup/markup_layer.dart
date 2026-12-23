@@ -178,7 +178,11 @@ class _DrawSurfaceState extends State<_DrawSurface> {
   }
 
   Future<void> _markWord(MarkTool tool, PageSpot spot, Offset at) async {
-    final mark = await model.markWordAt(tool, spot, at);
+    var mark = await model.markWordAt(tool, spot, at);
+    // A scan may still have to be read.
+    if (mark == null && mounted && await viewer.reader.read(spot.number) && mounted) {
+      mark = await model.markWordAt(tool, spot, at);
+    }
     if (mark != null && mounted) await model.add(mark);
   }
 

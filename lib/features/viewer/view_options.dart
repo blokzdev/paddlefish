@@ -130,8 +130,6 @@ class _ZoomRow extends StatelessWidget {
   }
 }
 
-const _toolsHint = 'Crop, watermark, password, split, export and more';
-
 Future<void> organizePages(BuildContext context, ViewerModel viewer) async {
   if (await viewer.finishTyping() && context.mounted) await Navigator.push(context, OrganizePage.route(viewer));
 }
@@ -165,7 +163,7 @@ Future<void> showViewerMenu(BuildContext context, {Rect? from, bool crowded = fa
         () => showTools(context, viewer, from: from),
         Icons.construction_rounded,
         'Tools',
-        detail: _toolsHint,
+        detail: 'Crop, watermark, password, ${session.pageCount > 1 ? 'split' : 'smaller copy'} and more',
       ),
       SheetChoice(() => viewer.share(context), Icons.ios_share_rounded, 'Share'),
       if (context.services.files.canPrint) SheetChoice(() => viewer.print(context), Icons.print_outlined, 'Print'),
