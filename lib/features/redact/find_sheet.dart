@@ -45,6 +45,9 @@ class _FindSheetState extends State<_FindSheet> {
 
   bool get _isSearching => _words.text.trim().isNotEmpty;
 
+  /// Nothing can be found before the pages have been read.
+  bool get _isAllScans => _found?.unread == model.session.pageCount;
+
   @override
   void initState() {
     super.initState();
@@ -154,47 +157,51 @@ class _FindSheetState extends State<_FindSheet> {
     final (add, remove) = _changes;
     return SheetBody.list(
       title: 'Find what to redact',
-      above: Padding(
-        padding: const EdgeInsets.fromLTRB(Gap.xl, Gap.s, Gap.xl, Gap.m),
-        child: TextField(
-          controller: _words,
-          focusNode: _focus,
-          onChanged: _typed,
-          textInputAction: TextInputAction.done,
-          onEditingComplete: () {}, // Keeps the keyboard for the next name.
-          onSubmitted: (_) => _isSearching && _named != null ? _press() : null,
-          decoration: InputDecoration(
-            hintText: 'A name, or any words',
-            prefixIcon: const Icon(Icons.search_rounded),
-            suffixIcon: _isSearching
-                ? IconButton(
-                    tooltip: 'Clear',
-                    icon: const Icon(Icons.close_rounded),
-                    onPressed: () {
-                      _words.clear();
-                      _typed('');
-                    },
-                  )
-                : null,
-          ),
-        ),
-      ),
+      above: _isAllScans
+          ? null
+          : Padding(
+              padding: const EdgeInsets.fromLTRB(Gap.xl, Gap.s, Gap.xl, Gap.m),
+              child: TextField(
+                controller: _words,
+                focusNode: _focus,
+                onChanged: _typed,
+                textInputAction: TextInputAction.done,
+                onEditingComplete: () {}, // Keeps the keyboard for the next name.
+                onSubmitted: (_) => _isSearching && _named != null ? _press() : null,
+                decoration: InputDecoration(
+                  hintText: 'A name, or any words',
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  suffixIcon: _isSearching
+                      ? IconButton(
+                          tooltip: 'Clear',
+                          icon: const Icon(Icons.close_rounded),
+                          onPressed: () {
+                            _words.clear();
+                            _typed('');
+                          },
+                        )
+                      : null,
+                ),
+              ),
+            ),
       count: rows.length,
       item: (_, i) => rows[i],
-      footer: FilledButton(
-        onPressed: _isSearching && add.isEmpty && remove.isEmpty ? null : _press,
-        child: Text(
-          add.isNotEmpty
-              ? 'Mark ${count(add.length, 'place')}'
-              : remove.isNotEmpty
-              ? 'Take ${count(remove.length, 'place')} off'
-              : !_isSearching
-              ? 'Done'
-              : (_named?.isNotEmpty ?? false)
-              ? 'All marked'
-              : 'Mark',
-        ),
-      ),
+      footer: _isAllScans
+          ? FilledButton(onPressed: _read, child: const Text('Read the scan'))
+          : FilledButton(
+              onPressed: _isSearching && add.isEmpty && remove.isEmpty ? null : _press,
+              child: Text(
+                add.isNotEmpty
+                    ? 'Mark ${count(add.length, 'place')}'
+                    : remove.isNotEmpty
+                    ? 'Take ${count(remove.length, 'place')} off'
+                    : !_isSearching
+                    ? 'Done'
+                    : (_named?.isNotEmpty ?? false)
+                    ? 'All marked'
+                    : 'Mark',
+              ),
+            ),
     );
   }
 
@@ -241,13 +248,14 @@ class _FindSheetState extends State<_FindSheet> {
                     '${unread == 1 ? 'has' : 'have'}'} no text to search. '
           'If it was scanned, Paddlefish can read it first.',
         ),
-        _padded(
-          TextButton(
-            style: TextButton.styleFrom(padding: EdgeInsets.zero),
-            onPressed: _read,
-            child: const Text('Read the scan'),
+        if (!_isAllScans)
+          _padded(
+            TextButton(
+              style: TextButton.styleFrom(padding: EdgeInsets.zero),
+              onPressed: _read,
+              child: const Text('Read the scan'),
+            ),
           ),
-        ),
       ],
     ];
   }

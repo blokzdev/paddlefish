@@ -62,13 +62,19 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 - `stage.type` fails if no field has the keyboard. That is on purpose.
 - `integration_test/` runs only in CI, on a real Android and Windows. The same rule about tips goes for Windows.
 - A "would not hit test" warning about a form field is harmless: the page below takes the tap.
+- `flutter test` runs in the repository, so a test that saves must work on a copy. Saving once overwrote a fixture and broke
+  another test in the same file.
 - Look at the pictures. `SHOTS=1 flutter test test/screens/x_test.dart` writes them to `build/shots`.
 
 ## Trying the app
 
-- `tool/try/try.sh` runs a release build for Linux, so `defaultTargetPlatform` stays Linux even as a phone.
+- `tool/try/try.sh` runs a release build for Linux, so `defaultTargetPlatform` stays Linux even as a phone. Only
+  `standInKeyboard` tells the app that a phone has no keyboard.
+- `try.sh NAME wait` takes seconds.
 - Don't rebuild it while testers are running: they share the build.
 - Typing with nothing focused presses keys on the page, and a space turns the page.
+
+## Real files
 
 - Real files find what fixtures don't. The source packages of pypdf, pikepdf and PyMuPDF carry hundreds of odd PDFs in
   their tests. `CORPUS=<folder> flutter test test/corpus_test.dart` runs over them; `pdftoppm` gives a second opinion.

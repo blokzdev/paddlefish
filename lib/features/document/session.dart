@@ -295,7 +295,7 @@ class DocumentSession extends ChangeNotifier {
   Future<void> _queue = Future.value();
   bool _disposed = false;
 
-  bool get canUndo => _undo.isNotEmpty;
+  bool get canUndo => _undo.isNotEmpty && !identical(_undo.last, _sealing);
   bool get canRedo => _redo.isNotEmpty;
   bool get isDirty => _position != _savedAt;
 
@@ -307,6 +307,9 @@ class DocumentSession extends ChangeNotifier {
 
   /// Set when the way back from a redaction has been dropped, while the file on the device still has everything.
   bool _isRedactedForGood = false;
+
+  /// The redaction being saved right now. Undo stops there: see [_store].
+  _Step? _sealing;
   String? get undoLabel => _undo.lastOrNull?.label;
   String? get redoLabel => _redo.lastOrNull?.label;
 
@@ -510,7 +513,7 @@ class DocumentSession extends ChangeNotifier {
   Future<Spot?> redo() => _travel(_redo, _undo);
 
   Future<Spot?> _travel(List<_Step> from, List<_Step> to) => _serial(() async {
-    if (from.isEmpty) return null;
+    if (from.isEmpty || identical(from.last, _sealing)) return null;
     final step = from.last;
     final _Step back;
     Spot? where;
@@ -633,35 +636,39 @@ class DocumentSession extends ChangeNotifier {
   }
 
   /// Saves over the original.
-  Future<void> save() async {
-    final position = _position;
-    final path = await export();
+  Future<void> save() => _store((path) async {
     await _files.store(source, path);
-    _delete(path);
-    _sealRedactions(position);
-    await _saved(position);
-  }
+    return true;
+  });
 
   /// Saves somewhere new and carries on working there. False if the user backed out.
-  Future<bool> saveAs({String? name}) async {
-    final position = _position;
-    final path = await export();
+  Future<bool> saveAs({String? name}) => _store((path) async {
     final target = await _files.saveAs(path, name: name ?? '${source.title}.pdf');
-    _delete(path);
     if (target == null) return false;
     source = target;
-    _sealRedactions(position);
-    await _saved(position);
     return true;
-  }
+  });
 
   /// Once a redacted document is saved, no undo may put back what was taken out: the next save would write it into a file
-  /// that says it is redacted.
-  void _sealRedactions(int position) {
-    if (position != _position) return;
-    _isRedactedForGood = false;
-    final last = _undo.lastIndexWhere((s) => s.label == redacted);
-    if (last >= 0) _discard(_undo, keep: _undo.length - 1 - last);
+  /// that says it is redacted. Nor while it is being saved, as people work on in the meantime.
+  Future<bool> _store(Future<bool> Function(String path) put) async {
+    final position = _position;
+    _sealing = _undo.lastWhereOrNull((s) => s.label == redacted);
+    try {
+      final path = await export();
+      try {
+        if (!await put(path)) return false;
+      } finally {
+        _delete(path);
+      }
+      _isRedactedForGood = false;
+      final last = _undo.indexWhere((s) => identical(s, _sealing));
+      if (last >= 0) _discard(_undo, keep: _undo.length - 1 - last);
+    } finally {
+      _sealing = null;
+    }
+    await _saved(position);
+    return true;
   }
 
   Future<void> _saved(int position) async {

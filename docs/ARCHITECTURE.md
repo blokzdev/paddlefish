@@ -103,7 +103,8 @@ live document keeps the lock it was opened with; a new password is applied to ev
 
 `redactFile` works file to file and refuses to finish unless the result is clean:
 
-1. Marks, links and form fields under a box are removed whole (PDFium).
+1. Marks, links and form fields under a box are removed whole (PDFium). A box that only grazes a link or a field leaves it
+   alone, and where a field goes, all of it turns black. Comments that name someone can go without what is below them.
 2. `cutter.dart` takes covered letters, outlines and image pixels out of the page's own instructions, including drawings
    nested in it. PDFium says where every letter is; it never writes the page. Holes are bridged with a pen movement, so
    every other letter stays where it was. Letters hidden beneath others turn up on the next pass, so it repeats until
@@ -112,11 +113,15 @@ live document keeps the lock it was opened with; a new password is applied to ev
 4. Each page is drawn before and after and compared outside the boxes. If anything moved, or something could not be cut,
    the page becomes a picture with the boxes painted in.
 5. Originals nothing draws any more are dropped. Pages often share one list of pictures, which would keep them alive.
-6. `scrub.dart` removes the author, dates, XMP, thumbnails, attachments, scripts and spoken descriptions.
-7. The finished file is opened again. A single letter under a box fails the whole thing.
+6. `scrub.dart` removes the author, dates, XMP, thumbnails, attachments, scripts and spoken descriptions, and blanks
+   chapters and the names of fields and links that repeat what was covered.
+7. The finished file is opened again. A single letter under a box fails the whole thing. What was covered, and either name
+   of a person, is looked for on all other pages and reported.
 
 Boxes that are only marked live in `RedactModel`, not in the document. Saving, sharing, printing or leaving with some
-still waiting asks first, so nobody sends a file believing they are gone.
+still waiting asks first, so nobody sends a file believing they are gone. The boxes' own undo is keyed by
+`DocumentSession.position`, so it runs in step with the document's: undoing a redaction brings its boxes back. Saving seals
+redactions: the session drops every undo step from before them.
 
 `plain_pdf.dart` reads the regular files PDFium saves, for the few things PDFium can't do. It is not a general parser, so
 always save through PDFium before using it.

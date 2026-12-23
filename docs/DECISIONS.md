@@ -50,3 +50,8 @@ Append only. To overturn a row, add a new one that says why.
 | 44 | Chapters lead to what is left of them when pages go, and one without pages goes too | A list of chapters that opens the wrong page is worse than a short one |
 | 45 | While scrolling, wide pages are shrunk to the width most pages have | One landscape map made every letter page tiny |
 | 46 | Redaction stops when a page can't be read at all | What can't be looked at can't be called clean |
+| 47 | Once a redacted document is saved, undo stops at the redaction. Until then it can be undone, and the boxes come back | A tester undid after saving, saved again, and the names were back in the file called "(redacted)" |
+| 48 | Saving over a file after redacting asks first, and suggests a copy | Replacing the original can't be taken back, and most people want to keep it |
+| 49 | In redacting, a tap marks a word or picks a box. Boxes have an undo of their own, in step with the document's | A stray tap used to take a box off without a trace |
+| 50 | A filled shape over the page says that it only hides, and offers to redact instead | Two of three testers looked in Mark up first, and a filled box looks just like redaction |
+| 51 | Four groups of four digits count as a card number even if the check digit is wrong | One tick too many is easily taken off. A number we missed gets sent |

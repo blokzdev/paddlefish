@@ -8,8 +8,8 @@ class FileName extends StatelessWidget {
   final TextStyle style;
   final int maxLines;
 
-  /// What the name ends in: one or more notes in brackets, or just the last few letters.
-  static final _end = RegExp(r'(?:\s*\([^()]*\))+$');
+  /// What the name ends in: notes in brackets or a short word. Without either, the last few letters have to do.
+  static final _end = RegExp(r'(?:\s*\([^()]*\))+$|\s+\S{1,10}$');
 
   @override
   Widget build(BuildContext context) {

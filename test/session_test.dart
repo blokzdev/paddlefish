@@ -180,8 +180,14 @@ void main() {
     );
     await s.changeMarks('Add', MarkupChange(add: [box('b')]));
     expect(s.isRedacted, isTrue);
-    await s.save();
+    // Not even by someone who works on while it is being saved.
+    final saving = s.save();
+    await s.undo();
+    await s.undo();
+    await s.changeMarks('Add', MarkupChange(add: [box('c')]));
+    await saving;
     expect(s.isRedacted, isFalse);
+    expect(s.isDirty, isTrue);
     await s.undo();
     expect(await ids(s), ['a']);
     expect(s.canUndo, isFalse);
