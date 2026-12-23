@@ -28,4 +28,3 @@
   one over a soft background), as some office scanners and archives write them.
 - Printing several pages on one sheet, or as a booklet. Printer drivers offer it, but not on every system.
 - Asking for a name the first time someone comments, so that others know who wrote it (it is in Settings now).
-- Suggesting a name for a scan from its first line.

@@ -16,7 +16,8 @@ String explain(Object error) => switch (error) {
 };
 
 ///
-/// It goes away early when [on] says that something happened and it [isStale] now.
+/// It goes away early when [on] says that something happened and it [isStale] now. With an [action], also when the page it
+/// was said on is closed, unless the action [outlives] that. [onGone] is called once it is gone, for whatever reason.
 void say(
   BuildContext context,
   String message, {
@@ -24,6 +25,8 @@ void say(
   VoidCallback? onAction,
   Listenable? on,
   bool Function()? isStale,
+  bool outlives = false,
+  VoidCallback? onGone,
 }) {
   // Clear of the dock, and no wider than reads well.
   final side = max(Gap.l, (MediaQuery.sizeOf(context).width - 440) / 2);
@@ -38,13 +41,23 @@ void say(
       action: action == null ? null : SnackBarAction(label: action, onPressed: onAction ?? () {}),
     ),
   );
-  if (on == null || isStale == null) return;
+  var isGone = false;
   void check() {
-    if (isStale()) bar.hideCurrentSnackBar();
+    if (isStale?.call() ?? false) bar.hideCurrentSnackBar();
   }
 
-  on.addListener(check);
-  unawaited(shown.closed.whenComplete(() => on.removeListener(check)));
+  on?.addListener(check);
+  unawaited(
+    shown.closed.whenComplete(() {
+      isGone = true;
+      on?.removeListener(check);
+      onGone?.call();
+    }),
+  );
+  // A sheet or menu isn't a page: what was said on it is about what is below.
+  if (ModalRoute.of(context) case final PageRoute<Object?> page when action != null && !outlives) {
+    unawaited(page.popped.then((_) => isGone ? null : bar.hideCurrentSnackBar()));
+  }
 }
 
 /// Runs [work] and tells the user if it fails. Returns null in that case.

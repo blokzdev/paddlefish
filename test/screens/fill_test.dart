@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:paddlefish/engine/engine.dart';
 import 'package:paddlefish/features/fill/signatures.dart';
 import 'package:paddlefish/features/viewer/pick_frame.dart';
+import 'package:paddlefish/features/viewer/viewer_model.dart';
 import 'package:pdfrx/pdfrx.dart' show PdfDocument;
 
 import 'stage.dart';
@@ -197,6 +198,46 @@ void main() {
     expect(marks.single.rect.bottom, closeTo(signed.rect.bottom, 4), reason: 'it stands on the line');
   });
 
+  testWidgets('the original can still be kept after closing the document', (tester) async {
+    final stage = await Stage.open(tester);
+    final path = stage.fixture('claim', as: 'Claim');
+    await stage.openDocument(path);
+    await stage.tap(field('Hotel'));
+    await stage.type('80');
+    await stage.tapText('Done');
+    // Fields left empty would be the more important thing to say.
+    final viewer = tester.widget<ViewerScope>(find.byType(ViewerScope).first).notifier!;
+    for (final f in viewer.form.missing.toList()) {
+      final isText = f.type == FieldType.text;
+      await viewer.session.fill(f, isText ? const FieldChange.text('Rosa') : const FieldChange.checked(true));
+    }
+    await stage.settle(400);
+    await stage.tapText('Save');
+    await stage.waitFor(find.text('Saved over the original'));
+    await stage.tapTip('Back');
+    await stage.settle(1200);
+    expect(find.text('Open PDF'), findsOneWidget);
+    await stage.shot('keep_both_home');
+    stage.files.nextSave = '${stage.root.path}/before.pdf';
+    await stage.tapText('Keep both');
+    await stage.waitFor(find.text('The original is now in "before.pdf"'));
+    expect((await saved(stage, stage.files.nextSave!)).$1.where((f) => !f.isEmpty && f.isFillable), isEmpty);
+
+    // Offers that need the document go with it.
+    await stage.openDocument(path);
+    await stage.tapTip('More');
+    await stage.tapText('Tools');
+    await stage.tapText('Page numbers');
+    await stage.tapText('Add page numbers');
+    await stage.waitFor(find.text('Page numbers added'));
+    expect(find.text('Undo'), findsOneWidget);
+    await stage.tapTip('Back');
+    await stage.tapText("Don't save");
+    await stage.settle(1200);
+    expect(find.text('Open PDF'), findsOneWidget);
+    expect(find.text('Undo'), findsNothing);
+  });
+
   testWidgets('says what a form still needs', (tester) async {
     final stage = await Stage.open(tester);
     final path = stage.fixture('claim', as: 'Claim');
@@ -205,6 +246,7 @@ void main() {
     await stage.tap(field('Hotel'));
     await stage.type('80');
     await stage.shot('fill_phone_field');
+    expect(find.text('Save'), findsOneWidget, reason: 'What is half typed counts');
     // It says what can't be right, but lets it stand.
     await stage.type('about eighty');
     await stage.shot('fill_doubt');

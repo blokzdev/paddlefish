@@ -16,6 +16,7 @@ import 'signatures.dart';
 class FillModel extends ChangeNotifier {
   FillModel(this.session, this.pdf, this.moves, {required this.onError}) {
     session.addListener(_sessionChanged);
+    text.addListener(_textChanged);
   }
 
   final DocumentSession session;
@@ -128,6 +129,16 @@ class FillModel extends ChangeNotifier {
 
   /// What the document held when [text] was filled from it.
   String _loaded = '';
+
+  /// Whether something is half typed that isn't in the document yet.
+  bool get hasTyped => isTyping && text.text != current!.value;
+  bool _hadTyped = false;
+
+  void _textChanged() {
+    if (hasTyped == _hadTyped) return;
+    _hadTyped = hasTyped;
+    notifyListeners();
+  }
 
   PdfField? fieldAt(Offset at) {
     final spot = PageSpot.under(pdf, at);

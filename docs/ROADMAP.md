@@ -87,7 +87,7 @@ features: ideas go to the backlog. Each of these phases does the same six things
 - [x] Scan to saved document in as few steps as possible
 - [x] Changing, highlighting and redacting words in a scan, without having to read it first
 - [x] Saving says what became of the original, and offers to keep it
-- [ ] Walk through the ten most common tasks from start to finish, on a phone and on a desktop
+- [x] Walk through the ten most common tasks from start to finish, on a phone and on a desktop
 
 # Shipping
 

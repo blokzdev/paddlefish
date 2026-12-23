@@ -700,6 +700,11 @@ class DocumentSession extends ChangeNotifier {
     return true;
   });
 
+  Future<void> _held = Future.value();
+
+  /// Keeps [original] until [done], even if the document is closed before.
+  void holdOriginal(Future<void> done) => _held = done;
+
   void _dropOriginal() {
     if (_original case final path?) _delete(path);
     _original = null;
@@ -799,7 +804,6 @@ class DocumentSession extends ChangeNotifier {
     unawaited(
       _queue.then((_) async {
         await dropRecovery();
-        _dropOriginal();
         // Let the viewer finish its last frame with the document.
         await Future<void>.delayed(const Duration(milliseconds: 500));
         await _document.dispose();
@@ -807,6 +811,8 @@ class DocumentSession extends ChangeNotifier {
         for (final s in steps.whereType<_SnapshotStep>()) {
           _delete(s.file);
         }
+        await _held;
+        _dropOriginal();
       }),
     );
     super.dispose();

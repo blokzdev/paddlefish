@@ -123,14 +123,17 @@ class _About extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: form.text,
     builder: (context, _) {
-      final needed = form.missing.length,
-          left = form.blanks.length,
-          typed = form.text.text,
+      final typed = form.text.text, isAnswered = form.isTyping && typed.trim().isNotEmpty;
+      // What is being typed counts already.
+      int count(List<PdfField> fields) => fields.where((f) => !(isAnswered && f.name == field.name)).length;
+      final needed = count(form.missing),
+          left = count(form.blanks),
           over = form.overflows,
           most = field.maxLength,
           written = form.isTyping ? typed : field.value;
-      // A date is only half there for as long as it is shorter than it should be.
-      final isHalf = form.isTyping && typed.length < field.rules.datePattern.length;
+      // A date is only half there for as long as it is shorter than it should be, unless it can't become one.
+      final pattern = field.rules.datePattern, isOff = !pattern.contains('mmm') && typed.contains(RegExp('[A-Za-z]'));
+      final isHalf = form.isTyping && typed.length < pattern.length && !isOff;
       final doubt = isHalf ? null : field.rules.doubt(written, counts: form.isNumber(field));
       final status = switch (field.rules.datePattern) {
         _ when over => 'Too long to show',

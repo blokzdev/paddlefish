@@ -605,7 +605,7 @@ class ViewerModel extends ChangeNotifier {
   }
 
   /// Whether there is anything to save, counting what is half typed.
-  bool get canSave => session.isDirty || edit.hasTyped;
+  bool get canSave => session.isDirty || edit.hasTyped || form.hasTyped;
 
   /// Whether the top bar shows ways to undo and save, which on a phone leaves no room for others.
   bool get hasChanges => canSave || canUndo;
@@ -751,20 +751,33 @@ class ViewerModel extends ChangeNotifier {
       final note = '$saved. ${count(missing, 'required field is', 'required fields are')} still empty.';
       leaving ? say(context, note) : say(context, note, action: 'Show', onAction: _showMissing);
     } else if (replaced && !leaving) {
-      say(context, saved, action: 'Keep both', onAction: () => _keepOriginal(context));
+      _offerOriginal(context, saved);
     } else {
       say(context, saved);
     }
     return true;
   }
 
-  /// Saves the file as it was before under another name.
-  Future<void> _keepOriginal(BuildContext context) async {
-    final path = session.original;
-    if (path == null || !context.mounted) return;
-    final name = '${copyName(session.source.title, as: 'original')}.pdf';
-    final kept = await attempt(context, () => services.files.saveAs(path, name: name));
-    if (kept != null && context.mounted) say(context, 'The original is now in "${kept.name}"');
+  /// Says that something was [saved], and offers to save the file as it was before under another name. That still works
+  /// when the document has been closed in the meantime, which is when many people think of it.
+  void _offerOriginal(BuildContext context, String saved) {
+    final path = session.original!, name = '${copyName(session.source.title, as: 'original')}.pdf';
+    final app = Navigator.of(context, rootNavigator: true).context, files = services.files, done = Completer<void>();
+    Future<void> keeping = Future.value();
+    Future<void> keep() async {
+      final kept = await attempt(app, () => files.saveAs(path, name: name));
+      if (kept != null && app.mounted) say(app, 'The original is now in "${kept.name}"');
+    }
+
+    session.holdOriginal(done.future);
+    say(
+      context,
+      saved,
+      action: 'Keep both',
+      onAction: () => keeping = keep(),
+      outlives: true,
+      onGone: () => done.complete(keeping),
+    );
   }
 
   void _showMissing() {
