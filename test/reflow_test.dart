@@ -46,6 +46,40 @@ void main() {
     expect(blocks, hasLength(3));
   });
 
+  test('reads columns one after the other, and paragraphs across them', () {
+    final blocks = reflow(
+      page([
+        ('A title that is much wider than one of the columns', 50, 720, 18),
+        ('The first column holds some', 50, 690, 10),
+        ('words that run on to the very', 50, 678, 10),
+        ('end of it and then carry on', 50, 666, 10),
+        ('at the top of the second one', 220, 690, 10),
+        ('until they stop.', 220, 678, 10),
+        ('Here a new paragraph begins,', 220, 666, 10),
+        ('and it is the last.', 220, 654, 10),
+      ]),
+    );
+    expect(blocks.map((b) => '$b'), [
+      '# A title that is much wider than one of the columns',
+      'The first column holds some words that run on to the very end of it and then carry on '
+          'at the top of the second one until they stop.',
+      'Here a new paragraph begins, and it is the last.',
+    ]);
+  });
+
+  test('leaves out running titles and page numbers', () {
+    PdfPageText numbered(int n) => page([
+      ('River survey $n', 50, 760, 8),
+      ('Total', 50, 700, 10),
+      ('What is on page number $n stays,', 50, 688, 10),
+      ('since it is not at the edge.', 50, 676, 10),
+      ('$n', 300, 40, 8),
+    ]);
+    final blocks = reflow(numbered(4), running: edgesOf(numbered(5)));
+    expect(blocks.map((b) => '$b').join(' '), 'Total What is on page number 4 stays, since it is not at the edge.');
+    expect(reflow(numbered(4)).first.text, 'River survey 4');
+  });
+
   test('reads a real page', () async {
     await startEngine();
     final doc = await PdfDocument.openFile('test/fixtures/report.pdf');

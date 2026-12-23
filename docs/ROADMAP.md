@@ -53,7 +53,8 @@ Tick an item only when it works end to end and has been looked at on screen.
 Phases 8 to 14 go over the app again in the order it was built, to make it calmer, quicker and more of a piece. No new
 features: ideas go to the backlog. Each of these phases does the same six things to its part of the app:
 
-1. **Look.** Picture every screen and state. Count the controls on it and the taps each common task takes.
+1. **Look.** Three testers with different needs use the real app (`tool/try/`) before anything is changed. Picture every
+   screen, count the controls on it and the taps each common task takes.
 2. **Take away.** Cut, merge, or tuck away what isn't needed at that moment. What is left is what most people came for.
 3. **Settle.** Same words, icons, spacing, order and behavior for the same thing everywhere.
 4. **Polish.** Hierarchy, rhythm, motion, and every loading, empty, error and undo state.
@@ -61,8 +62,8 @@ features: ideas go to the backlog. Each of these phases does the same six things
 6. **Compare.** Before and after, side by side. Fewer controls, no more taps than before.
 
 ## Phase 8 – Refine: shared parts and reading
-- [ ] Dock, sheets, menus, dialogs, messages, buttons, type, icons and motion settled as one set
-- [ ] First run, library, opening, the viewer, contents, search, reader view, view options, settings
+- [x] Dock, sheets, menus, dialogs, messages, buttons, type, icons and motion settled as one set
+- [x] First run, library, opening, the viewer, contents, search, reader view, view options, settings
 - [x] Keyboard shortcuts on desktop
 
 ## Phase 9 – Refine: marking up

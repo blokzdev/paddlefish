@@ -83,7 +83,9 @@ class Palette extends ThemeExtension<Palette> {
   }
 }
 
-ThemeData buildTheme(Brightness brightness) {
+final ThemeData lightTheme = _build(Brightness.light), darkTheme = _build(Brightness.dark);
+
+ThemeData _build(Brightness brightness) {
   final dark = brightness == Brightness.dark;
   final p = dark ? Palette.dark : Palette.light;
   final surface = dark ? const Color(0xFF111A1D) : const Color(0xFFF2F6F6);
@@ -153,6 +155,8 @@ ThemeData buildTheme(Brightness brightness) {
   const tall = Size(64, 48);
   return ThemeData(
     useMaterial3: true,
+    // The same touch-friendly sizes everywhere. Desktops would get smaller ones.
+    visualDensity: VisualDensity.standard,
     brightness: brightness,
     colorScheme: scheme,
     scaffoldBackgroundColor: surface,
@@ -194,6 +198,7 @@ ThemeData buildTheme(Brightness brightness) {
       filled: true,
       fillColor: scheme.surfaceContainerHigh,
       hintStyle: text.bodyLarge!.copyWith(color: p.quiet),
+      errorMaxLines: 3,
       contentPadding: const EdgeInsets.symmetric(horizontal: Gap.l, vertical: Gap.m),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(Corner.m), borderSide: BorderSide.none),
       focusedBorder: OutlineInputBorder(

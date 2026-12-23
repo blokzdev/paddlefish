@@ -163,8 +163,10 @@ void main() {
     await tester.pumpWidget(PaddlefishApp(services: services));
     await waitFor(find.text('Letter'));
     await tester.tap(find.text('Letter').last);
-    await waitFor(find.byTooltip('Search in document'));
-    await tester.tap(find.byTooltip('Search in document'));
+    // Where there is a keyboard, the tip names the key as well.
+    final search = find.byTooltip(RegExp('^Search in document'));
+    await waitFor(search);
+    await tester.tap(search);
     await waitFor(find.byType(TextField));
     await tester.enterText(find.byType(TextField), 'membership');
     await waitFor(find.text('Read them'));

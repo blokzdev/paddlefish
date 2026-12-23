@@ -34,6 +34,20 @@ lib/
 rotation. The engine converts to raw PDF space at its edge with `PageOrigin`. Content that must read upright on a turned
 page carries `turns`.
 
+## The viewer
+
+`ViewerModel` holds the open document's view and hands two jobs on:
+
+- `PageMoves` is the only thing that moves the view: going to a page or place, stepping, zooming, and the way back. A
+  `Place` is a page, a spot on it and a zoom, so the same spot is found again after a restart or in another layout.
+- `SearchModel` finds words. It looks past line breaks, hyphens and kinds of quote marks, and paints the matches.
+
+"One page" and "Two pages" turn like photos: sideways by finger, up and down by wheel. `SidewaysSpreadLayout` keeps each
+pair in the middle of its slot, or the next page would peek in.
+
+`reflow.dart` turns a page's letters into headings and paragraphs for the reader view. It finds columns by the gaps
+between lines, so it needs no tags in the file.
+
 ## Marks
 
 Stored as standard PDF annotations, so other apps can show and edit them. What the standard can't hold (exact width, font,
@@ -122,6 +136,10 @@ they draw to `build/shots/engine/` so a person can look at it.
 
 `test/screens` drives the whole app, in real time, through `Stage`. Only the system's file dialogs are stood in for.
 `tool/shots.sh` runs the same tests and saves a picture of each screen to `build/shots/`.
+
+`tool/try/try.sh` runs the real app without a screen, as a phone, tablet or desktop, and taps, types and takes pictures.
+Tester agents use it, with `tool/try/TESTERS.md` as their brief. The system's dialogs, camera and text reader are stood
+in for.
 
 `CORPUS=<folder> flutter test test/corpus_test.dart` rewrites text and pictures in every PDF in a folder without changing
 them, and reports each page that comes out different. Run it after touching the edit or redaction engine.

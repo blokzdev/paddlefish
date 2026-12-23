@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 
 import '../../ui/feedback.dart';
+import '../../ui/following_list.dart';
 import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
 import '../markup/marks_list.dart';
@@ -21,46 +22,42 @@ Future<void> showContentsSheet(BuildContext context) {
   );
 }
 
-enum _Tab { pages, outline, bookmarks, marks }
-
-/// Ways around the document: page pictures, its outline, and the reader's own bookmarks.
-class ContentsPanel extends StatefulWidget {
+/// Ways around the document: its chapters, pictures of its pages, the reader's bookmarks, and marks.
+class ContentsPanel extends StatelessWidget {
   const ContentsPanel({super.key, this.onPicked});
   final VoidCallback? onPicked;
 
   @override
-  State<ContentsPanel> createState() => _ContentsPanelState();
-}
+  Widget build(BuildContext context) {
+    final viewer = context.viewer, chapters = viewer.chapters ?? const [];
+    // Chapters are the best way in, but many documents have none.
+    final tabs = [
+      for (final t in ContentsTab.values)
+        if (t != ContentsTab.chapters || chapters.isNotEmpty) t,
+    ];
+    final tab = tabs.contains(viewer.contentsTab) ? viewer.contentsTab! : tabs.first;
+    void go(VoidCallback move) {
+      viewer.moves.jump(move);
+      onPicked?.call();
+    }
 
-class _ContentsPanelState extends State<ContentsPanel> {
-  var _tab = _Tab.pages;
-
-  void _go(VoidCallback move) {
-    move();
-    widget.onPicked?.call();
-  }
-
-  @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      Padding(
-        padding: EdgeInsets.fromLTRB(Gap.l, widget.onPicked == null ? Gap.m : 0, Gap.l, Gap.m),
-        child: Segments(
-          options: const {_Tab.pages: 'Pages', _Tab.outline: 'Outline', _Tab.bookmarks: 'Saved', _Tab.marks: 'Marks'},
-          value: _tab,
-          onChanged: (v) => setState(() => _tab = v),
+    return Column(
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(Gap.m, onPicked == null ? Gap.m : 0, Gap.m, Gap.m),
+          child: Segments(options: {for (final t in tabs) t: t.label}, value: tab, onChanged: viewer.showTab),
         ),
-      ),
-      Expanded(
-        child: switch (_tab) {
-          _Tab.pages => _Pages(go: _go),
-          _Tab.outline => _Outline(go: _go),
-          _Tab.bookmarks => _Bookmarks(go: _go),
-          _Tab.marks => MarksList(go: _go),
-        },
-      ),
-    ],
-  );
+        Expanded(
+          child: switch (tab) {
+            ContentsTab.chapters => _Chapters(go: go),
+            ContentsTab.pages => _Pages(go: go),
+            ContentsTab.bookmarks => _Bookmarks(go: go),
+            ContentsTab.marks => MarksList(go: go),
+          },
+        ),
+      ],
+    );
+  }
 }
 
 typedef _Go = void Function(VoidCallback move);
@@ -74,13 +71,23 @@ class _Pages extends StatefulWidget {
 }
 
 class _PagesState extends State<_Pages> {
-  static const _tile = 176.0;
   ScrollController? _scroll;
+  int? _shown;
 
   @override
   void dispose() {
     _scroll?.dispose();
     super.dispose();
+  }
+
+  /// Keeps the page being read in sight.
+  void _follow(double row, double tile) {
+    final position = _scroll!.position;
+    if (row >= position.pixels && row + tile <= position.pixels + position.viewportDimension) return;
+    final to = (row - position.viewportDimension / 3).clamp(0.0, position.maxScrollExtent);
+    MediaQuery.disableAnimationsOf(context)
+        ? _scroll!.jumpTo(to)
+        : _scroll!.animateTo(to, duration: Motion.quick, curve: Motion.curve);
   }
 
   @override
@@ -89,18 +96,24 @@ class _PagesState extends State<_Pages> {
     return LayoutBuilder(
       builder: (context, box) {
         final columns = (box.maxWidth / 150).floor().clamp(2, 5);
+        final tile = 152 + PagePreview.labelHeight(context);
+        final row = (viewer.page - 1) ~/ columns * tile;
         final scroll = _scroll ??= ScrollController(
-          initialScrollOffset: ((viewer.page - 1) ~/ columns * _tile - box.maxHeight / 3).clamp(
+          initialScrollOffset: (row - box.maxHeight / 3).clamp(
             0,
-            ((session.pageCount / columns).ceil() * _tile - box.maxHeight).clamp(0, double.infinity),
+            ((session.pageCount / columns).ceil() * tile - box.maxHeight).clamp(0, double.infinity),
           ),
         );
+        if (_shown != null && _shown != viewer.page) {
+          WidgetsBinding.instance.addPostFrameCallback((_) => mounted && scroll.hasClients ? _follow(row, tile) : null);
+        }
+        _shown = viewer.page;
         return GridView.builder(
           controller: scroll,
           padding: EdgeInsets.fromLTRB(Gap.l, Gap.xs, Gap.l, Gap.xl + MediaQuery.paddingOf(context).bottom),
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: columns,
-            mainAxisExtent: _tile,
+            mainAxisExtent: tile,
             crossAxisSpacing: Gap.m,
           ),
           itemCount: session.pageCount,
@@ -109,7 +122,7 @@ class _PagesState extends State<_Pages> {
             number: i + 1,
             current: i + 1 == viewer.page,
             marked: viewer.bookmarks.contains(i + 1),
-            onTap: () => widget.go(() => viewer.goTo(i + 1)),
+            onTap: () => widget.go(() => viewer.moves.goTo(i + 1)),
           ),
         );
       },
@@ -132,6 +145,8 @@ class PagePreview extends StatelessWidget {
   final bool current, marked;
   final VoidCallback onTap;
 
+  static double labelHeight(BuildContext context) => MediaQuery.textScalerOf(context).scale(20) + Gap.s;
+
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
@@ -142,37 +157,51 @@ class PagePreview extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(Corner.s),
       child: Column(
+        // Short pages stand on their number, so it is clear which one it belongs to.
+        mainAxisAlignment: MainAxisAlignment.end,
         children: [
-          Expanded(
+          Flexible(
             child: Padding(
-              padding: const EdgeInsets.all(Gap.xs),
-              child: PdfPageView(
-                document: document,
-                pageNumber: number,
-                maximumDpi: 100,
-                decoration: BoxDecoration(
+              padding: const EdgeInsets.fromLTRB(Gap.xs, Gap.xs, Gap.xs, 0),
+              child: AspectRatio(
+                aspectRatio: document.pages[number - 1].width / document.pages[number - 1].height,
+                child: Container(
+                  foregroundDecoration: BoxDecoration(
+                    border: Border.all(
+                      color: current ? context.palette.roe : context.palette.hairline,
+                      width: current ? 3 : 1,
+                    ),
+                  ),
                   color: Colors.white,
-                  border: Border.all(
-                    color: current ? context.palette.roe : context.palette.hairline,
-                    width: current ? 2.5 : 1,
+                  child: PdfPageView(
+                    document: document,
+                    pageNumber: number,
+                    maximumDpi: 100,
+                    decoration: const BoxDecoration(color: Colors.white),
                   ),
                 ),
               ),
             ),
           ),
           SizedBox(
-            height: 24,
+            height: labelHeight(context),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(
-                  '$number',
-                  style: context.text.labelSmall!.copyWith(
-                    color: current ? context.palette.roeText : context.palette.quiet,
-                    fontWeight: current ? FontWeight.w700 : null,
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: Gap.s),
+                  decoration: BoxDecoration(
+                    color: current ? context.colors.secondaryContainer : null,
+                    borderRadius: BorderRadius.circular(Corner.s),
+                  ),
+                  child: Text(
+                    '$number',
+                    style: context.text.labelMedium!.copyWith(
+                      color: current ? context.colors.onSecondaryContainer : context.palette.quiet,
+                    ),
                   ),
                 ),
-                if (marked) Icon(Icons.bookmark_rounded, size: 14, color: context.palette.roe),
+                if (marked) Icon(Icons.bookmark_rounded, size: 16, color: context.palette.roe),
               ],
             ),
           ),
@@ -182,57 +211,65 @@ class PagePreview extends StatelessWidget {
   );
 }
 
-class _Outline extends StatefulWidget {
-  const _Outline({required this.go});
+class _Chapters extends StatefulWidget {
+  const _Chapters({required this.go});
   final _Go go;
 
   @override
-  State<_Outline> createState() => _OutlineState();
+  State<_Chapters> createState() => _ChaptersState();
 }
 
-class _OutlineState extends State<_Outline> {
-  PdfDocument? _document;
-  Future<List<PdfOutlineNode>>? _outline;
+class _ChaptersState extends State<_Chapters> {
   final _closed = <PdfOutlineNode>{};
+  ViewerModel? _viewer;
+  int? _current;
+  List<ChapterRow> _rows = const [];
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final viewer = context.viewer;
+    _viewer?.pdf.removeListener(_scrolled);
+    _viewer = viewer..pdf.addListener(_scrolled);
+    _list();
+  }
+
+  @override
+  void dispose() {
+    _viewer?.pdf.removeListener(_scrolled);
+    super.dispose();
+  }
+
+  void _list() {
+    _rows = _viewer!.chapterRows(without: _closed);
+    _current = _viewer!.chapterAt(_rows);
+  }
+
+  void _scrolled() {
+    final now = _viewer!.chapterAt(_rows);
+    if (now == _current) return;
+    // The view can move while it is being laid out.
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) => mounted ? setState(() => _current = now) : null)
+      ..scheduleFrame();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final viewer = context.viewer;
-    if (_document != viewer.session.document) {
-      _document = viewer.session.document;
-      _outline = _document!.loadOutline();
-    }
-    return FutureBuilder(
-      future: _outline,
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return const Notice(icon: Icons.toc_rounded, title: 'The outline is damaged', body: 'The pages still work.');
-        }
-        if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-        final rows = <(PdfOutlineNode, int)>[];
-        void add(List<PdfOutlineNode> nodes, int depth) {
-          for (final n in nodes) {
-            rows.add((n, depth));
-            if (!_closed.contains(n)) add(n.children, depth + 1);
-          }
-        }
-
-        add(snapshot.data!, 0);
-        if (rows.isEmpty) {
-          return const Notice(
-            icon: Icons.toc_rounded,
-            title: 'No outline',
-            body: "This document's author didn't add one. Bookmarks can stand in for it.",
-          );
-        }
-        return ListView.builder(
-          padding: EdgeInsets.only(bottom: Gap.xl + MediaQuery.paddingOf(context).bottom),
-          itemCount: rows.length,
-          itemBuilder: (context, i) {
-            final (node, depth) = rows[i];
-            final page = node.dest?.pageNumber;
-            return InkWell(
-              onTap: node.dest == null ? null : () => widget.go(() => viewer.pdf.goToDest(node.dest)),
+    final nested = _rows.any((r) => r.node.children.isNotEmpty);
+    return FollowingList(
+      count: _rows.length,
+      follow: _current,
+      padding: EdgeInsets.only(bottom: Gap.xl + MediaQuery.paddingOf(context).bottom),
+      item: (context, i) {
+        final (:node, :depth, :page, down: _) = _rows[i];
+        final current = i == _current, open = !_closed.contains(node);
+        return Semantics(
+          selected: current,
+          child: Material(
+            color: current ? context.colors.primaryContainer : Colors.transparent,
+            child: InkWell(
+              onTap: page == null ? null : () => widget.go(() => _viewer!.moves.follow(node.dest)),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 48),
                 child: Padding(
@@ -240,34 +277,36 @@ class _OutlineState extends State<_Outline> {
                   child: Row(
                     children: [
                       SizedBox.square(
-                        dimension: 48,
+                        dimension: nested ? 48 : Gap.l,
                         child: node.children.isEmpty
                             ? null
                             : IconButton(
-                                tooltip: _closed.contains(node) ? 'Expand' : 'Collapse',
+                                tooltip: open ? 'Hide what is inside' : 'Show what is inside',
                                 onPressed: () => setState(() {
                                   if (!_closed.remove(node)) _closed.add(node);
+                                  _list();
                                 }),
-                                icon: Icon(
-                                  _closed.contains(node) ? Icons.chevron_right_rounded : Icons.expand_more_rounded,
-                                ),
+                                icon: Icon(open ? Icons.expand_more_rounded : Icons.chevron_right_rounded),
                               ),
                       ),
                       Expanded(
-                        child: Text(
-                          node.title.trim().isEmpty ? 'Untitled' : node.title.trim(),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: depth == 0 ? context.text.titleSmall : context.text.bodyMedium,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: Gap.s),
+                          child: Text(
+                            chapterTitle(node),
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            style: depth == 0 ? context.text.titleSmall : context.text.bodyMedium,
+                          ),
                         ),
                       ),
-                      if (page != null) Text('$page', style: context.text.bodySmall),
+                      if (page != null) ...[const SizedBox(width: Gap.m), Text('$page', style: context.text.bodySmall)],
                     ],
                   ),
                 ),
               ),
-            );
-          },
+            ),
+          ),
         );
       },
     );
@@ -285,24 +324,58 @@ class _Bookmarks extends StatelessWidget {
       return const Notice(
         icon: Icons.bookmark_outline_rounded,
         title: 'No bookmarks yet',
-        body: 'Open the menu on any page you want to find again and choose Bookmark.',
+        body: 'Tap the ribbon at the top on any page you want to find again.',
       );
     }
     return ListView(
+      padding: EdgeInsets.only(bottom: Gap.xl + MediaQuery.paddingOf(context).bottom),
       children: [
         for (final page in marks)
           ListTile(
+            key: ValueKey(page),
             contentPadding: const EdgeInsets.only(left: Gap.xl, right: Gap.s),
             leading: Icon(Icons.bookmark_rounded, color: context.palette.roe),
             title: Text('Page $page'),
+            subtitle: _About(page),
             trailing: IconButton(
               tooltip: 'Remove bookmark on page $page',
-              onPressed: () => viewer.toggleBookmark(page),
+              onPressed: () {
+                viewer.toggleBookmark(page);
+                say(context, 'Bookmark removed', action: 'Undo', onAction: () => viewer.toggleBookmark(page));
+              },
               icon: const Icon(Icons.close_rounded),
             ),
-            onTap: () => go(() => viewer.goTo(page)),
+            onTap: () => go(() => viewer.moves.goTo(page)),
           ),
       ],
     );
   }
+}
+
+/// A line that says what a page is about: the chapter it is in, or how it begins.
+class _About extends StatefulWidget {
+  const _About(this.page);
+  final int page;
+
+  @override
+  State<_About> createState() => _AboutState();
+}
+
+class _AboutState extends State<_About> {
+  late final Future<String> _line = _find();
+
+  Future<String> _find() async {
+    final viewer = context.viewer, rows = viewer.chapterRows();
+    final chapter = rows.lastIndexWhere((r) => r.page != null && r.page! <= widget.page);
+    if (chapter >= 0) return chapterTitle(rows[chapter].node);
+    final text = await viewer.session.document.pages[widget.page - 1].loadText();
+    return text?.fullText.split('\n').map((l) => l.trim()).firstWhere((l) => l.length > 2, orElse: () => '') ?? '';
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+    future: _line,
+    builder: (context, line) =>
+        Text(line.data?.isNotEmpty == true ? line.data! : ' ', maxLines: 1, overflow: TextOverflow.ellipsis),
+  );
 }

@@ -8,6 +8,7 @@ import '../../core/services.dart';
 import '../../ui/feedback.dart';
 import '../../ui/tokens.dart';
 import '../redact/redact_dock.dart' show count;
+import '../viewer/page_moves.dart';
 import '../viewer/viewer_model.dart';
 import '../viewer/viewer_screen.dart';
 import 'password.dart';
@@ -84,9 +85,10 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
         ),
       );
       widget.recovered?.discard();
-      final viewer = ViewerModel(_services, session, startPage: known?.page ?? 1);
+      final viewer = ViewerModel(_services, session, start: Place(known?.page ?? 1, at: Offset(0, known?.down ?? 0)));
       viewer.markup.onError = (e) => mounted ? say(context, explain(e)) : null;
       viewer.onNote = (note) => mounted ? say(context, note) : null;
+      viewer.onOpenAnother = _openAnother;
       setState(() => _viewer = viewer);
     } on PasswordNeeded {
       if (mounted) Navigator.pop(context);
@@ -94,6 +96,12 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
       debugPrint('$e\n$stack');
       if (mounted) setState(() => _error = e);
     }
+  }
+
+  Future<void> _openAnother() async {
+    final picked = await attempt(context, () => _services.files.pick(FileKind.pdf));
+    if (picked == null || picked.isEmpty || !mounted || !await _mayLeave() || !mounted) return;
+    await Navigator.pushAndRemoveUntil(context, DocumentPage.route(picked.first), (r) => r.isFirst);
   }
 
   /// Offers to save before leaving. False means stay.
@@ -115,12 +123,9 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
     if (!session.isDirty) return true;
     final choice = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Save your changes?'),
-        content: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 400),
-          child: Text('"${session.source.title}" has changes that are not saved yet.'),
-        ),
+      builder: (context) => Question(
+        title: 'Save your changes?',
+        body: Text('"${session.source.title}" has changes that are not saved yet.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text("Don't save")),
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
@@ -132,7 +137,9 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
       ),
     );
     if (choice == null || !mounted) return false;
-    return !choice || await _viewer!.save(context);
+    if (choice) return _viewer!.save(context);
+    await session.abandon();
+    return true;
   }
 
   @override

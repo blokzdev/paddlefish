@@ -143,7 +143,10 @@ class Stage {
   }
 
   Future<void> tapText(String text) => tap(find.text(text).last);
-  Future<void> tapTip(String tip) => tap(find.byTooltip(tip).last);
+
+  /// Desktops add the shortcut to a tip.
+  static Finder tip(String tip) => find.byTooltip(RegExp('^${RegExp.escape(tip)}( \\(.*\\))?\$'));
+  Future<void> tapTip(String tip) => tap(Stage.tip(tip).last);
 
   Future<void> openDocument(String path) async {
     files.nextPick = [path];

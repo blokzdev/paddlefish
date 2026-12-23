@@ -25,3 +25,6 @@ Append only. To overturn a row, add a new one that says why.
 | 19 | What is read goes behind the page as unseen text, in a font of our own with four block shapes | It is standard PDF, so search, copy and redaction work here and in every other viewer, and the page looks exactly the same |
 | 20 | On scans, redaction takes whole words plus a margin | Where one letter ends inside a scanned word is an estimate. A sliver of a digit is a leak |
 | 21 | Paper is scanned with the scanner in Google Play services | It finds edges, straightens and cleans pages better than we could, and Paddlefish needs no camera permission. Phones without Play services are told it isn't available |
+| 22 | Before each refining phase, testers who haven't seen the code use the real app, and what they stumble on sets the work | Their first round found bugs and dead ends that tests and pictures had missed |
+| 23 | Night turns paper near black and leaves photos alone, except in scans, where the whole picture is turned dark with its hues kept. The bars go dark too | One bright page or bar at night defeats the point. The file never changes |
+| 24 | Search treats line breaks, hyphenated words, spaces and quote marks loosely | People type what they read, not how the file stores it |

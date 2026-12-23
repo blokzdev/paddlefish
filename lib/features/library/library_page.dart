@@ -49,9 +49,10 @@ class _LibraryPageState extends State<LibraryPage> {
   }
 
   /// Starts a new document from files the user picks.
-  Future<void> _make() async {
+  Future<void> _make({Rect? from}) async {
     final choice = await showChoices<FileKind? Function()>(
       context,
+      from: from,
       title: 'Make a PDF',
       choices: [
         if (context.services.files.canScan)
@@ -114,18 +115,20 @@ class _LibraryPageState extends State<LibraryPage> {
               autofocus: true,
               skipTraversal: true,
               child: Scaffold(
-                floatingActionButton: all.isEmpty
+                floatingActionButton: all.isEmpty || _searching
                     ? null
                     : Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          FloatingActionButton(
-                            heroTag: 'make',
-                            tooltip: 'Make a PDF',
-                            backgroundColor: context.palette.raised,
-                            foregroundColor: context.colors.primary,
-                            onPressed: _make,
-                            child: const Icon(Icons.add_rounded),
+                          Builder(
+                            builder: (button) => FloatingActionButton(
+                              heroTag: 'make',
+                              tooltip: 'Make a PDF',
+                              backgroundColor: context.palette.raised,
+                              foregroundColor: context.colors.primary,
+                              onPressed: () => _make(from: button.place),
+                              child: const Icon(Icons.add_rounded),
+                            ),
                           ),
                           const SizedBox(width: Gap.m),
                           FloatingActionButton.extended(
@@ -155,7 +158,12 @@ class _LibraryPageState extends State<LibraryPage> {
                                 icon: const Icon(Icons.folder_open_rounded),
                                 label: const Text('Open PDF'),
                               ),
-                              TextButton(onPressed: _make, child: const Text('Make a PDF')),
+                              Builder(
+                                builder: (button) => TextButton(
+                                  onPressed: () => _make(from: button.place),
+                                  child: const Text('Make a PDF'),
+                                ),
+                              ),
                             ],
                           ),
                         )
@@ -185,13 +193,14 @@ class _LibraryPageState extends State<LibraryPage> {
                                 maxCrossAxisExtent: 210,
                                 mainAxisSpacing: Gap.xl,
                                 crossAxisSpacing: Gap.l,
-                                mainAxisExtent: 208 + MediaQuery.textScalerOf(context).scale(58),
+                                mainAxisExtent:
+                                    208 + MediaQuery.textScalerOf(context).scale(DocumentCard.roomy(context) ? 96 : 78),
                               ),
                               itemCount: shown.length,
                               itemBuilder: (context, i) => DocumentCard(
                                 entry: shown[i],
                                 onOpen: () => _open(shown[i].source),
-                                onMore: () => _more(shown[i]),
+                                onMore: (from) => _more(shown[i], from),
                               ),
                             ),
                           ),
@@ -213,7 +222,13 @@ class _LibraryPageState extends State<LibraryPage> {
       children: [
         const PaddlefishMark(size: 34),
         const SizedBox(width: Gap.s),
-        Expanded(child: Text('Paddlefish', style: context.text.headlineSmall)),
+        Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text('Paddlefish', style: context.text.headlineSmall),
+          ),
+        ),
         if (hasDocuments)
           IconButton(
             tooltip: 'Search documents',
@@ -252,8 +267,8 @@ class _LibraryPageState extends State<LibraryPage> {
     padding: const EdgeInsets.fromLTRB(Gap.l, Gap.s, Gap.l, Gap.s),
     child: Align(
       alignment: Alignment.centerLeft,
-      child: SizedBox(
-        width: 260,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: MediaQuery.textScalerOf(context).scale(260)),
         child: Segments(
           options: const {false: 'Recent', true: 'Starred'},
           value: _starredOnly,
@@ -301,10 +316,11 @@ class _LibraryPageState extends State<LibraryPage> {
     ),
   );
 
-  Future<void> _more(LibraryEntry e) async {
+  Future<void> _more(LibraryEntry e, Rect from) async {
     final library = context.services.library;
     final choice = await showChoices<String>(
       context,
+      from: from,
       title: e.source.title,
       choices: [
         e.starred
@@ -315,7 +331,7 @@ class _LibraryPageState extends State<LibraryPage> {
           'remove',
           Icons.visibility_off_outlined,
           'Remove from this list',
-          detail: 'The file itself is not deleted',
+          detail: 'Its bookmarks are forgotten. The file stays.',
         ),
       ],
     );
@@ -349,7 +365,13 @@ class _LibraryPageState extends State<LibraryPage> {
 class DocumentCard extends StatelessWidget {
   const DocumentCard({super.key, required this.entry, required this.onOpen, required this.onMore});
   final LibraryEntry entry;
-  final VoidCallback onOpen, onMore;
+  final VoidCallback onOpen;
+
+  /// Asks for the menu, to open beside this place on the screen.
+  final ValueChanged<Rect> onMore;
+
+  /// Whether the text is so large that the line under the name needs two.
+  static bool roomy(BuildContext context) => MediaQuery.textScalerOf(context).scale(10) > 12;
 
   @override
   Widget build(BuildContext context) {
@@ -374,15 +396,16 @@ class DocumentCard extends StatelessWidget {
                         ? BoxDecoration(
                             image: DecorationImage(
                               image: FileImage(File(cover.path)),
-                              fit: BoxFit.cover,
+                              // Slides and drawings show whole. Longer pages show their top.
+                              fit: BoxFit.fitWidth,
                               alignment: Alignment.topCenter,
                             ),
                           )
                         : null,
                     child: InkWell(
                       onTap: onOpen,
-                      onLongPress: onMore,
-                      onSecondaryTap: onMore,
+                      onLongPress: () => onMore(context.place),
+                      onSecondaryTapUp: (at) => onMore(at.globalPosition & Size.zero),
                       child: cover.existsSync()
                           ? null
                           : Icon(
@@ -393,6 +416,18 @@ class DocumentCard extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (entry.starred)
+                  Positioned(
+                    top: Gap.s,
+                    left: Gap.s,
+                    child: IgnorePointer(
+                      child: Container(
+                        padding: const EdgeInsets.all(5),
+                        decoration: BoxDecoration(color: context.palette.raised, shape: BoxShape.circle),
+                        child: Icon(Icons.star_rounded, size: 18, color: context.palette.roe, semanticLabel: 'Starred'),
+                      ),
+                    ),
+                  ),
                 if (entry.pageCount > 1 && entry.page > 1)
                   Positioned(
                     left: 0,
@@ -413,6 +448,7 @@ class DocumentCard extends StatelessWidget {
           ),
           const SizedBox(height: Gap.s),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 // The name opens the document as well as the cover does.
@@ -420,20 +456,20 @@ class DocumentCard extends StatelessWidget {
                   behavior: HitTestBehavior.opaque,
                   excludeFromSemantics: true,
                   onTap: onOpen,
-                  onLongPress: onMore,
-                  onSecondaryTap: onMore,
+                  onLongPress: () => onMore(context.place),
+                  onSecondaryTapUp: (at) => onMore(at.globalPosition & Size.zero),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         entry.source.title,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: context.text.titleSmall,
                       ),
                       Text(
                         [if (entry.page > 1) 'Page ${entry.page}', _when(entry.openedAt)].join(' · '),
-                        maxLines: 1,
+                        maxLines: roomy(context) ? 2 : 1,
                         overflow: TextOverflow.ellipsis,
                         style: context.text.bodySmall,
                       ),
@@ -441,12 +477,12 @@ class DocumentCard extends StatelessWidget {
                   ),
                 ),
               ),
-              if (entry.starred)
-                Icon(Icons.star_rounded, size: 18, color: context.palette.roe, semanticLabel: 'Starred'),
-              IconButton(
-                tooltip: 'More for ${entry.source.title}',
-                onPressed: onMore,
-                icon: const Icon(Icons.more_vert_rounded, size: 20),
+              Builder(
+                builder: (button) => IconButton(
+                  tooltip: 'More for ${entry.source.title}',
+                  onPressed: () => onMore(button.place),
+                  icon: const Icon(Icons.more_vert_rounded, size: 20),
+                ),
               ),
             ],
           ),

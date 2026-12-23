@@ -1,8 +1,9 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:math';
+import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
@@ -12,38 +13,67 @@ import '../../core/settings.dart';
 import '../../ui/feedback.dart';
 import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
-import '../../engine/engine.dart' show FieldType, PdfRect;
+import '../../engine/engine.dart' show FieldType;
 import '../document/session.dart';
 import '../edit/edit_model.dart';
 import '../fill/fill_model.dart';
 import '../markup/markup_model.dart';
+import '../markup/tools.dart';
 import '../redact/redact_dock.dart';
 import '../redact/redact_model.dart';
+import 'night.dart' as night;
+import 'page_moves.dart';
 import 'page_spot.dart';
+import 'search_model.dart';
+
+/// The parts of the contents.
+enum ContentsTab {
+  chapters('Chapters'),
+  pages('Pages'),
+  bookmarks('Bookmarks'),
+  marks('Marks');
+
+  const ContentsTab(this.label);
+  final String label;
+}
+
+/// A line in the table of contents: how deep it is, and the page and how far down it leads.
+typedef ChapterRow = ({PdfOutlineNode node, int depth, int? page, double down});
+
+String chapterTitle(PdfOutlineNode node) => node.title.trim().isEmpty ? 'Untitled' : node.title.trim();
 
 /// What the dock is offering.
 enum ViewerMode { read, markup, fill, edit, redact }
 
 /// What the screen around the page is doing. The document itself lives in [DocumentSession].
 class ViewerModel extends ChangeNotifier {
-  ViewerModel(this.services, this.session, {required int startPage})
-    : _page = startPage.clamp(1, max(1, session.pageCount)) {
+  ViewerModel(this.services, this.session, {required this._start}) {
     session.addListener(_sessionChanged);
     services.settings.addListener(_settingsChanged);
-    searcher = PdfTextSearcher(pdf)..addListener(notifyListeners);
+    moves
+      ..onRead = _read
+      ..addListener(_moved);
+    search.addListener(notifyListeners);
     markup.addListener(_typingChanged);
     form.addListener(notifyListeners);
     redact.addListener(notifyListeners);
     edit.addListener(_typingChanged);
     _keepAwake();
+    _lookAtPaper();
   }
 
   final Services services;
   final DocumentSession session;
   final PdfViewerController pdf = PdfViewerController();
-  late final PdfTextSearcher searcher;
+  final Place _start;
+  late final PageMoves moves = PageMoves(
+    pdf,
+    start: _start.page <= session.pageCount ? _start : const Place(1),
+    pageCount: () => session.pageCount,
+  );
+  late final SearchModel search = SearchModel(pdf, moves);
   late final MarkupModel markup = MarkupModel(session, services.settings, pdf);
-  late final FillModel form = FillModel(session, pdf, reveal: reveal, onError: (e) => markup.onError?.call(e));
+  late final FillModel form = FillModel(session, pdf, reveal: moves.reveal, onError: (e) => markup.onError?.call(e));
   late final RedactModel redact = RedactModel(session, markup, pdf);
   late final EditModel edit = EditModel(
     session,
@@ -54,103 +84,32 @@ class ViewerModel extends ChangeNotifier {
 
   /// Tells the reader something worth knowing.
   void Function(String note)? onNote;
+
+  /// Asks for another document to open in place of this one.
+  VoidCallback? onOpenAnother;
   bool _disposed = false;
 
   Settings get settings => services.settings;
 
   // Place -------------------------------------------------------------------------------------------------------------
 
-  int _page;
-  int get page => _page;
+  int get page => moves.page;
+  int _noted = 0;
 
-  void pageChanged(int? number) {
-    if (number == null || number == _page || _disposed) return;
-    _page = number;
-    _placeTimer?.cancel();
-    _placeTimer = Timer(const Duration(seconds: 1), rememberPlace);
+  void _moved() {
+    if (_noted != page) {
+      _noted = page;
+      _placeTimer?.cancel();
+      _placeTimer = Timer(const Duration(seconds: 1), rememberPlace);
+    }
     notifyListeners();
   }
 
   Timer? _placeTimer;
   void rememberPlace() {
-    final page = _page, count = session.pageCount;
-    services.library.update(session.source, (e) => e.copyWith(page: page, pageCount: count));
+    final here = moves.here, count = session.pageCount;
+    services.library.update(session.source, (e) => e.copyWith(page: here.page, down: here.at.dy, pageCount: count));
   }
-
-  /// Height of the bar the pages scroll beneath. Set by the canvas.
-  double topInset = 0;
-
-  void goTo(int page, {bool fit = false, Duration duration = Motion.morph}) {
-    if (!pdf.isLaidOut) return;
-    final number = page.clamp(1, session.pageCount);
-    if (_layout != PageLayout.scroll) {
-      pdf.goToPage(pageNumber: number, anchor: fit ? PdfPageAnchor.all : null, duration: duration);
-      return;
-    }
-    final rect = pdf.layout.pageLayouts[number - 1], view = pdf.viewSize;
-    final zoom = fit ? min(view.width / pdf.layout.documentSize.width, widestFit) : pdf.currentZoom;
-    pdf.goToPosition(
-      documentOffset: Offset(rect.center.dx - view.width / 2 / zoom, rect.top - (topInset + Gap.s) / zoom),
-      zoom: zoom,
-      duration: duration,
-    );
-  }
-
-  /// Moves by a number of small steps, for the arrow keys. Pages shown whole are turned instead.
-  void scroll({int down = 0, int right = 0}) {
-    if (!pdf.isLaidOut) return;
-    if (_showsWholePages) return goTo(_page + (down + right).sign);
-    _shift(Offset(right * 60, down * 60));
-  }
-
-  /// Moves by [screens] full screens, keeping a little of the old one in sight.
-  void turn(int screens) {
-    if (!pdf.isLaidOut) return;
-    if (_showsWholePages) return goTo(_page + screens);
-    _shift(Offset(0, screens * (pdf.viewSize.height - topInset) * 0.85), duration: Motion.quick);
-  }
-
-  /// Zooms in or out one step around the middle of the view.
-  void zoom(int step) {
-    if (pdf.isLaidOut) step > 0 ? pdf.zoomUp() : pdf.zoomDown();
-  }
-
-  bool get _showsWholePages => _layout != PageLayout.scroll && pdf.currentZoom < pdf.minScale * 1.01;
-
-  void _shift(Offset by, {Duration duration = Duration.zero}) {
-    final to = pdf.value.clone()
-      ..xZoomed -= by.dx
-      ..yZoomed -= by.dy;
-    pdf.goTo(pdf.makeMatrixInSafeRange(to, forceClamp: true), duration: duration);
-  }
-
-  /// Brings part of a page to where it can be read and typed into above a keyboard, zooming in if the text is tiny.
-  /// With [toLeft] the area goes to the left edge of the screen, to leave room for lines to grow.
-  void reveal(int page, PdfRect area, {double fontSize = 0, bool toLeft = false}) {
-    if (!pdf.isLaidOut || page > pdf.layout.pageLayouts.length) return;
-    final sheet = pdf.layout.pageLayouts[page - 1], view = pdf.viewSize;
-    final box = area.toRectInDocument(page: pdf.pages[page - 1], pageRect: sheet);
-    var zoom = pdf.currentZoom;
-    if (fontSize > 0) {
-      // Big enough to read and clear of the keyboard already? Then leave the page be.
-      final now = Rect.fromPoints(pdf.documentToLocal(box.topLeft), pdf.documentToLocal(box.bottomRight));
-      final clear = Rect.fromLTRB(0, topInset, view.width, view.height * 0.5);
-      if (fontSize * zoom >= 11 && clear.contains(now.topLeft) && clear.contains(now.bottomRight)) return;
-      final readable = min(15 / fontSize, view.width * 0.7 / max(box.width, 1));
-      zoom = max(zoom, min(readable, 3));
-    }
-    final top = _layout == PageLayout.scroll ? topInset : 0;
-    // Labels usually sit to the left, so show the area at the right edge of the screen when that fits.
-    final left = sheet.width * zoom <= view.width
-        ? sheet.center.dx - view.width / 2 / zoom
-        : toLeft
-        ? min(box.left - Gap.l / zoom, sheet.right - (view.width - Gap.s) / zoom)
-        : min(box.left - Gap.l / zoom, max(sheet.left - Gap.s / zoom, box.right - (view.width - Gap.xl) / zoom));
-    pdf.goToPosition(documentOffset: Offset(left, box.top - (top + 56) / zoom), zoom: zoom, duration: Motion.morph);
-  }
-
-  /// Pages stop growing with the window past this zoom.
-  static const widestFit = 1.6;
 
   /// Where the reader was before the document was swapped for another version of itself.
   Matrix4? _resumeAt;
@@ -187,35 +146,52 @@ class ViewerModel extends ChangeNotifier {
   void startAfreshAt(int page) {
     _resumeAt = null;
     _setVeil(null);
-    _page = page.clamp(1, session.pageCount);
+    moves.startAt(page.clamp(1, session.pageCount));
   }
 
   void ready() {
     final at = _resumeAt;
     _resumeAt = null;
-    at != null ? pdf.value = at : goTo(_page, fit: true, duration: Duration.zero);
+    if (at != null) {
+      pdf.value = at;
+    } else {
+      moves.goTo(page, down: moves.here.at.dy.clamp(0, 1), fit: true, duration: Duration.zero);
+    }
     pdf.visibleRenderState.addListener(_liftVeil);
     _veilTimer?.cancel();
     _veilTimer = Timer(const Duration(seconds: 2), () => _liftVeil(late: true));
     if (session.document.pages.isNotEmpty) unawaited(_makeCover());
-    // A search goes on in the new document. Without the reset, the same words would not be looked for again.
-    if (searcher.pattern case final words? when _searching) {
-      searcher
-        ..resetTextSearch()
-        ..startTextSearch(words, startPageNumber: _page);
+    search.lookAgain();
+    unawaited(_readChapters());
+  }
+
+  /// Whether the pages are pictures of paper, which take another way to darken. Unknown until Night asks for it.
+  bool? isPaperPictured;
+
+  Future<void> _lookAtPaper() async {
+    if (settings.tone != PageTone.night) return;
+    var pictured = false;
+    try {
+      pictured = await night.isPaperPictured(session.document);
+    } on Object {
+      // The viewer itself says so when a page can't be drawn.
     }
+    if (_disposed || pictured == isPaperPictured) return;
+    isPaperPictured = pictured;
+    notifyListeners();
   }
 
   late PageLayout _layout = settings.layout;
   void _settingsChanged() {
     _keepAwake();
+    if (isPaperPictured == null) _lookAtPaper();
     if (settings.layout == _layout) return;
     _layout = settings.layout;
-    final page = _page;
+    final here = moves.here;
     // The viewer lays pages out on the next frame; fit the page to its new surroundings after that.
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!_disposed) goTo(page, fit: true, duration: Duration.zero);
+        if (!_disposed) moves.goTo(here.page, down: here.at.dy.clamp(0, 1), fit: true, duration: Duration.zero);
       }),
     );
     WidgetsBinding.instance.scheduleFrame();
@@ -232,8 +208,8 @@ class ViewerModel extends ChangeNotifier {
     final Object? id = mark?.id ?? words;
     if (id != null && _typingView?.$2 != id && pdf.isLaidOut) {
       _typingView = (_typingView?.$1 ?? pdf.value.clone(), id);
-      if (mark != null) reveal(mark.page, mark.rect, fontSize: mark.fontSize);
-      if (words != null) reveal(words.page, words.area, fontSize: words.look.size, toLeft: true);
+      if (mark != null) moves.reveal(mark.page, mark.rect, fontSize: mark.fontSize);
+      if (words != null) moves.reveal(words.page, words.area, fontSize: words.look.size, toLeft: true);
     } else if (id == null && _typingView != null) {
       final before = _typingView!.$1;
       _typingView = null;
@@ -254,20 +230,42 @@ class ViewerModel extends ChangeNotifier {
         _setVeil(takeLook?.call(overlays: true));
       }
       _selection = const [];
-      if (_page > session.pageCount) _page = session.pageCount;
+      moves.keepWithin(session.pageCount);
+      _lookAtPaper();
     }
     notifyListeners();
   }
 
   // Bars and panels ---------------------------------------------------------------------------------------------------
 
-  bool _chrome = true;
+  bool _bare = false, _tucked = false;
 
-  /// Whether the bars are showing.
-  bool get chrome => _chrome || !isAtRest;
+  /// Whether the reader has cleared everything but the page away.
+  bool get bare => _bare && isAtRest;
 
-  void toggleChrome() {
-    _chrome = !_chrome;
+  /// Whether the bars are out of the way, because the reader is reading on or has cleared them away.
+  bool get tucked => (_bare || _tucked) && isAtRest;
+
+  /// Bars never leave by themselves when a screen reader is on. Set by the screen.
+  bool barsStay = false;
+
+  /// Reading on puts the bars away. Going back a little, or reaching the end, brings them out.
+  void _read({required bool onward}) {
+    if (_tucked != (onward && !barsStay)) tuck(!_tucked);
+  }
+
+  void tuck(bool away) {
+    if (_tucked == away) return;
+    _tucked = away;
+    // This can come from the middle of laying out the pages.
+    if (SchedulerBinding.instance.schedulerPhase != SchedulerPhase.persistentCallbacks) return notifyListeners();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _disposed ? null : notifyListeners());
+  }
+
+  /// Clears everything but the page away, or brings it back.
+  void toggleBars() {
+    _bare = !tucked;
+    _tucked = false;
     notifyListeners();
   }
 
@@ -279,22 +277,8 @@ class ViewerModel extends ChangeNotifier {
     form.leave();
     if (_mode == ViewerMode.edit && mode != ViewerMode.edit) edit.leave();
     unawaited(clearSelection());
-    if (_searching) endSearch();
+    if (search.isOpen) search.close();
     _mode = mode;
-    notifyListeners();
-  }
-
-  bool _searching = false;
-  bool get searching => _searching;
-
-  void startSearch() {
-    _searching = true;
-    notifyListeners();
-  }
-
-  void endSearch() {
-    _searching = false;
-    searcher.resetTextSearch();
     notifyListeners();
   }
 
@@ -303,17 +287,88 @@ class ViewerModel extends ChangeNotifier {
   /// The side panel on wide screens.
   bool get panel => _panel;
   void togglePanel() {
+    // While it lists what was found, the button swaps to the contents.
+    if (search.listed) {
+      search.listed = false;
+      _panel = false;
+    }
     _panel = !_panel;
+    notifyListeners();
+  }
+
+  /// Lists what was found, or puts the list away.
+  void toggleMatches() {
+    search.listed = !search.listed;
+    notifyListeners();
+  }
+
+  ContentsTab? _tab;
+
+  /// The part of the contents that was open last. Null until one is chosen.
+  ContentsTab? get contentsTab => _tab;
+  void showTab(ContentsTab tab) {
+    _tab = tab;
+    notifyListeners();
+  }
+
+  /// The document's own table of contents. Empty when it has none, null until we know.
+  List<PdfOutlineNode>? get chapters => _chapters;
+  List<PdfOutlineNode>? _chapters;
+
+  /// The chapters under each other, leaving out what is inside those in [without].
+  List<ChapterRow> chapterRows({Set<PdfOutlineNode> without = const {}}) {
+    final rows = <ChapterRow>[], pages = session.document.pages;
+    void add(List<PdfOutlineNode> nodes, int depth) {
+      for (final n in nodes) {
+        final page = switch (n.dest?.pageNumber) {
+          final p? when p >= 1 && p <= pages.length => p,
+          _ => null,
+        };
+        final down = page == null ? 0.0 : PageMoves.downOf(n.dest!, pages[page - 1]);
+        rows.add((node: n, depth: depth, page: page, down: down));
+        if (!without.contains(n)) add(n.children, depth + 1);
+      }
+    }
+
+    add(chapters ?? const [], 0);
+    return rows;
+  }
+
+  /// Which of [rows] is being read. They may not be in page order, so this looks for the nearest one behind us.
+  int? chapterAt(List<ChapterRow> rows) {
+    final here = moves.here, down = max(0, here.at.dy) + 0.04;
+    int? best;
+    for (final (i, r) in rows.indexed) {
+      final page = r.page, nearest = best == null ? null : rows[best];
+      if (page == null || page > here.page || (page == here.page && r.down > down)) continue;
+      if (nearest == null || page > nearest.page! || (page == nearest.page && r.down >= nearest.down)) best = i;
+    }
+    return best;
+  }
+
+  Future<void> _readChapters() async {
+    final document = session.document;
+    List<PdfOutlineNode> found;
+    try {
+      found = await document.loadOutline();
+    } on PdfException {
+      found = const []; // Damaged. The pages still work.
+    }
+    if (_disposed || document != session.document) return;
+    _chapters = found;
     notifyListeners();
   }
 
   /// True when back should leave the document rather than close something.
   bool get isAtRest =>
-      !_searching && _selection.isEmpty && markup.isIdle && form.current == null && _mode == ViewerMode.read;
+      !search.isOpen && _selection.isEmpty && markup.isIdle && form.current == null && _mode == ViewerMode.read;
 
   /// Whether keys belong to a text field right now.
   bool get isTyping =>
-      _searching || markup.typing != null || edit.typing != null || form.current?.type == FieldType.text;
+      (search.isOpen && search.focus.hasFocus) ||
+      markup.typing != null ||
+      edit.typing != null ||
+      form.current?.type == FieldType.text;
 
   /// Closes the most recent thing. False if there was nothing to close.
   bool stepBack() {
@@ -321,8 +376,8 @@ class ViewerModel extends ChangeNotifier {
       clearSelection();
       return true;
     }
-    if (_searching) {
-      endSearch();
+    if (search.isOpen) {
+      search.close();
       return true;
     }
     if (form.current != null) {
@@ -360,6 +415,11 @@ class ViewerModel extends ChangeNotifier {
     if (context.mounted) say(context, 'Copied');
   }
 
+  Future<void> markSelection(MarkTool tool) async {
+    await markup.markSelection(tool, _selection);
+    await clearSelection();
+  }
+
   Future<void> clearSelection() async {
     _selection = const [];
     notifyListeners();
@@ -369,10 +429,10 @@ class ViewerModel extends ChangeNotifier {
   // Bookmarks ---------------------------------------------------------------------------------------------------------
 
   List<int> get bookmarks => services.library.find(session.source)?.bookmarks ?? const [];
-  bool get isBookmarked => bookmarks.contains(_page);
+  bool get isBookmarked => bookmarks.contains(page);
 
   void toggleBookmark([int? page]) {
-    final p = page ?? _page;
+    final p = page ?? this.page;
     services.library.update(
       session.source,
       (e) => e.copyWith(
@@ -457,10 +517,10 @@ class ViewerModel extends ChangeNotifier {
     final ok = await attempt(context, session.saveAs);
     if (ok != true) return false;
     if (before != null) {
-      services.library.put(before.copyWith(source: session.source, openedAt: DateTime.now(), page: _page));
+      services.library.put(before.copyWith(source: session.source, openedAt: DateTime.now(), page: page));
     }
     _noteLock();
-    if (context.mounted) say(context, 'Saved as "${session.source.name}"');
+    if (context.mounted) say(context, 'Saved. You are now working in "${session.source.name}".');
     notifyListeners();
     return true;
   }
@@ -526,13 +586,16 @@ class ViewerModel extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _placeTimer?.cancel();
-    final library = services.library, source = session.source, page = _page, count = session.pageCount;
+    final library = services.library, source = session.source, here = moves.here, count = session.pageCount;
     // The library page listens to this, and nothing may rebuild while widgets are being taken down.
-    scheduleMicrotask(() => library.update(source, (e) => e.copyWith(page: page, pageCount: count)));
+    scheduleMicrotask(
+      () => library.update(source, (e) => e.copyWith(page: here.page, down: here.at.dy, pageCount: count)),
+    );
     session.removeListener(_sessionChanged);
     settings.removeListener(_settingsChanged);
     _keepAwake();
-    searcher.dispose();
+    search.dispose();
+    moves.dispose();
     markup.dispose();
     form.dispose();
     redact.dispose();

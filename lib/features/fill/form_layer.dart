@@ -63,8 +63,10 @@ Future<void> useField(BuildContext context, ViewerModel viewer, PdfField field) 
     case FieldType.dropdown || FieldType.list:
       form.leave();
       if (field.options.isEmpty) return say(context, 'This field has nothing to choose from.');
+      final spot = PageSpot.of(viewer.pdf, field.page), corner = viewer.pdf.localToGlobal(Offset.zero);
       final pick = await showChoices<int>(
         context,
+        from: spot == null || corner == null ? null : spot.box(field.rect).shift(corner),
         title: field.label,
         choices: [
           for (final (i, option) in field.options.indexed)

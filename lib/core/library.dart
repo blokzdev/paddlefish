@@ -14,6 +14,7 @@ class LibraryEntry {
     required this.source,
     required this.openedAt,
     this.page = 1,
+    this.down = 0,
     this.pageCount = 0,
     this.starred = false,
     this.bookmarks = const [],
@@ -25,6 +26,9 @@ class LibraryEntry {
 
   /// Where the reader left off, 1-based.
   final int page;
+
+  /// How far down that page, as a fraction of it.
+  final double down;
   final int pageCount;
   final bool starred;
   final List<int> bookmarks;
@@ -38,6 +42,7 @@ class LibraryEntry {
     DocumentSource? source,
     DateTime? openedAt,
     int? page,
+    double? down,
     int? pageCount,
     bool? starred,
     List<int>? bookmarks,
@@ -46,6 +51,7 @@ class LibraryEntry {
     source: source ?? this.source,
     openedAt: openedAt ?? this.openedAt,
     page: page ?? this.page,
+    down: down ?? this.down,
     pageCount: pageCount ?? this.pageCount,
     starred: starred ?? this.starred,
     bookmarks: bookmarks ?? this.bookmarks,
@@ -56,6 +62,7 @@ class LibraryEntry {
     'source': source.toJson(),
     'opened': openedAt.millisecondsSinceEpoch,
     'page': page,
+    'down': down,
     'pages': pageCount,
     'starred': starred,
     'bookmarks': bookmarks,
@@ -70,6 +77,7 @@ class LibraryEntry {
       source: source,
       openedAt: DateTime.fromMillisecondsSinceEpoch(json['opened'] as int? ?? 0),
       page: json['page'] as int? ?? 1,
+      down: (json['down'] as num? ?? 0).toDouble(),
       pageCount: json['pages'] as int? ?? 0,
       starred: json['starred'] == true,
       bookmarks: (json['bookmarks'] as List?)?.cast<int>() ?? const [],

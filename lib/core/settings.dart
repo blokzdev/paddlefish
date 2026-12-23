@@ -13,7 +13,7 @@ enum PageLayout {
 
 enum PageTone {
   paper('Paper'),
-  sepia('Sepia'),
+  sepia('Warm'),
   night('Night');
 
   const PageTone(this.label);

@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/files.dart';
@@ -126,6 +127,26 @@ Future<T?> _hold<T>(
   }
 }
 
+/// A question that needs an answer before anything else. The safest answers come first in [actions] and the main one
+/// last; when they don't fit beside each other, the main one ends up on top.
+class Question extends StatelessWidget {
+  const Question({super.key, required this.title, required this.body, required this.actions});
+  final String title;
+  final Widget body;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    // With large text and a keyboard there may be little room left.
+    scrollable: true,
+    title: Text(title),
+    content: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 400), child: body),
+    actionsOverflowDirection: VerticalDirection.up,
+    actionsOverflowButtonSpacing: Gap.s,
+    actions: actions,
+  );
+}
+
 /// Asks before something that can't be undone.
 Future<bool> confirm(
   BuildContext context, {
@@ -136,9 +157,9 @@ Future<bool> confirm(
 }) async =>
     await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 400), child: Text(body)),
+      builder: (context) => Question(
+        title: title,
+        body: Text(body),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
           FilledButton(
@@ -153,7 +174,7 @@ Future<bool> confirm(
     ) ??
     false;
 
-/// Asks for one line of text. Null if the user backs out.
+/// Asks for one line of text. Null if the user backs out. [check] says what is wrong with an answer, if anything.
 Future<String?> askText(
   BuildContext context, {
   required String title,
@@ -165,9 +186,12 @@ Future<String?> askText(
   bool secret = false,
   bool allowEmpty = false,
   TextInputType? keyboard,
+  String? Function(String typed)? check,
 }) => showDialog<String>(
   context: context,
-  builder: (_) => _AskText(title, action, initial, hint, body, error, secret, allowEmpty, keyboard),
+  // A slip of the finger shouldn't lose what was typed.
+  barrierDismissible: false,
+  builder: (_) => _AskText(title, action, initial, hint, body, error, secret, allowEmpty, keyboard, check),
 );
 
 class _AskText extends StatefulWidget {
@@ -181,11 +205,13 @@ class _AskText extends StatefulWidget {
     this.secret,
     this.allowEmpty,
     this.keyboard,
+    this.check,
   );
   final String title, action, initial;
   final String? hint, body, error;
   final bool secret, allowEmpty;
   final TextInputType? keyboard;
+  final String? Function(String typed)? check;
 
   @override
   State<_AskText> createState() => _AskTextState();
@@ -194,63 +220,74 @@ class _AskText extends StatefulWidget {
 class _AskTextState extends State<_AskText> {
   late final _text = TextEditingController(text: widget.initial)
     ..selection = TextSelection(baseOffset: 0, extentOffset: widget.initial.length);
+  final _focus = FocusNode();
   late bool _hidden = widget.secret;
   late String? _error = widget.error;
 
   @override
   void dispose() {
     _text.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
   void _done() {
-    if (_text.text.isNotEmpty || widget.allowEmpty) Navigator.pop(context, _text.text);
+    if (_text.text.isEmpty && !widget.allowEmpty) return;
+    final wrong = widget.check?.call(_text.text);
+    if (wrong == null) return Navigator.pop(context, _text.text);
+    setState(() => _error = wrong);
+    _focus.requestFocus();
+    _text.selection = TextSelection(baseOffset: 0, extentOffset: _text.text.length);
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.title),
-    content: SizedBox(
-      width: 380,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (widget.body != null) ...[Text(widget.body!), const SizedBox(height: Gap.l)],
-          TextField(
-            controller: _text,
-            autofocus: true,
-            obscureText: _hidden,
-            enableSuggestions: !widget.secret,
-            autocorrect: !widget.secret,
-            keyboardType: widget.keyboard,
-            onChanged: (_) => setState(() => _error = null),
-            onSubmitted: (_) => _done(),
-            decoration: InputDecoration(
-              hintText: widget.hint,
-              errorText: _error,
-              suffixIcon: widget.secret
-                  ? IconButton(
-                      tooltip: _hidden ? 'Show password' : 'Hide password',
-                      icon: Icon(_hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                      onPressed: () => setState(() => _hidden = !_hidden),
-                    )
-                  : null,
+  Widget build(BuildContext context) => CallbackShortcuts(
+    bindings: {const SingleActivator(LogicalKeyboardKey.escape): () => Navigator.pop(context)},
+    child: Question(
+      title: widget.title,
+      body: SizedBox(
+        width: 400,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (widget.body != null) ...[Text(widget.body!), const SizedBox(height: Gap.l)],
+            TextField(
+              controller: _text,
+              focusNode: _focus,
+              autofocus: true,
+              obscureText: _hidden,
+              enableSuggestions: !widget.secret,
+              autocorrect: !widget.secret,
+              keyboardType: widget.keyboard,
+              onChanged: (_) => setState(() => _error = null),
+              onSubmitted: (_) => _done(),
+              decoration: InputDecoration(
+                hintText: widget.hint,
+                errorText: _error,
+                suffixIcon: widget.secret
+                    ? IconButton(
+                        tooltip: _hidden ? 'Show password' : 'Hide password',
+                        icon: Icon(_hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                        onPressed: () => setState(() => _hidden = !_hidden),
+                      )
+                    : null,
+              ),
             ),
-          ),
-        ],
-      ),
-    ),
-    actions: [
-      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-      ListenableBuilder(
-        listenable: _text,
-        builder: (_, _) => FilledButton(
-          onPressed: _text.text.isEmpty && !widget.allowEmpty ? null : _done,
-          child: Text(widget.action),
+          ],
         ),
       ),
-    ],
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        ListenableBuilder(
+          listenable: _text,
+          builder: (_, _) => FilledButton(
+            onPressed: _text.text.isEmpty && !widget.allowEmpty ? null : _done,
+            child: Text(widget.action),
+          ),
+        ),
+      ],
+    ),
   );
 }
 

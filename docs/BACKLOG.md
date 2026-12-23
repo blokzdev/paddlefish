@@ -15,6 +15,9 @@
 - iPhone, iPad and Mac.
 - Keep the outlines of joined files, and keep forms fillable on copied pages.
 - Start a blank document.
+- Several documents side by side: tabs or windows on desktop.
+- Selecting text past the edge of the window, scrolling along.
+- Right-click on a mark to change or delete it.
 - Redaction: labels on the boxes ("Private", a legal code), exact cuts in see-through pictures and LZW-packed pages, and
   finding names without being told them.
 - Scans: scripts other than Latin on Android (each adds a model to the app), a language choice on Windows, and finding

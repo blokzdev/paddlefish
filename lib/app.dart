@@ -57,8 +57,8 @@ class _PaddlefishAppState extends State<PaddlefishApp> {
         title: 'Paddlefish',
         navigatorKey: _navigator,
         debugShowCheckedModeBanner: false,
-        theme: buildTheme(Brightness.light),
-        darkTheme: buildTheme(Brightness.dark),
+        theme: lightTheme,
+        darkTheme: darkTheme,
         themeMode: widget.services.settings.theme,
         builder: (context, child) => AnnotatedRegion(
           value: (context.isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(
