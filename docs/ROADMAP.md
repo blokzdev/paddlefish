@@ -99,6 +99,8 @@ features: ideas go to the backlog. Each of these phases does the same six things
 
 ## Phase 16 – Downloads
 - [x] A Windows installer that needs no administrator, offers Paddlefish for PDFs and removes itself without a trace
+- [x] The installer is one window in our own look, light and dark, with one button to press. An update says so, and closes an
+  open Paddlefish without losing work
 - [x] Everything the app needs comes with it, also on a new PC. CI installs, uses and removes what people download
 - [x] A tag publishes a version, with names that never change and what's new in it
 

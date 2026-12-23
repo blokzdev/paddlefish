@@ -8,7 +8,7 @@ GitHub Actions builds both apps on every push. The files are under **Actions →
 ## Publishing a version
 
 1. Raise `version:` in `pubspec.yaml`, and say what's new in `docs/CHANGES.md`. Merge that into `main`.
-2. Tag that commit and push the tag: `git tag v1.0.0 && git push origin v1.0.0`.
+2. Tag that commit and push the tag: `git tag v1.0.1 && git push origin v1.0.1`.
 
 CI runs every check first and then publishes the release. The names of the files never change, so
 `https://github.com/blokzdev/paddlefish/releases/latest/download/Paddlefish-Setup.exe` is always the newest. The Android
@@ -74,6 +74,6 @@ Google is starting to ask for a verified developer behind every app, also outsid
 concerns a few stores in a few countries, not downloads from a website; the rest of the world is announced for 2027. Add the
 package name and the key to the verified account by then ([details](https://developer.android.com/developer-verification)).
 
-Raise both parts of `version:` in `pubspec.yaml` for every upload, such as `1.0.1+2`. The number after the `+` is the one
+Raise both parts of `version:` in `pubspec.yaml` for every upload, such as `1.0.2+3`. The number after the `+` is the one
 Android compares. It's the same in our APKs and in the bundle, so that people can change over to Play. Everything to fill
 in is in [the store listing](STORE.md).

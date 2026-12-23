@@ -2,6 +2,8 @@
 
 - When the app is on Google Play: its official badge first on the download page, because the store brings updates by itself,
   and below it the APK from us. Both carry the same key, so people can change over.
+- Paddlefish in the Microsoft Store, as an MSIX package that CI builds. Joining and signing are free, updates come by
+  themselves, and nobody sees a warning. It needs the owner's developer account. After that, `winget`.
 - On-device AI, tiered by phone capability: rewrite and simplify text, summarise, ask the document. Port Mink's
   grounding check so invented names and numbers are rejected.
 - Encrypted vault with fingerprint unlock.

@@ -2,7 +2,7 @@
 
 <!-- For the people who use Paddlefish. A release shows the part with its version, and the website all of it. -->
 
-## 1.0.0
+## 1.0.1
 
 The first Paddlefish, for Android and Windows.
 

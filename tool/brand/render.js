@@ -31,12 +31,18 @@ const rounded = '<rect x="16" y="16" width="480" height="480" rx="112" fill="url
   }
   await shot(svg(dark, 0.84, night + square), 512, 'assets/brand/store_icon.png');
   await shot(svg(light, 0.84, day + square), 512, 'assets/brand/store_icon_light.png');
-  // Beside the installer's last page. It is shown at 164 × 314, and up to 2.5 times that.
-  await p.setViewportSize({ width: 410, height: 785 });
-  await p.setContent(`<style>*{margin:0}body{width:410px;height:785px;overflow:hidden}svg{display:block}</style>
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 410 785"><rect width="410" height="785" fill="url(#bg)"/>${night}
-    <g transform="translate(205 392) scale(0.68) translate(-256 -256)">${dark}</g></svg>`);
-  await p.screenshot({ path: path.join(root, 'tool/windows/side.png') });
+  // Behind the pages of the installer, which are 596 × 432 at normal size. The words stand below the water.
+  const wave = (y, high, long, shift) => `M0 432V${y}${Array.from({ length: Math.ceil(596 / long) + 2 }, (_, i) => {
+    const x = (i - shift) * long; return `${i ? '' : `L${x} ${y}`}q${long / 4} ${-high} ${long / 2} 0t${long / 2} 0`; }).join('')}V432Z`;
+  for (const [name, top, deep, surface] of [['back', '#147686', '#0A4650', '#F2F6F6'], ['back_dark', '#0F5F6D', '#07323A', '#111A1D']]) {
+    await p.setViewportSize({ width: 1192, height: 864 });
+    await p.setContent(`<style>*{margin:0}body{width:1192px;height:864px;overflow:hidden}svg{display:block}</style>
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 596 432" width="1192" height="864">${paint(top, deep)}<rect width="596" height="230" fill="url(#bg)"/>
+      <g fill="#fff"><path opacity=".07" d="${wave(150, 13, 240, .3)}"/><path opacity=".08" d="${wave(170, 11, 190, .8)}"/></g>
+      <path fill="${surface}" d="${wave(192, 9, 210, .55)}"/>
+      <g transform="translate(298 92) scale(.29) translate(-256 -256)">${dark}</g></svg>`);
+    await p.screenshot({ path: path.join(root, `tool/windows/${name}.png`) });
+  }
   for (const s of [16, 24, 32, 48, 64, 128, 256]) await shot(svg(dark, 0.88, night + rounded), s, `build/icon/${s}.png`);
   await b.close();
 })();
