@@ -194,3 +194,5 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   new push cancels the run before it.
 - The repository uses SHA-256, so commit ids have 64 characters. The merge call wants all of them.
 - Commit messages never name a model.
+- A cloud session may push its own branch only. A tag gets a 403 that shows as "the remote end hung up unexpectedly". That's
+  one reason why a release starts with a button (docs/RELEASE.md).
