@@ -74,5 +74,6 @@ Google is starting to ask for a verified developer behind every app, also outsid
 concerns a few stores in a few countries, not downloads from a website; the rest of the world is announced for 2027. Add the
 package name and the key to the verified account by then ([details](https://developer.android.com/developer-verification)).
 
-Raise both parts of `version:` in `pubspec.yaml` for every upload, such as `1.0.1+2`. Everything to fill in is in
-[the store listing](STORE.md).
+Raise both parts of `version:` in `pubspec.yaml` for every upload, such as `1.0.1+2`. The number after the `+` is the one
+Android compares. It's the same in our APKs and in the bundle, so that people can change over to Play. Everything to fill
+in is in [the store listing](STORE.md).

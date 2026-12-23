@@ -95,7 +95,7 @@ features: ideas go to the backlog. Each of these phases does the same six things
 - [x] Stress test on awkward real-world PDFs: 373 of them, through the engine and every part of the app
 - [x] Start-up time and memory, on every push (`tool/smoke/`). CI's machines stand in for a modest phone and laptop
 - [x] Privacy policy, store listing and its pictures
-- [ ] Signed release builds for Android. CI is ready for them and waits for the owner's key, see `docs/RELEASE.md`
+- [x] Signed release builds for Android, with the owner's key, see `docs/RELEASE.md`
 
 ## Phase 16 – Downloads
 - [x] A Windows installer that needs no administrator, offers Paddlefish for PDFs and removes itself without a trace

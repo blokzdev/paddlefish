@@ -51,6 +51,14 @@ jobs:
             "$RUNNER_TEMP/paddlefish.jks" "$PASSWORD" "$PASSWORD" >android/key.properties
           echo "found=true" >>"$GITHUB_OUTPUT"
       - run: flutter build apk --release --split-per-abi
+      - name: Every APK has the version code from pubspec.yaml, as the bundle does
+        run: |
+          code=$(sed -n 's/^version: .*+//p' pubspec.yaml)
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)
+          for apk in build/app/outputs/flutter-apk/app-*-release.apk; do
+            about=$("$tools/aapt2" dump badging "$apk")
+            [[ $about == *"versionCode='$code'"* ]] || { echo "$apk isn't $code: ${about%%$'\n'*}"; exit 1; }
+          done
       - run: flutter build appbundle --release
         if: steps.key.outputs.found
       - uses: actions/upload-artifact@v7
