@@ -45,7 +45,8 @@ void main() {
     await stage.tap(find.textContaining('Mark ').last);
     await stage.shot('scan_marked');
 
-    // All of it is one step to undo.
+    // The boxes go first, then what was read, all of it in one step.
+    await stage.tapTip('Undo: marking');
     await stage.tapTip('Undo: make searchable');
     await stage.settle(1500);
     await stage.tapText('Find');
