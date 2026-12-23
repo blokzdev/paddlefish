@@ -90,6 +90,12 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   one pass with `--plain-name redacts`, and set `SHOTS=<folder>` to see pages that came out different.
 - A Type 3 font may claim that every letter is as tall as the page (`test_3362.pdf` of PyMuPDF). Boxes around its words are
   then far too big. They cover too much, never too little.
+- `DIFFERS` in the `rewrites` pass has to be looked at, one by one: the edit it tries changes nothing, so neither should
+  the page. Scans and bitmap fonts may land a fraction of a pixel elsewhere, which nobody can see. Letters that moved are
+  a bug.
+- What can be seen of a line ends before its last letter does: every letter has a blank edge, wide for a "1". Compare ink
+  with ink and widths with widths, or lines look as if they didn't fit by a point or two.
+- A line may start with a star, a raised number or a blank of another size. Never take its size from its first letter.
 
 ## Git and GitHub
 
