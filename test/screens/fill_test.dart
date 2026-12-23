@@ -35,7 +35,7 @@ void main() {
     await stage.type('Zoë Marchetti');
     await stage.shot('fill_typing');
     expect(find.text('Full name'), findsOneWidget);
-    await stage.tapText('Next');
+    await stage.tapTip('Next field');
     await stage.type('zoe@example.com');
 
     // Undo counts what's being typed as done.
@@ -45,7 +45,7 @@ void main() {
     await stage.tapText('Done');
 
     // Tick boxes and lists answer to a plain tap.
-    await stage.tap(field('News, required'));
+    await stage.tap(field('Newsletter, required'));
     await stage.tap(field('Region'));
     await stage.shot('fill_choices');
     await stage.tapText('East');
@@ -62,16 +62,21 @@ void main() {
     await stage.settle(200);
     await stage.shot('sign_drawn');
     await stage.tapText('Use signature');
+    await stage.shot('sign_where');
+    expect(find.text('Tap where your signature goes'), findsOneWidget);
+    await tester.tapAt(const Offset(200, 480));
     await stage.settle();
     await stage.shot('signed');
     await stage.tapText('Done');
 
-    await stage.tapText('Tick');
+    await stage.tapText('Check');
     await tester.tapAt(const Offset(200, 560));
     await stage.settle();
     await stage.tapText('Date');
     await tester.tapAt(const Offset(80, 600));
     await stage.settle();
+    // One date is all anyone needs, so it is picked to be moved and the tool is down again.
+    await stage.tapText('Done');
     await stage.shot('fill_done');
 
     await stage.tapText('Save');
@@ -91,6 +96,7 @@ void main() {
     await stage.type('Zoë M');
     await stage.shot('sign_typed');
     await stage.tapText('Use signature');
+    await tester.tapAt(const Offset(200, 380));
     await stage.settle();
     expect(SignatureShelf(stage.services.folders).all, hasLength(2));
     await stage.shot('signed_typed');
@@ -98,11 +104,11 @@ void main() {
 
     await stage.tapTip('More');
     await stage.tapText('Tools');
-    await stage.tapText('Flatten');
+    await stage.tapText('Make final');
     await stage.settle(1200);
     expect(find.text('Fields'), findsNothing);
     await stage.shot('flattened');
-    await stage.tapTip('Undo: flatten');
+    await stage.tapTip('Undo: make final');
     await stage.settle(1200);
     expect(find.text('Fields'), findsOneWidget);
   });

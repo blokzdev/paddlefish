@@ -13,36 +13,64 @@ import '../../engine/engine.dart';
 import '../../ui/feedback.dart';
 import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
-import '../markup/markup_dock.dart';
 import '../markup/markup_painter.dart';
+import '../markup/style_options.dart';
+import '../markup/tools.dart';
 import '../viewer/page_spot.dart';
 import '../viewer/viewer_model.dart';
 import 'signatures.dart';
 
-/// Picks a signature or makes one, then puts it [into] a field, or on the page ready to be moved.
+/// Picks a signature or makes one, then puts it [into] a field, or in the reader's hand to go where they tap.
 Future<void> sign(BuildContext context, ViewerModel viewer, {PdfField? into}) async {
+  final form = viewer.form;
   viewer.markup.take(null);
-  final signature = await showSheet<Signature>(context, width: 480, builder: (_) => const _SignatureSheet());
+  final signature = await showSheet<Signature>(context, width: 480, builder: (_) => _SignatureSheet(form.pad));
   if (signature == null) return;
-  final PageSpot spot;
-  final Rect box;
-  if (into != null) {
-    final there = PageSpot.of(viewer.pdf, into.page);
-    if (there == null) return;
-    final room = there.box(into.rect);
-    final w = min(room.width, room.height * signature.aspect);
-    (spot, box) = (there, Rect.fromCenter(center: room.center, width: w, height: w / signature.aspect));
-  } else {
-    // About as big as people write, however tall or wide the signature is.
-    final landing = landingPlace(viewer, signature.aspect, min(170, 70 * signature.aspect));
-    if (landing == null) return;
-    (spot, box) = landing;
-  }
-  await viewer.markup.add(signature.markIn(box, spot, author: viewer.settings.author), label: 'Sign', pick: true);
+  form.pad.clear();
+  form.signature = signature;
+  into == null ? viewer.markup.take(MarkTool.sign, quietly: true) : await signField(viewer, into);
+}
+
+/// Puts the signature in hand on the page, standing on the line that was tapped, and picks it to be moved.
+Future<void> signAt(ViewerModel viewer, PageSpot spot, Offset at) async {
+  final form = viewer.form, signature = form.signature!, wide = signature.aspect;
+  // As tall as the last one, or about as people write.
+  final last = form.lastSigned == null ? null : viewer.session.mark(form.lastSigned!);
+  final tall = last == null ? min(170 / wide, 70.0) : spot.box(last.rect).height / spot.zoom;
+  final h = min(tall * spot.zoom, spot.rect.width * 0.8 / wide);
+  final box = Rect.fromCenter(center: at - Offset(0, h * 0.35), width: h * wide, height: h);
+  final mark = signature.markIn(spot.keepIn(box), spot, author: viewer.settings.author);
+  form.lastSigned = mark.id;
+  viewer.markup.take(null);
+  await viewer.markup.add(mark, label: 'Sign', pick: true);
+}
+
+/// Puts the signature in hand in [field], in place of any already there.
+Future<void> signField(ViewerModel viewer, PdfField field) async {
+  final form = viewer.form, signature = form.signature!, spot = PageSpot.of(viewer.pdf, field.page);
+  viewer.markup.take(null);
+  if (spot == null) return;
+  final room = spot.box(field.rect), zoom = spot.zoom;
+  // Many fields are no taller than a line of print. A signature may rise above them, as it does on paper.
+  final h = min(room.height.clamp(26 * zoom, 70 * zoom), room.width / signature.aspect), w = h * signature.aspect;
+  final box = Rect.fromLTWH(
+    room.left + min(4 * zoom, (room.width - w) / 2),
+    h > room.height ? room.bottom - h : room.center.dy - h / 2,
+    w,
+    h,
+  );
+  await viewer.markup.add(
+    signature.markIn(spot.keepIn(box), spot, author: viewer.settings.author),
+    label: 'Sign',
+    instead: form.signatureIn(field),
+  );
 }
 
 class _SignatureSheet extends StatefulWidget {
-  const _SignatureSheet();
+  const _SignatureSheet(this.pad);
+
+  /// Strokes drawn so far. They stay when the sheet slips away by accident.
+  final List<List<Offset>> pad;
 
   @override
   State<_SignatureSheet> createState() => _SignatureSheetState();
@@ -52,14 +80,12 @@ enum _Way { draw, type, picture }
 
 class _SignatureSheetState extends State<_SignatureSheet> {
   late final _shelf = SignatureShelf(context.services.folders);
-  late bool _making = _shelf.all.isEmpty;
+  late bool _making = _shelf.all.isEmpty || widget.pad.isNotEmpty;
   bool _keep = true;
   _Way _way = _Way.draw;
-  int _color = _inks.first;
+  int _color = signatureInks.first;
 
-  static const _inks = [0x14213D, 0x1B2A30, 0x1D3FA8];
-
-  final _strokes = <List<Offset>>[];
+  late final _strokes = widget.pad;
   final _name = TextEditingController();
   int _hand = 0;
   ({Uint8List png, Size size})? _picture;
@@ -280,13 +306,18 @@ class _SignatureSheetState extends State<_SignatureSheet> {
     const SizedBox(height: Gap.xs),
     Row(
       children: [
-        _inkRow(context),
+        _inks(),
         const Spacer(),
-        TextButton(
+        IconButton(
+          tooltip: 'Undo stroke',
           onPressed: _strokes.isEmpty ? null : () => setState(_strokes.removeLast),
-          child: const Text('Undo stroke'),
+          icon: const Icon(Icons.undo_rounded),
         ),
-        TextButton(onPressed: _strokes.isEmpty ? null : () => setState(_strokes.clear), child: const Text('Clear')),
+        IconButton(
+          tooltip: 'Clear',
+          onPressed: _strokes.isEmpty ? null : () => setState(_strokes.clear),
+          icon: const Icon(Icons.delete_outline_rounded),
+        ),
       ],
     ),
   ];
@@ -296,8 +327,8 @@ class _SignatureSheetState extends State<_SignatureSheet> {
       controller: _name,
       autofocus: true,
       textCapitalization: TextCapitalization.words,
-      inputFormatters: const [],
       maxLength: 40,
+      onSubmitted: (_) => _ready ? unawaited(_use()) : null,
       decoration: const InputDecoration(hintText: 'Your name or initials', counterText: ''),
       onChanged: (_) => setState(() => _problem = null),
     ),
@@ -314,11 +345,12 @@ class _SignatureSheetState extends State<_SignatureSheet> {
             selected: i == _hand,
             onTap: () => setState(() => _hand = i),
             child: SizedBox(
-              height: 60,
+              height: 64,
               child: Center(
                 child: FittedBox(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: Gap.xl),
+                    // Some of these reach well above and below their line.
+                    padding: const EdgeInsets.symmetric(horizontal: Gap.xl, vertical: Gap.m),
                     child: Text(
                       _name.text.trim().isEmpty ? 'Your name' : _name.text.trim(),
                       style: TextStyle(
@@ -335,7 +367,7 @@ class _SignatureSheetState extends State<_SignatureSheet> {
           ),
         ),
       ),
-    Align(alignment: Alignment.centerLeft, child: _inkRow(context)),
+    Align(alignment: Alignment.centerLeft, child: _inks()),
   ];
 
   List<Widget> _photographing(BuildContext context) => [
@@ -369,36 +401,11 @@ class _SignatureSheetState extends State<_SignatureSheet> {
     ),
   ];
 
-  Widget _inkRow(BuildContext context) => Row(
+  Widget _inks() => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      for (final (c, name) in const [(0x14213D, 'Navy'), (0x1B2A30, 'Black'), (0x1D3FA8, 'Blue')])
-        Semantics(
-          button: true,
-          selected: c == _color,
-          label: '$name ink',
-          child: InkResponse(
-            radius: 24,
-            onTap: () => setState(() => _color = c),
-            child: SizedBox.square(
-              dimension: 44,
-              child: Center(
-                child: Container(
-                  width: c == _color ? 30 : 24,
-                  height: c == _color ? 30 : 24,
-                  decoration: BoxDecoration(
-                    color: Color(0xFF000000 | c),
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: c == _color ? context.palette.roe : context.palette.hairline,
-                      width: c == _color ? 3 : 1,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
+      for (final c in signatureInks)
+        InkSwatch(color: c, selected: c == _color, onTap: () => setState(() => _color = c)),
     ],
   );
 }

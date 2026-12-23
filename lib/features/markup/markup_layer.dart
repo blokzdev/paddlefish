@@ -9,6 +9,8 @@ import '../../engine/engine.dart';
 import '../../ui/feedback.dart';
 import '../../ui/takes_focus.dart';
 import '../../ui/tokens.dart';
+import '../fill/form_layer.dart';
+import '../fill/signature_sheet.dart';
 import '../viewer/page_menu.dart';
 import '../viewer/page_spot.dart';
 import '../viewer/page_touch.dart';
@@ -125,6 +127,9 @@ class _DrawSurfaceState extends State<_DrawSurface> {
     final spot = s.spot, tool = model.tool!, draft = model.draft.value;
     model.hideOptions();
     if (s.travelled < 6 && _tapMark(tool, s.at)) return;
+    if (s.travelled < 12 && viewer.mode == ViewerMode.fill) {
+      if (viewer.form.fieldAt(s.at) case final field? when fillWith(context, viewer, tool, field)) return;
+    }
     if (s.travelled > 40 && s.kind == PointerDeviceKind.touch && viewer.settings.isNews('two fingers')) {
       say(context, 'Use two fingers to move or zoom the page.');
     }
@@ -136,9 +141,12 @@ class _DrawSurfaceState extends State<_DrawSurface> {
       case MarkTool.note:
         if (s.travelled < 12) unawaited(_placeNote(spot, s.at));
       case MarkTool.tick || MarkTool.cross || MarkTool.dot:
-        if (s.travelled < 12) unawaited(model.add(_tickAt(tool, spot, s.at), label: tool.label));
+        if (s.travelled < 12) unawaited(model.tick(tool, spot, s.at));
       case MarkTool.date:
         if (s.travelled < 12) unawaited(_placeDate(spot, s.at));
+      case MarkTool.sign:
+        if (s.travelled >= 12) break;
+        unawaited(signAt(viewer, spot, s.at));
       case _ when tool.group == ToolGroup.words && s.travelled < 6:
         model.draft.value = null;
         unawaited(_markWord(tool, spot, s.at));
@@ -166,7 +174,7 @@ class _DrawSurfaceState extends State<_DrawSurface> {
   /// i's, or with ticks, which often go inside a drawn box. The eraser has already dealt with anything drawn.
   bool _tapMark(MarkTool tool, Offset at) {
     if (tool == MarkTool.pen || tool == MarkTool.marker) return false;
-    if (tool.group == ToolGroup.ticks || tool.group == ToolGroup.date) return false;
+    if (const {ToolGroup.ticks, ToolGroup.date, ToolGroup.sign}.contains(tool.group)) return false;
     final mark = model.markAt(at);
     if (mark == null || (tool == MarkTool.eraser && mark.type.isInk)) return false;
     // Notes and words often go on top of a highlight or inside a box.
@@ -223,31 +231,8 @@ class _DrawSurfaceState extends State<_DrawSurface> {
     model.startText(model.newMark(MarkTool.text, spot).copyWith(rect: spot.boxToPage(spot.keepIn(box))));
   }
 
-  /// Ticks are drawn with the pen, so they stay sharp and can be recoloured.
-  Markup _tickAt(MarkTool tool, PageSpot spot, Offset at) {
-    final r = 6 * spot.zoom;
-    List<PdfPoint> line(List<(double, double)> points) => [
-      for (final (x, y) in points) spot.toPage(at + Offset(x * r, y * r)),
-    ];
-    final strokes = switch (tool) {
-      // Two strokes that share a corner, or smoothing would round it off.
-      MarkTool.tick => [
-        line([(-0.9, 0.05), (-0.25, 0.75)]),
-        line([(-0.25, 0.75), (1, -0.85)]),
-      ],
-      MarkTool.cross => [
-        line([(-0.8, -0.8), (0.8, 0.8)]),
-        line([(0.8, -0.8), (-0.8, 0.8)]),
-      ],
-      _ => [
-        line([(0, 0)]),
-      ],
-    };
-    return model.newMark(tool, spot, strokes: strokes).copyWith(rect: boundsOf(strokes.expand((s) => s)));
-  }
-
   Future<void> _placeDate(PageSpot spot, Offset at) async {
-    final today = MaterialLocalizations.of(context).formatShortDate(DateTime.now());
+    final today = writtenDate(context, DateTime.now());
     final zoom = spot.zoom, base = model.newMark(MarkTool.date, spot).copyWith(text: today);
     final words = TextPainter(
       text: TextSpan(text: today, style: textStyleOf(base, zoom)),
@@ -258,7 +243,8 @@ class _DrawSurfaceState extends State<_DrawSurface> {
     final box = spot.keepIn(
       Rect.fromLTWH(at.dx - textBoxPadding * zoom, at.dy - size.height / 2, size.width, size.height),
     );
-    await model.add(await model.fitText(base.copyWith(rect: spot.boxToPage(box))), label: 'Date');
+    model.take(null);
+    await model.add(await model.fitText(base.copyWith(rect: spot.boxToPage(box))), label: 'Date', pick: true);
   }
 
   Future<void> _placeNote(PageSpot spot, Offset at) async {
@@ -445,7 +431,10 @@ class _PickedFrameState extends State<_PickedFrame> with WidgetsBindingObserver,
     if (_hadOptions != model.options) stayInSight();
     _hadOptions = model.options;
     final m = model.isDrawing || _isLanding ? _moving ?? mark : mark;
-    final box = spot.box(m.rect).inflate(m.type.hasStroke && !m.type.isShape ? m.width * spot.zoom / 2 + 4 : 4);
+    Rect framed(Markup m) =>
+        spot.box(m.rect).inflate(m.type.hasStroke && !m.type.isShape ? m.width * spot.zoom / 2 + 4 : 4);
+    // Which handles there are is settled before a drag, or shrinking a mark would take away the one being held.
+    final box = framed(m), isSmall = framed(mark).shortestSide < 44;
 
     Widget handle(Offset at, String label, void Function(DragUpdateDetails) drag) =>
         PickHandle(at: at, label: label, onStart: _begin, onDrag: drag, onEnd: _land);
@@ -475,7 +464,7 @@ class _PickedFrameState extends State<_PickedFrame> with WidgetsBindingObserver,
           handle(spot.point(m.strokes.first.last), 'Move end', (d) => _moveEnd(mark.strokes.first.length - 1, d)),
         ] else if (m.type == MarkupType.text)
           handle(box.centerRight, 'Change width', (d) => _resize(Alignment.centerRight, d))
-        else if (m.type.canResize && min(box.width, box.height) < 44)
+        else if (m.type.canResize && isSmall)
           // Handles on every corner would bury something this small, so one stands beside it.
           handle(grab.bottomRight + const Offset(8, 8), 'Resize', (d) => _resize(Alignment.bottomRight, d))
         else if (m.type.canResize)

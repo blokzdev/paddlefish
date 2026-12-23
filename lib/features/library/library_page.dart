@@ -392,6 +392,8 @@ class DocumentCard extends StatelessWidget {
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: Ink(
+                    // Saving draws a new picture under the old name. Without this the old one stays on the screen.
+                    key: ValueKey(cover.existsSync() ? cover.lastModifiedSync() : null),
                     decoration: cover.existsSync()
                         ? BoxDecoration(
                             image: DecorationImage(

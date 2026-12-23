@@ -179,5 +179,7 @@ class Stage {
       }
       await loader.load();
     }
+    // Android's own font, which a test doesn't have and would show as boxes.
+    await (FontLoader('sans-serif')..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'))).load();
   }
 }

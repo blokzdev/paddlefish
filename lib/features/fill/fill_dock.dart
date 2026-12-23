@@ -2,10 +2,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../engine/engine.dart';
 import '../../ui/dock.dart';
+import '../../ui/keys.dart';
 import '../../ui/tokens.dart';
+import '../markup/markup_model.dart';
 import '../markup/style_options.dart';
 import '../markup/tools.dart';
 import '../viewer/viewer_model.dart';
+import 'fill_model.dart';
 import 'form_layer.dart';
 import 'signature_sheet.dart';
 
@@ -23,11 +26,28 @@ class FillDock extends StatelessWidget {
     return Dock(
       id: 'fill',
       onDone: () => viewer.enter(ViewerMode.read),
-      above: model.options && tool != null ? StyleOptions(model: model) : null,
+      above: tool == null
+          ? null
+          : model.options
+          ? StyleOptions(model: model)
+          : _Hint(model: model, tool: tool),
       children: [
         if (form.hasFields)
-          DockButton(icon: Icons.checklist_rounded, label: 'Fields', onPressed: () => _step(viewer, 1)),
-        DockButton(icon: Icons.gesture_rounded, label: 'Sign', onPressed: () => sign(context, viewer)),
+          DockButton(
+            icon: Icons.checklist_rounded,
+            label: 'Fields',
+            keys: 'Tab',
+            onPressed: () {
+              model.take(null);
+              form.goToBlank();
+            },
+          ),
+        DockButton(
+          icon: MarkTool.sign.icon,
+          label: MarkTool.sign.label,
+          selected: tool == MarkTool.sign,
+          onPressed: () => sign(context, viewer),
+        ),
         for (final group in _groups)
           Builder(
             builder: (context) {
@@ -37,7 +57,7 @@ class FillDock extends StatelessWidget {
                 label: shown.label,
                 selected: on,
                 tint: Color(0xFF000000 | model.styleOf(shown).color),
-                onPressed: () => model.take(shown),
+                onPressed: () => model.take(shown, quietly: true),
               );
             },
           ),
@@ -45,50 +65,129 @@ class FillDock extends StatelessWidget {
     );
   }
 
-  void _step(ViewerModel viewer, int by) {
-    viewer.markup.take(null);
-    viewer.form.step(by);
-  }
-
   Widget _fieldDock(BuildContext context, ViewerModel viewer, PdfField field) {
-    final (at, of) = viewer.form.progress ?? (0, 0);
+    final form = viewer.form, isTicked = field.checked;
+    // Icons show how things are. Words say what a tap does.
     final (icon, label) = switch (field.type) {
-      FieldType.checkbox when field.checked => (Icons.check_box_outline_blank_rounded, 'Untick'),
-      FieldType.checkbox => (Icons.check_box_rounded, 'Tick'),
-      FieldType.radio => (Icons.radio_button_checked_rounded, 'Choose'),
+      _ when form.wantsSignature(field) => (MarkTool.sign.icon, MarkTool.sign.label),
+      FieldType.checkbox when isTicked => (Icons.check_box_rounded, 'Uncheck'),
+      FieldType.checkbox => (Icons.check_box_outline_blank_rounded, 'Check'),
+      FieldType.radio when isTicked => (Icons.radio_button_checked_rounded, 'Clear'),
+      FieldType.radio => (Icons.radio_button_off_rounded, 'Choose'),
       FieldType.dropdown || FieldType.list => (Icons.arrow_drop_down_circle_outlined, 'Choose'),
-      FieldType.signature => (Icons.gesture_rounded, 'Sign'),
+      _ when field.rules.hint == FieldHint.date => (Icons.today_rounded, 'Calendar'),
       _ => (null, ''),
     };
     return Dock(
       id: 'field',
-      onDone: viewer.form.leave,
+      onDone: viewer.leaveField,
       children: [
-        DockButton(icon: Icons.keyboard_arrow_up_rounded, label: 'Previous', onPressed: () => _step(viewer, -1)),
-        DockButton(icon: Icons.keyboard_arrow_down_rounded, label: 'Next', onPressed: () => _step(viewer, 1)),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Gap.s),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 120),
-                child: Text(field.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.labelLarge),
-              ),
-              Text('$at of $of', style: context.text.bodySmall),
-            ],
-          ),
+        DockButton(
+          icon: Icons.keyboard_arrow_up_rounded,
+          label: 'Previous field',
+          keys: 'Shift Tab',
+          compact: true,
+          onPressed: () => form.step(-1),
         ),
+        DockButton(
+          icon: Icons.keyboard_arrow_down_rounded,
+          label: 'Next field',
+          keys: 'Tab',
+          compact: true,
+          onPressed: () => form.step(1),
+        ),
+        _About(form: form, field: field),
         if (icon != null)
           DockButton(
             icon: icon,
             label: label,
-            onPressed: field.type == FieldType.checkbox || field.type == FieldType.radio
-                // Stay on the field, so stepping carries on from here.
-                ? () => viewer.form.toggle(field)
-                : () => useField(context, viewer, field),
+            keys: hasKeyboard && !form.isTyping ? 'Space' : null,
+            onPressed: () => actOn(context, viewer, field),
           ),
+        if (field.type == FieldType.text && form.wantsSignature(field))
+          DockButton(icon: Icons.keyboard_rounded, label: 'Type', onPressed: () => form.typeInstead(field)),
       ],
     );
   }
+}
+
+/// Which field this is, and what's worth knowing about it.
+class _About extends StatelessWidget {
+  const _About({required this.form, required this.field});
+  final FillModel form;
+  final PdfField field;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: form.text,
+    builder: (context, _) {
+      final needed = form.missing.length,
+          left = form.blanks.length,
+          typed = form.text.text,
+          over = form.overflows,
+          most = field.maxLength;
+      final status = switch (field.rules.datePattern) {
+        _ when over => 'Too long to show',
+        _ when form.isTyping && most != null && most - typed.length < 6 => '${typed.length} of $most',
+        final pattern when form.isTyping && typed.isEmpty && pattern.isNotEmpty => pattern,
+        _ when needed > 0 => '$needed required left',
+        _ => left == 0 ? 'All filled in' : '$left left',
+      };
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Gap.s),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width < 480 ? 136 : 260),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                field.label,
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: context.text.labelLarge!.copyWith(height: 1.15),
+              ),
+              Text(
+                status,
+                maxLines: 1,
+                style: context.text.bodySmall!.copyWith(color: over ? context.colors.error : null),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// What to do with the tool in hand. Its options are one tap away.
+class _Hint extends StatelessWidget {
+  const _Hint({required this.model, required this.tool});
+  final MarkupModel model;
+  final MarkTool tool;
+
+  @override
+  Widget build(BuildContext context) => OptionRow([
+    if (tool.group == ToolGroup.ticks)
+      for (final t in tool.group.tools)
+        DockButton(icon: t.icon, label: t.label, selected: t == tool, onPressed: () => model.take(t, quietly: true))
+    else
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Gap.s),
+        child: SizedBox(
+          height: 48,
+          child: Center(
+            child: Text(switch (tool) {
+              MarkTool.sign => 'Tap where your signature goes',
+              MarkTool.date => 'Tap where the date goes',
+              _ => 'Tap where you want to write',
+            }, style: context.text.bodyMedium),
+          ),
+        ),
+      ),
+    if (tool != MarkTool.sign) ...[
+      const DockDivider(),
+      DockButton(icon: Icons.palette_outlined, label: 'Style', onPressed: model.showOptions),
+    ],
+  ]);
 }

@@ -161,8 +161,10 @@ Future<bool> confirm(
         title: title,
         body: Text(body),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          // Enter does what was asked for, but nothing that is lost for good.
+          TextButton(autofocus: danger, onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
           FilledButton(
+            autofocus: !danger,
             style: danger
                 ? FilledButton.styleFrom(backgroundColor: context.colors.error, foregroundColor: context.colors.onError)
                 : null,

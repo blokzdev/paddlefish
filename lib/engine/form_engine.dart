@@ -2,9 +2,12 @@
 library;
 
 import 'dart:ffi';
+import 'dart:math';
 
 import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfRect;
 
+import 'form_labels.dart';
+import 'form_rules.dart';
 import 'native.dart';
 
 enum FieldType { text, checkbox, radio, dropdown, list, button, signature }
@@ -26,6 +29,8 @@ class PdfField {
     required this.multiline,
     required this.password,
     required this.fontSize,
+    this.maxLength,
+    this.rules = const FieldRules(),
   });
 
   final int page;
@@ -42,6 +47,10 @@ class PdfField {
   final Set<int> selected;
   final bool readOnly, required, multiline, password;
   final double fontSize;
+
+  /// The most letters that fit, if the form's author set a limit.
+  final int? maxLength;
+  final FieldRules rules;
 
   bool get isFillable => !readOnly && type != FieldType.button;
   bool get isEmpty => switch (type) {
@@ -61,6 +70,9 @@ class FieldChange {
   final bool? checked;
   final int? option;
 }
+
+/// One field and what to put in it.
+typedef FieldFill = (PdfField, FieldChange);
 
 R _withForm<R>(FPDF_DOCUMENT doc, R Function(FPDF_FORMHANDLE form) body) => using((a) {
   final info = a<FPDF_FORMFILLINFO>();
@@ -84,30 +96,60 @@ R _withFormPage<R>(FPDF_DOCUMENT doc, FPDF_FORMHANDLE form, int number, R Functi
       }
     });
 
-/// Every field in the document, page by page, in the order the form's author laid them out.
-List<PdfField> readFields(FPDF_DOCUMENT doc) {
+/// Every field in the document, or on some [pages] of it, in the order the form's author laid them out.
+List<PdfField> readFields(FPDF_DOCUMENT doc, {Set<int>? pages}) {
   if (pdf.FPDF_GetFormType(doc) == 0) return const [];
   return _withForm(doc, (form) {
     final fields = <PdfField>[];
     for (var number = 1; number <= pdf.FPDF_GetPageCount(doc); number++) {
+      if (pages?.contains(number) == false) continue;
       _withFormPage(doc, form, number, (page) {
-        final origin = PageOrigin.of(page);
+        final origin = PageOrigin.of(page), here = <PdfField>[], words = PrintedLabels(page);
         for (var i = 0; i < pdf.FPDFPage_GetAnnotCount(page); i++) {
           final annot = pdf.FPDFPage_GetAnnot(page, i);
           if (annot == nullptr) continue;
           final field = pdf.FPDFAnnot_GetSubtype(annot) == FPDF_ANNOT_WIDGET
-              ? _readField(form, annot, number, i, origin)
+              ? _readField(form, annot, number, i, origin, words)
               : null;
-          if (field != null) fields.add(field);
+          if (field != null) here.add(field);
           pdf.FPDFPage_CloseAnnot(annot);
         }
+        fields.addAll(readingOrder(here));
       });
     }
     return fields;
   });
 }
 
-PdfField? _readField(FPDF_FORMHANDLE form, FPDF_ANNOTATION annot, int page, int index, PageOrigin origin) => using((a) {
+/// The author's order, except where two fields on one line were laid out back to front.
+List<PdfField> readingOrder(List<PdfField> fields) {
+  bool sameLine(PdfRect a, PdfRect b) =>
+      min(a.top, b.top) - max(a.bottom, b.bottom) > min(a.top - a.bottom, b.top - b.bottom) / 2;
+  bool swapped(PdfField a, PdfField b) => sameLine(a.rect, b.rect) && b.rect.right <= a.rect.left + 1;
+
+  final sorted = [...fields];
+  final back = [for (var i = 1; i < sorted.length; i++) swapped(sorted[i - 1], sorted[i])].where((b) => b).length;
+  final on = [for (var i = 1; i < sorted.length; i++) swapped(sorted[i], sorted[i - 1])].where((b) => b).length;
+  // Mostly right to left is how some languages are read.
+  if (back > on) return sorted;
+  for (var i = 1; i < sorted.length; i++) {
+    for (var j = i; j > 0 && swapped(sorted[j - 1], sorted[j]); j--) {
+      final moved = sorted[j];
+      sorted[j] = sorted[j - 1];
+      sorted[j - 1] = moved;
+    }
+  }
+  return sorted;
+}
+
+PdfField? _readField(
+  FPDF_FORMHANDLE form,
+  FPDF_ANNOTATION annot,
+  int page,
+  int index,
+  PageOrigin origin,
+  PrintedLabels words,
+) => using((a) {
   final type = switch (pdf.FPDFAnnot_GetFormFieldType(form, annot)) {
     FPDF_FORMFIELD_TEXTFIELD => FieldType.text,
     FPDF_FORMFIELD_CHECKBOX => FieldType.checkbox,
@@ -130,15 +172,28 @@ PdfField? _readField(FPDF_FORMHANDLE form, FPDF_ANNOTATION annot, int page, int 
     for (var o = 0; o < pdf.FPDFAnnot_GetOptionCount(form, annot); o++)
       readWide((b, n) => pdf.FPDFAnnot_GetOptionLabel(form, annot, o, b, n)),
   ];
-  final size = a<Float>();
+  final size = a<Float>(), most = a<Float>();
   pdf.FPDFAnnot_GetFontSize(form, annot, size);
+  final limited = type == FieldType.text && pdf.FPDFAnnot_GetNumberValue(annot, a.bytes('MaxLen'), most) != 0;
+  String script(int event) => type != FieldType.text
+      ? ''
+      : readWide((b, n) => pdf.FPDFAnnot_GetFormAdditionalActionJavaScript(form, annot, event, b, n));
+  // "Date Format: MM/DD/YYYY" tells how, not what.
+  final box = PdfRect(r.ref.left, r.ref.top, r.ref.right, r.ref.bottom);
+  final isNamed =
+      label.isNotEmpty &&
+      label != name.split('.').last.replaceAll(RegExp(r'\[\d+\]'), '') &&
+      !label.contains(RegExp(r'\bformat\b', caseSensitive: false));
+  final shown = isNamed
+      ? PrintedLabels.brief(label)
+      : words.near(box, isTick: type == .checkbox || type == .radio) ?? _humanize(name);
   return PdfField(
     page: page,
     index: index,
     name: name,
-    label: label.isEmpty ? _humanize(name) : label,
+    label: shown,
     type: type,
-    rect: origin.toPage(PdfRect(r.ref.left, r.ref.top, r.ref.right, r.ref.bottom)),
+    rect: origin.toPage(box),
     value: readWide((b, n) => pdf.FPDFAnnot_GetFormFieldValue(form, annot, b, n)),
     checked: pdf.FPDFAnnot_IsChecked(form, annot) != 0,
     options: options,
@@ -151,52 +206,119 @@ PdfField? _readField(FPDF_FORMHANDLE form, FPDF_ANNOTATION annot, int page, int 
     multiline: type == FieldType.text && flags & FPDF_FORMFLAG_TEXT_MULTILINE != 0,
     password: type == FieldType.text && flags & FPDF_FORMFLAG_TEXT_PASSWORD != 0,
     fontSize: size.value,
+    maxLength: limited && most.value >= 1 ? most.value.round() : null,
+    rules: type != FieldType.text
+        ? const FieldRules()
+        : FieldRules.of(
+            isNamed ? label : '$shown\n$label',
+            keystroke: script(FPDF_ANNOT_AACTION_KEY_STROKE),
+            format: script(FPDF_ANNOT_AACTION_FORMAT),
+            calculate: script(FPDF_ANNOT_AACTION_CALCULATE),
+          ),
   );
 });
 
-/// `applicant.full_name[0]` reads better as `Full name`.
+/// `applicant.r_full_name1[0]` reads better as `Full name`.
 String _humanize(String name) {
-  final last = name.split('.').last.replaceAll(RegExp(r'\[\d+\]'), '');
-  final words = last
+  final words = name
+      .split('.')
+      .last
+      .replaceAll(RegExp(r'\[\d+\]'), '')
       .replaceAllMapped(RegExp(r'([a-z])([A-Z])'), (m) => '${m[1]} ${m[2]}')
       .replaceAll(RegExp(r'[_\-]+'), ' ')
-      .trim()
-      .toLowerCase();
+      .toLowerCase()
+      .replaceAll(RegExp(r'^\w (?=\w{2})| ?\d+$'), '')
+      .trim();
+  if (words.startsWith(RegExp(r'init(ial)?s?$'))) return 'Initials';
   return words.isEmpty ? 'Field' : words[0].toUpperCase() + words.substring(1);
 }
 
-/// Fills one field. PDFium redraws it, and every copy of it, exactly as the form's author styled it.
-void fillField(FPDF_DOCUMENT doc, PdfField field, FieldChange change) => _withForm(
-  doc,
-  (form) => _withFormPage(doc, form, field.page, (page) {
-    final annot = _locate(form, page, field);
-    if (annot == nullptr) throw EngineException('"${field.label}" could not be found on this page.');
-    try {
-      if (change.text case final text?) {
-        if (pdf.FORM_SetFocusedAnnot(form, annot) == 0) {
-          throw EngineException('"${field.label}" can\'t be edited.');
-        }
-        pdf.FORM_SelectAllText(form, page);
-        using((a) => pdf.FORM_ReplaceSelection(form, page, a.wide(text)));
-      } else if (change.option case final option?) {
-        pdf.FORM_SetFocusedAnnot(form, annot);
-        pdf.FORM_SetIndexSelected(form, page, option, change.checked! ? 1 : 0);
-      } else if ((pdf.FPDFAnnot_IsChecked(form, annot) != 0) != change.checked) {
-        using((a) {
-          final r = a<FS_RECTF>();
-          pdf.FPDFAnnot_GetRect(annot, r);
-          final x = (r.ref.left + r.ref.right) / 2, y = (r.ref.bottom + r.ref.top) / 2;
-          pdf.FORM_OnMouseMove(form, page, 0, x, y);
-          pdf.FORM_OnLButtonDown(form, page, 0, x, y);
-          pdf.FORM_OnLButtonUp(form, page, 0, x, y);
-        });
-      }
-      pdf.FORM_ForceToKillFocus(form);
-    } finally {
-      pdf.FPDFPage_CloseAnnot(annot);
+/// Fills fields one after the other. PDFium redraws them exactly as the form's author styled them. [pages] are any others
+/// that show copies of them, for PDFium only redraws what is on pages that are open.
+void fillFields(FPDF_DOCUMENT doc, List<FieldFill> fills, {Set<int> pages = const {}}) {
+  // PDFium won't write in a field that readers may not change, such as a total, nor turn a radio button off. Both are
+  // told by flags, which it only looks at when it opens the form.
+  final held = [
+    for (final (field, change) in fills)
+      if (field.type == FieldType.text && field.readOnly)
+        (field, FPDF_FORMFLAG_READONLY)
+      else if (field.type == FieldType.radio && change.checked == false)
+        (field, _isRadio | _staysOn),
+  ];
+  void setFlags({required bool on}) => _onFields(doc, {for (final (field, _) in held) field.page}, (form, find) {
+    for (final (field, flags) in held) {
+      final annot = find(field).annot, now = pdf.FPDFAnnot_GetFormFieldFlags(form, annot);
+      pdf.FPDFAnnot_SetFormFieldFlags(form, annot, on ? now | flags : now & ~flags);
     }
-  }),
-);
+  });
+  if (held.isNotEmpty) setFlags(on: false);
+  try {
+    _onFields(doc, {for (final (field, _) in fills) field.page, ...pages}, (form, find) {
+      for (final (field, change) in fills) {
+        final (:page, :annot) = find(field);
+        _fill(form, page, annot, field, change);
+      }
+    });
+  } finally {
+    if (held.isNotEmpty) setFlags(on: true);
+  }
+}
+
+const _staysOn = 1 << 14, _isRadio = 1 << 15;
+
+void _fill(FPDF_FORMHANDLE form, FPDF_PAGE page, FPDF_ANNOTATION annot, PdfField field, FieldChange change) {
+  if (change.text case final text?) {
+    if (pdf.FORM_SetFocusedAnnot(form, annot) == 0) {
+      throw EngineException('"${field.label}" can\'t be edited.');
+    }
+    pdf.FORM_SelectAllText(form, page);
+    using((a) => pdf.FORM_ReplaceSelection(form, page, a.wide(text)));
+  } else if (change.option case final option?) {
+    pdf.FORM_SetFocusedAnnot(form, annot);
+    pdf.FORM_SetIndexSelected(form, page, option, change.checked! ? 1 : 0);
+  } else if ((pdf.FPDFAnnot_IsChecked(form, annot) != 0) != change.checked) {
+    using((a) {
+      final r = a<FS_RECTF>();
+      pdf.FPDFAnnot_GetRect(annot, r);
+      final x = (r.ref.left + r.ref.right) / 2, y = (r.ref.bottom + r.ref.top) / 2;
+      pdf.FORM_OnMouseMove(form, page, 0, x, y);
+      pdf.FORM_OnLButtonDown(form, page, 0, x, y);
+      pdf.FORM_OnLButtonUp(form, page, 0, x, y);
+    });
+  }
+  pdf.FORM_ForceToKillFocus(form);
+}
+
+typedef _Found = ({FPDF_PAGE page, FPDF_ANNOTATION annot});
+
+/// Runs [body] with all of [pages] open at once, and a way to find fields on them.
+void _onFields(
+  FPDF_DOCUMENT doc,
+  Set<int> pages,
+  void Function(FPDF_FORMHANDLE form, _Found Function(PdfField field) find) body,
+) => _withForm(doc, (form) {
+  final open = <int, FPDF_PAGE>{}, held = <FPDF_ANNOTATION>[];
+  void next(List<int> rest) {
+    if (rest.isNotEmpty) {
+      return _withFormPage(doc, form, rest.first, (page) {
+        open[rest.first] = page;
+        next(rest.sublist(1));
+      });
+    }
+    try {
+      body(form, (field) {
+        final page = open[field.page]!, annot = _locate(form, page, field);
+        if (annot == nullptr) throw EngineException('"${field.label}" could not be found on this page.');
+        held.add(annot);
+        return (page: page, annot: annot);
+      });
+    } finally {
+      held.forEach(pdf.FPDFPage_CloseAnnot);
+    }
+  }
+
+  next(pages.toList());
+});
 
 FPDF_ANNOTATION _locate(FPDF_FORMHANDLE form, FPDF_PAGE page, PdfField field) {
   final origin = PageOrigin.of(page);

@@ -41,9 +41,16 @@ Future<void> showTools(BuildContext context, ViewerModel viewer, {Rect? from}) a
       SheetChoice(
         () => viewer.flatten(context),
         Icons.layers_outlined,
-        'Flatten',
-        detail: "Turn marks and form answers into page content that can't be changed",
+        'Make final',
+        detail: 'Answers, signatures and marks become part of the page, so nobody can change them',
       ),
+      if (viewer.form.isFilled)
+        SheetChoice(
+          () => viewer.clearForm(context),
+          Icons.restart_alt_rounded,
+          'Clear form',
+          detail: 'Empty every field and start over',
+        ),
       if (session.pageCount > 1)
         SheetChoice(() => splitDocument(context, viewer), Icons.call_split_rounded, 'Split into several PDFs'),
       SheetChoice(() => makeSmaller(context, viewer), Icons.compress_rounded, 'Make a smaller copy'),

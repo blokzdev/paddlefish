@@ -23,7 +23,16 @@ const _shortcuts = {
     'Bookmark this page': 'Ctrl B',
   },
   'Size': {'Zoom in and out': 'Ctrl +, Ctrl −', 'Fit to width': 'Ctrl 0', 'Fit whole page': 'Ctrl 1'},
-  'Changes': {'Undo': 'Ctrl Z', 'Redo': 'Ctrl Y', 'Copy what is selected': 'Ctrl C', 'Delete a mark': 'Delete'},
+  'Changes': {
+    'Undo': 'Ctrl Z',
+    'Redo': 'Ctrl Y',
+    'Copy words or a mark': 'Ctrl C',
+    'Paste a mark': 'Ctrl V',
+    'Move a mark': 'Arrows',
+    'Move it further': 'Shift and arrows',
+    'Delete a mark': 'Delete',
+  },
+  'Forms': {'Next and previous field': 'Tab, Shift Tab', 'Check, choose or sign': 'Space', 'Done with a field': 'Esc'},
 };
 
 Future<void> showShortcuts(BuildContext context) => showSheet<void>(

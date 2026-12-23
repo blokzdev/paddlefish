@@ -13,7 +13,6 @@ import '../../core/settings.dart';
 import '../../ui/feedback.dart';
 import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
-import '../../engine/engine.dart' show FieldType;
 import '../document/session.dart';
 import '../edit/edit_model.dart';
 import '../fill/fill_model.dart';
@@ -75,7 +74,7 @@ class ViewerModel extends ChangeNotifier {
   );
   late final SearchModel search = SearchModel(pdf, moves);
   late final MarkupModel markup = MarkupModel(session, services.settings, pdf);
-  late final FillModel form = FillModel(session, pdf, reveal: moves.reveal, onError: (e) => markup.onError?.call(e));
+  late final FillModel form = FillModel(session, pdf, moves, onError: (e) => markup.onError?.call(e));
   late final RedactModel redact = RedactModel(session, markup, pdf);
   late final EditModel edit = EditModel(
     session,
@@ -93,6 +92,9 @@ class ViewerModel extends ChangeNotifier {
 
   /// Asks for another document to open in place of this one.
   VoidCallback? onOpenAnother;
+
+  /// Closes the document, whatever is going on in it.
+  VoidCallback? onClose;
   bool _disposed = false;
 
   Settings get settings => services.settings;
@@ -280,7 +282,23 @@ class ViewerModel extends ChangeNotifier {
   ViewerMode _mode = ViewerMode.read;
   ViewerMode get mode => _mode;
 
+  /// Whether filling in began with a tap on a field. Being done with the field is then being done.
+  bool _onlyField = false;
+
+  /// Makes ready to fill in a field that was tapped.
+  void fillField() {
+    if (_mode == ViewerMode.fill) return;
+    enter(ViewerMode.fill);
+    _onlyField = true;
+  }
+
+  void leaveField() {
+    form.leave();
+    if (_onlyField) enter(ViewerMode.read);
+  }
+
   void enter(ViewerMode mode) {
+    _onlyField = false;
     markup.take(null);
     form.leave();
     if (_mode == ViewerMode.edit && mode != ViewerMode.edit) edit.leave();
@@ -374,10 +392,7 @@ class ViewerModel extends ChangeNotifier {
 
   /// Whether keys belong to a text field right now.
   bool get isTyping =>
-      (search.isOpen && search.focus.hasFocus) ||
-      markup.typing != null ||
-      edit.typing != null ||
-      form.current?.type == FieldType.text;
+      (search.isOpen && search.focus.hasFocus) || markup.typing != null || edit.typing != null || form.isTyping;
 
   /// Closes the most recent thing. False if there was nothing to close.
   bool stepBack() {
@@ -390,7 +405,7 @@ class ViewerModel extends ChangeNotifier {
       return true;
     }
     if (form.current != null) {
-      form.leave();
+      leaveField();
       return true;
     }
     if (markup.stepBack() || edit.stepBack()) return true;
@@ -471,11 +486,19 @@ class ViewerModel extends ChangeNotifier {
   Future<void> flatten(BuildContext context) async {
     if (!await finishTyping() || !context.mounted) return;
     markup.select(null);
-    final done = await attemptSlowly(context, 'Flattening', () async {
-      await session.edit('Flatten', session.engine.flatten);
+    form.leave();
+    final done = await attemptSlowly(context, 'Making it final', () async {
+      await session.edit('Make final', session.engine.flatten);
       return true;
     });
-    if (done != null && context.mounted) say(context, 'Flattened. Undo brings everything back.');
+    if (done != null && context.mounted) say(context, 'Made final. You can undo this until you close the document.');
+  }
+
+  /// Empties the form.
+  Future<void> clearForm(BuildContext context) async {
+    form.leave();
+    await attempt(context, session.clearFields);
+    if (context.mounted) say(context, 'Form cleared', action: 'Undo', onAction: undo);
   }
 
   /// Puts down anything half typed, so it counts as part of the document. False if that didn't work, in which case it
@@ -514,7 +537,7 @@ class ViewerModel extends ChangeNotifier {
   }
 
   /// Saves over the original, or asks where to if we can't. False if nothing was saved.
-  Future<bool> save(BuildContext context) async {
+  Future<bool> save(BuildContext context, {bool leaving = false}) async {
     if (!await _readyToSend(context) || !context.mounted) return false;
     if (!session.source.canWrite) return _saveElsewhere(context);
     final ok = await attemptSlowly(context, 'Saving', () async {
@@ -523,8 +546,21 @@ class ViewerModel extends ChangeNotifier {
     });
     if (ok == null) return false;
     _noteLock();
-    if (context.mounted) say(context, 'Saved');
+    if (!context.mounted) return true;
+    final missing = form.isUsed ? form.missing.length : 0;
+    if (missing == 0) {
+      say(context, 'Saved');
+    } else {
+      final note = 'Saved. ${count(missing, 'required field is', 'required fields are')} still empty.';
+      leaving ? say(context, note) : say(context, note, action: 'Show', onAction: _showMissing);
+    }
     return true;
+  }
+
+  void _showMissing() {
+    if (_disposed) return;
+    if (_mode != ViewerMode.fill) enter(ViewerMode.fill);
+    form.goToMissing();
   }
 
   /// Undoes the last thing done, counting whatever is half typed as done.
@@ -558,7 +594,27 @@ class ViewerModel extends ChangeNotifier {
 
   Future<void> share(BuildContext context) async {
     if (!await _readyToSend(context) || !context.mounted) return;
-    final path = await attemptSlowly(context, 'Getting it ready', session.export);
+    var fixed = false;
+    if (await session.hasLooseParts()) {
+      if (!context.mounted) return;
+      final choice = await showChoices<bool>(
+        context,
+        title: 'Share',
+        choices: const [
+          SheetChoice(
+            true,
+            Icons.verified_outlined,
+            'A final copy',
+            detail: 'Nobody can change what is filled in, signed or marked',
+          ),
+          SheetChoice(false, Icons.edit_document, 'As it is', detail: 'Others can still fill it in and change marks'),
+        ],
+      );
+      if (choice == null) return;
+      fixed = choice;
+    }
+    if (!context.mounted) return;
+    final path = await attemptSlowly(context, 'Getting it ready', () => session.export(fixed: fixed));
     if (path != null && context.mounted) {
       await attempt(context, () => services.files.share(path, name: _pdfName));
     }
@@ -586,10 +642,10 @@ class ViewerModel extends ChangeNotifier {
   /// Tells the library whether the file as just saved needs a password, and draws its new cover if not.
   void _noteLock() {
     final library = services.library, entry = library.find(session.source);
-    if (entry != null && entry.locked != session.isLocked) {
-      library.put(entry.copyWith(locked: session.isLocked));
+    if (entry != null && entry.locked != session.needsPassword) {
+      library.put(entry.copyWith(locked: session.needsPassword));
       final cover = library.cover(entry);
-      if (session.isLocked && cover.existsSync()) cover.deleteSync();
+      if (session.needsPassword && cover.existsSync()) cover.deleteSync();
     }
     unawaited(_makeCover(fresh: true));
   }
