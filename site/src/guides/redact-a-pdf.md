@@ -2,7 +2,7 @@
 order: 5
 name: Redact a PDF
 title: How to redact a PDF so that it’s really gone
-description: Black out names, numbers and addresses in a PDF so that they’re really gone from the file. It’s free, and you don’t have to upload anything.
+description: Black out names, numbers and addresses in a PDF so that they’re really gone from the file. You can check that they are, and you don’t have to upload anything.
 lead: If you draw a black box over a phone number, the number is usually still in the file. This is how to take it out, and how to check that it’s gone.
 screens: [phone-find, phone-redact]
 alt: ["A list of personal details that were found, such as email addresses and card numbers", "The report after redacting: checked, no text left under the boxes"]

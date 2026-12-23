@@ -1,15 +1,12 @@
-"""Lays out what a release has: the downloads, release.json for the website, and build/notes.md.
-
-    tool/release.py v1.0.0
+"""Lays out what a release of the version in pubspec.yaml has: the downloads, release.json for the website, and
+build/notes.md.
 """
 import hashlib, json, re, shutil, sys
 from datetime import datetime, timezone
 from pathlib import Path
 
 root = Path(__file__).parent.parent
-version = sys.argv[1].removeprefix('v')
-if not re.search(rf'^version: {re.escape(version)}\+\d+$', (root / 'pubspec.yaml').read_text(), re.M):
-    sys.exit(f"pubspec.yaml isn't at {version}.")
+version = re.search(r'^version: ([\d.]+)\+\d+$', (root / 'pubspec.yaml').read_text(), re.M)[1]
 
 changes = re.split(r'^## ', (root / 'docs/CHANGES.md').read_text(), flags=re.M)
 notes = next((c.split('\n', 1)[1].strip() for c in changes if re.match(rf'{re.escape(version)}\b', c)), '')

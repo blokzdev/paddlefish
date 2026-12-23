@@ -12,7 +12,7 @@ const card = `<style>${font('B', 'BricolageGrotesque-Bold', 700)}${font('I', 'In
 h1{font:700 86px/.99 B;letter-spacing:-.025em;margin:46px 0 26px}p{font-size:33px;line-height:1.35;color:#dcebed}
 .phone{position:absolute;right:88px;top:62px;width:330px;border:11px solid #0c1719;border-radius:52px;overflow:hidden;background:#0c1719;transform:rotate(4deg)}.phone img{display:block;width:100%;border-radius:41px}</style>
 <svg class="waves" viewBox="0 0 1600 220" preserveAspectRatio="none"><path fill="#0f6674" d="M0 96 Q240 20 520 84 T1060 70 T1600 44 V220 H0Z"/><path fill="#137988" d="M0 150 Q320 94 640 144 T1200 130 T1600 114 V220 H0Z"/></svg>
-<div class="words"><div class="name">${svg}Paddlefish</div><h1>Smooth<br>sailing for<br>every PDF</h1><p>A free PDF editor<br>for Windows and Android.</p></div>
+<div class="words"><div class="name">${svg}Paddlefish</div><h1>Smooth<br>sailing for<br>every PDF</h1><p>Edit, sign, scan and redact,<br>on Windows and Android.</p></div>
 <div class="phone"><img src="${data('site/src/pictures/phone-read-light.webp', 'image/webp')}"></div>`;
 const touch = `<style>*{margin:0}body{width:180px;height:180px;background:#0b5561;display:grid;place-items:center}svg{width:128px;height:128px}</style>${svg}`;
 (async () => {

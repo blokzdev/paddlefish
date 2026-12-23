@@ -102,7 +102,7 @@ features: ideas go to the backlog. Each of these phases does the same six things
 - [x] The installer is one window in our own look, light and dark, with one button to press. An update says so, and closes an
   open Paddlefish without losing work
 - [x] Everything the app needs comes with it, also on a new PC. CI installs, uses and removes what people download
-- [x] A tag publishes a version, with names that never change and what's new in it
+- [x] A button on GitHub publishes a version, with names that never change and what's new in it
 
 ## Phase 17 – Website: foundation and home page
 - [x] `site/` with the app's own colors, letters and mark, light and dark, from phone to desktop

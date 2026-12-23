@@ -8,11 +8,12 @@ GitHub Actions builds both apps on every push. The files are under **Actions →
 ## Publishing a version
 
 1. Raise `version:` in `pubspec.yaml`, and say what's new in `docs/CHANGES.md`. Merge that into `main`.
-2. Tag that commit and push the tag: `git tag v1.0.1 && git push origin v1.0.1`.
+2. On GitHub: [**Actions → Build**](https://github.com/blokzdev/paddlefish/actions/workflows/build.yml) → **Run
+   workflow** → **Run workflow**.
 
-CI runs every check first and then publishes the release. The names of the files never change, so
-`https://github.com/blokzdev/paddlefish/releases/latest/download/Paddlefish-Setup.exe` is always the newest. The Android
-app is among them once there is a key (below).
+It runs every check first, then makes the tag and publishes the release. A version that is out already is refused. The names
+of the files never change, so `https://github.com/blokzdev/paddlefish/releases/latest/download/Paddlefish-Setup.exe` is
+always the newest. The Android app is among them once there is a key (below).
 
 The website shows the version it finds when it is built. To have it built after every release, make a deploy hook for
 `main` in Vercel (**Settings → Git → Deploy Hooks**) and add its address on GitHub as the secret `SITE_HOOK`. Without that,

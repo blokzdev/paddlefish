@@ -2,7 +2,7 @@
 order: 7
 name: Combine and arrange
 title: How to merge, split and rearrange PDFs
-description: Merge PDFs into one file, split them, and reorder, rotate, delete or pull out pages. Free on Android and Windows, on your own device.
+description: Merge PDFs into one file, split them, and reorder, rotate, delete or pull out pages. It works on Android and Windows, on your own device.
 lead: Join files, put pages in order, or take out just the ones you need.
 screens: [phone-pages]
 alt: ["All pages of a document as small pictures, ready to be rearranged"]
