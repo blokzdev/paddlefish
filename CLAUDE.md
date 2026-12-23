@@ -21,6 +21,8 @@ Read these before starting work:
 - Write down what was hard to find out in `docs/NOTES.md`, right away.
 - Unsure whether something belongs in v1? Put it in the backlog and move on.
 - Every phase ends with: analyzer clean, tests green, screens looked at (`tool/shots.sh`), roadmap ticked, commit, push.
+- Claude handles releases by default (`docs/RELEASE.md`): say which version is going out and send the link to its run, then
+  confirm that it is out and that the website's buttons lead to it. If anything is off, stop and ask first.
 - Never commit model names or secrets.
 
 ## Engineering principles
