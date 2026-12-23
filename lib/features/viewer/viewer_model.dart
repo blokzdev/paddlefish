@@ -17,6 +17,7 @@ import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
 import '../document/session.dart';
 import '../edit/edit_model.dart';
+import '../edit/paper_color.dart';
 import '../fill/fill_model.dart';
 import '../markup/comment_sheet.dart';
 import '../library/covers.dart';
@@ -228,6 +229,7 @@ class ViewerModel extends ChangeNotifier {
       _typingView = (_typingView?.$1 ?? pdf.value.clone(), id);
       if (mark != null) moves.reveal(mark.page, mark.rect, fontSize: mark.fontSize);
       if (words != null) {
+        unawaited(_findPaper(words));
         moves.reveal(words.page, words.area, fontSize: words.look.size, toLeft: true, of: words.block?.rect);
       }
     } else if (id == null && _typingView != null && !edit.isGoingOn) {
@@ -239,6 +241,18 @@ class ViewerModel extends ChangeNotifier {
         unawaited(pdf.goTo(before, duration: Motion.morph));
       }
     }
+    notifyListeners();
+  }
+
+  /// Looks what color the page has under [words], before it moves.
+  Future<void> _findPaper(TypedText words) async {
+    final spot = PageSpot.of(pdf, words.page), look = takeLook?.call();
+    if (spot == null || look == null) return look?.dispose();
+    final box = spot.box(words.block?.rect ?? words.area), ratio = look.width / pdf.viewSize.width;
+    final color = await commonColor(look, Rect.fromPoints(box.topLeft * ratio, box.bottomRight * ratio));
+    look.dispose();
+    if (_disposed || color == null) return;
+    words.paper = color;
     notifyListeners();
   }
 

@@ -1,3 +1,5 @@
+import 'dart:ui' show Color;
+
 import '../../engine/engine.dart';
 
 /// Something on a page that can be changed: a block of text or a picture.
@@ -56,6 +58,9 @@ class TypedText {
 
   /// Whether typing replaces what is there, as when going from cell to cell in a table.
   final bool takesAll;
+
+  /// What it is printed on, once that is known.
+  Color? paper;
 
   /// Whether there is anything to put into the document.
   bool get isChanged {

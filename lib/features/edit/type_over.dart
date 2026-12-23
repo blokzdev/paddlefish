@@ -15,8 +15,15 @@ import 'block_layout.dart';
 import 'edit_model.dart';
 
 /// Dark letters go on white, light ones on slate, so whatever the color, it can be read while typing.
-Color _paperFor(TextLook look) =>
-    Color(0xFF000000 | look.color).computeLuminance() > 0.6 ? const Color(0xFF45555B) : Colors.white;
+/// What to type on: the paper of the page, unless the letters would be hard to read there, as with a color just chosen.
+Color _paperFor(TypedText typing) {
+  final ink = Color(0xFF000000 | typing.look.color).computeLuminance();
+  if (typing.paper case final paper?) {
+    final light = paper.computeLuminance();
+    if ((max(ink, light) + 0.05) / (min(ink, light) + 0.05) > 1.8) return paper;
+  }
+  return ink > 0.6 ? const Color(0xFF45555B) : Colors.white;
+}
 
 /// Covers the text that is being typed over.
 class CoveredText extends StatelessWidget {
@@ -27,7 +34,7 @@ class CoveredText extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Positioned.fromRect(
     rect: spot.box(typing.block!.rect).inflate(2),
-    child: IgnorePointer(child: ColoredBox(color: _paperFor(typing.look))),
+    child: IgnorePointer(child: ColoredBox(color: _paperFor(typing))),
   );
 }
 
@@ -132,7 +139,7 @@ class _TypeOverState extends State<TypeOver> with WidgetsBindingObserver, AboveD
     }
     final width = room + 2 * pad + caretRoom, least = isLong ? box!.width : max(box?.width ?? 0, 48.0);
     final paper = BoxDecoration(
-      color: _paperFor(t.look),
+      color: _paperFor(t),
       border: Border.all(color: context.palette.roe, width: 1.5, strokeAlign: BorderSide.strokeAlignOutside),
       borderRadius: BorderRadius.circular(3),
     );

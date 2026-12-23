@@ -1,10 +1,13 @@
+import 'dart:ui' as ui;
+
 import 'package:collection/collection.dart';
-import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:paddlefish/engine/engine.dart';
 import 'package:paddlefish/features/edit/block_layout.dart';
 import 'package:paddlefish/features/edit/edit_part.dart';
 import 'package:paddlefish/features/edit/guides.dart';
+import 'package:paddlefish/features/edit/paper_color.dart';
 import 'package:paddlefish/features/edit/reading_order.dart';
 
 import 'engine/edit_test.dart' show Desk;
@@ -91,6 +94,29 @@ void main() {
     expect(news.indexOf('Eleven boats'), lessThan(news.indexOf('Dates')));
     expect(news.last, 'Page 1');
     expect((await read(2)).skip(4), containsAllInOrder(['Oil change', '30 min', r'$49.00', 'Windshield', '2 h']));
+  });
+
+  test('finds the color of the paper between the letters', () async {
+    ui.Image paint(void Function(ui.Canvas) draw) {
+      final recorder = ui.PictureRecorder();
+      draw(ui.Canvas(recorder));
+      return recorder.endRecording().toImageSync(200, 100);
+    }
+
+    final cream = paint((canvas) {
+      canvas.drawColor(const Color(0xFFFAF3E3), BlendMode.src);
+      for (var x = 10.0; x < 200; x += 12) {
+        canvas.drawRect(Rect.fromLTWH(x, 20, 4, 60), Paint()..color = const Color(0xFF223344));
+      }
+    });
+    expect(await commonColor(cream, const Rect.fromLTWH(5, 10, 300, 80)), const Color(0xFFFAF3E3));
+    expect(await commonColor(cream, const Rect.fromLTWH(300, 10, 50, 50)), isNull);
+    final sky = paint(
+      (canvas) => canvas.drawPaint(
+        Paint()..shader = ui.Gradient.linear(Offset.zero, const Offset(200, 100), const [Colors.blue, Colors.orange]),
+      ),
+    );
+    expect(await commonColor(sky, const Rect.fromLTWH(0, 0, 200, 100)), isNull);
   });
 
   test('pulls what is moved in line with its neighbors, and shows how', () {
