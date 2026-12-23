@@ -36,11 +36,11 @@ computer, and never send it to anyone, put it in a chat or commit it.
    open a new window. Then, in PowerShell:
 
    ```
-   keytool -genkeypair -keystore paddlefish.jks -storetype PKCS12 -keyalg RSA -keysize 4096 -validity 10000 -alias paddlefish
+   keytool -genkeypair -keystore paddlefish.jks -storetype PKCS12 -keyalg RSA -keysize 4096 -validity 10000 -alias paddlefish -dname "CN=Paddlefish"
    ```
 
-   Choose a long password of letters and digits. What you answer to the questions about your name can be read by anyone who
-   has the app; "Paddlefish" will do for all of them.
+   Choose a long password of letters and digits. The name in the key (`CN=Paddlefish`) can be read by anyone who has the app
+   and stays there for good, so it holds no person, company or place. Nobody checks it; what counts is the key.
 2. Keep two copies, such as one in a password manager and one on a USB stick, each with the password. **If the key is lost,
    the app from the website can never be updated again.** Google Play could go on with its own copy (below).
 3. On GitHub, add two secrets under **Settings → Secrets and variables → Actions**:
