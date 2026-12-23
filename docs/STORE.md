@@ -38,8 +38,7 @@ Read, sign, edit, scan and redact PDFs, right on your own device.
 ```text
 Tap a PDF and it opens. Read it, sign it, fix a typo, or black out what nobody else should see.
 
-Paddlefish brings what you'd expect from a big desktop program to your phone. Nothing is uploaded for it: the Android app
-doesn't even have permission to go online.
+Paddlefish brings what you'd expect from a big desktop program to your phone. Nothing is uploaded for it: the Android app doesn't even have permission to go online.
 
 READ
 • Smooth scrolling, pages side by side, warm and night paper
@@ -78,6 +77,15 @@ PRIVATE BY DESIGN
 • Everything works without the internet, and without an account
 • The code is open for anyone to read
 ```
+
+### Other languages
+
+[`store/translations.txt`](../store/translations.txt) has the name and both descriptions in ten more: Spanish (Latin America
+and Spain), Portuguese (Brazil), French, German, Italian, Dutch, Polish, Indonesian and Turkish. In the store listing, choose
+**Import translations with AI**, upload the file, and compare what Google filled in with the file before saving. Change it
+whenever the English text changes; the build stops if a point is missing or a text is too long. The pictures stay English.
+
+Each text ends by saying that the app itself is in English. That line goes once the app speaks the language.
 
 ### Pictures
 

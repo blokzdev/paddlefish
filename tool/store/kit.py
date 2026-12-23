@@ -1,6 +1,7 @@
 """Puts what Google Play asks for into build/google-play: the texts, ready to paste, and the pictures. CI adds the app.
 
-The texts come from docs/STORE.md, and what's new from docs/CHANGES.md. Stops if they don't fit this version, or Google.
+The texts come from docs/STORE.md, what's new from docs/CHANGES.md, and other languages from store/translations.txt. Stops
+if they don't fit this version, or Google.
 """
 import re, shutil, sys
 from pathlib import Path
@@ -20,7 +21,7 @@ def text(heading):
 
 news = re.search(rf'^## {re.escape(version)}\n(.*?)(?=^## |\Z)', changes, re.M | re.S)
 news = news[1].strip() if news else sys.exit(f"docs/CHANGES.md doesn't say what's new in {version}.")
-news = re.sub(r'^- ', '• ', news, flags=re.M).replace('**', '')
+news = re.sub(r'^- ', '• ', re.sub(r'\n {2,}', ' ', news), flags=re.M).replace('**', '')
 
 texts = [
     ('1 App name', text('App name'), 30),
@@ -32,6 +33,26 @@ for name, words, limit in texts:
     print(f'{name}: {len(words)} of {limit}')
     if len(words) > limit:
         sys.exit('Too long for Google Play.')
+    # A line that goes on in the next one would break in the middle of a sentence there too.
+    if re.search(r'[^\n]\n[a-z]', words):
+        sys.exit('A sentence goes over two lines.')
+
+
+def shape(words):
+    return [line[:1] == '•' for line in words.splitlines() if line]
+
+
+# The other languages say the same, point by point, and at the end that the app is in English.
+translations = (root / 'store/translations.txt').read_text()
+for language, words in re.findall(r'^=== ([^\n]+) ===\n(.*?)(?=^=== |\Z)', translations, re.M | re.S):
+    parts = re.fullmatch(
+        r'\nApp name:\n([^\n]+)\n\nShort description:\n([^\n]+)\n\nFull description:\n(.+?)\n\n?', words, re.S
+    )
+    if not parts or any(len(part) > limit for part, (_, _, limit) in zip(parts.groups(), texts)):
+        sys.exit(f'{language}: a text is missing, or too long for Google Play.')
+    if shape(parts[3])[:-1] != shape(texts[2][1]):
+        sys.exit(f"{language}: the full description doesn't have the same points as the English one.")
+    print(f'{language}: fine')
 
 out = root / 'build/google-play'
 shutil.rmtree(out, ignore_errors=True)
@@ -45,6 +66,7 @@ for name, source in {
     'Desktop': 'tablet-10',
 }.items():
     shutil.copytree(root / 'store' / source, out / name)
+(out / 'translations.txt').rename(out / '5 Translations.txt')
 for name, words, _ in texts:
     # The Play Console takes what's new with its language around it.
     words = f'<en-US>\n{words}\n</en-US>' if name.startswith('4') else words
