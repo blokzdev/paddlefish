@@ -208,8 +208,9 @@ class PageMoves extends ChangeNotifier {
   }
 
   Matrix4 _whole(int page) {
-    final slot = pdf.layout.spreadSlots[pdf.layout.spreadIndexOf(page)];
-    return pdf.calcMatrixFor(slot.center, zoom: pdf.coverScale);
+    // Not the middle of the slot: that ends halfway to its neighbors, and they can be narrower.
+    final pages = pdf.layout.spreadBounds[pdf.layout.spreadIndexOf(page)];
+    return pdf.calcMatrixFor(pages.center, zoom: pdf.coverScale);
   }
 
   Matrix4 _matrix(Offset corner, double zoom) =>

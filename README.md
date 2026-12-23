@@ -6,10 +6,10 @@ Read, mark up, sign, edit and redact PDFs on Android and Windows. It all happens
 doesn't even ask for internet access.
 
 <p>
-<img src="store/2-edit.jpg" width="24%" alt="Changing a paragraph on a phone">
-<img src="store/3-sign.jpg" width="24%" alt="Signing a quote">
-<img src="store/5-redact.jpg" width="24%" alt="A report on what was redacted">
-<img src="store/6-private.jpg" width="24%" alt="The list of documents, in the dark theme">
+<img src="store/phone/2-edit.jpg" width="24%" alt="Changing a paragraph on a phone">
+<img src="store/phone/3-sign.jpg" width="24%" alt="Signing a quote">
+<img src="store/phone/5-redact.jpg" width="24%" alt="A report on what was redacted">
+<img src="store/phone/6-private.jpg" width="24%" alt="The list of documents, in the dark theme">
 </p>
 
 - **Read** smoothly, with night paper, chapters, search and a reader view that turns any page into one easy column.

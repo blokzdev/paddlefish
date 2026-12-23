@@ -24,6 +24,8 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 - It waits out a double tap before it reports a tap. By then a held Shift may be up, so remember it when the pointer goes down.
 - An area laid over the pages that only lets taps through (`translucent`) makes those wait too. `PickGrab` takes them itself.
 - `normalizeMatrix` sees every change to the view and replaces the built-in limits, so it must do the limiting too.
+- `spreadSlots` end halfway to the neighbors, so next to a narrower page their middle isn't the middle of the pages. Aim for
+  `spreadBounds`.
 - A layout may show each page at its own scale. Whatever lies over the pages is told the scaled size.
 - `loadOutline` never ends when a file's outline goes in circles, and real files have those. Use `engine.readChapters`.
 - A new `PdfDocumentRefKey` reloads everything. Change it only when the file behind it is new.

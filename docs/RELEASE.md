@@ -7,7 +7,8 @@ GitHub Actions builds both apps on every push. The files are under **Actions →
 
 ## Publishing a version
 
-1. Raise `version:` in `pubspec.yaml`, and say what's new in `docs/CHANGES.md`. Merge that into `main`.
+1. Raise `version:` in `pubspec.yaml`, and say what's new in `docs/CHANGES.md`, in 500 characters. Then read the store's
+   texts against it (`docs/STORE.md`) and raise the version there too; the build stops without that. Merge into `main`.
 2. On GitHub: [**Actions → Build**](https://github.com/blokzdev/paddlefish/actions/workflows/build.yml) → **Run
    workflow** → **Run workflow**.
 3. Look at what came out: every file downloads, its SHA-256 is the one in `release.json`, and `apksigner verify
@@ -15,7 +16,8 @@ GitHub Actions builds both apps on every push. The files are under **Actions →
 4. Have the website built again (below), and follow its download buttons to the new files.
 
 Claude does all of this by default, and says so: which version goes out with the link to its run, then that it is out and
-the buttons work. A failed check, a file that isn't right, or any doubt about what the version contains is a reason to stop
+the buttons work. It also sends the link to the download for Google Play and says which texts or pictures changed there. A
+failed check, a file that isn't right, or any doubt about what the version contains is a reason to stop
 and ask.
 
 It runs every check first, then makes the tag and publishes the release. A version that is out already is refused. The names
@@ -70,8 +72,12 @@ keyPassword=...
 
 ## Google Play
 
-Play wants one bundle instead of an app per processor. With the key in place, the run on `main` has it as
-`paddlefish-google-play`. To build it yourself: `flutter build appbundle --release`.
+Play wants one bundle instead of an app per processor. With the key in place, every run on `main` has a download named
+`paddlefish-google-play` (**Actions → the run of the release → Artifacts**) with all that the Play Console asks for:
+
+- `Paddlefish-1.0.1.aab`, the app, for **Test and release → Create new release**
+- the texts, one file each, ready to paste. `docs/STORE.md` has them too, with a button to copy each
+- the logo, the banner, and a folder of pictures for every kind of screen
 
 **Give Play the same key.** By default, Google makes a key of its own. In the Play Console, open the settings of Play App
 Signing for the app, choose **Change key** and provide a copy of ours, before the first release to open testing or

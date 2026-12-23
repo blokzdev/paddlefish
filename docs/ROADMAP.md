@@ -164,4 +164,14 @@ river. Everything stays readable without scripts, still without movement when th
 
 ## Out: 1.0.1, the first release, on December 23, 2026
 - [x] Windows and Android on GitHub and paddlefish.app, checked file by file, and downloaded with the buttons on the website
-- Next is the Google Play listing (`docs/STORE.md`). After that, see `docs/BACKLOG.md`
+- [x] One download with all that Google Play asks for: the app, the logo, the banner, pictures for every kind of screen, and
+  texts that the build checks
+
+## Phase 27 – Every screen
+Tablets, foldables, Chromebooks and small windows, as well cared for as phones and PCs.
+- [ ] Testers use the app at each size: small phone, phone on its side, folded and unfolded, both tablets, half a screen
+- [ ] Folding, turning and resizing in the middle of anything keeps the place, the words typed and the marks
+- [ ] Room is used well at every width: dialogs, bars, two pages, organizing pages, the list of documents
+- [ ] Keyboard, mouse and pen work on Android as they do on Windows
+- [ ] The fish sits in the middle of its icon, as it does in the store
+- [ ] A test takes every main screen at every size, so that it stays this way

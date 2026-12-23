@@ -1,17 +1,18 @@
 # What's new
 
-<!-- For the people who use Paddlefish. A release shows the part with its version, and the website all of it. -->
+<!-- For the people who use Paddlefish. A release and Google Play show the part with its version (500 characters at most),
+     and the website all of it. -->
 
 ## 1.0.1
 
 The first Paddlefish, for Android and Windows.
 
-- **Read** with smooth scrolling, search, chapters, bookmarks, night paper and a reader view.
-- **Mark up** with highlights, drawings, comments, shapes, stamps and pictures.
+- **Read** with search, chapters, night paper and a reader view.
+- **Mark up** with highlights, drawings, comments and stamps.
 - **Fill in and sign** forms, with dates and sums worked out for you.
-- **Edit** text and pictures right on the page, even the words in a scan.
+- **Edit** text and pictures on the page, even the words in a scan.
 - **Redact** for real: what you black out is deleted from the file.
-- **Scan** paper on Android, and search what you scanned.
-- **Organize** pages, combine files, add page numbers, lock with a password, and more.
+- **Scan** paper on Android, and search it.
+- **Organize** pages, combine files, set a password, and more.
 
-It all happens on your own device, with or without the internet.
+It all happens on your own device.
