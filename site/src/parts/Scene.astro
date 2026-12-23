@@ -15,7 +15,7 @@ import Boat from './Boat.astro';
   .sun { position: absolute; z-index: -2; width: clamp(170px, 24vw, 380px); height: auto; right: clamp(-60px, 3vw, 60px); top: clamp(90px, 12vw, 190px); fill: light-dark(#ff9361, #dfe9ea) }
   .far, .mid { position: absolute; max-width: none; left: -8%; width: 116% } .far { top: 0; height: var(--rise) } .mid { top: calc(var(--rise) * .28); height: calc(var(--rise) * .72) }
   .far { fill: light-dark(#bfe0e3, #0f2a30) } .mid { fill: light-dark(#7fbfc7, #0d3a43) }
-  .boat { position: absolute; width: clamp(84px, 11vw, 168px); left: 31%; bottom: calc(100% - var(--rise) * .4); rotate: -4deg; transform-origin: 50% 90% }
+  .boat { position: absolute; width: clamp(84px, 11vw, 168px); left: calc(50% - 190px); bottom: calc(100% - var(--rise) * .4); rotate: -4deg; transform-origin: 50% 90% }
   @media (max-width: 999px) { .sun { top: 40% } .boat { left: 6% } }
   @media (prefers-reduced-motion: no-preference) { @supports (animation-timeline: scroll()) {
     .far, .mid, .boat, .sun { animation: linear both; animation-timeline: scroll(); animation-range: 0 110vh }

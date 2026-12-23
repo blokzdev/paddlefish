@@ -112,7 +112,7 @@ export async function play(page, say, { touch, moves }) {
 
 /** Without scripts it is all there to read, and nothing asks for a click it can't answer. */
 export async function read(page, say) {
-  for (const text of ['The PDF app that leaves you alone', 'maya.lindqvist@example.com', 'Paddlefish takes them out of the file', 'Nothing due', 'Scroll through it']) {
+  for (const text of ['Open the PDF, fix it, sign it, done', 'maya.lindqvist@example.com', 'Paddlefish takes them out of the file', 'Nothing due', 'Scroll through it']) {
     if (!(await page.getByText(text).first().isVisible())) say(`doesn't show "${text}"`);
   }
   for (const useless of ['.device button', '.slip', '.again', '.file']) {

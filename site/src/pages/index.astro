@@ -16,16 +16,16 @@ const data = {
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, ...(release && { softwareVersion: release.version, datePublished: release.date }),
 };
 ---
-<Base title="Paddlefish: a free PDF editor with no account and no ads" {description} {data}>
+<Base title="Paddlefish: a free PDF editor for Windows and Android" {description} {data}>
   <div class="hero">
     <Scene />
     <div class="stage">
       <div class="words">
-        <h1>The PDF app that leaves you alone</h1>
-        <p class="lead">Open the form, fill it in, sign it, fix the wrong date and send it back. Paddlefish is free, and it won’t ask you to make an account or start a trial first.</p>
+        <h1><span>Open the PDF,</span> <span>fix it, sign it,</span> done</h1>
+        <p class="lead">With Paddlefish you can fill in forms, change the text, highlight what matters and turn paper into PDFs. It’s one app, and it’s free.</p>
         <div class="act"><a class="button" href="/download"><Icon name="download" />Download Paddlefish</a><span class="small">For Windows and Android</span></div>
         <div class="taste">
-          <p><strong>You can use this one.</strong> Sign it, scribble on it, fix the typo. We can’t see what you write.</p>
+          <p><strong>You can use this one.</strong> Sign it, scribble on it, fix the typo.</p>
           <fieldset><legend class="unseen">Show it on</legend>
             <label><input class="unseen" type="radio" name="as" id="as-window" checked />Windows</label><label><input class="unseen" type="radio" name="as" id="as-phone" />Android</label>
           </fieldset>
@@ -46,7 +46,7 @@ const data = {
 <style>
   .hero { position: relative; isolation: isolate; overflow: clip; padding: clamp(1.4rem, 3vw, 3rem) 0 clamp(8rem, 14vw, 13rem) }
   .stage { width: min(100% - 2.5rem, var(--page)); margin-inline: auto; display: grid; gap: clamp(2rem, 4vw, 4.5rem); align-items: start } @media (min-width: 1000px) { .stage { grid-template-columns: minmax(0, 1fr) minmax(0, 620px) } .hero .words { padding-top: clamp(1rem, 9vh, 6.5rem) } }
-  .hero .words { display: grid; gap: 1.5rem; justify-items: start } .hero h1 { font-size: clamp(2.9rem, 1.4rem + 4.7vw, 5.5rem); letter-spacing: -.035em; line-height: .97 } .hero .lead { max-width: 33rem }
+  .hero .words { display: grid; gap: 1.5rem; justify-items: start; container-type: inline-size } .hero h1 { font-size: clamp(2.5rem, 15.4cqi, 5.5rem); letter-spacing: -.035em; line-height: .97 } h1 span { white-space: nowrap } .hero .lead { max-width: 33rem }
   .act { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem 1.3rem }
   .taste { display: grid; gap: .9rem; justify-items: start; margin-top: 1.2rem; max-width: 25rem }
   .taste fieldset { display: flex; border: 1px solid var(--hairline); background: var(--raised); border-radius: 16px; padding: 4px; margin: 0 }
