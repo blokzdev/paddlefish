@@ -155,9 +155,10 @@ class _OrganizePageState extends State<OrganizePage> {
 
   static Future<List<Incoming>> _noFiles() async => const [];
 
-  Future<void> _add() async {
+  Future<void> _add({required Rect from}) async {
     final choice = await showChoices<Future<List<Incoming>> Function()?>(
       context,
+      from: from,
       title: 'Add pages',
       choices: [
         if (context.services.files.canScan)
@@ -382,13 +383,21 @@ class _OrganizePageState extends State<OrganizePage> {
             DockButton(icon: Icons.copy_all_rounded, label: 'Duplicate', onPressed: _duplicate),
             DockButton(icon: Icons.low_priority_rounded, label: 'Move', onPressed: _askWhere),
             DockButton(icon: Icons.file_copy_outlined, label: 'Extract', onPressed: _extract),
-            DockButton(icon: Icons.add_rounded, label: 'Add', onPressed: _busy ? null : _add),
+            _addButton('Add'),
             DockButton(icon: Icons.delete_outline_rounded, label: 'Delete', onPressed: _delete),
           ]
         : [
-            DockButton(icon: Icons.add_rounded, label: 'Add pages', onPressed: _busy ? null : _add),
+            _addButton('Add pages'),
             DockButton(icon: Icons.select_all_rounded, label: 'Select all', onPressed: _pickAll),
           ],
+  );
+
+  Widget _addButton(String label) => Builder(
+    builder: (button) => DockButton(
+      icon: Icons.add_rounded,
+      label: label,
+      onPressed: _busy ? null : () => _add(from: button.place),
+    ),
   );
 
   Widget _table() => LayoutBuilder(

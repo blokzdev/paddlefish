@@ -11,12 +11,13 @@ import 'exports.dart';
 import 'print_sheet.dart';
 
 /// Jobs for the document as a whole.
-Future<void> showTools(BuildContext context, ViewerModel viewer) async {
+Future<void> showTools(BuildContext context, ViewerModel viewer, {Rect? from}) async {
   final session = viewer.session;
   await viewer.finishTyping();
   if (!context.mounted) return;
   final choice = await showChoices<Future<void> Function()>(
     context,
+    from: from,
     title: 'Tools',
     choices: [
       SheetChoice(

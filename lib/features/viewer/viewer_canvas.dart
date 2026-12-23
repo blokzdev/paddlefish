@@ -3,6 +3,7 @@ import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
@@ -15,6 +16,10 @@ import '../edit/edit_layer.dart';
 import '../fill/form_layer.dart';
 import '../markup/markup_layer.dart';
 import '../redact/redact_layer.dart';
+import 'night.dart';
+import 'page_menu.dart';
+import 'page_moves.dart';
+import 'spread_layout.dart';
 import 'viewer_model.dart';
 
 /// The pages themselves.
@@ -31,6 +36,7 @@ class ViewerCanvas extends StatefulWidget {
 class _ViewerCanvasState extends State<ViewerCanvas> {
   EdgeInsets get padding => widget.padding;
   Offset _lastTouch = Offset.zero;
+  bool _byMouse = false;
   final _pages = GlobalKey(), _everything = GlobalKey();
 
   ui.Image? _takeLook({bool overlays = false}) {
@@ -63,8 +69,38 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
     return true;
   }
 
+  bool _tap(BuildContext context, ViewerModel viewer, PdfViewerGeneralTapHandlerDetails tap) {
+    switch (tap.type) {
+      case PdfViewerGeneralTapType.tap:
+        if (viewer.selection.isNotEmpty) return false;
+        if (_pick(viewer, tap.localPosition)) return true;
+        // With a mouse there are better ways to make room, and clicking on a page should not do anything drastic.
+        if (!_byMouse || viewer.tucked) viewer.toggleBars();
+        return true;
+      case PdfViewerGeneralTapType.doubleTap when viewer.mode != ViewerMode.edit:
+        unawaited(
+          _byMouse
+              ? viewer.pdf.textSelectionDelegate.selectWord(tap.documentPosition)
+              : viewer.moves.zoomAt(tap.documentPosition),
+        );
+        return true;
+      case PdfViewerGeneralTapType.secondaryTap when viewer.mode != ViewerMode.edit:
+        final box = context.findRenderObject()! as RenderBox;
+        unawaited(showPageMenu(context, viewer, box.localToGlobal(tap.localPosition)));
+        return true;
+      default:
+        return false;
+    }
+  }
+
   static const _margin = 8.0;
   static const _nightDesk = Color(0xFF07090A);
+
+  /// Paper turns nearly black and ink nearly white, with colors lifted enough to read: a plain swap would leave dark
+  /// blue dark.
+
+  /// Books are swiped sideways on a touch screen. With a wheel, up and down is what works.
+  static bool get _sideways => defaultTargetPlatform == TargetPlatform.android;
   static const _sepia = ColorFilter.mode(Color(0xFFF3E6CC), BlendMode.multiply);
 
   @override
@@ -78,10 +114,19 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
         builder: (context, _) {
           // The viewer measures margins on the page, not the screen, so they shrink as the page does.
           final widest = session.document.pages.fold(1.0, (w, p) => max(w, p.width)) + 2 * _margin;
-          final fit = min(box.maxWidth / widest, ViewerModel.widestFit);
+          final fit = min(box.maxWidth / widest, PageMoves.widestFit);
           final paged = settings.layout != PageLayout.scroll;
-          final night = settings.tone == PageTone.night;
-          viewer.topInset = padding.top;
+          final night = settings.tone == PageTone.night, scan = night && (viewer.isPaperPictured ?? false);
+          // Better to wait a moment than to open with a flash of white.
+          if (night && viewer.isPaperPictured == null && !viewer.pdf.isReady) {
+            return const ColoredBox(color: _nightDesk);
+          }
+          final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+          viewer.moves
+            ..paged = paged
+            ..covered = paged
+                ? EdgeInsets.only(bottom: max(0, keyboard - MediaQuery.paddingOf(context).bottom))
+                : padding.copyWith(bottom: max(padding.bottom, keyboard));
           final view = PdfViewer(
             PdfDocumentRefDirect(
               session.document,
@@ -94,40 +139,45 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
               backgroundColor: night ? _nightDesk : context.palette.desk,
               layoutStrategy: switch (settings.layout) {
                 PageLayout.scroll => const SequentialPagesLayout(spacing: 10, margin: _margin),
-                PageLayout.single => const SequentialPagesLayout(
-                  scrollDirection: Axis.horizontal,
+                PageLayout.single => SequentialPagesLayout(
+                  scrollDirection: _sideways ? Axis.horizontal : Axis.vertical,
                   fitMode: PdfFitMode.fit,
                   margin: 8,
                 ),
-                PageLayout.spread => const FacingPagesLayout(fitMode: PdfFitMode.fit, margin: 6),
+                PageLayout.spread =>
+                  _sideways
+                      ? const SidewaysSpreadLayout(margin: 6)
+                      : const FacingPagesLayout(fitMode: PdfFitMode.fit, margin: 6),
               },
-              sizeDelegateProvider: const PdfViewerSizeDelegateProviderSmart(
-                smartMaxScale: ViewerModel.widestFit,
-                maxPagesVisible: 4,
+              sizeDelegateProvider: PdfViewerSizeDelegateProviderSmart(
+                smartMaxScale: PageMoves.widestFit,
+                maxPagesVisible: paged ? 1 : 4,
               ),
+              calculateCurrentPageNumber: (seen, pages, _) => viewer.moves.pageIn(seen, pages),
+              // As far as the wheel says, like everything else on the screen.
+              scrollByMouseWheel: 1,
+              scrollHorizontallyByMouseWheel: paged && _sideways,
               paging: paged ? const PdfPaging() : null,
               boundaryMargin: paged ? EdgeInsets.zero : padding / fit,
-              darkMode: night ? const PdfDarkModeSettings() : null,
-              pageImageColorFilter: settings.tone == PageTone.sepia ? _sepia : null,
+              darkMode: night && !scan ? nightText : null,
+              pageImageColorFilter: switch (settings.tone) {
+                PageTone.sepia => _sepia,
+                PageTone.night when scan => nightScan,
+                _ => null,
+              },
               pageDropShadow: BoxShadow(
                 color: Colors.black.withValues(alpha: context.isDark ? 0.5 : 0.14),
                 blurRadius: 10,
                 offset: const Offset(0, 2),
               ),
-              matchTextColor: const Color(0x66F2C230),
-              activeMatchTextColor: const Color(0x99FF8A50),
-              pagePaintCallbacks: [viewer.searcher.pageTextMatchPaintCallback],
+              pagePaintCallbacks: [
+                (canvas, sheet, page) => viewer.search.paint(canvas, sheet, page, accent: context.palette.roe),
+              ],
               // Keys are handled in one place, for the whole screen: see `_Shortcuts`.
               onKey: (_, _, _) => false,
               onViewerReady: (_, _) => viewer.ready(),
-              onPageChanged: viewer.pageChanged,
-              onGeneralTap: (context, controller, details) {
-                if (details.type != PdfViewerGeneralTapType.tap) return false;
-                if (viewer.selection.isNotEmpty) return false;
-                if (_pick(viewer, details.localPosition)) return true;
-                viewer.toggleChrome();
-                return true;
-              },
+              onPageChanged: viewer.moves.pageChanged,
+              onGeneralTap: (context, _, tap) => _tap(context, viewer, tap),
               textSelectionParams: PdfTextSelectionParams(
                 enabled: viewer.mode != ViewerMode.edit,
                 onTextSelectionChange: viewer.selectionChanged,
@@ -166,7 +216,10 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
                       fit: StackFit.expand,
                       children: [
                         Listener(
-                          onPointerDown: (e) => _lastTouch = e.localPosition,
+                          onPointerDown: (e) {
+                            _lastTouch = e.localPosition;
+                            _byMouse = e.kind == PointerDeviceKind.mouse;
+                          },
                           child: RepaintBoundary(key: _pages, child: view),
                         ),
                         if (viewer.mode != ViewerMode.edit) FormLayer(viewer: viewer),
@@ -224,8 +277,7 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
   Future<void> _followLink(BuildContext context, ViewerModel viewer, PdfLink link) async {
     final url = link.url;
     if (url == null) {
-      await viewer.pdf.goToDest(link.dest);
-      return;
+      return viewer.moves.follow(link.dest);
     }
     // Only kinds of link a document has a good reason to hold. Never file: or intent:.
     if (!const {'http', 'https', 'mailto', 'tel'}.contains(url.scheme)) {

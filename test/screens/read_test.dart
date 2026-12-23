@@ -9,6 +9,7 @@ import 'package:pdfrx/pdfrx.dart' show PdfViewer;
 import 'stage.dart';
 
 void main() {
+  const windows = TargetPlatformVariant({TargetPlatform.windows});
   LiveTestWidgetsFlutterBinding().framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
 
   testWidgets('opens, reads and remembers a document', (tester) async {
@@ -40,22 +41,20 @@ void main() {
     await tester.tapAt(const Offset(150, 500));
     await stage.settle(900);
 
-    await stage.tapTip('More');
-    await stage.tapText('Bookmark this page');
+    await stage.tapTip('Bookmark this page');
     await stage.tapText('Contents');
+    await stage.shot('contents_chapters');
+    await stage.tapText('Pages');
     await stage.shot('contents_pages');
-    await stage.tapText('Saved');
+    await stage.tapText('Bookmarks');
     expect(find.text('Page 1'), findsOneWidget);
-    await stage.tapText('Outline');
-    await stage.shot('contents_outline');
+    await stage.shot('contents_bookmarks');
     await tester.tapAt(const Offset(200, 60));
     await stage.settle();
 
     await stage.tapText('View');
     await stage.shot('view_options');
-    await tester.tapAt(const Offset(200, 60));
-    await stage.settle();
-    await stage.tapText('Reader');
+    await stage.tapText('Reader view');
     await stage.shot('reader');
     await stage.tapTip('Back');
 
@@ -117,6 +116,14 @@ void main() {
     await stage.openDocument(stage.fixture('report', as: 'Riverside survey report'));
     await stage.tapText('Contents');
     await stage.shot('wide_scroll');
+    await stage.tapTip('More');
+    await stage.shot('wide_menu');
+    await tester.tapAt(const Offset(600, 400));
+    await stage.settle();
+    await stage.tapText('View');
+    await stage.shot('wide_view_options');
+    await tester.tapAt(const Offset(600, 100));
+    await stage.settle();
     stage.services.settings.layout = PageLayout.spread;
     stage.services.settings.tone = PageTone.sepia;
     await stage.settle(1200);
@@ -128,10 +135,19 @@ void main() {
     await stage.shot('wide_single_night');
     await stage.tapTip('Back');
     await stage.shot('wide_library_dark');
+    // Menus open beside what was pressed.
+    final more = find.byTooltip('More for Riverside survey report');
+    await stage.tap(more);
+    final star = tester.getRect(find.text('Star'));
+    expect((star.center - tester.getCenter(more)).distance, lessThan(300));
+    await stage.shot('wide_library_menu');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await stage.settle();
+    expect(find.text('Star'), findsNothing);
     // The name opens it, not only the cover.
     await stage.tapText('Riverside survey report');
     await stage.waitFor(find.byTooltip('Back'));
-  });
+  }, variant: windows);
 
   testWidgets('everything can be reached from the keyboard', (tester) async {
     final stage = await Stage.open(tester, size: desktop);
@@ -193,5 +209,5 @@ void main() {
     await stage.tapText('Keyboard shortcuts');
     await stage.shot('shortcuts');
     expect(tester.takeException(), isNull);
-  });
+  }, variant: windows);
 }

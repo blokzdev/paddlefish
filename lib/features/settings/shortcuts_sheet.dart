@@ -1,53 +1,55 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
 
 const _shortcuts = {
-  'Open a PDF': 'Ctrl O',
-  'Make a PDF': 'Ctrl N',
-  'Search': 'Ctrl F',
-  'Next match': 'F3',
-  'Save': 'Ctrl S',
-  'Save a copy': 'Ctrl Shift S',
-  'Print': 'Ctrl P',
-  'Undo': 'Ctrl Z',
-  'Redo': 'Ctrl Y',
-  'Go to a page': 'Ctrl G',
-  'Next screen': 'Space',
-  'First and last page': 'Home, End',
-  'Zoom': 'Ctrl +, Ctrl −',
-  'Fit the page': 'Ctrl 0',
-  'Bookmark this page': 'Ctrl B',
-  'Close the document': 'Ctrl W',
+  'Documents': {
+    'Open a PDF': 'Ctrl O',
+    'Make a PDF': 'Ctrl N',
+    'Save': 'Ctrl S',
+    'Save a copy': 'Ctrl Shift S',
+    'Print': 'Ctrl P',
+    'Close the document': 'Ctrl W',
+  },
+  'Getting around': {
+    'Next and previous screen': 'Space, Shift Space',
+    'Next and previous page': 'Ctrl PgDn, Ctrl PgUp',
+    'First and last page': 'Home, End',
+    'Go to a page': 'Ctrl G',
+    'Back to where you were': 'Alt ←',
+    'Search': 'Ctrl F',
+    'Next and previous match': 'F3, Shift F3',
+    'Bookmark this page': 'Ctrl B',
+  },
+  'Size': {'Zoom in and out': 'Ctrl +, Ctrl −', 'Fit to width': 'Ctrl 0', 'Fit whole page': 'Ctrl 1'},
+  'Changes': {'Undo': 'Ctrl Z', 'Redo': 'Ctrl Y', 'Copy what is selected': 'Ctrl C', 'Delete a mark': 'Delete'},
 };
 
-Future<void> showShortcuts(BuildContext context) => showModalBottomSheet<void>(
-  context: context,
-  isScrollControlled: true,
-  useSafeArea: true,
-  builder: (context) => SafeArea(
-    child: SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(Gap.xl, 0, Gap.xl, Gap.xl),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Keyboard shortcuts', style: context.text.titleLarge),
-          const SizedBox(height: Gap.m),
-          for (final MapEntry(key: does, value: keys) in _shortcuts.entries)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: Gap.s),
-              child: MergeSemantics(
-                child: Row(
-                  children: [
-                    Expanded(child: Text(does, style: context.text.bodyLarge)),
-                    Text(keys, style: context.text.labelLarge!.copyWith(color: context.palette.quiet)),
-                  ],
-                ),
+Future<void> showShortcuts(BuildContext context) => showSheet<void>(
+  context,
+  builder: (context) => SheetBody(
+    title: 'Keyboard shortcuts',
+    children: [
+      for (final MapEntry(key: group, value: keys) in _shortcuts.entries) ...[
+        Padding(
+          padding: EdgeInsets.only(top: group == _shortcuts.keys.first ? 0 : Gap.l, bottom: Gap.xs),
+          child: Text(group, style: context.text.labelMedium!.copyWith(color: context.colors.primary)),
+        ),
+        for (final MapEntry(key: does, value: keys) in keys.entries)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: MergeSemantics(
+              child: Row(
+                children: [
+                  Expanded(child: Text(does, style: context.text.bodyMedium)),
+                  const SizedBox(width: Gap.m),
+                  Text(keys, style: context.text.labelMedium!.copyWith(color: context.palette.quiet)),
+                ],
               ),
             ),
-        ],
-      ),
-    ),
+          ),
+      ],
+    ],
   ),
 );

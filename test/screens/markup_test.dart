@@ -156,8 +156,22 @@ void main() {
     await stage.tapText('Continue');
     await stage.waitFor(find.text('Save'));
     expect(find.text('Field notes'), findsOneWidget);
+    // Going to another app and back keeps a copy, which must not outlive a change of mind.
+    for (final state in const [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await stage.settle(1500);
+    expect(Directory(stage.services.folders.recovery).listSync(), isNotEmpty);
     await stage.tapTip('Back');
     await stage.tapText("Don't save");
     expect(find.text('Continue'), findsNothing);
+    expect(Directory(stage.services.folders.recovery).listSync(), isEmpty);
   });
 }

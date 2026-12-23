@@ -15,6 +15,8 @@ Read these before starting work:
 
 - Claude leads as architect, engineer and designer, working phase by phase. Surface only major decisions.
 - Finish a phase end to end (engine, UI, states, tests) before starting the next.
+- Refining phases open with tester agents who use the real app (`tool/try/try.sh`, brief in `tool/try/TESTERS.md`) and
+  haven't seen the code. They report, the lead decides.
 - Unsure whether something belongs in v1? Put it in the backlog and move on.
 - Every phase ends with: analyzer clean, tests green, screens looked at (`tool/shots.sh`), roadmap ticked, commit, push.
 - Never commit model names or secrets.

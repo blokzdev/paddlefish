@@ -22,12 +22,7 @@ import 'signatures.dart';
 /// Picks a signature or makes one, then puts it [into] a field, or on the page ready to be moved.
 Future<void> sign(BuildContext context, ViewerModel viewer, {PdfField? into}) async {
   viewer.markup.take(null);
-  final signature = await showModalBottomSheet<Signature>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    builder: (_) => const _SignatureSheet(),
-  );
+  final signature = await showSheet<Signature>(context, width: 480, builder: (_) => const _SignatureSheet());
   if (signature == null) return;
   final PageSpot spot;
   final Rect box;
@@ -153,20 +148,15 @@ class _SignatureSheetState extends State<_SignatureSheet> {
   }
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-    child: SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(Gap.xl, 0, Gap.xl, Gap.xl + MediaQuery.viewInsetsOf(context).bottom),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: _making ? _maker(context) : _saved(context),
-      ),
-    ),
+  Widget build(BuildContext context) => SheetBody(
+    title: _making ? 'Your signature' : 'Sign',
+    trailing: _making && _shelf.all.isNotEmpty
+        ? TextButton(onPressed: () => setState(() => _making = false), child: const Text('Saved ones'))
+        : null,
+    children: _making ? _maker(context) : _saved(context),
   );
 
   List<Widget> _saved(BuildContext context) => [
-    Text('Sign', style: context.text.titleLarge),
-    const SizedBox(height: Gap.l),
     for (final s in _shelf.all)
       Padding(
         padding: const EdgeInsets.only(bottom: Gap.m),
@@ -223,18 +213,6 @@ class _SignatureSheetState extends State<_SignatureSheet> {
   }
 
   List<Widget> _maker(BuildContext context) => [
-    Row(
-      children: [
-        if (_shelf.all.isNotEmpty)
-          IconButton(
-            tooltip: 'Back to saved signatures',
-            onPressed: () => setState(() => _making = false),
-            icon: const Icon(Icons.arrow_back_rounded),
-          ),
-        Expanded(child: Text('Your signature', style: context.text.titleLarge)),
-      ],
-    ),
-    const SizedBox(height: Gap.m),
     Segments(
       options: const {_Way.draw: 'Draw', _Way.type: 'Type', _Way.picture: 'Picture'},
       value: _way,
@@ -263,8 +241,8 @@ class _SignatureSheetState extends State<_SignatureSheet> {
       subtitle: const Text('Stored only on this device'),
     ),
     const SizedBox(height: Gap.s),
-    Align(
-      alignment: Alignment.centerRight,
+    SizedBox(
+      width: double.infinity,
       child: FilledButton(onPressed: _ready ? _use : null, child: const Text('Use signature')),
     ),
   ];

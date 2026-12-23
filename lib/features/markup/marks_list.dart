@@ -97,7 +97,7 @@ class _MarksListState extends State<MarksList> {
                   ? null
                   : Text([if (words.isNotEmpty) m.type.label, if (m.author.isNotEmpty) m.author].join(' · ')),
               onTap: () => widget.go(() {
-                viewer.reveal(m.page, m.rect);
+                viewer.moves.reveal(m.page, m.rect);
                 viewer.markup.select(m);
               }),
             ),

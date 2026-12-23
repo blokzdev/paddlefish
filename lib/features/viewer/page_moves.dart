@@ -1,0 +1,450 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart';
+import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
+
+import '../../engine/engine.dart' show PdfPoint, PdfRect;
+import '../../ui/tokens.dart';
+import 'page_spot.dart';
+
+/// A place in the document that can be returned to.
+@immutable
+class Place {
+  const Place(this.page, {this.at = Offset.zero, this.zoom});
+  final int page;
+
+  /// What sits at the top left of the screen, as a fraction of the page.
+  final Offset at;
+  final double? zoom;
+}
+
+/// Gets around the pages: where the reader is, how to go somewhere else, and the way back.
+class PageMoves extends ChangeNotifier {
+  PageMoves(this.pdf, {required Place start, required this.pageCount}) : _here = start, _page = start.page {
+    pdf.addListener(_moved);
+  }
+
+  final PdfViewerController pdf;
+  final int Function() pageCount;
+
+  /// Told when the reader has gone a little way on or back by hand. Not for jumps.
+  void Function({required bool onward})? onRead;
+
+  /// Pages stop growing with the window past this zoom.
+  static const widestFit = 1.6;
+
+  // Set by the canvas ---------------------------------------------------------------------------------------------------
+
+  /// One page, or pair of pages, at a time.
+  bool paged = false;
+
+  /// What bars and the keyboard cover, on the screen.
+  EdgeInsets covered = EdgeInsets.zero;
+
+  // Where we are --------------------------------------------------------------------------------------------------------
+
+  int _page;
+  Place _here;
+
+  int get page => _page;
+  Place get here => _here;
+
+  /// The page we were asked to show, and where the view came to rest on it. It counts as the page being read until the
+  /// reader moves on, however many other pages are in sight.
+  int? _target;
+  Rect? _landed;
+  int _trip = 0;
+
+  /// For [PdfViewerParams.calculateCurrentPageNumber].
+  int pageIn(Rect seen, List<Rect> pages) {
+    if (pages.isEmpty) return 1;
+    final zoom = pdf.viewSize.width / seen.width, landed = _landed;
+    if (_target case final target? when target <= pages.length) {
+      if (landed == null || (seen.topLeft - landed.topLeft).distance * zoom < 12) return target;
+      _target = _landed = null;
+    }
+    final layout = pdf.layout;
+    if (paged) {
+      final middle = _along(seen.center);
+      final spread = lowerBoundOf(layout.spreadSlots, (slot) => _along(slot.bottomRight) > middle);
+      return layout.spreads[min(spread, layout.spreads.length - 1)].firstPageNumber;
+    }
+    final top = seen.top + covered.top / zoom;
+    if (top <= pages.first.top) return 1;
+    if (seen.bottom >= pages.last.bottom) return pages.length;
+    // Not the very top: a page that has all but gone is no longer being read.
+    final first = pages[min(lowerBoundOf(pages, (p) => p.bottom > top), pages.length - 1)];
+    final line = top + min((seen.bottom - top) * 0.4, first.height / 2);
+    return min(lowerBoundOf(pages, (p) => p.bottom > line) + 1, pages.length);
+  }
+
+  /// Index of the first of [all] that [test] holds for, given that it holds for all after it.
+  static int lowerBoundOf<T>(List<T> all, bool Function(T) test) {
+    var low = 0, high = all.length;
+    while (low < high) {
+      final middle = (low + high) >> 1;
+      test(all[middle]) ? high = middle : low = middle + 1;
+    }
+    return low;
+  }
+
+  void pageChanged(int? number) {
+    if (number == null || number == _page) return;
+    _page = number;
+    notifyListeners();
+  }
+
+  /// Starts over in a changed document.
+  void startAt(int page) {
+    _here = Place(_page = page);
+    _hasStarted = false;
+  }
+
+  /// Until we have gone where we should start, the view being somewhere else means nothing.
+  bool _hasStarted = false;
+
+  /// The pages may be fewer now.
+  void keepWithin(int count) {
+    if (_page > count) startAt(max(1, count));
+    _trail.removeWhere((p) => p.page > count);
+  }
+
+  Rect? _before;
+  double _run = 0;
+
+  void _moved() {
+    if (!_hasStarted || !pdf.isLaidOut) return;
+    final seen = pdf.visibleRect, zoom = pdf.currentZoom, before = _before;
+    _before = seen;
+    final sheets = pdf.layout.pageLayouts;
+    if (_page <= sheets.length) {
+      final sheet = sheets[_page - 1], corner = seen.topLeft + Offset(0, covered.top / zoom) - sheet.topLeft;
+      _here = Place(_page, at: Offset(corner.dx / sheet.width, corner.dy / sheet.height), zoom: zoom);
+    }
+    if (_target != null && _landed == null) return;
+    if (_jumpedTo case final start? when (seen.center - start).distance * zoom > pdf.viewSize.height * 1.5) {
+      _jumpedTo = null;
+      _tell();
+    }
+    // The bars never cover pages shown whole, so there they can stay.
+    if (before == null || (before.width - seen.width).abs() > 0.5 || _isWhole) return;
+    final step = (_along(seen.topLeft) - _along(before.topLeft)) * zoom;
+    if (step.abs() < 0.1) return;
+    _run = _run * step < 0 ? step : _run + step;
+    if (_run.abs() > 24) onRead?.call(onward: _run > 0 && _along(seen.bottomRight) < _along(sheets.last.bottomRight));
+  }
+
+  double _along(Offset at) => _sideways ? at.dx : at.dy;
+  bool get _sideways => paged && pdf.layout.effectivePrimaryAxis == Axis.horizontal;
+
+  /// The view can move while widgets are being laid out, when nothing may be told to rebuild.
+  void _tell() {
+    if (SchedulerBinding.instance.schedulerPhase != SchedulerPhase.persistentCallbacks) return notifyListeners();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _disposed ? null : notifyListeners());
+  }
+
+  // Going somewhere -----------------------------------------------------------------------------------------------------
+
+  /// Whether whole pages are shown, with nothing left to scroll to.
+  bool get _isWhole => paged && pdf.currentZoom < pdf.coverScale * 1.01;
+
+  /// The zoom at which [sheet] is as wide as the screen, within reason.
+  double _wide(Rect sheet) => paged
+      ? min(pdf.viewSize.width / (sheet.width + 2 * pdf.layout.margin), pdf.maxScale)
+      : min(pdf.viewSize.width / (sheet.width + 2 * pdf.layout.margin), widestFit);
+
+  /// The zoom at which all of [sheet] shows between the bars.
+  double _tall(Rect sheet) =>
+      min(_wide(sheet), (pdf.viewSize.height - covered.vertical) / (sheet.height + pdf.layout.margin));
+
+  /// Shows the top of [page], or as far [down] it as asked. Keeps the zoom unless [fit].
+  void goTo(int page, {double down = 0, bool fit = false, Duration duration = Motion.morph}) {
+    if (!pdf.isLaidOut) return;
+    final number = page.clamp(1, pageCount());
+    if (paged && (fit || _isWhole)) return unawaited(_travel(_whole(number), number, duration));
+    final sheet = pdf.layout.pageLayouts[number - 1];
+    // Together the pages are as wide as the widest, so opening one doesn't make the others stick out.
+    final zoom = fit ? min(pdf.viewSize.width / pdf.layout.documentSize.width, widestFit) : pdf.currentZoom;
+    final corner = Offset(_left(sheet, zoom), sheet.top + down * sheet.height - (covered.top + Gap.s) / zoom);
+    unawaited(_travel(_matrix(corner, zoom), number, duration));
+  }
+
+  /// In the middle if the page fits, else as far along the page as the reader is on this one.
+  double _left(Rect sheet, double zoom) {
+    final width = pdf.viewSize.width / zoom;
+    if (sheet.width <= width || (zoom - (_here.zoom ?? 0)).abs() > 0.01) return sheet.center.dx - width / 2;
+    return sheet.left + _here.at.dx * sheet.width;
+  }
+
+  Matrix4 _whole(int page) {
+    final slot = pdf.layout.spreadSlots[pdf.layout.spreadIndexOf(page)];
+    return pdf.calcMatrixFor(slot.center, zoom: pdf.coverScale);
+  }
+
+  Matrix4 _matrix(Offset corner, double zoom) =>
+      pdf.calcMatrixFor(corner + pdf.viewSize.center(Offset.zero) / zoom, zoom: zoom);
+
+  Future<void> _travel(Matrix4 to, int page, Duration duration) async {
+    final trip = ++_trip;
+    _hasStarted = true;
+    _target = page;
+    _landed = null;
+    _run = 0;
+    _bound = to.calcPosition(pdf.viewSize);
+    pageChanged(page);
+    await pdf.goTo(pdf.makeMatrixInSafeRange(to, forceClamp: true), duration: duration);
+    if (trip != _trip || _disposed || !pdf.isLaidOut) return;
+    _landed = pdf.visibleRect;
+    if (_jumpedTo == null) return;
+    _jumpedTo = _landed!.center;
+    notifyListeners();
+  }
+
+  /// On to the next page, or pair of pages, or [by] of them.
+  void step(int by, {bool toEnd = false}) {
+    if (!pdf.isLaidOut) return;
+    final layout = pdf.layout, to = layout.spreadIndexOf(_page) + by;
+    if (to < 0 || to >= layout.spreads.length) return;
+    _jumpedTo = null; // They are reading on from here.
+    final page = layout.spreads[to].firstPageNumber;
+    final shown = (pdf.viewSize.height - covered.top) / pdf.currentZoom / layout.pageLayouts[page - 1].height;
+    goTo(page, down: toEnd && !_isWhole ? max(0, 1 - shown) : 0, duration: Motion.quick);
+  }
+
+  /// Moves by a small step, for the arrow keys. Turns the page where there is nothing to scroll.
+  void nudge(Offset by) {
+    if (!pdf.isLaidOut) return;
+    final sheet = pdf.layout.pageLayouts[_page - 1], wide = sheet.width * pdf.currentZoom > pdf.viewSize.width + 1;
+    if (_isWhole || (by.dx != 0 && !wide)) return step((by.dx + by.dy).sign.toInt());
+    if (by.dx == 0 && _isAtEnd(by.dy)) return step(by.dy.sign.toInt(), toEnd: by.dy < 0);
+    _shift(by * 60);
+  }
+
+  /// Moves by [screens] full screens, keeping a little of the old one in sight.
+  void turn(int screens) {
+    if (!pdf.isLaidOut) return;
+    if (_isWhole || _isAtEnd(screens)) return step(screens, toEnd: screens < 0);
+    _shift(Offset(0, screens * (pdf.viewSize.height - covered.top) * 0.85), duration: Motion.quick);
+  }
+
+  /// Whether a page that is shown on its own has no more to show in this direction.
+  bool _isAtEnd(num way) {
+    if (!paged) return false;
+    final sheet = pdf.layout.pageLayouts[_page - 1], seen = pdf.visibleRect, near = 2 / pdf.currentZoom;
+    return way > 0 ? seen.bottom >= sheet.bottom - near : seen.top <= sheet.top + near;
+  }
+
+  void _shift(Offset by, {Duration duration = Duration.zero}) {
+    final to = pdf.value.clone()
+      ..xZoomed -= by.dx
+      ..yZoomed -= by.dy;
+    pdf.goTo(pdf.makeMatrixInSafeRange(to, forceClamp: true), duration: duration);
+  }
+
+  /// Brings part of a page to where it can be read and typed into above a keyboard, zooming in if the text is tiny.
+  /// With [toLeft] the area goes to the left edge of the screen, to leave room for lines to grow.
+  void reveal(int page, PdfRect area, {double fontSize = 0, bool toLeft = false}) {
+    if (!pdf.isLaidOut || page > pdf.layout.pageLayouts.length) return;
+    final sheet = pdf.layout.pageLayouts[page - 1], view = pdf.viewSize;
+    final box = area.toRectInDocument(page: pdf.pages[page - 1], pageRect: sheet);
+    var zoom = pdf.currentZoom;
+    if (fontSize > 0) {
+      // Big enough to read and clear of the keyboard already? Then leave the page be.
+      final clear = Rect.fromLTRB(0, covered.top, view.width, view.height * 0.5);
+      if (fontSize * zoom >= 11 && _shows(clear, box)) return;
+      final readable = min(15 / fontSize, view.width * 0.7 / max(box.width, 1));
+      zoom = max(zoom, min(readable, 3));
+    }
+    // Labels usually sit to the left, so show the area at the right edge of the screen when that fits.
+    final left = sheet.width * zoom <= view.width
+        ? sheet.center.dx - view.width / 2 / zoom
+        : toLeft
+        ? min(box.left - Gap.l / zoom, sheet.right - (view.width - Gap.s) / zoom)
+        : min(box.left - Gap.l / zoom, max(sheet.left - Gap.s / zoom, box.right - (view.width - Gap.xl) / zoom));
+    unawaited(_travel(_matrix(Offset(left, box.top - (covered.top + 56) / zoom), zoom), page, Motion.morph));
+  }
+
+  /// Brings words into the clear part of the screen, moving no more than that takes and zooming in only if they are too
+  /// small to read. [area] is one line of them, or part of one.
+  void show(int page, PdfRect area) {
+    if (!pdf.isLaidOut || page > pdf.layout.pageLayouts.length) return;
+    final sheet = pdf.layout.pageLayouts[page - 1], view = pdf.viewSize;
+    final box = area.toRectInDocument(page: pdf.pages[page - 1], pageRect: sheet);
+    final now = pdf.currentZoom;
+    final needed = min(11 / max(box.height, 0.1), view.width * 0.8 / max(box.width, 1));
+    final zoom = box.height * now >= 5.5 ? now : max(now, min(needed, 4)).toDouble();
+    final clear = covered.deflateRect(Offset.zero & view).deflate(Gap.l);
+    if (zoom == now && _shows(clear, box)) return;
+    if (zoom == now && _isWhole) return goTo(page);
+    final left = sheet.width * zoom <= view.width
+        ? sheet.center.dx - view.width / 2 / zoom
+        : (box.center.dx - view.width / 2 / zoom).clamp(
+            sheet.left - Gap.s / zoom,
+            sheet.right - (view.width - Gap.s) / zoom,
+          );
+    final top = box.center.dy - (clear.top + clear.height / 3) / zoom;
+    unawaited(_travel(_matrix(Offset(left, top), zoom), page, Motion.morph));
+  }
+
+  bool _shows(Rect clear, Rect box) =>
+      clear.contains(pdf.documentToLocal(box.topLeft)) && clear.contains(pdf.documentToLocal(box.bottomRight));
+
+  // Zoom ----------------------------------------------------------------------------------------------------------------
+
+  /// The size of the page on the screen, where 1 is about as large as on paper.
+  double get scale {
+    if (!pdf.isLaidOut || _page > pdf.pages.length) return 1;
+    return pdf.layout.pageLayouts[_page - 1].width * pdf.currentZoom / pdf.pages[_page - 1].width * 72 / 96;
+  }
+
+  /// One step in or out around the middle of the view.
+  void zoom(int step) {
+    if (pdf.isLaidOut) step > 0 ? pdf.zoomUp() : pdf.zoomDown();
+  }
+
+  /// Makes the page as wide as the screen, or shows [whole] pages. Stays at the same spot in the text.
+  void fit({bool whole = false}) {
+    if (!pdf.isLaidOut) return;
+    if (paged && whole) return goTo(_page, fit: true);
+    final sheet = pdf.layout.pageLayouts[_page - 1], zoom = whole ? _tall(sheet) : _wide(sheet);
+    final top = whole ? sheet.top : sheet.top + _here.at.dy * sheet.height;
+    final corner = Offset(sheet.center.dx - pdf.viewSize.width / 2 / zoom, top - covered.top / zoom);
+    unawaited(_travel(_matrix(corner, zoom), _page, Motion.morph));
+  }
+
+  /// Zooms in on the column of text at [at], in the document's own layout, or back out again.
+  Future<void> zoomAt(Offset at) async {
+    if (!pdf.isLaidOut) return;
+    final page = pdf.layout.pageLayouts.indexWhere((r) => r.contains(at)) + 1;
+    if (page == 0) return;
+    final sheet = pdf.layout.pageLayouts[page - 1], view = pdf.viewSize, now = pdf.currentZoom;
+    final home = paged ? pdf.coverScale : _wide(sheet);
+    if (now > home * 1.1) {
+      if (paged) return goTo(page, fit: true);
+      final top = at.dy - (pdf.documentToLocal(at).dy) / home;
+      return unawaited(
+        _travel(_matrix(Offset(sheet.center.dx - view.width / 2 / home, top), home), page, Motion.morph),
+      );
+    }
+    final text = await pdf.pages[page - 1].loadStructuredText();
+    if (_disposed || !pdf.isLaidOut) return;
+    final scale = sheet.width / pdf.pages[page - 1].width;
+    final point = (at - sheet.topLeft).toPdfPoint(page: pdf.pages[page - 1], scaledPageSize: sheet.size);
+    final column = columnAt(text.fragments.map((f) => f.bounds), point);
+    final box = column?.toRectInDocument(page: pdf.pages[page - 1], pageRect: sheet);
+    var zoom = box == null ? 0.0 : (view.width - 2 * Gap.l) / box.width;
+    // Nothing to gain from a column as wide as the page: go to where two steps in would.
+    if (zoom < now * 1.2) zoom = now * 2;
+    zoom = min(zoom, 4 / scale);
+    final middle = box != null && box.width * zoom <= view.width ? box.center.dx : at.dx;
+    final corner = Offset(middle - view.width / 2 / zoom, at.dy - view.height / 2 / zoom);
+    unawaited(_travel(_matrix(corner, zoom), page, Motion.morph));
+  }
+
+  // The way back --------------------------------------------------------------------------------------------------------
+
+  final _trail = <Place>[];
+
+  /// The middle of the view after the last jump, in the document, for as long as the reader stays near it.
+  Offset? _jumpedTo;
+
+  /// Where the latest trip leads: the middle of the view when it is over.
+  Offset _bound = Offset.zero;
+
+  bool get canGoBack => _trail.isNotEmpty;
+
+  /// Where the reader jumped from, for as long as they are still looking at where they landed.
+  Place? get cameFrom => _jumpedTo == null ? null : _trail.lastOrNull;
+
+  /// Goes somewhere and remembers how to get back. False if that turned out to be about where they were.
+  bool jump(VoidCallback go) {
+    if (!pdf.isLaidOut) return false;
+    final from = _here, trip = _trip, start = pdf.visibleRect.center;
+    go();
+    if (trip == _trip || (_bound - start).distance * pdf.currentZoom < pdf.viewSize.height / 2) return false;
+    _leave(from, _bound);
+    return true;
+  }
+
+  /// Remembers [from] after a trip that wasn't one jump, such as dragging the page number.
+  void leftFrom(Place from) {
+    if (!pdf.isLaidOut || from.page == _page) return;
+    _leave(from, pdf.visibleRect.center);
+    notifyListeners();
+  }
+
+  void _leave(Place from, Offset landing) {
+    _jumpedTo = landing;
+    _trail.add(from);
+    if (_trail.length > 50) _trail.removeAt(0);
+  }
+
+  void goBack() {
+    if (_trail.isEmpty || !pdf.isLaidOut) return;
+    final to = _trail.removeLast(), sheet = pdf.layout.pageLayouts[to.page - 1];
+    _jumpedTo = null;
+    if (_isWhole || (paged && to.zoom == null)) return goTo(to.page);
+    final zoom = to.zoom ?? pdf.currentZoom;
+    final corner = sheet.topLeft + Offset(to.at.dx * sheet.width, to.at.dy * sheet.height - covered.top / zoom);
+    unawaited(_travel(_matrix(corner, zoom), to.page, Motion.morph));
+    notifyListeners();
+  }
+
+  /// Where a link or a chapter leads.
+  void follow(PdfDest? dest) {
+    if (dest == null || dest.pageNumber < 1 || dest.pageNumber > pageCount()) return;
+    jump(() => goTo(dest.pageNumber, down: downOf(dest, pdf.pages[dest.pageNumber - 1])));
+  }
+
+  /// How far down its page [dest] points, from 0 to 1.
+  static double downOf(PdfDest dest, PdfPage page) {
+    final p = dest.params ?? const [];
+    double? at(int i) => i < p.length ? p[i] : null;
+    final top = switch (dest.command) {
+      PdfDestCommand.xyz => at(1),
+      PdfDestCommand.fitH || PdfDestCommand.fitBH => at(0),
+      PdfDestCommand.fitR => at(3),
+      _ => null,
+    };
+    if (top == null) return 0;
+    final left = dest.command == PdfDestCommand.xyz ? at(0) ?? 0 : 0.0;
+    final spot = PdfPoint(left, top).toOffsetInDocument(page: page, pageRect: Offset.zero & page.size);
+    // Some documents write a huge number to mean the top.
+    return (spot.dy / page.height).clamp(0, 1).toDouble();
+  }
+
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    pdf.removeListener(_moved);
+    super.dispose();
+  }
+}
+
+/// The column of text that [at] is in or next to: the line there, and those above and below that line up with it.
+PdfRect? columnAt(Iterable<PdfRect> pieces, PdfPoint at) {
+  final lines = pieces.where((r) => r.width > 0 && r.height > 0).toList()..sort((a, b) => b.top.compareTo(a.top));
+  double away(PdfRect r) =>
+      max(0, max(r.left - at.x, at.x - r.right)) + 2 * max(0, max(r.bottom - at.y, at.y - r.top)).toDouble();
+  if (lines.isEmpty) return null;
+  final start = lines.reduce((a, b) => away(b) < away(a) ? b : a);
+  if (away(start) > 60) return null;
+  var column = start;
+  bool joins(PdfRect r) =>
+      min(r.right, column.right) - max(r.left, column.left) > min(r.width, column.width) * 0.5 &&
+      r.bottom - column.top < start.height * 2 &&
+      column.bottom - r.top < start.height * 2;
+  for (var grew = true; grew;) {
+    grew = false;
+    lines.removeWhere((r) {
+      if (!joins(r)) return false;
+      column = column.merge(r);
+      return grew = true;
+    });
+  }
+  return column;
+}

@@ -4,18 +4,22 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/services.dart';
+import '../../core/settings.dart';
 import '../../ui/dock.dart';
 import '../../ui/feedback.dart';
+import '../../ui/keys.dart';
+import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
 import '../edit/edit_dock.dart';
 import '../fill/fill_dock.dart';
 import '../markup/markup_dock.dart';
 import '../markup/tools.dart';
 import '../redact/redact_dock.dart';
+import '../settings/shortcuts_sheet.dart';
 import 'contents_panel.dart';
 import 'page_thumb.dart';
-import 'reader_page.dart';
 import 'search_bar.dart';
+import 'search_results.dart';
 import 'view_options.dart';
 import 'viewer_canvas.dart';
 import 'viewer_model.dart';
@@ -27,50 +31,83 @@ class ViewerScreen extends StatelessWidget {
   static const barHeight = 56.0;
 
   @override
-  Widget build(BuildContext context) {
-    final viewer = context.viewer, safe = MediaQuery.paddingOf(context);
-    final still = MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.quick;
-    final showPanel = context.isWide && viewer.panel;
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: context.viewer.settings,
+    // White bars around a dark page would defeat its purpose.
+    builder: (context, _) => context.viewer.settings.tone == PageTone.night
+        ? Theme(data: darkTheme, child: const _Screen())
+        : const _Screen(),
+  );
+}
 
-    final page = Stack(
-      children: [
-        Positioned.fill(
-          child: _PageKeys(
-            child: ViewerCanvas(
-              padding: EdgeInsets.only(top: safe.top + barHeight, bottom: safe.bottom + kDockHeight + Gap.xl),
+class _Screen extends StatelessWidget {
+  const _Screen();
+
+  @override
+  Widget build(BuildContext context) {
+    final viewer = context.viewer, safe = MediaQuery.paddingOf(context), wide = context.isWide;
+    final still = MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.quick;
+    viewer.barsStay = MediaQuery.accessibleNavigationOf(context);
+    final topAway = wide ? viewer.bare : viewer.tucked;
+    final dockAway = viewer.tucked || viewer.search.isOpen;
+    final foot = max(safe.bottom, MediaQuery.viewInsetsOf(context).bottom) + Gap.m;
+    const barHeight = ViewerScreen.barHeight;
+
+    final page = LayoutBuilder(
+      builder: (context, box) => Listener(
+        // A mouse on its way to the dock brings it back.
+        onPointerHover: (e) {
+          if (viewer.tucked && !viewer.bare && e.localPosition.dy > box.maxHeight - 96) viewer.tuck(false);
+        },
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: _PageKeys(
+                child: ViewerCanvas(
+                  padding: EdgeInsets.only(top: safe.top + barHeight, bottom: safe.bottom + kDockHeight + Gap.xl),
+                ),
+              ),
             ),
-          ),
-        ),
-        Positioned.fill(
-          child: IgnorePointer(
-            ignoring: !viewer.chrome,
-            child: AnimatedOpacity(
-              opacity: viewer.chrome ? 1 : 0,
+            Positioned.fill(
+              child: IgnorePointer(
+                ignoring: viewer.bare,
+                child: AnimatedOpacity(
+                  opacity: viewer.bare ? 0 : 1,
+                  duration: still,
+                  child: PageThumb(top: safe.top + barHeight + Gap.s, bottom: safe.bottom + kDockHeight + Gap.xl),
+                ),
+              ),
+            ),
+            AnimatedPositioned(
               duration: still,
-              child: PageThumb(top: safe.top + barHeight + Gap.s, bottom: safe.bottom + kDockHeight + Gap.xl),
+              curve: Motion.curve,
+              top: topAway ? -(safe.top + barHeight + 8) : 0,
+              left: 0,
+              right: 0,
+              child: ExcludeFocus(excluding: topAway, child: const _TopBar()),
             ),
-          ),
+            AnimatedPositioned(
+              duration: still,
+              curve: Motion.curve,
+              bottom: dockAway ? -140 : foot,
+              left: Gap.s,
+              right: Gap.s,
+              child: ExcludeFocus(
+                excluding: dockAway,
+                child: const Center(child: _ViewerDock()),
+              ),
+            ),
+            AnimatedPositioned(
+              duration: still,
+              curve: Motion.curve,
+              bottom: foot + (dockAway ? 0 : kDockHeight + Gap.m),
+              left: Gap.s,
+              right: Gap.s,
+              child: const Center(child: _WayBack()),
+            ),
+          ],
         ),
-        AnimatedPositioned(
-          duration: still,
-          curve: Motion.curve,
-          top: viewer.chrome ? 0 : -(safe.top + barHeight + 8),
-          left: 0,
-          right: 0,
-          child: ExcludeFocus(excluding: !viewer.chrome, child: const _TopBar()),
-        ),
-        AnimatedPositioned(
-          duration: still,
-          curve: Motion.curve,
-          bottom: viewer.chrome ? max(safe.bottom, MediaQuery.viewInsetsOf(context).bottom) + Gap.m : -140,
-          left: Gap.s,
-          right: Gap.s,
-          child: ExcludeFocus(
-            excluding: !viewer.chrome,
-            child: const Center(child: _ViewerDock()),
-          ),
-        ),
-      ],
+      ),
     );
 
     return _Shortcuts(
@@ -79,12 +116,12 @@ class ViewerScreen extends StatelessWidget {
         resizeToAvoidBottomInset: false,
         body: Row(
           children: [
-            if (showPanel) ...[
+            if (wide && (viewer.panel || viewer.search.listed)) ...[
               SizedBox(
                 width: 320,
                 child: Material(
                   color: context.colors.surface,
-                  child: const SafeArea(child: ContentsPanel()),
+                  child: SafeArea(child: viewer.search.listed ? const SearchResults() : const ContentsPanel()),
                 ),
               ),
               VerticalDivider(width: 1, color: context.palette.hairline),
@@ -97,8 +134,50 @@ class ViewerScreen extends StatelessWidget {
   }
 }
 
+/// Offers to return to where the reader was before a link, a chapter or a search took them away.
+class _WayBack extends StatelessWidget {
+  const _WayBack();
+
+  @override
+  Widget build(BuildContext context) {
+    final viewer = context.viewer, from = viewer.moves.cameFrom;
+    final shown = from != null && viewer.isAtRest && !viewer.bare;
+    return AnimatedSwitcher(
+      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.quick,
+      child: !shown
+          ? const SizedBox.shrink()
+          : FloatingSurface(
+              child: InkWell(
+                onTap: viewer.moves.goBack,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: Gap.l, vertical: Gap.s),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.undo_rounded, size: 20, color: context.colors.primary),
+                        const SizedBox(width: Gap.s),
+                        Text(
+                          from.page == viewer.page ? 'Back to where you were' : 'Back to page ${from.page}',
+                          style: context.text.labelLarge!.copyWith(color: context.colors.primary),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+    );
+  }
+}
+
 class _TopBar extends StatelessWidget {
   const _TopBar();
+
+  /// Whether the bar has room for everything. A phone's hasn't while there are changes to undo and save, so the menu
+  /// takes some of it.
+  static bool hasRoom(BuildContext context, ViewerModel viewer) => context.isWide || !viewer.session.isDirty;
 
   @override
   Widget build(BuildContext context) {
@@ -110,7 +189,7 @@ class _TopBar extends StatelessWidget {
         bottom: false,
         child: SizedBox(
           height: ViewerScreen.barHeight,
-          child: viewer.searching
+          child: viewer.search.isOpen
               ? const ViewerSearchBar()
               : Row(
                   children: [
@@ -129,40 +208,58 @@ class _TopBar extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    if (session.canUndo || session.canRedo) ...[
+                    if (session.canUndo || session.canRedo)
                       IconButton(
-                        tooltip: session.canUndo ? 'Undo: ${session.undoLabel!.toLowerCase()}' : 'Undo',
+                        tooltip: withKeys(
+                          session.canUndo ? 'Undo: ${session.undoLabel!.toLowerCase()}' : 'Undo',
+                          'Ctrl Z',
+                        ),
                         onPressed: session.canUndo ? () => attempt(context, viewer.undo) : null,
                         icon: const Icon(Icons.undo_rounded),
                       ),
+                    if (session.canRedo)
                       IconButton(
-                        tooltip: session.canRedo ? 'Redo: ${session.redoLabel!.toLowerCase()}' : 'Redo',
-                        onPressed: session.canRedo ? () => attempt(context, session.redo) : null,
+                        tooltip: withKeys('Redo: ${session.redoLabel!.toLowerCase()}', 'Ctrl Y'),
+                        onPressed: () => attempt(context, session.redo),
                         icon: const Icon(Icons.redo_rounded),
                       ),
-                    ],
                     if (session.isDirty)
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: Gap.xs),
-                        child: FilledButton(
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size(0, 40),
-                            padding: const EdgeInsets.symmetric(horizontal: Gap.l),
+                        child: Tooltip(
+                          message: withKeys('Save', 'Ctrl S'),
+                          excludeFromSemantics: true,
+                          child: FilledButton(
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(0, 40),
+                              padding: const EdgeInsets.symmetric(horizontal: Gap.l),
+                            ),
+                            onPressed: () => viewer.save(context),
+                            child: const Text('Save'),
                           ),
-                          onPressed: () => viewer.save(context),
-                          child: const Text('Save'),
                         ),
-                      )
-                    else
+                      ),
+                    if (hasRoom(context, viewer)) ...[
                       IconButton(
-                        tooltip: 'Search in document',
-                        onPressed: viewer.startSearch,
+                        tooltip: withKeys('Search in document', 'Ctrl F'),
+                        onPressed: viewer.search.open,
                         icon: const Icon(Icons.search_rounded),
                       ),
-                    IconButton(
-                      tooltip: 'More',
-                      onPressed: () => showViewerMenu(context),
-                      icon: const Icon(Icons.more_vert_rounded),
+                      IconButton(
+                        tooltip: withKeys(viewer.isBookmarked ? 'Remove bookmark' : 'Bookmark this page', 'Ctrl B'),
+                        onPressed: viewer.toggleBookmark,
+                        isSelected: viewer.isBookmarked,
+                        icon: const Icon(Icons.bookmark_outline_rounded),
+                        selectedIcon: Icon(Icons.bookmark_rounded, color: context.palette.roe),
+                      ),
+                    ],
+                    Builder(
+                      builder: (button) => IconButton(
+                        tooltip: 'More',
+                        onPressed: () =>
+                            showViewerMenu(context, from: button.place, crowded: !hasRoom(context, viewer)),
+                        icon: const Icon(Icons.more_vert_rounded),
+                      ),
                     ),
                     const SizedBox(width: Gap.xs),
                   ],
@@ -180,11 +277,6 @@ class _ViewerDock extends StatelessWidget {
   Widget build(BuildContext context) {
     final viewer = context.viewer;
     if (viewer.selection.isNotEmpty) {
-      Future<void> mark(MarkTool tool) async {
-        await viewer.markup.markSelection(tool, viewer.selection);
-        await viewer.clearSelection();
-      }
-
       return Dock(
         id: 'selection',
         children: [
@@ -194,7 +286,7 @@ class _ViewerDock extends StatelessWidget {
               icon: tool.icon,
               label: tool.label,
               tint: Color(0xFF000000 | viewer.markup.styleOf(tool).color),
-              onPressed: () => mark(tool),
+              onPressed: () => viewer.markSelection(tool),
             ),
           DockButton(
             icon: Icons.visibility_off_outlined,
@@ -238,34 +330,34 @@ class _ViewerDock extends StatelessWidget {
           ),
         ],
         DockButton(
-          icon: Icons.menu_book_rounded,
-          label: 'Reader',
-          onPressed: () => Navigator.push(context, ReaderPage.route(viewer)),
+          icon: Icons.format_size_rounded,
+          label: 'View',
+          onPressed: () => showViewOptions(context, from: context.place),
         ),
-        DockButton(icon: Icons.contrast_rounded, label: 'View', onPressed: () => showViewOptions(context)),
       ],
     );
   }
 }
 
-/// Keyboard shortcuts for desktop, and for tablets with a keyboard. `showShortcuts` in settings lists them.
+/// Keyboard shortcuts for desktop, and for tablets with a keyboard. `showShortcuts` lists them.
 class _Shortcuts extends StatelessWidget {
   const _Shortcuts({required this.child});
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final viewer = context.viewer, session = viewer.session, searcher = viewer.searcher;
+    final viewer = context.viewer, session = viewer.session, search = viewer.search, moves = viewer.moves;
     SingleActivator key(LogicalKeyboardKey key, {bool shift = false}) => SingleActivator(key, shift: shift);
     SingleActivator ctrl(LogicalKeyboardKey key, {bool shift = false}) =>
         SingleActivator(key, control: true, shift: shift);
     return CallbackShortcuts(
       bindings: {
-        ctrl(LogicalKeyboardKey.keyF): viewer.startSearch,
-        if (searcher.matches.isNotEmpty) ...{
-          key(LogicalKeyboardKey.f3): searcher.goToNextMatch,
-          key(LogicalKeyboardKey.f3, shift: true): searcher.goToPrevMatch,
+        ctrl(LogicalKeyboardKey.keyF): search.open,
+        if (search.matches.isNotEmpty) ...{
+          key(LogicalKeyboardKey.f3): () => search.step(1),
+          key(LogicalKeyboardKey.f3, shift: true): () => search.step(-1),
         },
+        ctrl(LogicalKeyboardKey.keyO): () => viewer.onOpenAnother?.call(),
         ctrl(LogicalKeyboardKey.keyG): () => askPage(context, viewer),
         ctrl(LogicalKeyboardKey.keyS): () {
           if (session.isDirty) viewer.save(context);
@@ -274,12 +366,21 @@ class _Shortcuts extends StatelessWidget {
         ctrl(LogicalKeyboardKey.keyW): () => Navigator.maybePop(context),
         ctrl(LogicalKeyboardKey.keyB): viewer.toggleBookmark,
         if (context.services.files.canPrint) ctrl(LogicalKeyboardKey.keyP): () => viewer.print(context),
-        for (final plus in const [LogicalKeyboardKey.equal, LogicalKeyboardKey.add, LogicalKeyboardKey.numpadAdd])
-          ctrl(plus): () => viewer.zoom(1),
+        // Some keyboards need Shift for a plus.
+        for (final plus in const [LogicalKeyboardKey.equal, LogicalKeyboardKey.add, LogicalKeyboardKey.numpadAdd]) ...{
+          ctrl(plus): () => moves.zoom(1),
+          ctrl(plus, shift: true): () => moves.zoom(1),
+        },
         for (final minus in const [LogicalKeyboardKey.minus, LogicalKeyboardKey.numpadSubtract])
-          ctrl(minus): () => viewer.zoom(-1),
-        for (final zero in const [LogicalKeyboardKey.digit0, LogicalKeyboardKey.numpad0])
-          ctrl(zero): () => viewer.goTo(viewer.page, fit: true),
+          ctrl(minus): () => moves.zoom(-1),
+        for (final zero in const [LogicalKeyboardKey.digit0, LogicalKeyboardKey.numpad0]) ctrl(zero): moves.fit,
+        for (final one in const [LogicalKeyboardKey.digit1, LogicalKeyboardKey.numpad1])
+          ctrl(one): () => moves.fit(whole: true),
+        ctrl(LogicalKeyboardKey.pageDown): () => moves.step(1),
+        ctrl(LogicalKeyboardKey.pageUp): () => moves.step(-1),
+        const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true): moves.goBack,
+        key(LogicalKeyboardKey.f1): () => showShortcuts(context),
+        ctrl(LogicalKeyboardKey.slash): () => showShortcuts(context),
         key(LogicalKeyboardKey.escape): viewer.stepBack,
         // While typing, these belong to the text field.
         if (!viewer.isTyping) ...{
@@ -307,30 +408,59 @@ class _Shortcuts extends StatelessWidget {
 }
 
 /// Keys that move the pages. Only while the pages have the focus, because buttons and lists use the same keys.
-class _PageKeys extends StatelessWidget {
+class _PageKeys extends StatefulWidget {
   const _PageKeys({required this.child});
   final Widget child;
 
   @override
+  State<_PageKeys> createState() => _PageKeysState();
+}
+
+class _PageKeysState extends State<_PageKeys> {
+  final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addListener(_reclaim);
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeListener(_reclaim);
+    _focus.dispose();
+    super.dispose();
+  }
+
+  /// When a button or a field lets go of the keyboard and nothing else takes it, the pages have it again. Otherwise
+  /// every shortcut would be dead until the next click.
+  void _reclaim() {
+    final now = FocusManager.instance.primaryFocus;
+    if (now is FocusScopeNode && now == _focus.enclosingScope && ModalRoute.of(context)?.isCurrent == true) {
+      _focus.requestFocus();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final viewer = context.viewer;
+    final viewer = context.viewer, moves = viewer.moves;
     SingleActivator key(LogicalKeyboardKey key, {bool shift = false}) => SingleActivator(key, shift: shift);
     return CallbackShortcuts(
       bindings: {
         if (!viewer.isTyping) ...{
-          key(LogicalKeyboardKey.arrowDown): () => viewer.scroll(down: 1),
-          key(LogicalKeyboardKey.arrowUp): () => viewer.scroll(down: -1),
-          key(LogicalKeyboardKey.arrowRight): () => viewer.scroll(right: 1),
-          key(LogicalKeyboardKey.arrowLeft): () => viewer.scroll(right: -1),
-          key(LogicalKeyboardKey.pageDown): () => viewer.turn(1),
-          key(LogicalKeyboardKey.pageUp): () => viewer.turn(-1),
-          key(LogicalKeyboardKey.space): () => viewer.turn(1),
-          key(LogicalKeyboardKey.space, shift: true): () => viewer.turn(-1),
-          key(LogicalKeyboardKey.home): () => viewer.goTo(1),
-          key(LogicalKeyboardKey.end): () => viewer.goTo(viewer.session.pageCount),
+          key(LogicalKeyboardKey.arrowDown): () => moves.nudge(const Offset(0, 1)),
+          key(LogicalKeyboardKey.arrowUp): () => moves.nudge(const Offset(0, -1)),
+          key(LogicalKeyboardKey.arrowRight): () => moves.nudge(const Offset(1, 0)),
+          key(LogicalKeyboardKey.arrowLeft): () => moves.nudge(const Offset(-1, 0)),
+          key(LogicalKeyboardKey.pageDown): () => moves.turn(1),
+          key(LogicalKeyboardKey.pageUp): () => moves.turn(-1),
+          key(LogicalKeyboardKey.space): () => moves.turn(1),
+          key(LogicalKeyboardKey.space, shift: true): () => moves.turn(-1),
+          key(LogicalKeyboardKey.home): () => moves.jump(() => moves.goTo(1)),
+          key(LogicalKeyboardKey.end): () => moves.jump(() => moves.goTo(viewer.session.pageCount, down: 1)),
         },
       },
-      child: Focus(autofocus: true, child: child),
+      child: Focus(focusNode: _focus, autofocus: true, child: widget.child),
     );
   }
 }

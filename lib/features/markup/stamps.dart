@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import '../../ui/feedback.dart';
+import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
 
 class Stamp {
@@ -28,52 +29,43 @@ const _stamps = [
 
 /// Lets the reader pick a stamp or write their own.
 Future<Stamp?> pickStamp(BuildContext context) async {
-  final picked = await showModalBottomSheet<Stamp>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    builder: (context) => SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(Gap.xl, 0, Gap.xl, Gap.xl),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
+  final picked = await showSheet<Stamp>(
+    context,
+    builder: (context) => SheetBody(
+      title: 'Stamp',
+      children: [
+        Wrap(
+          spacing: Gap.m,
+          runSpacing: Gap.m,
           children: [
-            Text('Stamp', style: context.text.titleLarge),
-            const SizedBox(height: Gap.l),
-            Wrap(
-              spacing: Gap.m,
-              runSpacing: Gap.m,
-              children: [
-                for (final s in _stamps)
-                  Material(
-                    // Stamps land on paper, so show them on paper.
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(Corner.s),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(Corner.s),
-                      onTap: () => Navigator.pop(context, s),
-                      child: Padding(
-                        padding: const EdgeInsets.all(Gap.s),
-                        child: Semantics(
-                          button: true,
-                          label: s.words,
-                          child: CustomPaint(painter: _StampPainter(s), size: Size(_StampPainter.widthOf(s, 32), 32)),
-                        ),
-                      ),
+            for (final s in _stamps)
+              Material(
+                // Stamps land on paper, so show them on paper.
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(Corner.s),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(Corner.s),
+                  onTap: () => Navigator.pop(context, s),
+                  child: Padding(
+                    padding: const EdgeInsets.all(Gap.s),
+                    child: Semantics(
+                      button: true,
+                      label: s.words,
+                      child: CustomPaint(painter: _StampPainter(s), size: Size(_StampPainter.widthOf(s, 32), 32)),
                     ),
                   ),
-              ],
-            ),
-            const SizedBox(height: Gap.l),
-            TextButton.icon(
-              onPressed: () => Navigator.pop(context, const Stamp('', _blue)),
-              icon: const Icon(Icons.edit_outlined),
-              label: const Text('Write your own'),
-            ),
+                ),
+              ),
           ],
         ),
-      ),
+        const SizedBox(height: Gap.l),
+        TextButton.icon(
+          style: TextButton.styleFrom(alignment: Alignment.centerLeft),
+          onPressed: () => Navigator.pop(context, const Stamp('', _blue)),
+          icon: const Icon(Icons.edit_outlined),
+          label: const Text('Write your own'),
+        ),
+      ],
     ),
   );
   if (picked == null || picked.words.isNotEmpty || !context.mounted) return picked;

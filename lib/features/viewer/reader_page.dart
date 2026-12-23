@@ -1,37 +1,86 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 
 import '../../core/settings.dart';
 import '../../ui/feedback.dart';
+import '../../ui/keys.dart';
 import '../../ui/tokens.dart';
 import 'reflow.dart';
 import 'viewer_model.dart';
+
+/// Opens the reader view at the page being read, and comes back to wherever the reader got to.
+Future<void> openReader(BuildContext context, ViewerModel viewer) async {
+  final start = viewer.page;
+  final page = await Navigator.push(context, MaterialPageRoute<int>(builder: (_) => ReaderPage(viewer: viewer)));
+  if (page != null && page != start) viewer.moves.goTo(page);
+}
 
 /// Just the words, at a size that suits the reader. For reading a document made for paper on a phone.
 class ReaderPage extends StatefulWidget {
   const ReaderPage({super.key, required this.viewer});
   final ViewerModel viewer;
 
-  static Route<void> route(ViewerModel viewer) => MaterialPageRoute(builder: (_) => ReaderPage(viewer: viewer));
-
   @override
   State<ReaderPage> createState() => _ReaderPageState();
 }
 
 class _ReaderPageState extends State<ReaderPage> {
-  late final int _first = widget.viewer.page;
-  final _pages = <int, Future<List<TextBlock>>>{};
-  final _center = GlobalKey();
+  late final int _first = widget.viewer.page, _count = widget.viewer.session.pageCount;
+  final _texts = <int, Future<PdfPageText>>{}, _pages = <int, Future<List<TextBlock>>>{};
+  final _center = GlobalKey(), _onScreen = <int, GlobalKey>{};
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Future<PdfPageText> _text(int page) =>
+      _texts[page] ??= widget.viewer.session.document.pages[page - 1].loadStructuredText();
 
   /// Every page's words are loaded as it scrolls near, never all at once.
   Future<List<TextBlock>> _blocks(int page) => _pages[page] ??= () async {
-    final text = await widget.viewer.session.document.pages[page - 1].loadStructuredText();
-    return reflow(text);
+    final text = await _text(page), running = <String>{};
+    // A line that is also at the edge of a page close by is a running title or a page number. Left and right pages may
+    // have their own.
+    for (final near in [page - 2, page - 1, page + 1, page + 2]) {
+      if (near >= 1 && near <= _count) running.addAll(edgesOf(await _text(near)));
+    }
+    return reflow(text, running: running);
   }();
+
+  /// The page at the top of the screen.
+  int get _reading {
+    final line = MediaQuery.paddingOf(context).top + kToolbarHeight + 80;
+    var best = _first, nearest = double.negativeInfinity;
+    for (final MapEntry(key: page, value: key) in _onScreen.entries) {
+      final box = key.currentContext?.findRenderObject() as RenderBox?;
+      if (box == null || !box.attached) continue;
+      final top = box.localToGlobal(Offset.zero).dy;
+      if (top <= line && top > nearest) (best, nearest) = (page, top);
+    }
+    return best;
+  }
+
+  void _close() => Navigator.pop(context, _reading);
+
+  void _by(double screens) {
+    if (!_scroll.hasClients) return;
+    final at = _scroll.position;
+    at.animateTo(
+      (at.pixels + screens * at.viewportDimension).clamp(at.minScrollExtent, at.maxScrollExtent),
+      duration: Motion.quick,
+      curve: Motion.curve,
+    );
+  }
+
+  void _resize(double by) => widget.viewer.settings.readerSize += by;
 
   @override
   Widget build(BuildContext context) {
-    final settings = widget.viewer.settings, count = widget.viewer.session.pageCount;
+    final settings = widget.viewer.settings;
     return ListenableBuilder(
       listenable: settings,
       builder: (context, _) {
@@ -40,45 +89,72 @@ class _ReaderPageState extends State<ReaderPage> {
           PageTone.night => (const Color(0xFF0B0F10), const Color(0xFFD5DDDD)),
           PageTone.paper => (context.colors.surface, context.colors.onSurface),
         };
-        return Scaffold(
-          backgroundColor: paper,
-          appBar: AppBar(
-            backgroundColor: paper,
-            foregroundColor: ink,
-            title: Text(
-              widget.viewer.session.source.title,
-              style: context.text.titleMedium!.copyWith(color: ink),
-              overflow: TextOverflow.ellipsis,
-            ),
-            actions: [
-              IconButton(
-                tooltip: 'Smaller text',
-                onPressed: settings.readerSize <= Settings.smallestReader ? null : () => settings.readerSize -= 1.5,
-                icon: const Icon(Icons.text_decrease_rounded),
-              ),
-              IconButton(
-                tooltip: 'Larger text',
-                onPressed: settings.readerSize >= Settings.largestReader ? null : () => settings.readerSize += 1.5,
-                icon: const Icon(Icons.text_increase_rounded),
-              ),
-              const SizedBox(width: Gap.xs),
-            ],
-          ),
-          body: SelectionArea(
-            child: CustomScrollView(
-              // Opens at the page the reader was on, with earlier pages above it.
-              center: _center,
-              slivers: [
-                SliverList.builder(
-                  itemCount: _first - 1,
-                  itemBuilder: (context, i) => _page(context, _first - 1 - i, ink, settings.readerSize),
+        return PopScope<int>(
+          canPop: false,
+          onPopInvokedWithResult: (popped, _) => popped ? null : _close(),
+          child: CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.escape): _close,
+              const SingleActivator(LogicalKeyboardKey.pageDown): () => _by(0.85),
+              const SingleActivator(LogicalKeyboardKey.pageUp): () => _by(-0.85),
+              const SingleActivator(LogicalKeyboardKey.space): () => _by(0.85),
+              const SingleActivator(LogicalKeyboardKey.space, shift: true): () => _by(-0.85),
+              const SingleActivator(LogicalKeyboardKey.arrowDown): () => _by(0.12),
+              const SingleActivator(LogicalKeyboardKey.arrowUp): () => _by(-0.12),
+              for (final plus in const [LogicalKeyboardKey.equal, LogicalKeyboardKey.numpadAdd]) ...{
+                SingleActivator(plus, control: true): () => _resize(1.5),
+                SingleActivator(plus, control: true, shift: true): () => _resize(1.5),
+              },
+              for (final minus in const [LogicalKeyboardKey.minus, LogicalKeyboardKey.numpadSubtract])
+                SingleActivator(minus, control: true): () => _resize(-1.5),
+            },
+            child: Focus(
+              autofocus: true,
+              skipTraversal: true,
+              child: Scaffold(
+                backgroundColor: paper,
+                appBar: AppBar(
+                  backgroundColor: paper,
+                  foregroundColor: ink,
+                  title: Text(
+                    widget.viewer.session.source.title,
+                    style: context.text.titleMedium!.copyWith(color: ink),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  actions: [
+                    IconButton(
+                      tooltip: withKeys('Smaller text', 'Ctrl −'),
+                      onPressed: settings.readerSize <= Settings.smallestReader ? null : () => _resize(-1.5),
+                      icon: const Icon(Icons.text_decrease_rounded),
+                    ),
+                    IconButton(
+                      tooltip: withKeys('Larger text', 'Ctrl +'),
+                      onPressed: settings.readerSize >= Settings.largestReader ? null : () => _resize(1.5),
+                      icon: const Icon(Icons.text_increase_rounded),
+                    ),
+                    const SizedBox(width: Gap.xs),
+                  ],
                 ),
-                SliverList.builder(
-                  key: _center,
-                  itemCount: count - _first + 1,
-                  itemBuilder: (context, i) => _page(context, _first + i, ink, settings.readerSize),
+                body: SelectionArea(
+                  child: CustomScrollView(
+                    controller: _scroll,
+                    // Opens at the page the reader was on, with earlier pages above it.
+                    center: _center,
+                    slivers: [
+                      SliverList.builder(
+                        itemCount: _first - 1,
+                        itemBuilder: (context, i) => _page(context, _first - 1 - i, ink, settings.readerSize),
+                      ),
+                      SliverList.builder(
+                        key: _center,
+                        itemCount: _count - _first + 1,
+                        itemBuilder: (context, i) => _page(context, _first + i, ink, settings.readerSize),
+                      ),
+                      SliverToBoxAdapter(child: SizedBox(height: Gap.xxl + MediaQuery.paddingOf(context).bottom)),
+                    ],
+                  ),
                 ),
-              ],
+              ),
             ),
           ),
         );
@@ -87,6 +163,7 @@ class _ReaderPageState extends State<ReaderPage> {
   }
 
   Widget _page(BuildContext context, int number, Color ink, double size) => Center(
+    key: _onScreen[number] ??= GlobalKey(),
     child: ConstrainedBox(
       constraints: BoxConstraints(maxWidth: 34 * size),
       child: Padding(

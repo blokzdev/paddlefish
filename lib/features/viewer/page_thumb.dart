@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../ui/feedback.dart';
 import '../../ui/tokens.dart';
+import 'page_moves.dart';
 import 'viewer_model.dart';
 
 /// The page number at the edge of the screen. Drag it to fly through the document; tap it to type a page.
@@ -16,6 +17,12 @@ class PageThumb extends StatefulWidget {
 class _PageThumbState extends State<PageThumb> {
   static const _height = 48.0;
   double? _drag;
+  Place? _from;
+
+  void _drop() {
+    if (_from case final from?) context.viewer.moves.leftFrom(from);
+    setState(() => _drag = _from = null);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -41,20 +48,23 @@ class _PageThumbState extends State<PageThumb> {
                 value: '$shown of $count',
                 increasedValue: shown < count ? '${shown + 1} of $count' : null,
                 decreasedValue: shown > 1 ? '${shown - 1} of $count' : null,
-                onIncrease: shown < count ? () => viewer.goTo(shown + 1) : null,
-                onDecrease: shown > 1 ? () => viewer.goTo(shown - 1) : null,
+                onIncrease: shown < count ? () => viewer.moves.step(1) : null,
+                onDecrease: shown > 1 ? () => viewer.moves.step(-1) : null,
                 excludeSemantics: true,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () => askPage(context, viewer),
-                  onVerticalDragStart: (_) => setState(() => _drag = at),
+                  onVerticalDragStart: (_) => setState(() {
+                    _drag = at;
+                    _from = viewer.moves.here;
+                  }),
                   onVerticalDragUpdate: (d) {
                     setState(() => _drag = (_drag! + d.delta.dy / travel).clamp(0.0, 1.0));
                     final target = (_drag! * (count - 1)).round() + 1;
-                    if (target != viewer.page) viewer.pdf.goToPage(pageNumber: target, duration: Duration.zero);
+                    if (target != viewer.page) viewer.moves.goTo(target, duration: Duration.zero);
                   },
-                  onVerticalDragEnd: (_) => setState(() => _drag = null),
-                  onVerticalDragCancel: () => setState(() => _drag = null),
+                  onVerticalDragEnd: (_) => _drop(),
+                  onVerticalDragCancel: _drop,
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(Gap.m, Gap.s, 0, Gap.s),
                     child: Container(
@@ -86,17 +96,18 @@ class _PageThumbState extends State<PageThumb> {
 
 /// Asks for a page number and goes there.
 Future<void> askPage(BuildContext context, ViewerModel viewer) async {
+  final count = viewer.session.pageCount;
+  int? read(String typed) => switch (int.tryParse(typed.trim())) {
+    final n? when n >= 1 && n <= count => n,
+    _ => null,
+  };
   final typed = await askText(
     context,
     title: 'Go to page',
-    hint: '1 to ${viewer.session.pageCount}',
+    hint: '1 to $count',
     action: 'Go',
     keyboard: TextInputType.number,
+    check: (typed) => read(typed) == null ? 'Type a number from 1 to $count' : null,
   );
-  final number = int.tryParse(typed?.trim() ?? '');
-  if (number != null) {
-    viewer.goTo(number);
-  } else if (typed != null && context.mounted) {
-    say(context, 'Type a page number from 1 to ${viewer.session.pageCount}.');
-  }
+  if (typed != null) viewer.moves.jump(() => viewer.moves.goTo(read(typed)!));
 }

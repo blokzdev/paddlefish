@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/services.dart';
 import '../../ui/feedback.dart';
+import '../../ui/keys.dart';
 import '../../ui/mark.dart';
 import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
@@ -38,7 +39,7 @@ class SettingsPage extends StatelessWidget {
                 Padding(
                   padding: inset,
                   child: Segments(
-                    options: const {ThemeMode.system: 'System', ThemeMode.light: 'Light', ThemeMode.dark: 'Dark'},
+                    options: const {ThemeMode.system: 'Match device', ThemeMode.light: 'Light', ThemeMode.dark: 'Dark'},
                     value: settings.theme,
                     onChanged: (v) => settings.theme = v,
                   ),
@@ -52,8 +53,8 @@ class SettingsPage extends StatelessWidget {
                     final name = await askText(
                       context,
                       title: 'Name on your comments',
-                      body: 'Anyone you send a marked-up PDF to can see this.',
-                      hint: 'Leave empty to stay anonymous',
+                      body: 'Anyone you send a marked-up PDF to can see this. Leave it empty to stay anonymous.',
+                      hint: 'Your name',
                       initial: settings.author,
                       action: 'Save',
                       allowEmpty: true,
@@ -68,7 +69,7 @@ class SettingsPage extends StatelessWidget {
                     value: settings.keepAwake,
                     onChanged: (v) => settings.keepAwake = v,
                   ),
-                if (!Platform.isAndroid)
+                if (hasKeyboard)
                   ListTile(
                     contentPadding: inset,
                     title: const Text('Keyboard shortcuts'),
@@ -84,7 +85,7 @@ class SettingsPage extends StatelessWidget {
                   contentPadding: inset,
                   enabled: library.entries.isNotEmpty,
                   title: const Text('Clear the document list'),
-                  subtitle: const Text('Forgets recents, stars and covers. Your files stay where they are.'),
+                  subtitle: const Text('Forgets recents, stars and bookmarks. Your files stay where they are.'),
                   onTap: () async {
                     final sure = await confirm(
                       context,

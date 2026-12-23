@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../engine/engine.dart';
 import '../../ui/dock.dart';
+import '../../ui/labeled_slider.dart';
 import '../../ui/tokens.dart';
 import 'markup_model.dart';
 import 'tools.dart';
@@ -45,22 +46,22 @@ class StyleOptions extends StatelessWidget {
                   ),
               ]),
               if (sliders)
-                _Slider(
+                _slider(
                   label: 'Thickness',
                   value: style.width,
                   min: type == MarkupType.marker ? 6 : 0.5,
                   max: type == MarkupType.marker ? 36 : 12,
-                  show: '${style.width.toStringAsFixed(style.width < 10 ? 1 : 0)} pt',
-                  onChanged: (v) => model.restyle(style.copyWith(width: v)),
+                  show: (v) => '${v.toStringAsFixed(v < 10 ? 1 : 0)} pt',
+                  onDone: (v) => model.restyle(style.copyWith(width: v)),
                 ),
               if (sliders)
-                _Slider(
+                _slider(
                   label: 'Opacity',
                   value: style.opacity,
                   min: 0.1,
                   max: 1,
-                  show: '${(style.opacity * 100).round()}%',
-                  onChanged: (v) => model.restyle(style.copyWith(opacity: v)),
+                  show: (v) => '${(v * 100).round()}%',
+                  onDone: (v) => model.restyle(style.copyWith(opacity: v)),
                 ),
               if (type.isShape)
                 SizedBox(
@@ -84,6 +85,19 @@ class StyleOptions extends StatelessWidget {
       ),
     );
   }
+
+  /// Only touches the document once, when let go.
+  Widget _slider({
+    required String label,
+    required double value,
+    required double min,
+    required double max,
+    required String Function(double) show,
+    required ValueChanged<double> onDone,
+  }) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: Gap.l),
+    child: LabeledSlider(label: label, value: value, min: min, max: max, show: show, onDone: onDone),
+  );
 
   List<Widget> _textRows(BuildContext context, ToolStyle style) => [
     OptionRow([
@@ -237,62 +251,13 @@ class InkSwatch extends StatelessWidget {
               color: Color(0xFF000000 | color),
               shape: BoxShape.circle,
               border: Border.all(
-                color: selected ? context.palette.roe : context.palette.hairline,
+                color: selected ? context.palette.roe : context.colors.onSurfaceVariant.withValues(alpha: 0.5),
                 width: selected ? 3 : 1,
               ),
             ),
           ),
         ),
       ),
-    ),
-  );
-}
-
-/// Changes the picture as it slides, but only touches the document once, when let go.
-class _Slider extends StatefulWidget {
-  const _Slider({
-    required this.label,
-    required this.value,
-    required this.min,
-    required this.max,
-    required this.show,
-    required this.onChanged,
-  });
-  final String label, show;
-  final double value, min, max;
-  final ValueChanged<double> onChanged;
-
-  @override
-  State<_Slider> createState() => _SliderState();
-}
-
-class _SliderState extends State<_Slider> {
-  double? _live;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(left: Gap.l, right: Gap.l),
-    child: Row(
-      children: [
-        SizedBox(width: 72, child: Text(widget.label, style: context.text.bodyMedium)),
-        Expanded(
-          child: Slider(
-            value: (_live ?? widget.value).clamp(widget.min, widget.max),
-            min: widget.min,
-            max: widget.max,
-            label: widget.label,
-            onChanged: (v) => setState(() => _live = v),
-            onChangeEnd: (v) {
-              widget.onChanged(v);
-              setState(() => _live = null);
-            },
-          ),
-        ),
-        SizedBox(
-          width: 48,
-          child: Text(widget.show, textAlign: TextAlign.end, style: context.text.labelMedium),
-        ),
-      ],
     ),
   );
 }

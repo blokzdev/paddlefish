@@ -102,6 +102,7 @@ class MarkupDock extends StatelessWidget {
     viewer.markup.take(null);
     final choice = await showChoices<String>(
       context,
+      from: context.place,
       title: 'Insert',
       choices: const [
         SheetChoice('picture', Icons.image_outlined, 'Picture', detail: 'From this device'),

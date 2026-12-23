@@ -1,41 +1,221 @@
+import 'dart:math';
+
+import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'tokens.dart';
 
-/// Options for the thing the user just touched. Resolves to the chosen value.
-Future<T?> showChoices<T>(
-  BuildContext context, {
-  String? title,
-  Widget? header,
-  required List<SheetChoice<T>> choices,
-}) => showModalBottomSheet<T>(
-  context: context,
-  isScrollControlled: true,
-  useSafeArea: true,
-  builder: (context) => SafeArea(
-    child: SingleChildScrollView(
-      padding: const EdgeInsets.only(bottom: Gap.l),
+/// Shows something small over the current screen: a sheet from the bottom on phones, and on wide screens a card beside
+/// [from], the control that asked for it. Without [from] the card is in the middle.
+Future<T?> showSheet<T>(BuildContext context, {Rect? from, double width = 420, required WidgetBuilder builder}) =>
+    context.isWide
+    ? Navigator.of(context, rootNavigator: true).push(
+        _CardRoute<T>(
+          from: from,
+          width: width,
+          builder: builder,
+          themes: InheritedTheme.capture(from: context, to: Navigator.of(context, rootNavigator: true).context),
+        ),
+      )
+    : showModalBottomSheet<T>(context: context, isScrollControlled: true, useSafeArea: true, builder: builder);
+
+extension OnScreen on BuildContext {
+  /// Where this widget is on the screen, for [showSheet].
+  Rect get place {
+    final box = findRenderObject()! as RenderBox;
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+}
+
+/// What most sheets hold: a title, then a few things under each other. Scrolls if it must, and stays above the keyboard.
+class SheetBody extends StatelessWidget {
+  const SheetBody({super.key, this.title, this.note, this.trailing, this.flush = false, required this.children})
+    : count = null,
+      item = null;
+
+  /// For lists that can get long.
+  const SheetBody.list({super.key, this.title, this.trailing, required int this.count, required this.item})
+    : note = null,
+      flush = true,
+      children = const [];
+
+  final String? title;
+
+  /// A quiet line under the title.
+  final String? note;
+
+  /// Beside the title.
+  final Widget? trailing;
+
+  /// Whether the children reach the edges, as rows that can be tapped should.
+  final bool flush;
+  final List<Widget> children;
+  final int? count;
+  final IndexedWidgetBuilder? item;
+
+  @override
+  Widget build(BuildContext context) {
+    final end = EdgeInsets.only(bottom: Gap.l + MediaQuery.paddingOf(context).bottom);
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (title != null)
             Padding(
-              padding: const EdgeInsets.fromLTRB(Gap.xl, 0, Gap.xl, Gap.s),
-              child: Text(title, style: context.text.titleLarge, maxLines: 2, overflow: TextOverflow.ellipsis),
+              padding: EdgeInsets.fromLTRB(Gap.xl, 0, trailing == null ? Gap.xl : Gap.m, flush ? Gap.s : Gap.l),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(title!, style: context.text.titleLarge, maxLines: 2, overflow: TextOverflow.ellipsis),
+                        if (note != null) Text(note!, style: context.text.bodySmall),
+                      ],
+                    ),
+                  ),
+                  ?trailing,
+                ],
+              ),
             ),
-          ?header,
-          for (final c in choices)
-            ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: Gap.xl),
-              leading: Icon(c.icon, color: c.danger ? context.colors.error : null),
-              title: Text(c.label, style: c.danger ? TextStyle(color: context.colors.error) : null),
-              subtitle: c.detail == null ? null : Text(c.detail!),
-              onTap: () => Navigator.pop(context, c.value),
-            ),
+          Flexible(
+            child: item != null
+                ? ListView.builder(shrinkWrap: true, padding: end, itemCount: count, itemBuilder: item!)
+                : SingleChildScrollView(
+                    padding: flush ? end : end + const EdgeInsets.symmetric(horizontal: Gap.xl),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: children,
+                    ),
+                  ),
+          ),
         ],
       ),
+    );
+  }
+}
+
+/// A card that grows out of the control it belongs to.
+class _CardRoute<T> extends PopupRoute<T> {
+  _CardRoute({required this.from, required this.width, required this.builder, required this.themes});
+  final Rect? from;
+  final double width;
+  final WidgetBuilder builder;
+  final CapturedThemes themes;
+
+  @override
+  Color? get barrierColor => from == null ? Colors.black38 : Colors.transparent;
+  @override
+  bool get barrierDismissible => true;
+  @override
+  String get barrierLabel => 'Close';
+  @override
+  Duration get transitionDuration => Motion.quick;
+
+  @override
+  Widget buildPage(BuildContext context, Animation<double> animation, _) => themes.wrap(
+    Builder(
+      builder: (context) {
+        final media = MediaQuery.of(context);
+        return CustomSingleChildLayout(
+          delegate: _Beside(from, media.padding + media.viewInsets + const EdgeInsets.all(Gap.s), width),
+          child: FadeTransition(
+            opacity: CurvedAnimation(parent: animation, curve: Motion.curve),
+            child: MediaQuery(
+              data: media.removePadding(removeTop: true, removeBottom: true).removeViewInsets(removeBottom: true),
+              child: Material(
+                color: context.colors.surfaceContainerLow,
+                elevation: 8,
+                shadowColor: Colors.black.withValues(alpha: 0.45),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(Corner.l),
+                  side: BorderSide(color: context.palette.hairline),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: Gap.l),
+                  child: Builder(builder: builder),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     ),
+  );
+}
+
+/// Below the control if there is room, else above it, and always on the screen.
+class _Beside extends SingleChildLayoutDelegate {
+  _Beside(this.from, this.margin, this.width);
+  final Rect? from;
+  final EdgeInsets margin;
+  final double width;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints box) {
+    final room = box.deflate(margin);
+    return BoxConstraints(
+      minWidth: min(width, room.maxWidth),
+      maxWidth: min(width, room.maxWidth),
+      maxHeight: from == null ? min(room.maxHeight, 640) : room.maxHeight,
+    );
+  }
+
+  @override
+  Offset getPositionForChild(Size size, Size child) {
+    final room = margin.deflateRect(Offset.zero & size);
+    final from = this.from;
+    if (from == null) return Alignment.center.inscribe(child, room).topLeft;
+    final x = from.width > child.width
+        ? from.center.dx - child.width / 2
+        : from.center.dx < size.width / 2
+        ? from.left
+        : from.right - child.width;
+    final below = from.bottom + Gap.xs, above = from.top - Gap.xs - child.height;
+    final y = below + child.height <= room.bottom || above < room.top && size.height - from.bottom > from.top
+        ? below
+        : above;
+    return Offset(
+      x.clamp(room.left, max(room.left, room.right - child.width)),
+      y.clamp(room.top, max(room.top, room.bottom - child.height)),
+    );
+  }
+
+  @override
+  bool shouldRelayout(_Beside old) => old.from != from || old.margin != margin || old.width != width;
+}
+
+/// Options for the thing the user just touched. Resolves to the chosen value.
+Future<T?> showChoices<T>(
+  BuildContext context, {
+  String? title,
+  Widget? header,
+  Rect? from,
+  double width = 340,
+  required List<SheetChoice<T>> choices,
+}) => showSheet<T>(
+  context,
+  from: from,
+  width: width,
+  builder: (context) => SheetBody(
+    title: title,
+    flush: true,
+    children: [
+      ?header,
+      for (final c in choices)
+        ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: Gap.xl),
+          minVerticalPadding: context.isWide ? Gap.s : null,
+          leading: Icon(c.icon, color: c.danger ? context.colors.error : null),
+          title: Text(c.label, style: c.danger ? TextStyle(color: context.colors.error) : null),
+          subtitle: c.detail == null ? null : Text(c.detail!),
+          onTap: () => Navigator.pop(context, c.value),
+        ),
+    ],
   ),
 );
 
@@ -48,7 +228,7 @@ class SheetChoice<T> {
   final bool danger;
 }
 
-/// A row of two to four options where exactly one is on.
+/// Two to four options where exactly one is on. In a row if the labels fit, else in more rows.
 class Segments<T> extends StatelessWidget {
   const Segments({super.key, required this.options, required this.value, required this.onChanged});
   final Map<T, String> options;
@@ -56,43 +236,71 @@ class Segments<T> extends StatelessWidget {
   final ValueChanged<T> onChanged;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(Gap.xs),
-    decoration: BoxDecoration(
-      color: context.colors.surfaceContainerHigh,
-      borderRadius: BorderRadius.circular(Corner.m + Gap.xs),
-    ),
-    child: Row(
-      children: [
-        for (final MapEntry(:key, value: label) in options.entries)
-          Expanded(
-            child: Semantics(
-              button: true,
-              selected: key == value,
-              inMutuallyExclusiveGroup: true,
-              child: Material(
-                color: key == value ? context.palette.raised : Colors.transparent,
-                elevation: key == value ? 1 : 0,
-                borderRadius: BorderRadius.circular(Corner.m),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => onChanged(key),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 48),
-                    child: Center(
-                      child: Text(
-                        label,
-                        style: context.text.labelLarge!.copyWith(
-                          color: key == value ? context.colors.primary : context.palette.quiet,
-                        ),
-                      ),
-                    ),
-                  ),
+  Widget build(BuildContext context) {
+    final style = context.text.labelLarge!, scaler = MediaQuery.textScalerOf(context);
+    double wide(String label) {
+      final text = TextPainter(
+        text: TextSpan(text: label, style: style),
+        textScaler: scaler,
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final width = text.width;
+      text.dispose();
+      return width + 2 * Gap.s;
+    }
+
+    final widest = options.values.map(wide).reduce(max), count = options.length;
+    return Container(
+      padding: const EdgeInsets.all(Gap.xs),
+      decoration: BoxDecoration(
+        color: context.colors.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(Corner.m + Gap.xs),
+      ),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final columns = widest * count <= box.maxWidth
+              ? count
+              : count == 4 && widest * 2 <= box.maxWidth
+              ? 2
+              : 1;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final row in options.entries.slices(columns))
+                Row(
+                  children: [for (final MapEntry(:key, :value) in row) Expanded(child: _option(context, key, value))],
                 ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _option(BuildContext context, T key, String label) => Semantics(
+    button: true,
+    selected: key == value,
+    inMutuallyExclusiveGroup: true,
+    child: Material(
+      color: key == value ? context.palette.raised : Colors.transparent,
+      elevation: key == value ? 1 : 0,
+      borderRadius: BorderRadius.circular(Corner.m),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => onChanged(key),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Center(
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: context.text.labelLarge!.copyWith(
+                color: key == value ? context.colors.primary : context.palette.quiet,
               ),
             ),
           ),
-      ],
+        ),
+      ),
     ),
   );
 }

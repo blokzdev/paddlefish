@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../engine/engine.dart';
 import '../../ui/dock.dart';
 import '../../ui/feedback.dart';
+import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
 import '../viewer/viewer_model.dart';
 import 'find_sheet.dart';
@@ -95,82 +96,68 @@ Future<void> removeHiddenDetails(BuildContext context, ViewerModel viewer) async
 
 Future<void> _showReport(BuildContext context, ViewerModel viewer, RedactionReport report, int boxes) {
   final pages = report.pictured, elsewhere = report.elsewhere;
-  return showModalBottomSheet<void>(
-    context: context,
-    useSafeArea: true,
-    isScrollControlled: true,
-    builder: (sheet) => SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(Gap.xl, 0, Gap.xl, Gap.xl),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Redacted ${count(boxes, 'place')}', style: sheet.text.titleLarge),
-            const SizedBox(height: Gap.m),
-            _Line(
-              Icons.verified_outlined,
-              'Checked',
-              'Paddlefish read the document again and found no text left under the boxes.',
-              color: sheet.palette.good,
-            ),
-            _Line(
-              Icons.visibility_off_outlined,
-              'Hidden details removed too',
-              report.attachments == 0
-                  ? 'Author, dates and other things the file said about itself.'
-                  : 'Author, dates, and ${count(report.attachments, 'attached file')}.',
-            ),
-            if (pages.isNotEmpty)
-              _Line(
-                Icons.image_outlined,
-                pages.length == 1
-                    ? 'Page ${pages.single} is now a picture'
-                    : 'Pages ${pages.join(', ')} are now pictures',
-                'Parts could not be removed one by one. They look the same, but their text can no longer be selected.',
-              ),
-            if (elsewhere.isNotEmpty) ...[
-              _Line(
-                Icons.error_outline_rounded,
-                elsewhere.length == 1 ? 'Some of it appears elsewhere' : '${elsewhere.length} things appear elsewhere',
-                elsewhere.entries
-                    .take(4)
-                    .map(
-                      (e) => '"${e.key}" on page ${e.value.take(5).join(', ')}${e.value.length > 5 ? ' and more' : ''}',
-                    )
-                    .join('\n'),
-                color: sheet.palette.roeText,
-              ),
-              Padding(
-                padding: const EdgeInsets.only(left: 40, bottom: Gap.s),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: OutlinedButton(
-                    onPressed: () async {
-                      Navigator.pop(sheet);
-                      for (final words in elsewhere.keys) {
-                        viewer.redact.add(await viewer.redact.findEvery(words));
-                      }
-                      viewer.enter(ViewerMode.redact);
-                    },
-                    child: const Text('Mark those too'),
-                  ),
-                ),
-              ),
-            ],
-            const SizedBox(height: Gap.m),
-            FilledButton(
-              onPressed: () {
-                Navigator.pop(sheet);
-                viewer.saveCopy(context);
-              },
-              child: const Text('Save a copy'),
-            ),
-            const SizedBox(height: Gap.s),
-            TextButton(onPressed: () => Navigator.pop(sheet), child: const Text('Keep working')),
-          ],
+  return showSheet<void>(
+    context,
+    builder: (sheet) => SheetBody(
+      title: 'Redacted ${count(boxes, 'place')}',
+      children: [
+        _Line(
+          Icons.verified_outlined,
+          'Checked',
+          'Paddlefish read the document again and found no text left under the boxes.',
+          color: sheet.palette.good,
         ),
-      ),
+        _Line(
+          Icons.visibility_off_outlined,
+          'Hidden details removed too',
+          report.attachments == 0
+              ? 'Author, dates and other things the file said about itself.'
+              : 'Author, dates, and ${count(report.attachments, 'attached file')}.',
+        ),
+        if (pages.isNotEmpty)
+          _Line(
+            Icons.image_outlined,
+            pages.length == 1 ? 'Page ${pages.single} is now a picture' : 'Pages ${pages.join(', ')} are now pictures',
+            'Parts could not be removed one by one. They look the same, but their text can no longer be selected.',
+          ),
+        if (elsewhere.isNotEmpty) ...[
+          _Line(
+            Icons.error_outline_rounded,
+            elsewhere.length == 1 ? 'Some of it appears elsewhere' : '${elsewhere.length} things appear elsewhere',
+            elsewhere.entries
+                .take(4)
+                .map((e) => '"${e.key}" on page ${e.value.take(5).join(', ')}${e.value.length > 5 ? ' and more' : ''}')
+                .join('\n'),
+            color: sheet.palette.roeText,
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 40, bottom: Gap.s),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton(
+                onPressed: () async {
+                  Navigator.pop(sheet);
+                  for (final words in elsewhere.keys) {
+                    viewer.redact.add(await viewer.redact.findEvery(words));
+                  }
+                  viewer.enter(ViewerMode.redact);
+                },
+                child: const Text('Mark those too'),
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: Gap.m),
+        FilledButton(
+          onPressed: () {
+            Navigator.pop(sheet);
+            viewer.saveCopy(context);
+          },
+          child: const Text('Save a copy'),
+        ),
+        const SizedBox(height: Gap.s),
+        TextButton(onPressed: () => Navigator.pop(sheet), child: const Text('Keep working')),
+      ],
     ),
   );
 }

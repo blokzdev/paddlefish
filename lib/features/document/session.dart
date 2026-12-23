@@ -468,7 +468,7 @@ class DocumentSession extends ChangeNotifier {
     final path = await export();
     await _files.store(source, path);
     _delete(path);
-    _saved(position);
+    await _saved(position);
   }
 
   /// Saves somewhere new and carries on working there. False if the user backed out.
@@ -479,16 +479,19 @@ class DocumentSession extends ChangeNotifier {
     _delete(path);
     if (target == null) return false;
     source = target;
-    _saved(position);
+    await _saved(position);
     return true;
   }
 
-  void _saved(int position) {
+  Future<void> _saved(int position) async {
     _savedAt = position;
     _recoveryTimer?.cancel();
-    unawaited(_serial(dropRecovery));
     _notify();
+    await _serial(dropRecovery);
   }
+
+  /// Lets go of unsaved changes, along with the copy kept in case of a crash.
+  Future<void> abandon() => _saved(_position);
 
   // Recovery ----------------------------------------------------------------------------------------------------------
 

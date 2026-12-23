@@ -3,6 +3,7 @@ import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 
 import '../../engine/engine.dart';
 import '../../ui/feedback.dart';
+import '../../ui/labeled_slider.dart';
 import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
 import '../markup/style_options.dart';
@@ -10,22 +11,12 @@ import '../markup/tools.dart' show inkColors;
 import '../viewer/viewer_model.dart';
 
 /// Prints a number on every page.
-Future<void> addPageNumbers(BuildContext context, ViewerModel viewer) => _open(context, _Numbers(viewer: viewer));
+Future<void> addPageNumbers(BuildContext context, ViewerModel viewer) =>
+    showSheet<void>(context, builder: (_) => _Numbers(viewer: viewer));
 
 /// Prints words across every page.
-Future<void> addWatermark(BuildContext context, ViewerModel viewer) => _open(context, _Watermark(viewer: viewer));
-
-Future<void> _open(BuildContext context, Widget sheet) => showModalBottomSheet<void>(
-  context: context,
-  useSafeArea: true,
-  isScrollControlled: true,
-  builder: (context) => Padding(
-    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-    child: SafeArea(
-      child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(Gap.xl, 0, Gap.xl, Gap.xl), child: sheet),
-    ),
-  ),
-);
+Future<void> addWatermark(BuildContext context, ViewerModel viewer) =>
+    showSheet<void>(context, builder: (_) => _Watermark(viewer: viewer));
 
 /// Puts [words] on the pages as one step, then closes the sheet.
 Future<void> _print(BuildContext context, ViewerModel viewer, String label, Map<int, PrintedWords> words) async {
@@ -79,12 +70,9 @@ class _NumbersState extends State<_Numbers> {
   Widget build(BuildContext context) {
     final viewer = widget.viewer, count = viewer.session.pageCount, words = _words;
     final shown = words.containsKey(viewer.page) ? viewer.page : words.keys.first;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
+    return SheetBody(
+      title: 'Page numbers',
       children: [
-        Text('Page numbers', style: context.text.titleLarge),
-        const SizedBox(height: Gap.m),
         _Preview(document: viewer.session.document, number: shown, words: words[shown]!),
         const SizedBox(height: Gap.l),
         Segments(
@@ -154,12 +142,9 @@ class _WatermarkState extends State<_Watermark> {
     final viewer = widget.viewer;
     return ListenableBuilder(
       listenable: _text,
-      builder: (context, _) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
+      builder: (context, _) => SheetBody(
+        title: 'Watermark',
         children: [
-          Text('Watermark', style: context.text.titleLarge),
-          const SizedBox(height: Gap.m),
           _Preview(document: viewer.session.document, number: viewer.page, words: _words),
           const SizedBox(height: Gap.l),
           TextField(
@@ -184,23 +169,13 @@ class _WatermarkState extends State<_Watermark> {
               ],
             ),
           ),
-          Row(
-            children: [
-              Text('Strength', style: context.text.bodyMedium),
-              Expanded(
-                child: Slider(
-                  value: _strength,
-                  min: 0.05,
-                  max: 0.8,
-                  label: 'Strength',
-                  onChanged: (v) => setState(() => _strength = v),
-                ),
-              ),
-              SizedBox(
-                width: 40,
-                child: Text('${(_strength * 100).round()}%', textAlign: TextAlign.end, style: context.text.labelMedium),
-              ),
-            ],
+          LabeledSlider(
+            label: 'Strength',
+            value: _strength,
+            min: 0.05,
+            max: 0.8,
+            show: (v) => '${(v * 100).round()}%',
+            onChanged: (v) => setState(() => _strength = v),
           ),
           const SizedBox(height: Gap.m),
           FilledButton(
