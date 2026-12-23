@@ -3,6 +3,8 @@ import Base from '../parts/Base.astro';
 import Head from '../parts/Head.astro';
 import Prose from '../parts/Prose.astro';
 import Icon from '../parts/Icon.astro';
+import Frame from '../parts/Frame.astro';
+import Screen from '../parts/Screen.astro';
 import { day, link, megabytes, release } from '../release';
 const windows = release?.files.windows, android = release?.files.android, older = release?.files['android-old'];
 const files = release ? Object.values(release.files) : [];
@@ -10,10 +12,11 @@ const lead = !release
   ? 'The first version is nearly ready. This page will have it the moment it’s out.'
   : `Version ${release.version}, from ${day(release.date)}. Free, with nothing to sign up for.`;
 ---
-<Base title="Download Paddlefish for Windows and Android" description="Get Paddlefish, the free PDF editor for Windows 10, Windows 11 and Android. No account, no ads, nothing to buy.">
+<Base title="Download Paddlefish for Windows and Android" description="Get Paddlefish, the free PDF editor for Windows 10, Windows 11 and Android. It has no ads, and you don’t need an account.">
   <Head title="Get Paddlefish" {lead} />
   <div class="wrap cards">
     <section class="windows" aria-labelledby="windows">
+      <div class="look"><Frame kind="window"><Screen name="desktop-read" alt="Paddlefish on Windows with a field guide open" widths={[480, 960, 1440]} sizes="(min-width: 800px) 480px, 80vw" first /></Frame></div>
       <h2 id="windows">Windows</h2>
       <p>For Windows 10 and 11. Installs in a few seconds and needs no administrator.</p>
       {windows ? (
@@ -24,6 +27,7 @@ const lead = !release
       ) : <p class="soon">Coming soon</p>}
     </section>
     <section class="android" aria-labelledby="android">
+      <div class="look"><Frame kind="phone"><Screen name="phone-read" alt="Paddlefish on a phone with the same guide" widths={[288, 576]} sizes="230px" first /></Frame></div>
       <h2 id="android">Android</h2>
       <p>For phones and tablets with Android 7 or newer.</p>
       {android ? (
@@ -34,6 +38,7 @@ const lead = !release
       ) : <p class="soon">Coming soon</p>}
     </section>
   </div>
+  <p class="wrap other">Not for iPhone, iPad or Mac yet. Android and Windows come first.</p>
   {release && (
     <div class="wrap more">
       <Prose>
@@ -77,10 +82,12 @@ const lead = !release
 </Base>
 <style>
   .cards { display: grid; gap: 1.5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)) }
-  section { background: var(--raised); border: 1px solid var(--hairline); border-radius: 26px; padding: clamp(1.6rem, 4vw, 2.6rem); display: grid; gap: 1.1rem; justify-items: start; grid-template-rows: auto 1fr auto }
+  section { background: var(--raised); border: 1px solid var(--hairline); border-radius: 26px; padding: clamp(1.6rem, 4vw, 2.6rem); display: grid; gap: 1.1rem; justify-items: start; grid-template-rows: auto auto 1fr auto; overflow: clip }
+  .look { justify-self: stretch; height: clamp(190px, 22vw, 250px); margin: calc(clamp(1.6rem, 4vw, 2.6rem) * -1); margin-bottom: .6rem; overflow: clip; background: var(--river-soft); display: grid; justify-items: center; grid-auto-rows: max-content; padding-top: 2.2rem } .windows .look > :global(*) { width: min(84%, 30rem) } .android .look > :global(*) { width: 230px }
   h2 { font-size: 2rem } section .button { margin-top: .5rem; width: 100% }
   .soon { font-weight: 600; color: var(--quiet); border: 2px dashed var(--hairline); border-radius: 16px; min-height: 56px; width: 100%; display: grid; place-items: center; margin-top: .5rem }
   /* A phone is more likely to want the phone's app. */
   @media (pointer: coarse) { .android { order: -1 } }
-  .more { padding-block: clamp(3.5rem, 7vw, 5.5rem) clamp(4rem, 9vw, 7rem) }
+  .other { color: var(--quiet); margin-top: 1.3rem }
+  .more { padding-block: clamp(3rem, 6vw, 4.5rem) clamp(4rem, 9vw, 7rem) }
 </style>

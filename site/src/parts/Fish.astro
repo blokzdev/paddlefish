@@ -1,0 +1,15 @@
+---
+// The mark, let loose: a sheet of paper, folded once, that swims by its fold.
+import { fish } from '../play/shapes';
+interface Props { on?: 'surface' | 'river' }
+---
+<svg class:list={['fish', Astro.props.on ?? 'river']} viewBox="-230 -125 470 250" aria-hidden="true"><path d={fish} /><path d={fish} class="other" /></svg>
+<style>
+  .fish { width: 190px; height: auto; overflow: visible; stroke-width: 8; stroke-linejoin: round }
+  .river path { fill: #ff8f57; stroke: #ff8f57 } .river .other { fill: #fff; stroke: #fff }
+  .surface path { fill: var(--roe); stroke: var(--roe) } .surface .other { fill: light-dark(#0f6674, #fff); stroke: light-dark(#0f6674, #fff) }
+  path { animation: flap 450ms ease-in-out infinite alternate paused } .other { animation-name: other; transform: scaleY(-1) }
+  .fish:global(.swims) path, :global(.swims) > .fish path { animation-play-state: running }
+  @keyframes flap { from { transform: scaleY(1) } to { transform: scaleY(.42) } }
+  @keyframes other { from { transform: scaleY(-1) } to { transform: scaleY(-.42) } }
+</style>

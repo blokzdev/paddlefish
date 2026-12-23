@@ -1,0 +1,145 @@
+---
+// A document that works like one in the app: src/play/try.ts. Without scripts it is there to read.
+import Icon from './Icon.astro';
+import type { IconName } from './icons';
+const tools: [string, IconName, string][] = [['mark', 'mark', 'Mark up'], ['sign', 'sign', 'Fill & sign'], ['edit', 'edit', 'Edit'], ['redact', 'redact', 'Redact'], ['view', 'view', 'View']];
+---
+<div class="place" id="try">
+  <button class="file" type="button" disabled aria-label="Open River trip.pdf">
+    <svg viewBox="0 0 120 152" width="120" height="152" aria-hidden="true">
+      <path fill="#fff" d="M0 4a4 4 0 0 1 4-4h84l32 32v116a4 4 0 0 1-4 4H4a4 4 0 0 1-4-4Z" /><path fill="#c3d2d4" d="M88 0l32 32H92a4 4 0 0 1-4-4Z" />
+      <path fill="#0b5561" d="M12 44h96v34H12z" /><circle cx="86" cy="62" r="8" fill="#ff9361" /><path fill="#2b8895" d="M12 72q24-8 48-2t48-3v11H12z" />
+      <path fill="none" stroke="#b9c8ca" stroke-width="4" stroke-linecap="round" d="M14 94h92M14 106h92M14 118h60M14 136h36" />
+    </svg>
+    <span>River trip.pdf</span>
+  </button>
+  <div class="device" data-tool="mark" role="group" aria-label="A document to try">
+    <div class="bar">
+      <button class="back" type="button" aria-label="Close the document"><Icon name="back" /></button>
+      <span class="title">River trip</span>
+      <button class="undo" type="button" aria-label="Undo" disabled><Icon name="undo" /></button>
+      <button class="redo" type="button" aria-label="Redo" disabled><Icon name="redo" /></button>
+    </div>
+    <div class="desk">
+      <div class="sheet" data-paper="white" role="group" aria-label="River trip. With the arrow keys you go from word to word, and with the space bar you mark one.">
+        <div class="top">
+          <p class="big">River trip</p><p>Saturday at 9, from the old landing</p>
+          <svg viewBox="0 0 640 124" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><circle cx="592" cy="50" r="27" fill="#ff9361" /><path d="M290 124Q450 122 540 92T640 62V124Z" fill="#17707e" /><path d="M360 124Q490 124 560 108T640 90V124Z" fill="#2b8895" /></svg>
+        </div>
+        <div class="written">
+          <p data-part spellcheck="false">We float all morning and let the river do the work. Bring dry sokcs, a hat and something to eat. We are back before supper.</p>
+          <p data-part spellcheck="false">Questions? Call Maya Lindqvist at (415) 555-0132, or write to maya.lindqvist@example.com.</p>
+          <label class="field"><span>Name</span><input class="name" type="text" autocomplete="off" spellcheck="false" maxlength="40" /></label>
+          <div class="lend" role="group" aria-label="What we can lend you"><span aria-hidden="true">We can lend you</span>
+            {['Life jacket', 'Paddle', 'Dry bag'].map((thing) => <label><input type="checkbox" autocomplete="off" />{thing}</label>)}
+          </div>
+          <div class="signing">
+            <div class="line"><span class="typed"></span><svg viewBox="0 0 320 90" preserveAspectRatio="xMinYMid meet" aria-hidden="true"></svg><span class="here-please">Sign here</span></div>
+            <small>By signing you say that everyone in your boat can swim.</small>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="over"><div class="below">
+      <div class="tool" data-for="mark"><p>Drag over a few words</p>
+        <div class="dots">{['yellow', 'green', 'pink'].map((c, i) => <button type="button" data-color={c} aria-label={`Highlight in ${c}`} aria-pressed={i === 0 ? 'true' : 'false'}></button>)}</div>
+      </div>
+      <div class="tool" data-for="sign" hidden><p>Sign on the line</p><button class="text type" type="button">Type it</button></div>
+      <div class="tool" data-for="edit" hidden><p>Click the text and fix the typo</p></div>
+      <div class="tool" data-for="redact" hidden><p>Drag over what is private, or let it look</p><span class="places"></span><button class="text find" type="button">Find</button><button class="button cut" type="button">Redact</button></div>
+      <div class="tool" data-for="view" hidden><p>Paper for your eyes</p>
+        <div class="dots">{['white', 'warm', 'night'].map((c, i) => <button type="button" data-paper-is={c} aria-label={`${c[0].toUpperCase()}${c.slice(1)} paper`} aria-pressed={i === 0 ? 'true' : 'false'}></button>)}</div>
+      </div>
+      <div class="dock" role="group" aria-label="Tools">
+        {tools.map(([id, icon, name], i) => <button type="button" data-tool={id} aria-pressed={i === 0 ? 'true' : 'false'}><Icon name={icon} /><span>{name}</span></button>)}
+      </div>
+    </div></div>
+    <span class="announce unseen" role="status"></span>
+  </div>
+</div>
+<script>import '../play/try';</script>
+<style is:global>
+  @font-face { font-family: Hand; font-weight: 500; font-display: block; src: url(../fonts/DancingScript-Medium.woff2) format('woff2') }
+
+  .place {
+    /* The frame: a window, or a phone. */
+    position: relative; display: grid; justify-items: center; align-items: center;
+    .device { --edge: light-dark(#b8c6c8, #33444a); position: relative; width: 100%; container: device / inline-size; border: 1px solid var(--edge); border-radius: 16px; overflow: clip; background: light-dark(#dfe6e6, #0a1012); color: var(--ink);
+      box-shadow: 0 40px 70px -30px light-dark(#0a465077, #000); transition: width 480ms var(--water), border-radius 480ms var(--water), border-width 480ms var(--water), border-color 480ms, scale 420ms var(--water), opacity 180ms; animation: opens 520ms 950ms var(--water) backwards }
+
+    .device.closed { scale: .2; opacity: 0; border-radius: 60px; pointer-events: none }
+
+    .file { position: absolute; display: grid; justify-items: center; gap: .7rem; padding: 1rem; border: 0; background: none; color: var(--ink); font: 600 1rem/1.3 var(--body); cursor: pointer; border-radius: 14px; transition: scale var(--morph), rotate var(--morph) }
+    .file svg { filter: drop-shadow(0 14px 16px light-dark(#0a465055, #000a)) }
+    .file:hover { scale: 1.05; rotate: -2deg }
+    /* On arrival a finger taps it. Once closed, it asks for one. */
+    .file::after { content: ''; position: absolute; left: 50%; top: 42%; width: 64px; height: 64px; margin: -32px; border-radius: 50%; border: 4px solid var(--roe); opacity: 0; animation: tap 620ms 480ms ease-out }
+    .file:enabled::after { animation: tap 1300ms 900ms 3 ease-out }
+
+    .bar { display: flex; align-items: center; gap: .1rem; min-height: 56px; padding: 0 .5rem; background: light-dark(#f7fafa, #162023); border-bottom: 1px solid var(--hairline) }
+    .bar .title { flex: 1; font-weight: 600; padding-left: .5rem }
+    .bar button { display: grid; place-items: center; width: 48px; height: 48px; border: 0; border-radius: 14px; background: none; color: var(--ink); cursor: pointer; transition: background var(--quick), opacity var(--quick) }
+    .bar button:hover:enabled { background: light-dark(#e3eaea, #223035) } .bar button:disabled { opacity: .32; cursor: default }
+    .device:not(.live) :is(.bar button, .below) { visibility: hidden }
+
+    /* The paper */
+    .desk { padding: 22px clamp(12px, 6cqi, 48px) 168px }
+    .sheet { --paper: #fff; --words: #17282d; --soft: #52646a; --rule: #0b5561; --well: #f0f5f5; position: relative; background: var(--paper); color: var(--words); border-radius: 3px; box-shadow: 0 1px 2px #0a465033, 0 14px 30px -18px light-dark(#0a465066, #000); transition: background var(--morph), color var(--morph); outline-offset: 4px }
+    .sheet[data-paper=warm] { --paper: #f7ecd8; --words: #38291a; --soft: #6a5641; --rule: #7a4a21; --well: #efe0c6 } .sheet[data-paper=night] { --paper: #161f22; --words: #cdd8da; --soft: #9fb0b4; --rule: #7ccbd4; --well: #202c30 }
+    .top { position: relative; overflow: hidden; padding: 1.5rem clamp(1.2rem, 6cqi, 2.4rem) 1.3rem; background: #0b5561; color: #cfe6e8; border-radius: 3px 3px 0 0; line-height: 1.4 }
+    .top .big { font: 700 2rem/1.1 var(--head); letter-spacing: -.02em; color: #fff } .top p { position: relative; z-index: 1; margin: 0 }
+    .top svg { position: absolute; inset: 0; width: 100%; height: 100% } @container device (max-width: 520px) { .top p:not(.big) { max-width: 11.5rem } }
+    .written { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.05rem; padding: 1.4rem clamp(1.2rem, 6cqi, 2.4rem) 1.6rem; line-height: 1.62 }
+    .written p { margin: 0; border-radius: 4px; min-height: 1.6em; text-wrap: wrap; outline-offset: 5px }
+    .device[data-tool=edit] .written p { box-shadow: 0 0 0 5px var(--paper), 0 0 0 6.5px color-mix(in srgb, var(--roe), transparent 45%); cursor: text } .device[data-tool=edit] .written p:hover { box-shadow: 0 0 0 5px var(--paper), 0 0 0 7px var(--roe) }
+    .device[data-tool=edit] .written p:focus { outline: 2px solid var(--roe); box-shadow: none; caret-color: var(--roe) }
+
+    /* Words. Neighbors with the same mark look like one. */
+    .device:is([data-tool=mark], [data-tool=redact]) .written p { cursor: text; user-select: none; -webkit-user-select: none; touch-action: pan-y }
+    .word { padding-block: .12em; overflow-wrap: anywhere } .word.first { border-start-start-radius: 3px; border-end-start-radius: 3px } .word.last { border-start-end-radius: 3px; border-end-end-radius: 3px }
+    .word.lit { color: #14211f } .yellow { background: #ffd84d } .green { background: #a5e08c } .pink { background: #ffb3cd }
+    .word.marked { background: color-mix(in srgb, var(--words), transparent 68%); box-shadow: 0 -1.5px var(--roe), 0 1.5px var(--roe) } .word.marked.first { border-left: 1.5px solid var(--roe) } .word.marked.last { border-right: 1.5px solid var(--roe) }
+    .word.box { display: inline-block; width: var(--w); max-width: 100%; height: 1.35em; line-height: 1.35em; padding: 0; vertical-align: middle; overflow: hidden; background: #10191b; color: transparent; animation: cut 260ms var(--water) backwards } .sheet[data-paper=night] .word.box { background: #000; box-shadow: 0 0 0 1px #3a4a4f }
+
+    .word.here { outline: 2.5px solid var(--roe); outline-offset: 2px }
+
+    /* The form */
+    .field { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: .9rem } .field span, .lend > span, .signing small { color: var(--soft) }
+    .name { min-width: 0; height: 46px; border: 0; border-bottom: 2px solid var(--rule); border-radius: 4px 4px 0 0; background: var(--well); color: inherit; font: inherit; padding: 0 .7rem }
+    .lend { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem 1.3rem } .lend > span { flex-basis: 100% }
+    .lend label { display: inline-flex; align-items: center; gap: .55rem; min-height: 44px; cursor: pointer }
+    .lend input { appearance: none; width: 22px; height: 22px; margin: 0; border: 2px solid var(--rule); border-radius: 5px; background: var(--paper); cursor: pointer; display: grid; place-items: center }
+    .lend input::before { content: ''; width: 12px; height: 6px; border: solid var(--paper); border-width: 0 0 2.5px 2.5px; rotate: -45deg; translate: 0 -2px; scale: 0; transition: scale var(--quick) } .lend input:checked { background: var(--rule) } .lend input:checked::before { scale: 1 }
+    .line { position: relative; height: 90px; border-bottom: 2px solid var(--words); touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none }
+    .line svg { width: 100%; height: 100%; overflow: visible; fill: light-dark(#14397d, #14397d) } .sheet[data-paper=night] .line :is(svg, .typed) { fill: #a9c4ff; color: #a9c4ff }
+    .typed { position: absolute; left: .4rem; bottom: .1rem; font: 500 2.5rem/1.2 Hand; color: #14397d; white-space: nowrap }
+    .here-please { position: absolute; left: 0; bottom: 14px; background: var(--roe); color: #2b0e00; font-weight: 600; font-size: .92rem; line-height: 1; padding: .55rem .8rem; border-radius: 6px; clip-path: none; transition: opacity var(--quick), translate var(--quick) }
+    .here-please::after { content: ''; position: absolute; left: 100%; top: 50%; margin-top: -8px; border: 8px solid transparent; border-left-color: var(--roe) } .line.signed .here-please { opacity: 0; translate: -10px 0 }
+    .signing small { display: block; margin-top: .45rem; font-size: .88rem; line-height: 1.4 }
+
+    /* The dock, with what the tool needs above it. It stays in sight as long as the document is. */
+    .below { position: sticky; bottom: 14px; display: grid; justify-items: center; gap: 8px; margin: auto 8px 14px }
+    .over { position: absolute; inset: 330px 0 0; z-index: 1; display: grid; pointer-events: none }
+    .below > * { pointer-events: auto; background: var(--raised); border: 1px solid var(--hairline); box-shadow: 0 8px 24px -10px light-dark(#0a465066, #000) }
+    .dock { display: flex; gap: 2px; padding: 5px; border-radius: 22px; max-width: 100% }
+    .dock button { display: grid; justify-items: center; align-content: center; gap: 1px; min-width: 76px; min-height: 58px; padding: 0 .4rem; border: 0; border-radius: 17px; background: none; color: var(--ink); font: 500 .82rem/1.3 var(--body); cursor: pointer; transition: background var(--quick) }
+    .dock button:hover { background: light-dark(#e9efef, #223035) } .dock button[aria-pressed=true] { background: var(--river-soft); color: light-dark(#06343b, #cdeff3) }
+    .tool:not([hidden]) { display: flex; align-items: center; gap: .3rem .9rem; min-height: 56px; padding: 4px 6px 4px 1.1rem; border-radius: 20px; max-width: 100%; animation: rise var(--morph) }
+    .tool p { font-size: .97rem; line-height: 1.3; padding: .3rem 0 } .tool[data-for=edit] p, .tool p:last-child { padding-right: .8rem }
+    .dots { display: flex } .dots button { width: 44px; height: 44px; border: 0; background: none; display: grid; place-items: center; cursor: pointer; border-radius: 50%; padding: 0 }
+    .dots button::before { content: ''; width: 26px; height: 26px; border-radius: 50%; border: 1px solid #0003; background: var(--dot); transition: box-shadow var(--quick) } .dots button[aria-pressed=true]::before { box-shadow: 0 0 0 3px var(--raised), 0 0 0 5.5px var(--river) }
+    [data-color=yellow] { --dot: #ffd84d } [data-color=green] { --dot: #a5e08c } [data-color=pink] { --dot: #ffb3cd } [data-paper-is=white] { --dot: #fff } [data-paper-is=warm] { --dot: #f7ecd8 } [data-paper-is=night] { --dot: #161f22 } [data-paper-is=night]::before { border-color: #7b8e93 !important }
+    .tool .text { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem; border: 0; border-radius: 14px; background: none; color: var(--river); font: 600 .97rem/1.2 var(--body); cursor: pointer; white-space: nowrap } .tool .text:hover { background: light-dark(#e9efef, #223035) }
+    .cut { min-height: 46px; padding: 0 1.2rem; border: 0; cursor: pointer; border-radius: 15px } .places { font-weight: 600; color: var(--river) }
+    .tool:not(.some) :is(.places, .cut), .tool.some :is(p, .find) { display: none }
+    @container device (max-width: 520px) { .below { margin-inline: 6px } .dock { width: 100% } .dock button { flex: 1; min-width: 0; font-size: .74rem; padding: 0; white-space: nowrap; letter-spacing: -.01em } .tool p { font-size: .92rem } }
+
+    @media (prefers-reduced-motion: reduce) { .device, .file::after { animation: none } }
+    @media (scripting: none) { .file { display: none } .device .desk { padding-bottom: 22px } .device .below { display: none } }
+  }
+  :root:has(#as-phone:checked) .device { width: 392px; border-width: 10px; border-color: #10191b; border-radius: 46px; box-shadow: 0 40px 70px -30px light-dark(#0a465099, #000), 0 0 0 1px light-dark(transparent, #44575d) }
+  @keyframes opens { from { scale: .2; opacity: 0; border-radius: 60px } 25% { opacity: 1 } }
+  @keyframes tap { 0% { opacity: 0; scale: 2.1 } 55% { opacity: 1; scale: .8 } 100% { opacity: 0; scale: 1.5 } }
+  @keyframes cut { from { transform: scaleX(0); transform-origin: left } }
+  @keyframes rise { from { opacity: 0; translate: 0 10px } }
+</style>

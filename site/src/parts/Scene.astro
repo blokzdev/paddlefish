@@ -1,0 +1,26 @@
+---
+// The river in the first view: cut paper, one sheet behind another. Scrolling moves the near ones faster than the far ones.
+import Boat from './Boat.astro';
+---
+<svg class="sun" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="50" /></svg>
+<div class="river" aria-hidden="true">
+  <svg class="far" viewBox="0 0 2000 260" preserveAspectRatio="none"><path d="M0 96Q250 20 560 84T1120 70T1640 88T2000 40V260H0Z" /></svg>
+  <div class="boat"><Boat /></div>
+  <svg class="mid" viewBox="0 0 2000 260" preserveAspectRatio="none"><path d="M0 70Q320 8 660 66T1300 48T2000 60V260H0Z" /></svg>
+</div>
+<style>
+  /* On a wide screen the water stands at the lower edge of the first view, however tall the document is. */
+  .river { position: absolute; z-index: -1; inset: auto 0 0; --rise: clamp(230px, 34vw, 480px); height: var(--rise) }
+  @media (min-width: 1000px) { .river { top: calc(max(100svh, 790px) - 72px - var(--rise) * .56); height: auto } .river::after { content: ''; position: absolute; inset: calc(var(--rise) - 2px) 0 0; background: light-dark(#7fbfc7, #0d3a43) } }
+  .sun { position: absolute; z-index: -2; width: clamp(170px, 24vw, 380px); height: auto; right: clamp(-60px, 3vw, 60px); top: clamp(90px, 12vw, 190px); fill: light-dark(#ff9361, #dfe9ea) }
+  .far, .mid { position: absolute; max-width: none; left: -8%; width: 116% } .far { top: 0; height: var(--rise) } .mid { top: calc(var(--rise) * .28); height: calc(var(--rise) * .72) }
+  .far { fill: light-dark(#bfe0e3, #0f2a30) } .mid { fill: light-dark(#7fbfc7, #0d3a43) }
+  .boat { position: absolute; width: clamp(84px, 11vw, 168px); left: 31%; bottom: calc(100% - var(--rise) * .4); rotate: -4deg; transform-origin: 50% 90% }
+  @media (max-width: 999px) { .sun { top: 40% } .boat { left: 6% } }
+  @media (prefers-reduced-motion: no-preference) { @supports (animation-timeline: scroll()) {
+    .far, .mid, .boat, .sun { animation: linear both; animation-timeline: scroll(); animation-range: 0 110vh }
+    .far { animation-name: far } .mid { animation-name: mid } .boat { animation-name: sail } .sun { animation-name: set }
+  } }
+  @keyframes far { to { transform: translate(-3%, 40px) } } @keyframes mid { to { transform: translate(4%, -30px) } } @keyframes set { to { transform: translateY(260px) } }
+  @keyframes sail { 25% { transform: translate(6vw, 12px) rotate(6deg) } 50% { transform: translate(12vw, 0) rotate(-2deg) } 75% { transform: translate(18vw, 18px) rotate(5deg) } to { transform: translate(24vw, 30px) } }
+</style>

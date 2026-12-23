@@ -1,0 +1,19 @@
+---
+// A sheet of paper that folds into the fish while it scrolls into view. src/play/fold.ts. Without it, there is the fish.
+import { fish } from '../play/shapes';
+---
+<svg class="folding" viewBox="-250 -205 500 410" aria-hidden="true">
+  <g class="whole">
+    {['belly', 'back'].map((half) => (
+      <g class={half}><g class="turned"><path class="paper" d={fish} /><path class="lines" d="M-160 32H150M-160 62H150M-160 92H40" /></g></g>
+    ))}
+  </g>
+</svg>
+<script>import '../play/fold';</script>
+<style>
+  .folding { width: clamp(220px, 24vw, 330px); height: auto; overflow: visible; --p: 1; --turn: -42deg }
+  .whole { transform: rotate(var(--turn)) } .back { transform: scaleY(-1) }
+  .paper { stroke-width: 8; stroke-linejoin: round } .belly .paper { --to: var(--roe) } .back .paper { --to: light-dark(#0f6674, #fff) }
+  .paper { fill: color-mix(in oklab, #fff, var(--to) calc(var(--p) * 100%)); stroke: color-mix(in oklab, light-dark(#c4d1d3, #fff), var(--to) calc(var(--p) * 100%)) }
+  .lines { fill: none; stroke: #b9c8ca; stroke-width: 7; stroke-linecap: round; opacity: calc(1 - var(--p) * 3) }
+</style>

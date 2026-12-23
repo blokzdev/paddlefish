@@ -116,3 +116,25 @@ features: ideas go to the backlog. Each of these phases does the same six things
 - [x] Found and shared well: titles, pictures for links, structured data, sitemap
 - [x] Checked by CI, and linked from the app, the readme and the store listing
 - [x] Live on paddlefish.app
+
+The site shows good pictures of the app. The next four phases let people use it there, on one sheet of paper going down a
+river. Everything stays readable without scripts, still without movement when that is asked for, and as fast as before.
+
+## Phase 20 – Website: a document to use
+- [x] The first view is a working document: a file that opens, words to highlight, a line to sign, a typo to fix, details to
+      redact, paper to change. With mouse, finger and keyboard
+- [x] It turns from a window into a phone and back
+
+## Phase 21 – Website: under water
+- [x] Black boxes to pull off by hand, and under each a hole in the paper
+- [x] "We never see your files", shown with what the visitor just wrote, and with what this page really asked for
+
+## Phase 22 – Website: back up
+- [x] What it does, on a phone whose real screens follow the reading
+- [x] The bill prints and gets its stamp, and the sheet folds into the fish
+- [x] The other pages move along: between pages, in the guides, on the way to the download
+
+## Phase 23 – Website: refine
+- [x] Looked over with fresh eyes, on a slow phone, by keyboard and screen reader, in Firefox and Safari's engine
+- [x] Words that sound like a person, and room by what matters to most people
+- [x] CI uses everything there is to use

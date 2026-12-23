@@ -29,8 +29,24 @@ quiet, smooth, streamlined, with the tool appearing exactly when it is needed.
 ## The website
 
 The app's own look, with more air. One idea per section, and real screens instead of drawings of screens. A section may
-do one thing with a wink, like the bill over $0.00, but it has to make a point. No scripts: tabs are radio buttons, the
-black boxes hang on a switch. Guides use the exact words of the app, so when one changes, look for it in `site/src/guides`.
+do one thing with a wink, like the bill over $0.00, but it has to make a point. How much room something gets follows how
+much it matters to most people: redacting is one slip of paper, not a chapter. Guides use the exact words of the app, so
+when one changes, look for it in `site/src/guides`.
+
+**One river runs down the page.** The document floats on it, below the surface is what nobody sees (your files), and at the
+bottom the sheet folds into the fish. Everything is flat cut paper, moved by scrolling or by hand.
+
+- What can be tried is tried on the thing itself: pull the box off, sign the line. No switch or tab beside it.
+- Motion follows the hand or the scroll, or runs once when it comes into sight. Nothing loops, except the fish's tail.
+- It has to work by keyboard, stand still with "reduce motion", and read well without scripts.
+
+**How it talks.** Like someone who made a useful thing and tells a friend about it.
+
+- Start from what the reader is doing ("Open the form, fill it in, sign it"), then say what the app does there.
+- Whole, ordinary sentences with "you" and "we". Contractions are fine.
+- Say it once and stop. No line that sums up the one before, no "It isn't X. It's Y.", no "No this, no that, no other".
+- No threats and no drama. A plain fact ("the words underneath can still be copied") does more.
+- Read it out loud. If you wouldn't say it to someone across a table, write it again.
 
 ## Rules
 - One primary action per screen.

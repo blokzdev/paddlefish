@@ -178,13 +178,19 @@ its answer over through a window message, because channels may only be answered 
 
 ## The website
 
-`site/` is www.paddlefish.app: Astro makes plain files of it, without a line of script, and Vercel serves them. It shares
+`site/` is www.paddlefish.app: Astro makes plain files of it and Vercel serves them. It shares
 instead of copying: the privacy text and the list of changes come from `docs/`, the version and its files from the newest
 release on GitHub, the pictures from the real app (`tool/site/pictures.sh`, and then `tool/site/card.js` for the picture
 that shows with links). Its colors, letters and icons are the app's.
 
-`site/vercel.json` forbids everything a page doesn't need: scripts, other servers, being put into a frame. `npm test`
-serves the pages under the same rules and opens each of them, wide and light as well as narrow and dark.
+The first page has things to use, and `src/play` has a small script for each, 15 KB in all and without a library. `try.ts`
+is the document: pages of words, a list of earlier states to undo, and tools that change them. Redacting replaces the
+words and throws the earlier states away, as the app does. The other scripts only hear of a signature through an event.
+Scrolling effects are CSS where the browser can do it, and without scripts every page is there to read.
+
+`site/vercel.json` forbids everything a page doesn't need: scripts and pictures from elsewhere, requests by a script to
+anyone, sending a form, being put into a frame. `npm test` serves the pages under the same rules and opens each of them,
+wide and light as well as narrow and dark. `play.js` uses everything on the first page.
 
 ## Tests
 
