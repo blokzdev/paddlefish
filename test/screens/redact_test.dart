@@ -32,7 +32,8 @@ void main() {
     await stage.settle();
     expect(find.text('1 found'), findsOneWidget);
     await stage.shot('redact_find');
-    await stage.tap(find.textContaining('Dates (1)'));
+    // A date of birth is private, unlike other dates.
+    expect(find.textContaining('Dates of birth (1)'), findsOneWidget);
     await stage.tap(find.textContaining('Mark ').last);
     expect(find.text('Redact 6'), findsOneWidget);
     await stage.shot('redact_marked');

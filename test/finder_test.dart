@@ -28,9 +28,43 @@ void main() {
         }, reason: v);
       }
     });
-    expect(found('Passport no. X1234567 and account: 00123456'), {
-      Detail.id: ['X1234567', '00123456'],
+    for (final (text, id) in [
+      ('Passport no. X1234567.', 'X1234567'),
+      ('For account: 00123456, please', '00123456'),
+      ('Account number 0048 2291 7730 at the bank', '0048 2291 7730'),
+      ('Insurance ID: XGH 220 418 773', 'XGH 220 418 773'),
+      ('License MN 48213', 'MN 48213'),
+      ('Sort code 20-00-00', '20-00-00'),
+      ('Account 00123456 1,250.00 due', '00123456'),
+    ]) {
+      expect(found(text), {
+        Detail.id: [id],
+      }, reason: text);
+    }
+    expect(found('Card ending in 4417, year ending in 2026'), {
+      Detail.card: ['4417'],
     });
+    expect(found('Date of birth: March 14, 1981. Seen on May 8, 2026. DOB 03/14/1981'), {
+      Detail.birth: ['March 14, 1981', '03/14/1981'],
+      Detail.date: ['May 8, 2026'],
+    });
+  });
+
+  test('what a label gives away in one place is found in the others', () {
+    const texts = [
+      'Policy no. HFC 5530 118, born 03/14/1981',
+      'HFC 5530\n118 on 03/14/1981 and 05/08/2026',
+      'XHFC 5530a',
+    ];
+    final all = [
+      for (final (i, list) in findEverywhere(texts).indexed)
+        [for (final f in list) '${f.kind.name} ${texts[i].substring(f.start, f.end)}'],
+    ];
+    expect(all, [
+      ['id HFC 5530 118', 'birth 03/14/1981'],
+      ['id HFC 5530\n118', 'birth 03/14/1981', 'date 05/08/2026'],
+      isEmpty,
+    ]);
   });
 
   test('leaves ordinary numbers alone', () {
@@ -44,6 +78,8 @@ void main() {
       'version 10.4.2.1093',
       'In 24 hours they walked a long way',
       'The ID card is blue',
+      'Policy 12 of 2026',
+      'The account of 1914',
     ]) {
       expect(found(text), isEmpty, reason: text);
     }

@@ -156,10 +156,14 @@ class RedactModel extends ChangeNotifier {
     for (var n = 1; n <= session.pageCount && !_disposed; n++) {
       if (await session.engine.looksScanned(session.document, n)) unread++;
     }
+    final read = <(String, RedactSpot Function(int, int))>[];
     await for (final (page, text, spot) in _reading()) {
       onPage?.call(page);
-      for (final f in findDetails(text)) {
-        final s = spot(f.start, f.end);
+      read.add((text, spot));
+    }
+    for (final (i, found) in findEverywhere([for (final (text, _) in read) text]).indexed) {
+      for (final f in found) {
+        final s = read[i].$2(f.start, f.end);
         if (s.boxes.isNotEmpty) (byKind[f.kind] ??= []).add(s);
       }
     }
