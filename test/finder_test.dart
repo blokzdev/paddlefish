@@ -2,6 +2,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paddlefish/features/redact/finder.dart';
 
 void main() {
+  test('part of a number stands for all of it', () {
+    const text = 'Call Maya at (415) 555-0132 before\nMarch 4, 2026 about 12 boats.';
+    String whole(String part) {
+      final at = text.indexOf(part);
+      final (start, end) = wholeDetail(text, at, at + part.length);
+      return text.substring(start, end);
+    }
+
+    expect(whole('0132'), '(415) 555-0132');
+    expect(whole('415'), '(415) 555-0132');
+    expect(whole('4,'), 'March 4, 2026');
+    expect(whole('Maya'), 'Maya');
+    expect(whole('12'), '12');
+  });
+
   Map<Detail, List<String>> found(String text) {
     final out = <Detail, List<String>>{};
     for (final f in findDetails(text)) {

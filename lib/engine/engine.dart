@@ -224,6 +224,16 @@ class Engine {
   Future<bool> looksScanned(PdfDocument doc, int page) async => onEngine(_looksScanned, (await doc.address, page));
   static bool _looksScanned((int, int) m) => withPage(docAt(m.$1), m.$2, scans.looksScanned);
 
+  /// Whether the unseen text of a scanned [page] lies beside its words. See [scans.hasSlipped].
+  Future<bool> hasSlipped(PdfDocument doc, int page) async => onEngine(_hasSlipped, (await doc.address, page));
+  static bool _hasSlipped((int, int) m) => withPage(docAt(m.$1), m.$2, scans.hasSlipped);
+
+  /// Writes a copy to [to] in which it lies under them. See [edits.settleScans].
+  Future<int> settleScans({required String from, String? password, required List<int> pages, required String to}) =>
+      onEngine(_settle, (from, password, pages, to, fonts));
+  static int _settle((String, String?, List<int>, String, FontPaths) m) =>
+      edits.settleScans(from: m.$1, password: m.$2, pages: m.$3, to: m.$4, fonts: m.$5);
+
   /// Draws [page] for a text reader, turned [turns] quarters further than it is shown.
   Future<scans.ScanPicture> drawForReading(PdfDocument doc, int page, {int turns = 0}) async =>
       onEngine(_drawForReading, (await doc.address, page, turns));

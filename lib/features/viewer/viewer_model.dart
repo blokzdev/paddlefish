@@ -72,6 +72,7 @@ class ViewerModel extends ChangeNotifier {
     edit.addListener(_typingChanged);
     _keepAwake();
     _lookAtPaper();
+    _readSoon();
   }
 
   final Services services;
@@ -130,14 +131,19 @@ class ViewerModel extends ChangeNotifier {
   Timer? _readTimer;
   bool _hasFailedToRead = false;
 
-  /// Reads the page if it is a scan and its words are about to be of use. Waits for the reader to stay on it.
+  /// Reads the page if it is a scan and its words are about to be of use, or sees to it that those it has are in place.
+  /// Waits for the reader to stay on it.
   void _readSoon() {
     _readTimer?.cancel();
-    if (_mode != ViewerMode.edit && _mode != ViewerMode.redact) return;
+    final needsWords = _mode == ViewerMode.edit || _mode == ViewerMode.redact;
     _readTimer = Timer(const Duration(milliseconds: 300), () async {
+      // Not while there is something in hand, as it would slip out of it.
+      final isBusy = _selection.isNotEmpty || markup.draft.value != null || markup.typing != null;
+      if (isBusy || form.current != null) return _readSoon();
       try {
-        await reader.read(page);
+        await (needsWords ? reader.read(page) : reader.settle([page]));
       } catch (e) {
+        if (!needsWords) return debugPrint('$e');
         if (!_hasFailedToRead) markup.onError?.call(e);
         _hasFailedToRead = true;
       }

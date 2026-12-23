@@ -11,6 +11,20 @@ void fill(({int doc, PdfField field, FieldChange change}) m) =>
     fillFields(docAt(m.doc), [(m.field, m.change)], pages: {1});
 
 void main() {
+  test('doubts answers that make no sense', () {
+    const day = FieldRules(hint: FieldHint.date, datePattern: 'mm/dd/yyyy'), sum = FieldRules(hint: FieldHint.number);
+    for (final fine in ['12/03/2026', '1/3/26', 'Dec 3, 2026', '']) {
+      expect(day.doubt(fine), isNull, reason: fine);
+    }
+    expect(day.doubt('soon'), 'Write it as mm/dd/yyyy');
+    expect(day.doubt('13/45/2026'), isNotNull);
+    for (final fine in ['80', r'$1,200.50', '-3.5 %', '12 EUR', ' ']) {
+      expect(sum.doubt(fine), isNull, reason: fine);
+    }
+    expect(sum.doubt('abc'), 'Not a number');
+    expect(const FieldRules().doubt('abc'), isNull);
+  });
+
   setUpAll(startEngine);
 
   test('fills every kind of field and keeps it after saving', () async {

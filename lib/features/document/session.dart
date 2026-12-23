@@ -453,18 +453,23 @@ class DocumentSession extends ChangeNotifier {
   /// Like [addReadings], but not as a step of its own: nothing looks any different, so there is nothing to undo, nor
   /// anything to save. Null if the document has changed since it was read [at] that revision. What was read then may be
   /// gone for good reason, and must not come back.
-  Future<int?> learn(PageReading reading, {required int at}) => _serial(() async {
+  Future<int?> learn(PageReading reading, {required int at}) => _quietly(
+    at,
+    (from, to) => engine.addReadings(from: from, password: _password, readings: [reading], turnsPages: false, to: to),
+  );
+
+  /// Puts the unseen text of scanned [pages] under the words it stands for, just as quietly. See [Engine.settleScans].
+  Future<int?> settle(List<int> pages, {required int at}) =>
+      _quietly(at, (from, to) => engine.settleScans(from: from, password: _password, pages: pages, to: to));
+
+  /// Swaps the document for one that [work] writes, unless that changed no words. Null if it isn't the one [at] that
+  /// revision any more.
+  Future<int?> _quietly(int at, Future<int> Function(String from, String to) work) => _serial(() async {
     if (at != _revision || _disposed) return null;
     final before = _folders.workFile(), after = _folders.workFile();
     try {
       await engine.save(_document, before);
-      final words = await engine.addReadings(
-        from: before,
-        password: _password,
-        readings: [reading],
-        turnsPages: false,
-        to: after,
-      );
+      final words = await work(before, after);
       if (words == 0) {
         _delete(after);
         return 0;

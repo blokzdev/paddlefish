@@ -23,6 +23,7 @@ import 'native.dart';
 import 'page_code.dart';
 import 'page_look.dart';
 import 'plain_pdf.dart';
+import 'read_engine.dart' show hasSlipped;
 import 'scrub.dart';
 
 /// What to take out: boxes by page number, in page space, and [marks] by page number and id, which go without what is
@@ -70,20 +71,22 @@ RedactionReport redactFile({required String from, String? password, required Red
   final work = '$to.cut', trimmed = <int>[];
   try {
     // First whatever lies on top of the pages, which PDFium handles well. The rest needs the file as plain data.
-    final areas = <int, List<PdfRect>>{}, under = <int, Set<String>>{}, painted = <int>[];
+    final areas = <int, List<PdfRect>>{}, under = <int, Set<String>>{}, painted = <int>[], slipped = <int>{};
     var chapters = const <PdfOutlineNode>[];
     final attachments = withFile(from, password: password, (doc) {
       what.areas.forEach((number, rects) {
         withPage(doc, number, (page) {
           final origin = PageOrigin.of(page);
-          final raw = [for (final r in rects) origin.toRaw(r)], all = _wholeScannedWords(page, raw);
-          final pictures = _picturesOn(page);
+          final raw = [for (final r in rects) origin.toRaw(r)], isAdrift = hasSlipped(page);
+          final all = isAdrift ? [...raw] : _wholeScannedWords(page, raw), pictures = _picturesOn(page);
           for (final r in raw) {
-            if (pictures.any((p) => touch(p, r)) && _wordsUnder(page, [r]).isEmpty) painted.add(number);
+            if (pictures.any((p) => touch(p, r)) && (isAdrift || _wordsUnder(page, [r]).isEmpty)) painted.add(number);
           }
           // An answer in a form goes whole, so its box grows to match.
           areas[number] = all..addAll(_removeMarks(page, all));
-          under[number] = _wordsUnder(page, all);
+          // Behind some scans the words are not where they are seen. Then nobody can say which of them the boxes cover.
+          if (isAdrift) slipped.add(number);
+          under[number] = isAdrift ? {} : _wordsUnder(page, all);
         });
       });
       what.marks.forEach((number, ids) {
@@ -108,7 +111,7 @@ RedactionReport redactFile({required String from, String? password, required Red
     final boxes = {
       for (final MapEntry(:key, :value) in areas.entries) key: [...value],
     };
-    final failed = <int>{}, replaced = <int>{};
+    final failed = {...slipped}, replaced = <int>{};
     void cutUntilGone(Set<int> left, int? Function(int number, FPDF_PAGE page, bool first) cut) {
       for (var pass = 0; left.isNotEmpty; pass++) {
         if (pass > 6) {
@@ -127,7 +130,7 @@ RedactionReport redactFile({required String from, String? password, required Red
     }
 
     cutUntilGone(
-      areas.keys.toSet(),
+      areas.keys.toSet()..removeAll(failed),
       (n, page, first) => cutPage(file, pageOf(n), page, areas[n]!, boxes[n]!, first: first, replaced: replaced),
     );
 

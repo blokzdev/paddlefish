@@ -1,6 +1,8 @@
 /// Finds personal details in plain text. Everything happens here, on the device.
 library;
 
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart' show IconData, Icons;
 
 enum Detail {
@@ -41,6 +43,15 @@ List<Finding> findDetails(String text) {
     }
   }
   return found..sort((a, b) => a.start - b.start);
+}
+
+/// What is meant by the letters from [start] to [end]: all of the number or date they are part of, or just them.
+(int, int) wholeDetail(String text, int start, int end) {
+  const inPieces = {Detail.phone, Detail.card, Detail.bank, Detail.id, Detail.birth, Detail.date};
+  for (final f in findDetails(text)) {
+    if (inPieces.contains(f.kind) && f.start < end && start < f.end) return (min(start, f.start), max(end, f.end));
+  }
+  return (start, end);
 }
 
 /// Personal details in each of [texts]. A number that its label gives away in one place is found in the others too.

@@ -168,6 +168,13 @@ class FillModel extends ChangeNotifier {
     if (some.isNotEmpty) go(some.firstWhere((f) => f.page >= moves.page, orElse: () => some.first));
   }
 
+  /// To the empty field after this one, the required ones before any others.
+  void goOn() {
+    final all = stops, here = current == null ? -1 : all.indexWhere((f) => _groupOf(f) == _groupOf(current!));
+    final some = missing.isEmpty ? blanks : missing;
+    if (some.isNotEmpty) go(some.firstWhere((f) => all.indexOf(f) > here, orElse: () => some.first));
+  }
+
   void goToMissing() => missing.isEmpty ? null : go(missing.first);
 
   /// To the next button of the same question, choosing it. False if this isn't one.

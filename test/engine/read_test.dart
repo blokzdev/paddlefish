@@ -55,6 +55,37 @@ void main() {
     File(to).copySync('build/shots/engine/read.pdf');
   });
 
+  test('words that a scanner left beside where they are seen are put right', () async {
+    final real = await PdfDocument.openFile('test/fixtures/letter.pdf');
+    final from = await scanOf(real, 1), picture = await engine.drawForReading(await PdfDocument.openFile(from), 1);
+    final reading = await readPerfectly(real, 1, picture), good = tempPath('good.pdf'), bad = tempPath('beside.pdf');
+    await engine.addReadings(from: from, readings: [reading], to: good);
+    await engine.addReadings(from: from, readings: [slipped(picture, reading)], to: bad);
+    expect(await engine.hasSlipped(await PdfDocument.openFile(good), 1), isFalse);
+    expect(await engine.hasSlipped(await PdfDocument.openFile(bad), 1), isTrue);
+    expect(await engine.hasSlipped(real, 1), isFalse, reason: 'Text that is seen is where it is');
+
+    final to = tempPath('settled.pdf');
+    expect(await engine.settleScans(from: bad, pages: [1], to: to), greaterThan(40));
+    final after = await PdfDocument.openFile(to);
+    expect(await engine.hasSlipped(after, 1), isFalse);
+    final want = await (await PdfDocument.openFile(good)).pages.first.loadStructuredText();
+    final got = await after.pages.first.loadStructuredText();
+    Set<String> words(String s) => s.trim().split(RegExp(r'\s+')).toSet();
+    expect(words(got.fullText), words(want.fullText));
+    expect(got.fullText.trimLeft(), startsWith('Riverside'), reason: 'Nothing is left of what it said before');
+    for (final word in ['Lindqvist', 'Riverside', '810.00']) {
+      PdfRect boxIn(PdfPageText text) {
+        final at = text.fullText.indexOf(word);
+        return text.charRects.sublist(at, at + word.length).reduce((a, b) => a.merge(b));
+      }
+
+      expect(boxIn(got).left, closeTo(boxIn(want).left, 3), reason: word);
+      expect(boxIn(got).right, closeTo(boxIn(want).right, 3), reason: word);
+      expect(boxIn(got).center.y, closeTo(boxIn(want).center.y, 4), reason: word);
+    }
+  });
+
   test('words on tilted and turned pages end up in the right place', () async {
     final real = await PdfDocument.openFile('test/fixtures/report.pdf');
     const tilt = 0.02;

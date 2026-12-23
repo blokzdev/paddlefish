@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:collection/collection.dart';
 import 'package:image/image.dart' as img;
 import 'package:paddlefish/engine/engine.dart';
 import 'package:paddlefish/engine/pictures.dart';
@@ -99,3 +100,17 @@ Future<PageReading> readPerfectly(PdfDocument real, int n, ScanPicture picture, 
   }
   return PageReading(picture, words);
 }
+
+/// [reading] the way some scanners write it down: whatever stands together too wide, and a little too high.
+PageReading slipped(ScanPicture picture, PageReading reading) => PageReading(picture, [
+  for (final part in reading.words.splitBetween(
+    (a, b) => a.line != b.line || b.corners[0] - a.corners[2] > a.corners[7] - a.corners[1],
+  ))
+    for (final w in part)
+      SeenWord(w.text, w.line, [
+        for (final (i, v) in w.corners.indexed)
+          i.isEven
+              ? part.first.corners[0] + (v - part.first.corners[0]) * 1.35
+              : v - (w.corners[7] - w.corners[1]) * 0.3,
+      ]),
+]);

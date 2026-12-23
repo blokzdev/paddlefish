@@ -296,7 +296,12 @@ class Sign {
 }
 
 class _ScanSign extends Sign {
-  _ScanSign(Letter? letter, String text, double u, double end, this.box) : super(letter, text, u, 0, end);
+  _ScanSign(Letter? letter, String text, double u, double end, this.box, {this.isLoose = false})
+    : super(letter, text, u, 0, end);
+
+  /// Whether the file has no space before it, only a gap. Some scanners write the last letter of a word by itself, too far
+  /// from the others.
+  final bool isLoose;
 
   /// Where the hidden text has the word.
   final PdfRect box;
@@ -533,7 +538,9 @@ List<Block> readScan(FPDF_PAGE page, List<FPDF_PAGEOBJECT> objects, List<Letter>
   final lines = <({ObjectStyle style, List<_ScanSign> words, double low, double high, int picture})>[];
   for (final l in _mend(_readLines(asDrawn(letters), hidden), hidden)) {
     final style = l.style, words = <_ScanSign>[];
+    var isSpaced = true;
     for (final signs in l.signs.splitBefore((s) => s.isBlank)) {
+      if (signs.first.isBlank && (signs.first.letter?.object ?? 0) != 0) isSpaced = true;
       final own = [
         for (final s in signs)
           if (!s.isBlank) s,
@@ -541,13 +548,16 @@ List<Block> readScan(FPDF_PAGE page, List<FPDF_PAGEOBJECT> objects, List<Letter>
       if (own.isEmpty) continue;
       final box = own.map((s) => s.letter!.box).reduce((a, b) => a.merge(b));
       final odd = own.where((s) => !s.letter!.readable).firstOrNull ?? own.first;
-      words.add(_ScanSign(odd.letter, own.map((s) => s.text).join(), own.first.u, own.map((s) => s.end).max, box));
+      final text = own.map((s) => s.text).join(), end = own.map((s) => s.end).max;
+      words.add(_ScanSign(odd.letter, text, own.first.u, end, box, isLoose: !isSpaced));
+      isSpaced = false;
     }
     if (words.isEmpty) continue;
     final box = words.map((w) => w.box).reduce((a, b) => a.merge(b));
     final under = [
       for (final (i, p) in pictures.indexed)
-        if (p != null && covered(box, [p]) > 0.9) i,
+        // Hidden text can be wider than what is seen, and run on past the edge of the paper.
+        if (p != null && covered(box, [p]) > 0.6) i,
     ];
     if (under.length != 1) continue;
     final (low, high) = _reachOf([
@@ -609,12 +619,22 @@ List<Block> readScan(FPDF_PAGE page, List<FPDF_PAGEOBJECT> objects, List<Letter>
     );
     final was = line.style;
     final style = ObjectStyle(was.font, look.type.name, look, seen.ux, seen.uy, was.mirrored, null);
-    final out = _Line(style, seen.baseline)..fonts.add('$look');
+    final out = _Line(style, seen.baseline)..fonts.add('$look'), words = <_ScanSign>[];
     for (final (i, w) in line.words.indexed) {
       final (text: _, :start, :end) = seen.words[i];
       styles[w.letter!.object] = style;
-      if (i > 0) out.add(Sign(null, ' ', out.right, seen.baseline, start));
-      out.add(_ScanSign(w.letter, w.text, start, end, w.box));
+      // Without a gap in the ink either, it is one word.
+      final before = words.lastOrNull;
+      if (before != null && w.isLoose && (start - before.end).abs() < look.size * 0.16) {
+        final letter = before.letter!.readable ? w.letter : before.letter;
+        words.last = _ScanSign(letter, before.text + w.text, before.u, end, before.box.merge(w.box));
+      } else {
+        words.add(_ScanSign(w.letter, w.text, start, end, w.box));
+      }
+    }
+    for (final (i, w) in words.indexed) {
+      if (i > 0) out.add(Sign(null, ' ', out.right, seen.baseline, w.u));
+      out.add(w);
     }
     (byPicture[line.picture] ??= []).add(out);
   }

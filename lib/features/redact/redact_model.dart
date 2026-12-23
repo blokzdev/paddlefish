@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:collection/collection.dart';
-import 'package:flutter/widgets.dart' show ChangeNotifier, Offset, Rect, ValueNotifier;
+import 'package:flutter/widgets.dart' show ChangeNotifier, Offset, Rect, ValueNotifier, debugPrint;
 import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 
 import '../../engine/engine.dart';
@@ -216,13 +216,14 @@ class RedactModel extends ChangeNotifier {
     return spot;
   }
 
-  /// Marks the word at a point, or the answer in a form. Null if there is neither.
+  /// Marks the word or number at a point, or the answer in a form. Null if there is neither.
   Future<RedactSpot?> markWord(PageSpot at, Offset where) async {
     var spot = _answerAt(at, where);
     if (spot == null && _tool == RedactTool.text) {
       final text = await loadText(at.number), i = characterNear(text, at.toPage(where), reach: 6 / at.zoom);
       if (i == null || _disposed) return null;
-      final (start, end) = wholeWords(text, i, i + 1);
+      final (from, to) = wholeWords(text, i, i + 1);
+      final (start, end) = wholeDetail(text.fullText, from, to);
       spot = _textSpot(text, start, end);
     }
     if (spot != null) add([spot]);
@@ -303,6 +304,14 @@ class RedactModel extends ChangeNotifier {
   /// Everywhere text can be on a page: the page itself, form answers and marks.
   Stream<(int page, String text, RedactSpot Function(int start, int end) spot)> _reading() async* {
     for (var n = 1; n <= session.pageCount; n++) {
+      // What is found has to be covered where it is seen. A few pages at a time, as each time writes the document anew.
+      if (n % 10 == 1) {
+        try {
+          await _reader.settle([for (var i = n; i < n + 10 && i <= session.pageCount; i++) i]);
+        } catch (e) {
+          _onError(e);
+        }
+      }
       if (_disposed) return;
       final text = await _markup.loadText(n);
       yield (n, text.fullText, (start, end) => _textSpot(text, start, end));
@@ -379,6 +388,13 @@ class RedactModel extends ChangeNotifier {
       for (final s in _spots)
         if (s.words.length <= 60) s.words,
     }..remove('');
+    try {
+      // Words beside where they are seen would not be under the boxes.
+      await _reader.settle(areas.keys);
+    } catch (e) {
+      // The engine turns such a page into a picture.
+      debugPrint('$e');
+    }
     _isApplying = true;
     try {
       return await session.redact(Redaction(areas, marks: marks, words: words));

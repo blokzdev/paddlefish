@@ -81,6 +81,11 @@ final _split = RegExp(r'\p{L}[-\u00ad\u2010]$', unicode: true);
 final _lower = RegExp(r'^\p{Ll}', unicode: true);
 final _finished = RegExp(r'[.!?:;…]["”’)\]]*$');
 
+final _letter = RegExp(r'\p{L}', unicode: true);
+
+/// How headings begin.
+final _title = RegExp(r'^["“(]?[\p{Lu}\d]', unicode: true);
+
 /// Turns a page of positioned text into paragraphs and headings that can be laid out at any size.
 ///
 /// PDFs don't say where paragraphs are, so we look for the same clues a reader does: a gap, a short last line, an
@@ -108,6 +113,32 @@ List<TextBlock> reflow(PdfPageText page, {Set<String> running = const {}}) {
     return (near.map((b) => b.left).reduce(min), rights[((rights.length - 1) * 0.8).ceil()]);
   }
 
+  /// Many headings are hardly larger than the text, or only bolder, which the page doesn't tell us. What gives them away
+  /// is that they are short, don't end like a sentence, and keep more distance from what is above than from the text
+  /// that they are about.
+  bool isTitle(int i) {
+    final line = lines[i], next = lines.elementAtOrNull(i + 1);
+    if (isBig(line)) return true;
+    if (next == null || isBig(next) || line.text.length > 70 || !_title.hasMatch(line.text)) return false;
+    if (_finished.hasMatch(line.text) || line.text.endsWith(',') || _item.hasMatch(line.text)) return false;
+    // Not a cell of a table, nor a label.
+    final letters = _letter.allMatches(line.text).length;
+    if (letters < 4 || letters < line.text.length * 0.6 || next.text.length <= 30) return false;
+    final below = line.box.bottom - next.box.top;
+    final (left, right) = columnOf(i + 1);
+    final leads = below.abs() < usual * 1.6 && (next.box.left - line.box.left).abs() < usual * 1.5;
+    if (!leads || line.box.right > left + (right - left) * 0.85) return false;
+    final above = i == 0 ? double.infinity : lines[i - 1].box.bottom - line.box.top;
+    // The top of a column has nothing above it.
+    final extra = above < -usual * 1.5 ? double.infinity : above - below;
+    final reach = (next.box.right - left) / (right - left), after = lines.elementAtOrNull(i + 2)?.text.length ?? 0;
+    if (line.size > usual * 1.1 && reach > 0.6) return extra > 0;
+    if (line.size < usual * 0.95 || after <= 20 || !_title.hasMatch(next.text)) return false;
+    // On its own, with as much room around it as there is between paragraphs.
+    if (below > usual * 0.8 && reach > 0.6) return extra > -usual * 0.1;
+    return extra > usual * 0.4 && reach > 0.8 && next.text.length > 40;
+  }
+
   final blocks = <TextBlock>[];
   final words = StringBuffer();
   var heading = false;
@@ -118,7 +149,7 @@ List<TextBlock> reflow(PdfPageText page, {Set<String> running = const {}}) {
   }
 
   for (final (i, line) in lines.indexed) {
-    final big = isBig(line);
+    final big = isTitle(i);
     if (i > 0) {
       final previous = lines[i - 1], gap = previous.box.bottom - line.box.top;
       final (left, right) = columnOf(i - 1);

@@ -7,12 +7,14 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:collection/collection.dart';
+import 'package:image/image.dart' as img;
 import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfRect;
 
 import 'fonts.dart' show Turn;
 import 'native.dart';
 import 'page_code.dart';
 import 'page_look.dart';
+import 'page_parts.dart' show picturesOn;
 import 'plain_pdf.dart';
 import 'unseen_text.dart';
 
@@ -65,6 +67,44 @@ bool looksScanned(FPDF_PAGE page) {
       return w * (min(box.top, whole.top) - max(box.bottom, whole.bottom)) > all * 0.4;
     });
   });
+}
+
+/// Whether the unseen text on [page] lies beside the words its picture shows. Some scanners only say roughly where a word
+/// is, and in the widths of another font, so that a line runs on over bare paper.
+bool hasSlipped(FPDF_PAGE page) {
+  if (picturesOn(objectsOn(page)).nonNulls.isEmpty) return false;
+  final modes = <int, int>{};
+  bool isUnseen(Letter l) =>
+      !l.isBlank &&
+      l.object != 0 &&
+      (modes[l.object] ??= pdf.FPDFTextObj_GetTextRenderMode(Pointer.fromAddress(l.object)).value) == 3;
+  final words = [
+    for (final w in withTextPage(
+      page,
+      lettersOf,
+    ).splitBetween((a, b) => !isUnseen(a) || !isUnseen(b) || (a.x - b.x).abs() + (a.y - b.y).abs() > b.box.height * 3))
+      if (isUnseen(w.first)) w.map((l) => l.box).reduce((a, b) => a.merge(b)),
+  ];
+  if (words.length < 10) return false;
+
+  final look = drawSeen(page, 1), origin = PageOrigin.of(page), w = look.width, h = look.height;
+  final colors = look.getBytes(order: img.ChannelOrder.rgb), light = Uint8List(w * h);
+  for (var i = 0; i < light.length; i++) {
+    light[i] = (colors[i * 3] * 3 + colors[i * 3 + 1] * 6 + colors[i * 3 + 2]) ~/ 10;
+  }
+  final paper = (light.toList()..sort())[light.length ~/ 2];
+  bool isBare(PdfRect box) {
+    final top = origin.y + origin.height;
+    for (var y = max(0, (top - box.top).floor()); y < min(h, (top - box.bottom).ceil()); y++) {
+      for (var x = max(0, (box.left - origin.x).floor()); x < min(w, (box.right - origin.x).ceil()); x++) {
+        if ((light[y * w + x] - paper).abs() > 40) return false;
+      }
+    }
+    return true;
+  }
+
+  // Good ones have up to 3 in 100 words on bare paper, such as specks taken for a dot. Those that slipped have 20.
+  return words.where(isBare).length > words.length * 0.1;
 }
 
 /// Draws page [number] at 300 dots per inch, or as sharp as a reader needs.
@@ -150,7 +190,7 @@ int _write(PageReading reading, FPDF_PAGE seen, PageCode code, UnseenText unseen
   }
 
   final fresh = reading.words.where((w) => w.text.trim().isNotEmpty && !isThere(w));
-  final lines = <({List<UnseenWord> words, double ux, double uy, double low, double high})>[];
+  final lines = <UnseenLine>[];
   for (final words in fresh.splitBetween((a, b) => a.line != b.line)) {
     // Readers box each word by itself, so "on" comes out lower than "off". One line has one height and one direction.
     var x = 0.0, y = 0.0;

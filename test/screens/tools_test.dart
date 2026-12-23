@@ -40,7 +40,7 @@ void main() {
 
     await tool(stage, 'Page numbers');
     await stage.tapText('1 of 8');
-    await stage.tapText('Rotate');
+    await stage.tapText('Right');
     await stage.shot('numbers');
     await stage.tapText('Add page numbers');
     await tool(stage, 'Watermark');

@@ -3,9 +3,10 @@ import 'dart:io';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:paddlefish/engine/engine.dart' show Engine;
 import 'package:paddlefish/features/viewer/page_spot.dart';
 import 'package:paddlefish/features/viewer/viewer_model.dart';
-import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
+import 'package:pdfrx/pdfrx.dart' hide PdfPoint;
 
 import '../engine/support.dart';
 import 'stage.dart';
@@ -73,6 +74,42 @@ void main() {
     await stage.settle(1500);
     expect(viewerOf(tester).session.isDirty, isFalse);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('words that a scanner left beside where they are seen are put right in passing', (tester) async {
+    await startEngine();
+    final stage = await Stage.open(tester), path = '${stage.root.path}/From the scanner.pdf';
+    final real = await PdfDocument.openFile('test/fixtures/letter.pdf'), scan = await scanOf(real, 1);
+    const engine = Engine(testFonts);
+    final picture = await engine.drawForReading(await PdfDocument.openFile(scan), 1);
+    final reading = await readPerfectly(real, 1, picture), good = '${stage.root.path}/Good.pdf';
+    await engine.addReadings(from: scan, readings: [reading], to: good);
+    await engine.addReadings(from: scan, readings: [slipped(picture, reading)], to: path);
+    await stage.openDocument(path);
+    final viewer = viewerOf(tester);
+    for (var i = 0; i < 30 && await engine.hasSlipped(viewer.session.document, 1); i++) {
+      await stage.settle(100);
+    }
+    await stage.settle(1000);
+    expect(viewer.session.isDirty, isFalse, reason: 'Nothing looks any different');
+
+    // A held word is the one under the finger.
+    final text = await (await PdfDocument.openFile(good)).pages.first.loadStructuredText();
+    final at = text.fullText.indexOf('Lindqvist');
+    final there = text.charRects.sublist(at, at + 9).reduce((a, b) => a.merge(b));
+    await tester.longPressAt(PageSpot.of(viewer.pdf, 1)!.box(there).center);
+    await stage.settle(600);
+    await stage.shot('scan_settled_held');
+    expect(viewer.selectedText, contains('Lindqvist'));
+    await stage.tapText('Highlight');
+    await stage.settle(600);
+    await stage.shot('scan_settled_marked');
+
+    // And what is searched for is marked where it is seen.
+    final spots = await viewer.redact.findEvery('Lindqvist');
+    expect(spots, isNotEmpty);
+    expect(spots.first.boxes.first.left, closeTo(there.left, 4));
+    expect(spots.first.boxes.first.right, closeTo(there.right, 4));
   });
 
   testWidgets('words in a scan are marked and redacted like any others', (tester) async {

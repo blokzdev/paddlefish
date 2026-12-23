@@ -89,6 +89,16 @@ class FieldRules {
     );
   }
 
+  /// What seems wrong with an answer, in a few words. Null if nothing does.
+  String? doubt(String written) {
+    if (written.trim().isEmpty) return null;
+    if (hint == FieldHint.date && datePattern.isNotEmpty && read(written) == null) return 'Write it as $datePattern';
+    if (hint == FieldHint.number && !RegExp(r'^[^\p{L}]*\d[^\p{L}]*\p{L}{0,3}$', unicode: true).hasMatch(written)) {
+      return 'Not a number';
+    }
+    return null;
+  }
+
   /// The day someone wrote, if it can be told.
   DateTime? read(String written) {
     final parts = RegExp(r'\d+|[a-z]{3,}', caseSensitive: false).allMatches(written).map((m) => m[0]!.toLowerCase());

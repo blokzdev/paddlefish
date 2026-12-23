@@ -203,6 +203,50 @@ EditReport _make({
   }
 }
 
+/// Writes a copy of [from] to [to] in which the unseen text of scanned [pages] lies under the words that their pictures
+/// show. Nothing looks any different. Returns how many words were put right. The copy has no password.
+int settleScans({
+  required String from,
+  String? password,
+  required List<int> pages,
+  required String to,
+  required FontPaths fonts,
+}) => withFile(from, password: password, (before) {
+  saveDocument(before, to, keepSecurity: false, subsetFonts: false);
+  final file = PlainPdf.parse(File(to).readAsBytesSync()), numbers = file.pageNumbers;
+  var settled = 0;
+  for (final number in pages) {
+    try {
+      withPage(before, number, (seen) {
+        final page = file.dictOf(PdfRef(numbers[number - 1]))!;
+        final objects = objectsOn(seen), code = PageCode.of(file, page)..match(objects);
+        final editor = _Editor(file, page, code, seen, objects, fonts, '$to.font', makeRoom: false);
+        final words = editor.settle([
+          for (final b in readScan(seen, objects, editor.letters, fonts))
+            if (b.isLegible) b.describe(0, editor.origin),
+        ]);
+        if (words == 0) return;
+        editor.finish();
+        final contents = code.finish();
+        page
+          ..['/Resources'] = editor.tidy(contents)
+          ..['/Contents'] = file.add(PdfData.pack(contents));
+        settled += words;
+      });
+    } on CannotFollow {
+      // An odd page stays as it is. The others needn't.
+    }
+  }
+  file.dropUnused();
+  File(to).writeAsBytesSync(file.write(), flush: true);
+  withFile(to, (after) {
+    for (final n in pages) {
+      if (!looksTheSame(after, before, n, const [])) throw const _TooOdd();
+    }
+  });
+  return settled;
+});
+
 /// How letters are drawn.
 class _Ink {
   const _Ink(this.look, {this.font, this.name, this.pen, this.lines = _still, this.fill = '0 g', this.stroke = ''});
@@ -1074,6 +1118,7 @@ class _Editor {
   /// Pictures with words in them that changed, by their number on the page.
   final _scans = <int, ScanSheet>{};
   late final _unseen = UnseenText(file);
+  bool _hasSaid = false;
 
   _Done _changeScan(ChangeText edit, ScanText scan) {
     final block = edit.block, sheet = _scans[scan.picture] ??= _openScan(scan.picture);
@@ -1117,34 +1162,11 @@ class _Editor {
     if (!isClear) runsInto = true;
 
     // What the page says has to match what it shows. All of it is said anew, in one go, so that it can be searched.
-    final said = {
-      for (final l in letters)
-        if (scan.words.any((w) => _isWithin(l.box, w.box))) l,
-    };
-    final done = <int>{};
-    Show? last;
-    for (final (i, s) in code.shows.indexed) {
-      if (done.contains(i) || !said.any((l) => l.object == s.object.address)) continue;
-      final found = code.lettersIn(i, letters);
-      if (found == null) throw const CannotFollow();
-      last = s;
-      final marked = [for (final l in found) l != null && said.contains(l)];
-      PageCode.widen(marked, found);
-      s.labels.forEach(code.silence);
-      done.addAll(code.strike(i, marked, found, skip: done).keys);
-    }
     final size = look.size;
-    final says = _unseen.write(code, [
+    _say([
       for (final row in groupBy(words, (w) => w.row).values)
-        (
-          words: [for (final w in row) (text: w.text, start: w.start, end: w.end)],
-          ux: scan.ux,
-          uy: scan.uy,
-          low: row.first.base - size * 0.22,
-          high: row.first.base + size * 0.78,
-        ),
-    ]);
-    if (last != null) code.putAfter(last, says);
+        _lineOf([for (final w in row) (text: w.text, start: w.start, end: w.end)], scan, row.first.base, size),
+    ], instead: scan.words);
 
     PdfRect box(double start, double end, double base, double size) => around([
       for (final (u, v) in [
@@ -1163,6 +1185,58 @@ class _Editor {
         for (final w in set) box(w.start, w.end, w.base, size).inflate(size * 0.3, size * 0.3),
       ],
     );
+  }
+
+  /// Says again what [blocks] say, right under where their pictures show it. Returns how many words that were.
+  int settle(List<TextBlock> blocks) {
+    final words = [for (final b in blocks) ...?b.scan?.words];
+    if (words.isEmpty) return 0;
+    _say(
+      [
+        for (final b in blocks)
+          if (b.scan case final scan?)
+            for (final MapEntry(key: line, value: own) in groupBy(scan.words, (w) => w.line).entries)
+              _lineOf(
+                [for (final w in own) (text: w.text, start: w.start, end: w.end)],
+                scan,
+                scan.baselines[line],
+                b.look.size,
+              ),
+      ],
+      instead: words,
+      clears: true,
+    );
+    return words.length;
+  }
+
+  static UnseenLine _lineOf(List<UnseenWord> words, ScanText scan, double base, double size) =>
+      (words: words, ux: scan.ux, uy: scan.uy, low: base - size * 0.22, high: base + size * 0.78);
+
+  /// Puts [lines] of unseen text on the page, [instead] of some that is there. [clears] all blanks between that, too.
+  void _say(List<UnseenLine> lines, {required List<ScanWord> instead, bool clears = false}) {
+    final modes = <int, int>{};
+    bool isUnseen(Letter l) =>
+        l.object != 0 &&
+        (modes[l.object] ??= pdf.FPDFTextObj_GetTextRenderMode(Pointer.fromAddress(l.object)).value) == 3;
+    final said = {
+      for (final l in letters)
+        if (isUnseen(l) && (clears && l.isBlank || instead.any((w) => _isWithin(l.box, w.box)))) l,
+    };
+    final spoken = {for (final l in said) l.object}, done = <int>{};
+    Show? last;
+    for (final (i, s) in code.shows.indexed) {
+      if (done.contains(i) || !spoken.contains(s.object.address)) continue;
+      final found = code.lettersIn(i, letters);
+      if (found == null) throw const CannotFollow();
+      last = s;
+      final marked = [for (final l in found) l != null && said.contains(l)];
+      PageCode.widen(marked, found);
+      s.labels.forEach(code.silence);
+      done.addAll(code.strike(i, marked, found, skip: done).keys);
+    }
+    if (last == null) return;
+    code.putAfter(last, _unseen.write(code, lines));
+    _hasSaid = true;
   }
 
   static bool _isWithin(PdfRect letter, PdfRect word) {
@@ -1190,13 +1264,12 @@ class _Editor {
 
   /// Puts what is gathered while changing things into the page.
   void finish() {
-    if (_scans.isEmpty) return;
     for (final MapEntry(key: index, value: ScanSheet(:picture)) in _scans.entries) {
       final Drawn(:op, :data) = code.pictures[index];
       _dropped.add('${op.args.first}');
       code.put(op.start, op.end, '${code.adopt(scanData(picture, data!.dict), prefix: '/Pic')} Do');
     }
-    _unseen.finish();
+    if (_hasSaid) _unseen.finish();
   }
 
   // Pictures ----------------------------------------------------------------------------------------------------------

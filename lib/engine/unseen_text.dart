@@ -13,6 +13,9 @@ import 'plain_pdf.dart';
 /// Where a word starts and ends along its line.
 typedef UnseenWord = ({String text, double start, double end});
 
+/// Words along ([ux], [uy]), reaching from [low] to [high].
+typedef UnseenLine = ({List<UnseenWord> words, double ux, double uy, double low, double high});
+
 /// Writes unseen text into [file].
 class UnseenText {
   UnseenText(this.file) : _font = file.add(<String, Object>{});
@@ -24,10 +27,7 @@ class UnseenText {
 
   /// The instructions for writing [lines] on a page. Each runs along ([ux], [uy]) and reaches from [low] to [high], and
   /// every word is stretched to the width it has in the picture.
-  String write(
-    PageCode code,
-    Iterable<({List<UnseenWord> words, double ux, double uy, double low, double high})> lines,
-  ) {
+  String write(PageCode code, Iterable<UnseenLine> lines) {
     final out = StringBuffer();
     for (final (:words, :ux, :uy, :low, :high) in lines) {
       final size = high - low;
