@@ -18,8 +18,20 @@ export async function play(page, say, { touch, moves, audit }) {
     await page.mouse.up();
   };
 
-  // The file has opened, and shows by itself how to highlight.
-  await device.locator('.word.lit.last').waitFor();
+  // It is theirs as soon as they tap it, as far as the scene has come, and the tap counts.
+  const scenes = page.locator('.scenes'), scene = (name) => press(scenes.getByRole('button', { name, exact: true })), take = device.locator('.take');
+  need(await device.locator('.desk').evaluate((d) => d.inert), 'lets the keyboard into the document while the phone plays');
+  await scene('Scan'); // Whatever moment this is: the sheet is flat when it is handed over.
+  await page.waitForTimeout(moves ? 800 : 50);
+  const box = await device.locator('.dock').getByText('Redact', { exact: true }).evaluate((e) => (({ x, y, width, height }) => [x + width / 2, y + height / 2])(e.getBoundingClientRect()));
+  await (touch ? page.touchscreen.tap(...box) : page.mouse.click(...box));
+  need((await device.getAttribute('data-tool')) === 'redact' && !(await device.getAttribute('class')).includes('camera'), "doesn't do what the tap that took it asked for");
+  await press(device.getByRole('button', { name: 'Back to the show' }));
+  need(await device.locator('.desk').evaluate((d) => d.inert), "doesn't go back to the show");
+  await take.focus();
+  await page.keyboard.press('Enter');
+  need(await page.evaluate(() => !!document.activeElement.closest('.dock')), 'loses the keyboard when the document is handed over');
+  await tool('Mark up');
   await press(word('hat'));
   need(await has(word('hat'), 'lit'), "doesn't highlight a word");
   await press(undo);
@@ -35,6 +47,7 @@ export async function play(page, say, { touch, moves, audit }) {
   need((await device.getByRole('status').textContent()) === 'We, highlighted', "can't be highlighted by keyboard");
 
   await tool('Fill & sign');
+  await page.waitForFunction(() => document.querySelector('.line').getBoundingClientRect().bottom < document.querySelector('.below').getBoundingClientRect().top).catch(() => say("doesn't bring the line into sight"));
   await device.getByLabel('Name').fill('Robin Vale');
   await device.getByLabel('Paddle').check();
   await press(device.getByRole('button', { name: 'Type it' }));
@@ -67,35 +80,6 @@ export async function play(page, say, { touch, moves, audit }) {
   await tool('View');
   await press(device.getByRole('button', { name: 'Night paper' }));
   need((await device.locator('.sheet').getAttribute('data-paper')) === 'night', "doesn't change the paper");
-  // Closed, it can be opened again as it was, or as a clean one.
-  const close = device.getByRole('button', { name: 'Close the document' });
-  await press(close);
-  await press(page.getByText('Open it again'));
-  need((await device.locator('.sheet').getAttribute('data-paper')) === 'night', 'forgets what was done when the document is closed');
-  await page.waitForTimeout(moves ? 600 : 50);
-  await press(close);
-  await press(page.getByRole('button', { name: 'Start over with a clean one' }));
-  await device.getByText('maya.lindqvist@example.com').waitFor();
-  if (!touch) {
-    const width = () => device.evaluate((d) => d.offsetWidth), before = await width();
-    await page.getByText('On a phone', { exact: true }).click();
-    await page.waitForTimeout(700);
-    need((await width()) < before - 100, "doesn't turn into a phone");
-  }
-
-  // Boxes to pull off.
-  const strips = page.locator('.strip:not([inert])');
-  await drag(strips.first(), ([x, y]) => [x + 60, y + 50]);
-  need((await strips.count()) === 2, "doesn't let a box be pulled off");
-  for (let left = 2; left; left--) {
-    await strips.first().focus();
-    await page.keyboard.press('Enter');
-  }
-  need((await strips.count()) === 0, "doesn't let boxes be taken off by keyboard");
-  need(await page.getByRole('button', { name: 'Put the boxes back' }).evaluate((b) => b === document.activeElement), 'loses the keyboard after the last box');
-  await page.keyboard.press('Enter');
-  need((await strips.count()) === 3, "doesn't put the boxes back");
-
   // Below the surface the bar at the top is dark as well.
   await page.locator('#private').evaluate((e) => e.scrollIntoView({ block: 'start', behavior: 'instant' }));
   await page.waitForTimeout(300);
@@ -144,36 +128,70 @@ export async function play(page, say, { touch, moves, audit }) {
   const to = await at();
   if (moves) {
     need(to > from + 60, "doesn't let the boat sail");
-    await drag(boat, ([x, y]) => [x - 120, y]);
-    need((await at()) < to - 60, "doesn't let the boat be pushed");
+    const way = touch ? 1 : -1;
+    await drag(boat, ([x, y]) => [x + way * 120, y]);
+    need(((await at()) - to) * way > 60, "doesn't let the boat be pushed");
   } else need(to === from, 'moves the boat for someone who asked for no motion');
-
-  await page.locator('.bill .total').evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' }));
-  await page.waitForFunction(() => getComputedStyle(document.querySelector('.stamp')).opacity === '1' && !document.querySelector('.waits .paper'));
-
-  for (const job of await page.locator('.job').all()) {
-    await job.locator('.text').evaluate((e) => e.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }));
-    await page.waitForTimeout(80);
-    const name = await job.locator('h3').textContent();
-    if (!touch) need(await has(job, 'now'), `doesn't show the screen for "${name}"`);
-    need(await job.locator('img').evaluate((i) => i.decode().then(() => i.naturalWidth > 0, () => false)), `has no picture for "${name}"`);
-  }
 
   // The sheet folds on the way down, and is a fish at the end.
   const shape = () => page.locator('.folding .paper').first().getAttribute('d');
   const before = await shape();
-  await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+  await page.locator('.folding').evaluate((f) => f.scrollIntoView({ block: 'start', behavior: 'instant' }));
   await page.waitForTimeout(150);
   need((await shape()).startsWith('M226 0C96 28'), "doesn't end as a fish");
   if (moves) need(before !== (await shape()), "doesn't fold");
 }
 
+const scenes = {
+  'Fill & sign': ['tick the boxes', "doesn't fill in and sign", (d) => d.querySelectorAll('.line path').length === 2 && d.querySelector('.name').value === 'Robin Vale'],
+  Edit: ['Fix a typo', "doesn't fix the typo", (d) => /dry socks, a sun hat and/.test(d.innerText)],
+  'Mark up': ['Highlight a paragraph', "doesn't highlight", (d) => d.querySelectorAll('.yellow.word').length === 3 && d.querySelectorAll('.green.word').length === 3 && d.querySelectorAll('.pink.word').length === 2],
+  Redact: ['Black out', "doesn't redact", (d) => d.querySelectorAll('.word.box').length === 3 && !/555-0132|example\.com/.test(d.innerHTML)],
+  Scan: ['sheet of paper', "doesn't end with a flat page", (d) => !d.querySelector('.seen') && getComputedStyle(d.querySelector('.sheet')).transform === 'none'],
+  Pages: ['blank ones', "doesn't put the pages in order", (d) => d.querySelector('.list i').textContent === '2' && d.querySelectorAll('.gone').length === 1],
+  Read: ['dark paper', "doesn't end on dark paper", (d) => d.querySelector('.sheet').dataset.paper === 'night'],
+};
+export const names = Object.keys(scenes);
+
+/** The phone plays its scenes on the document itself, one that was picked or one after another, and it can be stopped. */
+export async function show(page, say, { touch, moves, audit, only = names }) {
+  const list = page.locator('.scenes'), press = (name) => { const what = list.getByRole('button', { name, exact: true }); return touch ? what.tap() : what.click(); };
+  const done = () => page.evaluate(() => [...document.querySelectorAll('[aria-pressed=true][data-scene]')].map((s) => [s.textContent, s.style.getPropertyValue('--done')])[0]);
+  if (moves) {
+    // It starts by itself once it is in sight, stands still when asked to, and goes on to the next.
+    await page.locator('.device').evaluate((d) => d.scrollIntoView({ block: 'end', behavior: 'instant' }));
+    await page.waitForFunction(() => document.querySelector('.playing [data-tool=sign][aria-pressed=true]'));
+    await press('Pause');
+    const then = await done();
+    await page.waitForTimeout(300);
+    if (then[1] === '' || `${then}` !== `${await done()}`) say("doesn't stand still when it is paused");
+    await press('Play');
+    if (only.includes('Edit')) await page.waitForFunction(() => document.querySelector('[data-scene=edit][aria-pressed=true]'), null, { timeout: 20000 }).catch(() => say("doesn't go on to the next scene"));
+  }
+  for (const name of only) {
+    const [text, wrong, right] = scenes[name], from = Date.now();
+    await press(name);
+    // The finger has to be on what it presses.
+    if (moves && name === 'Edit') await page.waitForFunction(() => {
+      const finger = document.querySelector('.finger.down')?.getBoundingClientRect(), button = document.querySelector('.dock [data-tool=edit]').getBoundingClientRect();
+      const [x, y] = finger ? [finger.x + finger.width / 2, finger.y + finger.height / 2] : [0, 0];
+      return x > button.left && x < button.right && y > button.top && y < button.bottom;
+    }, null, { timeout: 5000 }).catch(() => say('presses beside the button'));
+    if (moves) await page.waitForFunction(() => !document.querySelector('.playing'), null, { timeout: 16000 });
+    if (moves && Date.now() - from < 1500) say(`"${name}" is over at once`);
+    if ((await done())[0] !== name) say(`doesn't say that it shows "${name}"`);
+    await list.locator('li:visible', { hasText: text }).waitFor({ timeout: 2000 }).catch(() => say(`says something else about "${name}"`));
+    if (!(await page.locator('.device').evaluate(right))) say(`${wrong} in "${name}"`);
+    await audit?.(`"${name}": `);
+  }
+}
+
 /** Without scripts it is all there to read, and nothing asks for a click it can't answer. */
 export async function read(page, say) {
-  for (const text of ['Open the PDF, fix it, sign it, done', 'maya.lindqvist@example.com', 'Paddlefish takes them out of the file', 'Nothing due', 'Scroll through it']) {
+  for (const text of ['Smooth sailing for every PDF', 'maya.lindqvist@example.com', 'Type your answers', 'The words are taken out of the file', 'Scroll through it', 'Shrink one for email']) {
     if (!(await page.getByText(text).first().isVisible())) say(`doesn't show "${text}"`);
   }
-  for (const useless of ['.device button', '.again', '.file', '.sky', '.pocket .flag', 'main button:enabled']) {
+  for (const useless of ['.device button', '.pick', '.own', '.sky', '.pocket .flag', 'main button:enabled']) {
     if (await page.locator(useless).first().isVisible()) say(`shows ${useless}, which does nothing`);
   }
 }

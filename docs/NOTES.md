@@ -120,8 +120,13 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   `.fold` or `.text` somewhere else on the page is found too. Search below the part's own element.
 - Holes in a tilted sheet: one white layer with `mask-composite: exclude`. Rows with gaps between them show their seams.
 - An element whose `visibility` fades in can't take the focus in the first frame. Let only the way out fade.
-- A deep `rootMargin` leaves things waiting that are plainly in view: with 35% at the bottom, the bill stayed blank for
+- A deep `rootMargin` leaves things waiting that are plainly in view: with 35% at the bottom, a section stayed blank for
   anyone who stopped scrolling early.
+- The CSS property `scale` also stretches a `translate()` inside `transform`, because `transform` comes last. The finger
+  landed beside every button. Place such a thing with the property `translate`.
+- `inert` keeps people and the keyboard out, but a script's `.click()` still works. That is how the show presses buttons.
+- After `cancelAnimationFrame` nothing more is drawn. Setting a flag alone still lets one frame through.
+- axe doesn't see that `overflow: hidden` cuts something off, and measures the words below against it. `auto` it knows.
 - A CSS scroll animation counted from the top of the page (`scroll()`, 0 to 110vh) is over before a phone gets to what it
   moves, because there everything sits one below the other. Count from where the thing itself is.
 - An `IntersectionObserver` whose margins leave a strip of no height (40px and 99%) sees nothing on a low screen, without

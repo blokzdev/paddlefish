@@ -153,3 +153,9 @@ river. Everything stays readable without scripts, still without movement when th
 - [x] An honest comparison with Acrobat, with what it does better
 - [x] Search results show the site's name, and the address at Vercel leads to the real one
 - [x] Measured on a slow phone: the first view is there in under a second, and nothing jumps
+
+## Phase 26 – Website: less, but better
+- [x] "Smooth sailing for every PDF", also in the picture that shows with links
+- [x] The phone plays: fill and sign, edit, mark up, redact, scan, pages, read. Pick one, pause it, or take the phone over
+- [x] About half as long: no bill, no boxes to pull off, and one row of links for everything else
+- [x] The boat and the sun stay clear of the words, from phone to wide screen

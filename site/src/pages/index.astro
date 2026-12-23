@@ -2,10 +2,9 @@
 import Base from '../parts/Base.astro';
 import River from '../parts/River.astro';
 import Try from '../parts/Try.astro';
-import Lift from '../parts/Lift.astro';
+import Scenes from '../parts/Scenes.astro';
 import Private from '../parts/Private.astro';
-import Bill from '../parts/Bill.astro';
-import Jobs from '../parts/Jobs.astro';
+import More from '../parts/More.astro';
 import Fold from '../parts/Fold.astro';
 import Get from '../parts/Get.astro';
 import { release } from '../release';
@@ -24,38 +23,34 @@ const data = { '@context': 'https://schema.org', '@graph': [{
     <div class="scene"><River sun /></div>
     <div class="stage">
       <div class="words">
-        <h1><span>Open the PDF,</span> <span>fix it, sign it,</span> done</h1>
-        <p class="lead">With Paddlefish you can fill in forms, change the text, highlight what matters and turn paper into PDFs. It’s one app, and it’s free.</p>
-        <div class="act"><Get /></div>
-        <div class="taste">
-          <p><strong>You can use this one.</strong> Sign it, scribble on it, fix the typo.</p>
-          <fieldset><legend class="unseen">Show the document</legend>
-            <label><input class="unseen" type="radio" name="as" id="as-window" checked />On a PC</label><label><input class="unseen" type="radio" name="as" id="as-phone" />On a phone</label>
-          </fieldset>
-        </div>
+        <h1>Smooth sailing for every PDF</h1>
+        <p class="lead">Sign it, change it, black it out, scan it. One free app for Windows and Android.</p>
+        <Get />
       </div>
       <Try />
+      <Scenes />
     </div>
   </div>
   <Private />
-  <Lift />
-  <Bill />
-  <Jobs />
+  <More />
   <section class="ready">
     <div class="wrap"><Fold /><h2>Got a PDF to open?</h2><Get /></div>
   </section>
 </Base>
 <style>
   /* The river stays at the foot of the screen until the document has gone. The space below it is for the evening. */
-  .hero { position: relative; isolation: isolate; overflow: clip; padding: clamp(1.4rem, 3vw, 3rem) 0 clamp(22rem, 72svh, 42rem) }
+  .hero { position: relative; isolation: isolate; overflow: clip; padding: clamp(1.4rem, 2vw, 1.6rem) 0 clamp(15rem, 48svh, 26rem) }
   .scene { position: absolute; inset: 0; z-index: -1; display: flex; flex-direction: column; justify-content: flex-end } .scene > :global(.river) { position: sticky; bottom: min(0px, 100svh - 800px); flex: none }
+  /* The dark water comes last, when there are no more words to pass over it. */
+  @media (max-width: 999px) { .scene > :global(.river) { bottom: -74px } }
+  @media (scripting: none) { .scene > :global(.river) { position: relative; bottom: auto } }
+  @media (max-width: 999px) and (prefers-reduced-motion: reduce) { .scene > :global(.river) { position: relative; bottom: auto } }
   .hero::before { content: ''; position: absolute; inset: 0; z-index: -2; background: var(--evening); opacity: var(--dusk, 0) }
-  .stage { pointer-events: none; width: min(100% - 2.5rem, var(--page)); margin-inline: auto; display: grid; gap: clamp(2rem, 4vw, 4.5rem); align-items: start } @media (min-width: 1000px) { .stage { grid-template-columns: minmax(0, 1fr) minmax(0, 620px) } .hero .words { padding-top: clamp(1rem, 9vh, 6.5rem) } }
-  .hero .words { display: grid; gap: 1.5rem; justify-items: start; container-type: inline-size } .hero h1 { font-size: clamp(2.5rem, 15.4cqi, 5.5rem); letter-spacing: -.035em; line-height: .97 } h1 span { white-space: nowrap } .words > *, .stage > :global(.place) { pointer-events: auto } .hero .lead { max-width: 33rem }
-  .act { width: 100% }
-  .taste { display: grid; gap: .9rem; justify-items: start; margin-top: 1.2rem; max-width: 25rem }
-  .taste fieldset { display: flex; border: 1px solid var(--hairline); background: var(--raised); border-radius: 16px; padding: 4px; margin: 0 }
-  .taste label { position: relative; display: grid; place-items: center; min-height: 46px; padding: 0 1.15rem; border-radius: 12px; cursor: pointer; font-weight: 600; transition: background var(--quick) } .taste label:has(:checked) { background: var(--river-soft); color: light-dark(#06343b, #cdeff3) } .taste label:has(:focus-visible) { outline: 3px solid var(--roe); outline-offset: 2px }
-  @media (max-width: 999px) { .taste fieldset { display: none } }
+  .stage { pointer-events: none; width: min(100% - 2.5rem, var(--page)); margin-inline: auto; display: grid; gap: 1.6rem } .stage > :global(*) { pointer-events: auto }
+  .words { display: grid; gap: 1.5rem; justify-items: start } h1 { font-size: clamp(3rem, 14vw, 4.6rem); letter-spacing: -.035em; line-height: .97 } .lead { max-width: 30rem }
+  @media (min-width: 1000px) {
+    .stage { grid-template: "words phone" auto "scenes phone" 1fr / minmax(0, 1fr) minmax(0, 27rem); gap: 2.2rem clamp(2rem, 5vw, 5rem) }
+    .words { padding-top: clamp(0px, 4.5svh, 5rem) } h1 { font-size: min(13.7vw - 4.4rem, 6.6rem) } .stage > :global(.place) { grid-area: phone }
+  }
   .ready .wrap { display: grid; justify-items: center; gap: 1.8rem; text-align: center; padding-bottom: clamp(1rem, 3vw, 2.5rem) } .ready { border-top: 1px solid var(--hairline); padding-top: clamp(4rem, 8vw, 6.5rem) } .ready h2 { font-size: clamp(2.3rem, 1.6rem + 3vw, 4rem) }
 </style>
