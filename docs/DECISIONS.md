@@ -28,3 +28,10 @@ Append only. To overturn a row, add a new one that says why.
 | 22 | Before each refining phase, testers who haven't seen the code use the real app, and what they stumble on sets the work | Their first round found bugs and dead ends that tests and pictures had missed |
 | 23 | Night turns paper near black and leaves photos alone, except in scans, where the whole picture is turned dark with its hues kept. The bars go dark too | One bright page or bar at night defeats the point. The file never changes |
 | 24 | Search treats line breaks, hyphenated words, spaces and quote marks loosely | People type what they read, not how the file stores it |
+| 25 | A tap on a mark picks it, whatever tool is in hand, except a pen's or a tick's | Nobody puts a tool down first. Testers kept adding a second note on top of the one they wanted to read |
+| 26 | The eraser rubs out pen strokes only, one at a time | It took a stamp and a paragraph of text along with a scribble. Other marks are picked and deleted |
+| 27 | Pen strokes made in one go are one mark | A word written by hand should move, change color and undo as a word, not as nine lines |
+| 28 | A note keeps what was typed however its sheet is closed | Losing words is worse than one undo too many |
+| 29 | Someone else's note can be answered or deleted, not reworded | Editing it put the reader's words under another person's name |
+| 30 | Selected words offer Comment in the dock; Redact moved to the menus | "Redact" on a selected word led testers into a mode they hadn't asked for |
+| 31 | What is being worked on is kept clear of the dock by pushing the whole page area up, not by scrolling | The last lines of the last page can't scroll any further, and afterwards everything is back where it was |

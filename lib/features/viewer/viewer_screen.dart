@@ -50,6 +50,8 @@ class _Screen extends StatelessWidget {
     viewer.barsStay = MediaQuery.accessibleNavigationOf(context);
     final topAway = wide ? viewer.bare : viewer.tucked;
     final dockAway = viewer.tucked || viewer.search.isOpen;
+    // It must not lie on top of something being worked on.
+    final thumbAway = viewer.bare || viewer.markup.selected != null || viewer.isTyping;
     final foot = max(safe.bottom, MediaQuery.viewInsetsOf(context).bottom) + Gap.m;
     const barHeight = ViewerScreen.barHeight;
 
@@ -63,16 +65,27 @@ class _Screen extends StatelessWidget {
           children: [
             Positioned.fill(
               child: _PageKeys(
-                child: ViewerCanvas(
-                  padding: EdgeInsets.only(top: safe.top + barHeight, bottom: safe.bottom + kDockHeight + Gap.xl),
+                child: ValueListenableBuilder(
+                  valueListenable: viewer.lift,
+                  builder: (context, lift, pages) => TweenAnimationBuilder(
+                    tween: Tween(end: lift),
+                    duration: Motion.quick,
+                    curve: Motion.curve,
+                    builder: (context, lift, pages) => Transform.translate(offset: Offset(0, -lift), child: pages),
+                    child: pages,
+                  ),
+                  child: ViewerCanvas(
+                    key: viewer.desk,
+                    padding: EdgeInsets.only(top: safe.top + barHeight, bottom: safe.bottom + kDockHeight + Gap.xl),
+                  ),
                 ),
               ),
             ),
             Positioned.fill(
               child: IgnorePointer(
-                ignoring: viewer.bare,
+                ignoring: thumbAway,
                 child: AnimatedOpacity(
-                  opacity: viewer.bare ? 0 : 1,
+                  opacity: thumbAway ? 0 : 1,
                   duration: still,
                   child: PageThumb(top: safe.top + barHeight + Gap.s, bottom: safe.bottom + kDockHeight + Gap.xl),
                 ),
@@ -94,7 +107,9 @@ class _Screen extends StatelessWidget {
               right: Gap.s,
               child: ExcludeFocus(
                 excluding: dockAway,
-                child: const Center(child: _ViewerDock()),
+                child: Center(
+                  child: KeyedSubtree(key: viewer.dock, child: const _ViewerDock()),
+                ),
               ),
             ),
             AnimatedPositioned(
@@ -217,10 +232,14 @@ class _TopBar extends StatelessWidget {
                         onPressed: session.canUndo ? () => attempt(context, viewer.undo) : null,
                         icon: const Icon(Icons.undo_rounded),
                       ),
-                    if (session.canRedo)
+                    // Always beside undo. If it only came when needed, it would land under a finger tapping undo twice.
+                    if (session.canUndo || session.canRedo)
                       IconButton(
-                        tooltip: withKeys('Redo: ${session.redoLabel!.toLowerCase()}', 'Ctrl Y'),
-                        onPressed: () => attempt(context, session.redo),
+                        tooltip: withKeys(
+                          session.canRedo ? 'Redo: ${session.redoLabel!.toLowerCase()}' : 'Redo',
+                          'Ctrl Y',
+                        ),
+                        onPressed: session.canRedo ? () => attempt(context, viewer.redo) : null,
                         icon: const Icon(Icons.redo_rounded),
                       ),
                     if (session.isDirty)
@@ -289,12 +308,9 @@ class _ViewerDock extends StatelessWidget {
               onPressed: () => viewer.markSelection(tool),
             ),
           DockButton(
-            icon: Icons.visibility_off_outlined,
-            label: 'Redact',
-            onPressed: () {
-              viewer.redact.addSelection(viewer.selection);
-              viewer.enter(ViewerMode.redact);
-            },
+            icon: Icons.add_comment_outlined,
+            label: 'Comment',
+            onPressed: () => viewer.commentSelection(context),
           ),
           DockButton(
             icon: Icons.select_all_rounded,
@@ -385,15 +401,18 @@ class _Shortcuts extends StatelessWidget {
         // While typing, these belong to the text field.
         if (!viewer.isTyping) ...{
           ctrl(LogicalKeyboardKey.keyZ): () => attempt(context, viewer.undo),
-          ctrl(LogicalKeyboardKey.keyZ, shift: true): () => attempt(context, session.redo),
-          ctrl(LogicalKeyboardKey.keyY): () => attempt(context, session.redo),
+          ctrl(LogicalKeyboardKey.keyZ, shift: true): () => attempt(context, viewer.redo),
+          ctrl(LogicalKeyboardKey.keyY): () => attempt(context, viewer.redo),
           if (viewer.mode == ViewerMode.read) ...{
             ctrl(LogicalKeyboardKey.keyA): () => viewer.pdf.textSelectionDelegate.selectAllText(),
             if (viewer.selection.isNotEmpty) ctrl(LogicalKeyboardKey.keyC): () => viewer.copySelection(context),
           },
           if (viewer.markup.selected case final picked?) ...{
-            key(LogicalKeyboardKey.delete): () => viewer.markup.delete([picked]),
-            key(LogicalKeyboardKey.backspace): () => viewer.markup.delete([picked]),
+            // Never something out of sight: the first press shows what the second will delete.
+            for (final away in const [LogicalKeyboardKey.delete, LogicalKeyboardKey.backspace])
+              key(away): () => moves.sees(picked.page, picked.rect)
+                  ? viewer.markup.delete([picked])
+                  : moves.reveal(picked.page, picked.rect),
             ctrl(LogicalKeyboardKey.keyD): () => viewer.markup.duplicate(picked),
           },
           if (viewer.edit.picked != null) ...{
@@ -443,15 +462,27 @@ class _PageKeysState extends State<_PageKeys> {
 
   @override
   Widget build(BuildContext context) {
-    final viewer = context.viewer, moves = viewer.moves;
+    final viewer = context.viewer, moves = viewer.moves, marks = viewer.markup;
     SingleActivator key(LogicalKeyboardKey key, {bool shift = false}) => SingleActivator(key, shift: shift);
+    // Arrows move the picked mark if it is in sight, else the page.
+    void arrow(Offset by, {double step = 1}) {
+      final picked = marks.selected;
+      if (picked != null && moves.sees(picked.page, picked.rect) && marks.nudge(by * step)) return;
+      moves.nudge(by);
+    }
+
     return CallbackShortcuts(
       bindings: {
         if (!viewer.isTyping) ...{
-          key(LogicalKeyboardKey.arrowDown): () => moves.nudge(const Offset(0, 1)),
-          key(LogicalKeyboardKey.arrowUp): () => moves.nudge(const Offset(0, -1)),
-          key(LogicalKeyboardKey.arrowRight): () => moves.nudge(const Offset(1, 0)),
-          key(LogicalKeyboardKey.arrowLeft): () => moves.nudge(const Offset(-1, 0)),
+          for (final (arrowKey, by) in const [
+            (LogicalKeyboardKey.arrowDown, Offset(0, 1)),
+            (LogicalKeyboardKey.arrowUp, Offset(0, -1)),
+            (LogicalKeyboardKey.arrowRight, Offset(1, 0)),
+            (LogicalKeyboardKey.arrowLeft, Offset(-1, 0)),
+          ]) ...{
+            key(arrowKey): () => arrow(by),
+            if (marks.selected != null) key(arrowKey, shift: true): () => arrow(by, step: 10),
+          },
           key(LogicalKeyboardKey.pageDown): () => moves.turn(1),
           key(LogicalKeyboardKey.pageUp): () => moves.turn(-1),
           key(LogicalKeyboardKey.space): () => moves.turn(1),

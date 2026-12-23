@@ -10,6 +10,7 @@ Read these before starting work:
 3. `docs/DESIGN.md` – visual identity, tokens, interaction patterns.
 4. `docs/DECISIONS.md` – settled choices. Don't reopen one without new evidence; append, don't rewrite.
 5. `docs/BACKLOG.md` – ideas parked until after v1.
+6. `docs/NOTES.md` – what took long to find out: quirks of the tools, tests, CI and git. Add to it as you go.
 
 ## How we work
 
@@ -17,6 +18,7 @@ Read these before starting work:
 - Finish a phase end to end (engine, UI, states, tests) before starting the next.
 - Refining phases open with tester agents who use the real app (`tool/try/try.sh`, brief in `tool/try/TESTERS.md`) and
   haven't seen the code. They report, the lead decides.
+- Write down what was hard to find out in `docs/NOTES.md`, right away.
 - Unsure whether something belongs in v1? Put it in the backlog and move on.
 - Every phase ends with: analyzer clean, tests green, screens looked at (`tool/shots.sh`), roadmap ticked, commit, push.
 - Never commit model names or secrets.

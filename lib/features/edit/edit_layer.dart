@@ -3,7 +3,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/semantics.dart' show SemanticsProperties;
 import 'package:material_ui/material_ui.dart';
-import 'package:pdfrx/pdfrx.dart' show PdfViewerController;
 
 import '../../engine/engine.dart';
 import '../../ui/takes_focus.dart';
@@ -280,11 +279,15 @@ class _TypeOver extends StatefulWidget {
   State<_TypeOver> createState() => _TypeOverState();
 }
 
-class _TypeOverState extends State<_TypeOver> with WidgetsBindingObserver, AboveKeyboard {
+class _TypeOverState extends State<_TypeOver> with WidgetsBindingObserver, AboveDock {
   late final _text = TextEditingController(text: widget.typing.text);
+  final _box = GlobalKey();
+  double? _size;
 
   @override
-  PdfViewerController get pdf => widget.viewer.pdf;
+  ViewerModel get viewer => widget.viewer;
+  @override
+  Rect? boxOn(RenderBox desk) => AboveDock.endOf(_box, desk);
 
   @override
   void dispose() {
@@ -295,6 +298,8 @@ class _TypeOverState extends State<_TypeOver> with WidgetsBindingObserver, Above
   @override
   Widget build(BuildContext context) {
     final t = widget.typing, spot = widget.spot, zoom = spot.zoom, block = t.block, model = widget.viewer.edit;
+    if (_size != t.look.size) stayInSight();
+    _size = t.look.size;
     final grown = block == null ? 1.0 : t.look.size / block.look.size;
     final pitch = block == null ? t.look.size * 1.2 : block.pitch * grown;
     final style = TextStyle(
@@ -364,7 +369,7 @@ class _TypeOverState extends State<_TypeOver> with WidgetsBindingObserver, Above
           heightFactor: 1,
           child: IntrinsicWidth(
             child: Container(
-              key: typingBox,
+              key: _box,
               constraints: BoxConstraints(
                 minWidth: isLong
                     ? min(width, (box?.width ?? 0) + 2 * pad)
@@ -396,7 +401,11 @@ class _TypeOverState extends State<_TypeOver> with WidgetsBindingObserver, Above
                     focusedBorder: InputBorder.none,
                     contentPadding: EdgeInsets.zero,
                   ),
-                  onChanged: (v) => t.text = v,
+                  onTapOutside: (_) {},
+                  onChanged: (v) {
+                    t.text = v;
+                    stayInSight();
+                  },
                 ),
               ),
             ),

@@ -243,16 +243,20 @@ class InkSwatch extends StatelessWidget {
       child: SizedBox.square(
         dimension: 44,
         child: Center(
-          child: AnimatedContainer(
-            duration: Motion.quick,
-            width: selected ? 34 : 26,
-            height: selected ? 34 : 26,
+          // A ring with a gap shows around every color, including ones close to its own.
+          child: Container(
+            padding: const EdgeInsets.all(3),
             decoration: BoxDecoration(
-              color: Color(0xFF000000 | color),
               shape: BoxShape.circle,
-              border: Border.all(
-                color: selected ? context.palette.roe : context.colors.onSurfaceVariant.withValues(alpha: 0.5),
-                width: selected ? 3 : 1,
+              border: Border.all(color: selected ? context.colors.onSurface : Colors.transparent, width: 2),
+            ),
+            child: Container(
+              width: 26,
+              height: 26,
+              decoration: BoxDecoration(
+                color: Color(0xFF000000 | color),
+                shape: BoxShape.circle,
+                border: Border.all(color: context.colors.onSurfaceVariant.withValues(alpha: 0.5)),
               ),
             ),
           ),

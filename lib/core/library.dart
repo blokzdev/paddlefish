@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart' show FileImage;
 import 'package:path/path.dart' as p;
 
 import 'files.dart';
@@ -158,7 +160,9 @@ class Library extends ChangeNotifier {
   }
 
   void saveCover(LibraryEntry e, Uint8List png) {
-    cover(e).writeAsBytesSync(png);
+    final file = cover(e)..writeAsBytesSync(png);
+    // Pictures already shown are kept by name, and this one has a new look under its old name.
+    unawaited(FileImage(file).evict());
     notifyListeners();
   }
 

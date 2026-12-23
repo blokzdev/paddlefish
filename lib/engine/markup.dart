@@ -15,17 +15,18 @@ export 'package:pdfrx_engine/pdfrx_engine.dart' show PdfPoint, PdfRect;
 enum MarkupType {
   highlight('Highlight'),
   underline('Underline'),
-  strikeout('Strikethrough'),
+  strikeout('Strike'),
   squiggly('Squiggle'),
   pen('Drawing'),
   marker('Marker'),
-  rectangle('Rectangle'),
-  ellipse('Ellipse'),
+  rectangle('Box'),
+  ellipse('Oval'),
   line('Line'),
   arrow('Arrow'),
   text('Text'),
   note('Note'),
-  image('Image'),
+  image('Picture'),
+  stamp('Stamp'),
   signature('Signature'),
 
   /// Something another app made that we can show, move and delete, but not restyle.
@@ -38,7 +39,7 @@ enum MarkupType {
   bool get isInk => this == pen || this == marker;
   bool get isLine => this == line || this == arrow;
   bool get isShape => this == rectangle || this == ellipse;
-  bool get isPicture => this == image || this == signature;
+  bool get isPicture => this == image || this == stamp || this == signature;
   bool get hasStroke => isInk || isShape || isLine;
   bool get canMove => !isTextMark;
   bool get canResize => canMove && this != note;
@@ -87,7 +88,7 @@ class Markup {
   final List<PdfRect> quads;
   final List<List<PdfPoint>> strokes;
 
-  /// The words of a text box, or the comment attached to any other mark.
+  /// The words of a text box or a stamp, or the comment attached to any other mark.
   final String text;
   final String author;
   final DateTime? modified;
@@ -103,6 +104,19 @@ class Markup {
 
   /// Whether we hold everything needed to write this mark again from scratch.
   bool get isRebuildable => type != MarkupType.other && (!type.isPicture || image != null || strokes.isNotEmpty);
+
+  /// Whether this carries a comment: words that the page itself doesn't show.
+  bool get hasComment => text.isNotEmpty && !const {MarkupType.text, MarkupType.stamp, MarkupType.other}.contains(type);
+
+  /// Whether [other] is the same mark but for its comment, so that nothing has to be drawn again.
+  bool looksLike(Markup other) =>
+      id == other.id &&
+      page == other.page &&
+      (type != MarkupType.text || text == other.text) &&
+      identical(quads, other.quads) &&
+      identical(strokes, other.strokes) &&
+      identical(image, other.image) &&
+      extras == other.extras;
 
   static final _random = Random.secure();
   static String newId() => 'pf-${List.generate(4, (_) => _random.nextInt(1 << 16).toRadixString(16)).join()}';

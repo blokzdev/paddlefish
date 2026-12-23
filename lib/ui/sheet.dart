@@ -29,13 +29,21 @@ extension OnScreen on BuildContext {
 
 /// What most sheets hold: a title, then a few things under each other. Scrolls if it must, and stays above the keyboard.
 class SheetBody extends StatelessWidget {
-  const SheetBody({super.key, this.title, this.note, this.trailing, this.flush = false, required this.children})
-    : count = null,
-      item = null;
+  const SheetBody({
+    super.key,
+    this.title,
+    this.note,
+    this.trailing,
+    this.footer,
+    this.flush = false,
+    required this.children,
+  }) : count = null,
+       item = null;
 
   /// For lists that can get long.
   const SheetBody.list({super.key, this.title, this.trailing, required int this.count, required this.item})
     : note = null,
+      footer = null,
       flush = true,
       children = const [];
 
@@ -47,6 +55,9 @@ class SheetBody extends StatelessWidget {
   /// Beside the title.
   final Widget? trailing;
 
+  /// Stays in sight below whatever scrolls.
+  final Widget? footer;
+
   /// Whether the children reach the edges, as rows that can be tapped should.
   final bool flush;
   final List<Widget> children;
@@ -55,7 +66,7 @@ class SheetBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final end = EdgeInsets.only(bottom: Gap.l + MediaQuery.paddingOf(context).bottom);
+    final foot = Gap.l + MediaQuery.paddingOf(context).bottom, end = EdgeInsets.only(bottom: footer == null ? foot : 0);
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: Column(
@@ -92,6 +103,7 @@ class SheetBody extends StatelessWidget {
                     ),
                   ),
           ),
+          if (footer != null) Padding(padding: EdgeInsets.fromLTRB(Gap.xl, Gap.l, Gap.xl, foot), child: footer),
         ],
       ),
     );

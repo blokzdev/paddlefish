@@ -56,6 +56,17 @@ highlights and underlines. Text is drawn as outlines, so it looks the same every
 
 PDFium will not report a mark's colour once it has a drawn appearance, so ours is kept in `PaddlefishData` too.
 
+A mark made by another app keeps the look that app gave it for as long as only its comment changes. Moving or restyling it
+draws it anew in our style.
+
+`MarkupModel` holds the tool in hand, the mark that is picked and the one being drawn or typed. While a tool is in hand,
+`PageTouch` lies over the pages and takes one finger; two fingers, the wheel and the touchpad are passed on to the viewer.
+Anything drawn shows at once as a draft, which goes when the page has caught up. Steps that belong together (one swipe of
+the eraser, a run of arrow keys) are one undo.
+
+Whoever works on something on the page mixes in `AboveDock`, which measures the real dock and holds up `Lift` so that the
+dock and the keyboard never hide it.
+
 ## Forms
 
 PDFium's own form filler types into fields, so the author's fonts, formats and linked copies behave.

@@ -67,7 +67,12 @@ class _MarksListState extends State<MarksList> {
       itemBuilder: (context, i) {
         final (m, covered) = marks[i];
         final heading = i == 0 || marks[i - 1].$1.page != m.page;
-        final words = m.text.isNotEmpty ? m.text : covered;
+        final words = m.text.isNotEmpty ? m.text : covered, date = m.modified;
+        final details = [
+          if (words.isNotEmpty) m.type.label,
+          if (m.author.isNotEmpty) m.author,
+          if (date != null) MaterialLocalizations.of(context).formatShortDate(date),
+        ].join(' · ');
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -85,7 +90,7 @@ class _MarksListState extends State<MarksList> {
                   color: Color(0xFF000000 | m.color).withValues(alpha: 0.28),
                   borderRadius: BorderRadius.circular(Corner.s),
                 ),
-                child: Icon(MarkTool.forType(m.type)?.icon ?? Icons.image_outlined, size: 20),
+                child: Icon(_iconOf(m.type), size: 20),
               ),
               title: Text(
                 words.isEmpty ? m.type.label : words,
@@ -93,9 +98,9 @@ class _MarksListState extends State<MarksList> {
                 overflow: TextOverflow.ellipsis,
                 style: context.text.bodyMedium,
               ),
-              subtitle: words.isEmpty && m.author.isEmpty
+              subtitle: details.isEmpty
                   ? null
-                  : Text([if (words.isNotEmpty) m.type.label, if (m.author.isNotEmpty) m.author].join(' · ')),
+                  : Text([if (m.hasComment && covered.isNotEmpty) '“${_short(covered)}”', details].join('\n')),
               onTap: () => widget.go(() {
                 viewer.moves.reveal(m.page, m.rect);
                 viewer.markup.select(m);
@@ -106,4 +111,12 @@ class _MarksListState extends State<MarksList> {
       },
     );
   }
+
+  static String _short(String words) => words.length > 80 ? '${words.substring(0, 80).trimRight()}…' : words;
+
+  static IconData _iconOf(MarkupType type) => switch (type) {
+    MarkupType.stamp => Icons.approval_outlined,
+    MarkupType.signature => Icons.gesture_rounded,
+    _ => MarkTool.forType(type)?.icon ?? Icons.image_outlined,
+  };
 }

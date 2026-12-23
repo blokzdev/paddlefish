@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/settings.dart';
 import '../../ui/feedback.dart';
 import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
@@ -27,8 +28,8 @@ const _stamps = [
   Stamp('Void', _red),
 ];
 
-/// Lets the reader pick a stamp or write their own.
-Future<Stamp?> pickStamp(BuildContext context) async {
+/// Lets the reader pick a stamp or write their own, which is kept for next time.
+Future<Stamp?> pickStamp(BuildContext context, Settings settings) async {
   final picked = await showSheet<Stamp>(
     context,
     builder: (context) => SheetBody(
@@ -38,7 +39,7 @@ Future<Stamp?> pickStamp(BuildContext context) async {
           spacing: Gap.m,
           runSpacing: Gap.m,
           children: [
-            for (final s in _stamps)
+            for (final s in [for (final words in settings.stamps) Stamp(words, _blue), ..._stamps])
               Material(
                 // Stamps land on paper, so show them on paper.
                 color: Colors.white,
@@ -70,7 +71,9 @@ Future<Stamp?> pickStamp(BuildContext context) async {
   );
   if (picked == null || picked.words.isNotEmpty || !context.mounted) return picked;
   final words = await askText(context, title: 'Your stamp', action: 'Use', hint: 'Received');
-  return words == null || words.trim().isEmpty ? null : Stamp(words.trim(), _blue);
+  if (words == null || words.trim().isEmpty) return null;
+  settings.keepStamp(words.trim());
+  return Stamp(words.trim(), _blue);
 }
 
 /// Draws [stamp] as a see-through PNG, sharp enough to print.

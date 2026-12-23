@@ -1,26 +1,34 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../ui/sheet.dart';
+import '../markup/markup_dock.dart';
 import '../markup/tools.dart';
 import 'page_spot.dart';
 import 'page_thumb.dart';
 import 'reader_page.dart';
 import 'viewer_model.dart';
 
-/// What a right-click offers: things to do with the selected words, or with the page.
-Future<void> showPageMenu(BuildContext context, ViewerModel viewer, Offset at) async {
+/// What a right-click offers: things to do with the mark under it, the selected words, or the page.
+Future<void> showPageMenu(ViewerModel viewer, Offset at) async {
+  // Opened from the pages themselves: whatever was clicked may be gone once something else is picked.
+  final context = viewer.desk.currentContext!;
   final box = context.findRenderObject()! as RenderBox;
   final page = PageSpot.under(viewer.pdf, box.globalToLocal(at), reach: 12)?.number ?? viewer.page;
-  final words = viewer.selection;
+  final words = viewer.selection, mark = words.isEmpty ? viewer.markup.markAt(box.globalToLocal(at)) : null;
+  if (mark != null) viewer.markup.select(mark);
   final choice = await showChoices<Function()>(
     context,
     from: at & Size.zero,
     width: 260,
-    choices: words.isNotEmpty
+    choices: mark != null
+        ? markChoices(context, viewer, mark)
+        : words.isNotEmpty
         ? [
             SheetChoice(() => viewer.copySelection(context), Icons.copy_rounded, 'Copy'),
             for (final tool in const [MarkTool.highlight, MarkTool.underline, MarkTool.strikeout])
               SheetChoice(() => viewer.markSelection(tool), tool.icon, tool.label),
+            SheetChoice(() => viewer.commentSelection(context), Icons.add_comment_outlined, 'Comment'),
+            SheetChoice(viewer.redactSelection, Icons.visibility_off_outlined, 'Redact'),
             if (words.length == 1 && viewer.selectedText.length < 80)
               SheetChoice(
                 () async {

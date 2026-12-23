@@ -8,6 +8,7 @@ how), and look at a picture after every step that matters.
 - Work out what to tap from the picture alone. If you hesitate, that is a finding. Note what you expected to see and where.
 - Count the taps each task takes, including wrong turns.
 - Dialogs with `[System]` in the title, and the gray keyboard, stand in for the phone's or computer's own. Don't judge them.
+- The phone here is a stand-in that has a mouse pointer and mentions keyboard shortcuts. Don't judge that.
 - The screen is drawn by software here, so don't judge speed, unless something hangs for more than ten seconds.
 - Try the odd things people do: back out halfway, tap twice, tap the wrong place, turn up where they left off.
 - Keep pictures that prove a point in the folder you were given, with telling names.

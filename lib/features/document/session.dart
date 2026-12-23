@@ -18,6 +18,9 @@ class PasswordNeeded implements Exception {
   const PasswordNeeded();
 }
 
+/// Part of a page.
+typedef Spot = ({int page, PdfRect area});
+
 /// One open document: the live PDF, its undo history, and where it is saved.
 ///
 /// The PDF held by PDFium is the only copy of the truth. Edits go straight into it, and what we show is read back.
@@ -229,7 +232,9 @@ class DocumentSession extends ChangeNotifier {
   }
 
   /// Adds, changes or removes marks. Cheap, and undone without touching anything else.
-  Future<void> changeMarks(String label, MarkupChange change) => _serial(() async {
+  ///
+  /// Changes made [during] the same thing, such as one swipe of the eraser, are undone together.
+  Future<void> changeMarks(String label, MarkupChange change, {Object? during}) => _serial(() async {
     // A mark we can't rebuild needs a snapshot to come back after deletion.
     final gone = change.remove.where((m) => !change.add.any((a) => a.id == m.id));
     if (gone.any((m) => !m.isRebuildable)) {
@@ -237,7 +242,12 @@ class DocumentSession extends ChangeNotifier {
       return;
     }
     await _applyMarks(change);
-    _push(_MarkStep(label, change));
+    if (_undo.lastOrNull case final _MarkStep last when during != null && last.during == during && _redo.isEmpty) {
+      _undo.last = _MarkStep(label, last.change.then(change), during)..from = last.from;
+      _position = _nextPosition++;
+      return _changed();
+    }
+    _push(_MarkStep(label, change, during));
   });
 
   Future<void> _applyMarks(MarkupChange change) async {
@@ -370,20 +380,25 @@ class DocumentSession extends ChangeNotifier {
     }
   }
 
-  Future<void> undo() => _travel(_undo, _redo);
-  Future<void> redo() => _travel(_redo, _undo);
+  /// Both say where on the pages something changed, if that was in one place.
+  Future<Spot?> undo() => _travel(_undo, _redo);
+  Future<Spot?> redo() => _travel(_redo, _undo);
 
-  Future<void> _travel(List<_Step> from, List<_Step> to) => _serial(() async {
-    if (from.isEmpty) return;
+  Future<Spot?> _travel(List<_Step> from, List<_Step> to) => _serial(() async {
+    if (from.isEmpty) return null;
     final step = from.last;
     final _Step back;
+    Spot? where;
     switch (step) {
       case _MarkStep():
         await _applyMarks(step.change.inverse);
         back = _MarkStep(step.label, step.change.inverse);
+        final m = step.change.remove.firstOrNull ?? step.change.add.firstOrNull;
+        if (m != null) where = (page: m.page, area: m.rect);
       case _FieldStep():
         await _applyFill(step.undo);
         back = _FieldStep(step.label, step.undo, step.done);
+        where = (page: step.done.$1.page, area: step.done.$1.rect);
       case _LockStep():
         back = _LockStep(step.label, _newLock);
         _newLock = step.lock;
@@ -398,6 +413,7 @@ class DocumentSession extends ChangeNotifier {
     _position = step.from;
     to.add(back);
     _changed();
+    return where;
   });
 
   Future<void> _reopen(String path, {bool pagesStay = false}) async {
@@ -591,8 +607,9 @@ sealed class _Step {
 }
 
 class _MarkStep extends _Step {
-  _MarkStep(super.label, this.change);
+  _MarkStep(super.label, this.change, [this.during]);
   final MarkupChange change;
+  final Object? during;
 }
 
 class _FieldStep extends _Step {

@@ -11,6 +11,16 @@ import '../viewer/page_spot.dart';
 import 'text_lines.dart';
 import 'tools.dart';
 
+/// How far around it the eraser reaches, on the screen.
+const eraserSize = 12.0;
+
+/// Where the sign goes that says a mark has a comment: at its top right corner, clear of the words.
+Rect commentSignOf(Markup m, PageSpot spot) {
+  final first = m.quads.isEmpty ? m.rect : m.quads.first;
+  final corner = spot.box(first).topRight, size = (spot.zoom * 13).clamp(12.0, 20.0);
+  return Rect.fromLTWH(corner.dx - size * 0.3, corner.dy - size * 0.8, size, size);
+}
+
 /// What the reader is doing with marks: the tool in hand, the mark they picked, the one being drawn.
 class MarkupModel extends ChangeNotifier {
   MarkupModel(this.session, this.settings, this.pdf) {
@@ -34,21 +44,42 @@ class MarkupModel extends ChangeNotifier {
   bool get options => _options;
 
   final _lastInGroup = <ToolGroup, MarkTool>{};
+
+  /// The tool a group starts with: the one used last, unless its name wouldn't fit. "Highlight" must highlight, and
+  /// "Draw" must not erase.
   MarkTool lastIn(ToolGroup group) => _lastInGroup[group] ?? group.tools.first;
+
+  /// Whether a mark is being drawn or dragged this moment. The layers that do it check this, so that Escape can end it.
+  bool isDrawing = false;
+
+  /// Drops what is being drawn. False if nothing was.
+  bool stopDrawing() {
+    if (!isDrawing) return false;
+    isDrawing = false;
+    draft.value = null;
+    notifyListeners();
+    return true;
+  }
 
   /// Picks up a tool. Picking up the one already in hand shows or hides its options.
   void take(MarkTool? tool) {
     final again = tool != null && tool == _tool;
+    stopDrawing();
     unawaited(finishText());
-    _selected = null;
+    _selected = _aside = null;
     _options = again ? !_options : tool != null;
     _tool = tool;
-    if (tool != null) _lastInGroup[tool.group] = tool;
+    if (tool != null && tool.group != ToolGroup.words && tool != MarkTool.eraser) _lastInGroup[tool.group] = tool;
     notifyListeners();
   }
 
   void toggleOptions() {
     _options = !_options;
+    notifyListeners();
+  }
+
+  void showOptions() {
+    _options = true;
     notifyListeners();
   }
 
@@ -69,9 +100,10 @@ class MarkupModel extends ChangeNotifier {
 
   MarkupType? get styledType => typing?.type ?? selected?.type ?? _tool?.type;
 
-  /// Restyles whatever is in hand and remembers the choice for next time.
+  /// Restyles whatever is in hand. For something new the choice is kept for next time. Changing a mark that is already
+  /// on the page is about that mark alone.
   Future<void> restyle(ToolStyle style) async {
-    final m = typing ?? selected, remember = m == null ? _tool : MarkTool.forType(m.type);
+    final remember = typing != null ? MarkTool.text : _tool;
     if (remember != null) settings.saveStyle(remember.name, style.toJson());
     if (typing case final m?) {
       typing = style.applyTo(m);
@@ -88,14 +120,57 @@ class MarkupModel extends ChangeNotifier {
   // The picked mark ---------------------------------------------------------------------------------------------------
 
   String? _selected;
-  Markup? get selected => _selected == null ? null : session.mark(_selected!);
+
+  /// As it looks right now, which may be a nudge ahead of the PDF.
+  Markup? get selected => _nudged ?? (_selected == null ? null : session.mark(_selected!));
+
+  /// The tool to go back to when the picked mark is let go of.
+  MarkTool? _aside;
 
   void select(Markup? m) {
     if (_selected == m?.id) return;
+    stopDrawing();
     unawaited(finishText());
-    _selected = m?.id;
-    _tool = null;
+    if (m == null) {
+      _letGo();
+    } else {
+      _aside = _tool ?? _aside;
+      _tool = null;
+      _selected = m.id;
+    }
     _options = false;
+    notifyListeners();
+  }
+
+  void _letGo() {
+    _selected = null;
+    _tool = _aside;
+    _aside = null;
+  }
+
+  Markup? _nudged;
+  Timer? _nudging;
+
+  /// Moves the picked mark a little, for the arrow keys. False if there is none that can move. The PDF hears of it once
+  /// the keys rest, so a long press is one step to undo.
+  bool nudge(Offset by) {
+    final m = selected, spot = m == null ? null : PageSpot.of(pdf, m.page);
+    if (m == null || spot == null || !m.type.canMove) return false;
+    final box = spot.keepIn(spot.box(m.rect).shift(by * spot.zoom));
+    _nudged = draft.value = m.fitInto(spot.boxToPage(box));
+    _nudging?.cancel();
+    _nudging = Timer(const Duration(milliseconds: 400), landNudge);
+    notifyListeners();
+    return true;
+  }
+
+  /// Puts a mark that is being nudged where it is now, without waiting for the keys to rest.
+  Future<void> landNudge() async {
+    _nudging?.cancel();
+    final to = _nudged, from = to == null ? null : session.mark(to.id);
+    if (from != null) await reshape(from, to!);
+    if (!identical(_nudged, to)) return;
+    _nudged = null;
     notifyListeners();
   }
 
@@ -108,6 +183,7 @@ class MarkupModel extends ChangeNotifier {
 
   static bool touches(Markup m, PageSpot spot, Offset at) {
     const slack = 10.0;
+    if (m.hasComment && m.type != MarkupType.note && commentSignOf(m, spot).inflate(6).contains(at)) return true;
     if (m.type.isTextMark) return m.quads.any((q) => spot.box(q).inflate(2).contains(at));
     if (!spot.box(m.rect).inflate(slack).contains(at)) return false;
     if (m.type.isInk || m.type.isLine) {
@@ -134,7 +210,11 @@ class MarkupModel extends ChangeNotifier {
 
   Future<void> delete(List<Markup> marks) async {
     if (marks.isEmpty) return;
-    if (marks.any((m) => m.id == _selected)) _selected = null;
+    if (marks.any((m) => m.id == _selected)) {
+      _nudging?.cancel();
+      _nudged = null;
+      _letGo();
+    }
     final label = marks.length == 1 ? 'Delete ${marks.first.type.label.toLowerCase()}' : 'Erase';
     await _change(label, MarkupChange(remove: marks));
   }
@@ -147,13 +227,16 @@ class MarkupModel extends ChangeNotifier {
     await add(copy, label: 'Duplicate', pick: true);
   }
 
-  Future<void> comment(Markup m, String text) => _change(
-    'Comment',
-    MarkupChange(
-      remove: [m],
-      add: [m.copyWith(text: text, modified: DateTime.now())],
-    ),
-  );
+  /// Puts words to a mark. A note without words is no use, so emptying one removes it.
+  Future<void> comment(Markup m, String text) => text.isEmpty && m.type == MarkupType.note
+      ? delete([m])
+      : _change(
+          'Comment',
+          MarkupChange(
+            remove: [m],
+            add: [m.copyWith(text: text, modified: DateTime.now())],
+          ),
+        );
 
   /// Moves or reshapes a mark to where the user dragged it.
   Future<void> reshape(Markup from, Markup to) async =>
@@ -182,9 +265,101 @@ class MarkupModel extends ChangeNotifier {
     if (pick) select(m);
   }
 
-  Future<void> _change(String label, MarkupChange change) async {
+  String? _inkId;
+  DateTime _inkLifted = DateTime(0);
+  Future<void> _ink = Future.value();
+
+  /// Adds a pen stroke. Strokes made in one go, near each other, become one mark: a written word is moved, restyled or
+  /// commented on as a whole. Each stroke can still be undone or erased by itself.
+  Future<void> addInk(Markup stroke, {required DateTime began}) {
+    final goesOn = began.difference(_inkLifted) < const Duration(milliseconds: 1200);
+    _inkLifted = DateTime.now();
+    // In turn, because the next stroke often ends before the last one has landed.
+    return _ink = _ink.then((_) async {
+      final before = goesOn && _inkId != null ? session.mark(_inkId!) : null;
+      if (before != null && _belongs(before, stroke)) {
+        final both = before.copyWith(
+          strokes: [...before.strokes, ...stroke.strokes],
+          rect: before.rect.merge(stroke.rect),
+          modified: stroke.modified,
+        );
+        await _change(stroke.type.label, MarkupChange(remove: [before], add: [both]));
+      } else {
+        _inkId = stroke.id;
+        await _change(stroke.type.label, MarkupChange(add: [stroke]));
+      }
+    });
+  }
+
+  static bool _belongs(Markup word, Markup stroke) {
+    // Big letters stand further apart than small ones.
+    final a = word.rect, b = stroke.rect, near = max(a.height, b.height).clamp(24, 72);
+    return word.type == stroke.type &&
+        word.page == stroke.page &&
+        word.color == stroke.color &&
+        word.width == stroke.width &&
+        word.opacity == stroke.opacity &&
+        word.strokes.length < 200 &&
+        b.left < a.right + near &&
+        b.right > a.left - near &&
+        b.bottom < a.top + near &&
+        b.top > a.bottom - near;
+  }
+
+  final _rubbed = <(Offset, Object)>[];
+  bool _isRubbing = false;
+
+  /// Rubs out the pen strokes between two points. Other marks stay: they are picked and deleted, never brushed away by
+  /// accident. All that goes in one [swipe] comes back in one step.
+  Future<void> rub(Offset from, Offset to, {required Object swipe}) async {
+    final steps = max(1, ((to - from).distance / 6).ceil());
+    for (var i = 1; i <= steps; i++) {
+      _rubbed.add((Offset.lerp(from, to, i / steps)!, swipe));
+    }
+    if (_isRubbing) return;
+    _isRubbing = true;
     try {
-      await session.changeMarks(label, change);
+      while (_rubbed.isNotEmpty) {
+        final (at, swipe) = _rubbed.removeAt(0);
+        if (_strokeAt(at) case (final m, final stroke)) {
+          final left = _isTick(m) ? const <List<PdfPoint>>[] : ([...m.strokes]..remove(stroke));
+          final rest = left.isEmpty
+              ? null
+              : m.copyWith(strokes: left, rect: boundsOf(left.expand((s) => s)), modified: DateTime.now());
+          await _change(
+            'Erase',
+            MarkupChange(remove: [m], add: [?rest]),
+            during: swipe,
+          );
+        }
+      }
+    } finally {
+      _isRubbing = false;
+    }
+  }
+
+  /// The pen stroke nearest to the eraser, if it touches one.
+  (Markup, List<PdfPoint>)? _strokeAt(Offset at) {
+    final spot = PageSpot.under(pdf, at);
+    if (spot == null) return null;
+    (Markup, List<PdfPoint>)? nearest;
+    var least = eraserSize;
+    for (final m in session.marksOn(spot.number).where((m) => m.type.isInk)) {
+      for (final s in m.strokes) {
+        final d = _distance([for (final p in s) spot.point(p)], at) - m.width * spot.zoom / 2;
+        if (d < least) (least, nearest) = (d, (m, s));
+      }
+    }
+    return nearest;
+  }
+
+  /// Ticks and crosses are drawn with the pen but are one thing to anyone looking.
+  static bool _isTick(Markup m) =>
+      m.strokes.length <= 2 && m.strokes.every((s) => s.length <= 2) && max(m.rect.width, m.rect.height) < 14;
+
+  Future<void> _change(String label, MarkupChange change, {Object? during}) async {
+    try {
+      await session.changeMarks(label, change, during: during);
     } catch (e) {
       onError?.call(e);
     }
@@ -225,25 +400,41 @@ class MarkupModel extends ChangeNotifier {
     final run = text == null ? null : wordsBetween(text, spot.toPage(from), spot.toPage(to));
     var quads = const <PdfRect>[];
     if (run != null) {
-      quads = lineBoxes(text!, run.$1, run.$2);
-    } else if ((text == null || text.fullText.trim().isEmpty) && (to - from).distance > 6) {
-      quads = [spot.boxToPage(Rect.fromPoints(from, to))];
+      final (start, end) = wholeWords(text!, run.$1, run.$2);
+      quads = lineBoxes(text, start, end);
+    } else if ((to - from).distance > 6) {
+      // Swiping along a line of a picture is meant for that line, so the box is never thinner than one.
+      final box = Rect.fromPoints(from, to), line = 13 * spot.zoom;
+      final tall = box.height >= line
+          ? box
+          : Rect.fromLTRB(box.left, from.dy - line / 2, box.right, from.dy + line / 2);
+      quads = [spot.boxToPage(tall.intersect(spot.rect))];
     }
     return base.copyWith(quads: quads, rect: _around(quads));
   }
 
+  /// Marks the word under a tap. Null if there is none.
+  Future<Markup?> markWordAt(MarkTool tool, PageSpot spot, Offset at) async {
+    final text = await loadText(spot.number), i = characterNear(text, spot.toPage(at), reach: 6 / spot.zoom);
+    if (i == null) return null;
+    final (start, end) = wholeWords(text, i, i + 1);
+    final quads = lineBoxes(text, start, end);
+    return quads.isEmpty ? null : newMark(tool, spot).copyWith(quads: quads, rect: _around(quads));
+  }
+
   static PdfRect _around(List<PdfRect> quads) => quads.isEmpty ? PdfRect.empty : quads.reduce((a, b) => a.merge(b));
 
-  /// Marks text the reader selected, page by page, as one step.
-  Future<void> markSelection(MarkTool tool, List<PdfPageTextRange> ranges) async {
+  /// Marks text the reader selected, page by page, as one step. A [comment] goes with the first page's mark.
+  Future<void> markSelection(MarkTool tool, List<PdfPageTextRange> ranges, {String comment = ''}) async {
     final marks = <Markup>[];
     for (final r in ranges) {
       final spot = PageSpot.of(pdf, r.pageNumber), quads = lineBoxes(r.pageText, r.start, r.end);
       if (spot != null && quads.isNotEmpty) {
-        marks.add(newMark(tool, spot).copyWith(quads: quads, rect: _around(quads)));
+        final words = marks.isEmpty ? comment : '';
+        marks.add(newMark(tool, spot).copyWith(quads: quads, rect: _around(quads), text: words));
       }
     }
-    if (marks.isNotEmpty) await _change(tool.type!.label, MarkupChange(add: marks));
+    if (marks.isNotEmpty) await _change(comment.isEmpty ? tool.type!.label : 'Comment', MarkupChange(add: marks));
   }
 
   // Text boxes --------------------------------------------------------------------------------------------------------
@@ -255,7 +446,7 @@ class MarkupModel extends ChangeNotifier {
   void startText(Markup m, {bool existing = false}) {
     typing = m;
     _typingWas = existing ? m : null;
-    _selected = null;
+    if (_selected != null) _letGo();
     _options = false;
     notifyListeners();
   }
@@ -264,6 +455,7 @@ class MarkupModel extends ChangeNotifier {
 
   /// Puts the text on the page. Emptying a box removes it.
   Future<void> finishText() async {
+    if (_nudged != null) await landNudge();
     final m = typing, was = _typingWas;
     if (m == null) return;
     typing = _typingWas = null;
@@ -296,6 +488,7 @@ class MarkupModel extends ChangeNotifier {
 
   /// Puts down the most recent thing. False if there was nothing.
   bool stepBack() {
+    if (stopDrawing()) return true;
     if (typing != null) {
       unawaited(finishText());
     } else if (selected != null) {
@@ -309,7 +502,7 @@ class MarkupModel extends ChangeNotifier {
   }
 
   void _sessionChanged() {
-    if (_selected != null && session.mark(_selected!) == null) _selected = null;
+    if (_selected != null && session.mark(_selected!) == null) _letGo();
     notifyListeners();
   }
 
@@ -321,6 +514,7 @@ class MarkupModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _nudging?.cancel();
     session.removeListener(_sessionChanged);
     draft.dispose();
     super.dispose();

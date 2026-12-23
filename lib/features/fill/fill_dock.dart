@@ -22,28 +22,22 @@ class FillDock extends StatelessWidget {
     final tool = model.tool;
     return Dock(
       id: 'fill',
+      onDone: () => viewer.enter(ViewerMode.read),
       above: model.options && tool != null ? StyleOptions(model: model) : null,
       children: [
-        DockButton(
-          icon: Icons.close_rounded,
-          label: 'Close tools',
-          compact: true,
-          onPressed: () => viewer.enter(ViewerMode.read),
-        ),
-        const DockDivider(),
         if (form.hasFields)
           DockButton(icon: Icons.checklist_rounded, label: 'Fields', onPressed: () => _step(viewer, 1)),
         DockButton(icon: Icons.gesture_rounded, label: 'Sign', onPressed: () => sign(context, viewer)),
         for (final group in _groups)
           Builder(
             builder: (context) {
-              final shown = model.lastIn(group), on = tool?.group == group;
+              final on = tool?.group == group, shown = on ? tool! : model.lastIn(group);
               return DockButton(
                 icon: shown.icon,
                 label: shown.label,
                 selected: on,
                 tint: Color(0xFF000000 | model.styleOf(shown).color),
-                onPressed: () => model.take(on ? tool : shown),
+                onPressed: () => model.take(shown),
               );
             },
           ),
@@ -68,6 +62,7 @@ class FillDock extends StatelessWidget {
     };
     return Dock(
       id: 'field',
+      onDone: viewer.form.leave,
       children: [
         DockButton(icon: Icons.keyboard_arrow_up_rounded, label: 'Previous', onPressed: () => _step(viewer, -1)),
         DockButton(icon: Icons.keyboard_arrow_down_rounded, label: 'Next', onPressed: () => _step(viewer, 1)),
@@ -93,8 +88,6 @@ class FillDock extends StatelessWidget {
                 ? () => viewer.form.toggle(field)
                 : () => useField(context, viewer, field),
           ),
-        const DockDivider(),
-        DockButton(icon: Icons.check_rounded, label: 'Done', onPressed: viewer.form.leave),
       ],
     );
   }

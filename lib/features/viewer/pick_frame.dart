@@ -1,8 +1,12 @@
+import 'dart:async';
+import 'dart:math';
+
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:pdfrx/pdfrx.dart' show PdfViewerController;
 
 import '../../ui/tokens.dart';
+import 'viewer_model.dart';
+import 'viewer_screen.dart';
 
 /// The line around whatever is picked on a page. Goes in a [Stack].
 class PickBorder extends StatelessWidget {
@@ -65,37 +69,75 @@ class PickHandle extends StatelessWidget {
   );
 }
 
-/// For a field that types straight onto the page: lifts the page when the keyboard would cover it.
-mixin AboveKeyboard<T extends StatefulWidget> on State<T>, WidgetsBindingObserver {
-  /// Goes on the box that has to stay in sight.
-  final typingBox = GlobalKey();
-  PdfViewerController get pdf;
+/// How far the pages are pushed up to keep what is being worked on clear of the dock and the keyboard. Unlike scrolling,
+/// this works on the last lines of the last page, and puts everything back where it was afterwards.
+class Lift extends ValueNotifier<double> {
+  Lift() : super(0);
+  Object? _by;
+
+  void hold(Object by, double height) {
+    _by = by;
+    value = max(0, height);
+  }
+
+  void letGo(Object by) {
+    if (_by == by) value = 0;
+  }
+}
+
+/// For something on the page that is being worked on: keeps it clear of the dock as that opens, grows and rides up on
+/// the keyboard.
+mixin AboveDock<T extends StatefulWidget> on State<T>, WidgetsBindingObserver {
+  ViewerModel get viewer;
+
+  /// The box that has to stay in sight, on [desk]. Null if it isn't there right now.
+  Rect? boxOn(RenderBox desk);
+
+  Timer? _settled;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    stayInSight();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _settled?.cancel();
+    final lift = viewer.lift;
+    WidgetsBinding.instance.addPostFrameCallback((_) => lift.letGo(this));
     super.dispose();
   }
 
   @override
-  void didChangeMetrics() => WidgetsBinding.instance.addPostFrameCallback((_) => clearKeyboard());
+  void didChangeMetrics() => stayInSight();
 
-  void clearKeyboard() {
+  /// Call whenever the box or the dock changes. Looks now, and again once the dock has finished moving.
+  void stayInSight() {
+    WidgetsBinding.instance.addPostFrameCallback((_) => _look());
+    _settled?.cancel();
+    _settled = Timer(Motion.morph + const Duration(milliseconds: 60), _look);
+  }
+
+  /// The end of the box that [key] is on, which is where someone typing is looking.
+  static Rect? endOf(GlobalKey key, RenderBox desk) {
+    final box = key.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return null;
+    final end = box.localToGlobal(Offset(0, box.size.height), ancestor: desk), height = min(box.size.height, 64.0);
+    return Rect.fromLTWH(end.dx, end.dy - height, box.size.width, height);
+  }
+
+  void _look() {
     if (!mounted) return;
-    final box = typingBox.currentContext?.findRenderObject() as RenderBox?;
-    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
-    if (box == null || keyboard == 0) return;
-    final bottom = box.localToGlobal(Offset(0, box.size.height)).dy;
-    // Room for the dock with its options above the keyboard.
-    final hidden = bottom - (MediaQuery.sizeOf(context).height - keyboard - 230);
-    if (hidden > 0) {
-      pdf.value = pdf.value.clone()..setTranslationRaw(pdf.value.storage[12], pdf.value.storage[13] - hidden, 0);
-    }
+    final dock = viewer.dock.currentContext?.findRenderObject() as RenderBox?;
+    final desk = viewer.desk.currentContext?.findRenderObject() as RenderBox?;
+    if (dock == null || !dock.hasSize || desk == null) return;
+    final box = boxOn(desk);
+    if (box == null) return;
+    final ceiling = MediaQuery.paddingOf(context).top + ViewerScreen.barHeight + Gap.s;
+    final hidden = box.bottom + Gap.m - dock.localToGlobal(Offset.zero).dy;
+    viewer.lift.hold(this, min(hidden, box.top - ceiling));
   }
 }

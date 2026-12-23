@@ -5,9 +5,12 @@ import 'tokens.dart';
 
 /// The one floating bar at the bottom of a document. Whatever the reader is doing, its tools are here.
 class Dock extends StatelessWidget {
-  const Dock({super.key, required this.children, this.above, required this.id});
+  const Dock({super.key, required this.children, this.onDone, this.above, required this.id});
 
   final List<Widget> children;
+
+  /// The way out of what the dock is for. Always first and always in sight, however many tools follow.
+  final VoidCallback? onDone;
 
   /// Options for the active tool, shown over the bar.
   final Widget? above;
@@ -50,10 +53,24 @@ class Dock extends StatelessWidget {
               child: ConstrainedBox(
                 key: ValueKey(id),
                 constraints: const BoxConstraints(minHeight: kDockHeight),
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: children),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (onDone != null) ...[
+                      const SizedBox(width: 6),
+                      DockButton(icon: Icons.check_rounded, label: 'Done', onPressed: onDone),
+                      const DockDivider(),
+                    ],
+                    Flexible(
+                      child: _FadingEdges(
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          padding: EdgeInsets.only(left: onDone == null ? 6 : 0, right: 6),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: children),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -62,6 +79,49 @@ class Dock extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Fades out the side where there is more to scroll to.
+class _FadingEdges extends StatefulWidget {
+  const _FadingEdges({required this.child});
+  final Widget child;
+
+  @override
+  State<_FadingEdges> createState() => _FadingEdgesState();
+}
+
+class _FadingEdgesState extends State<_FadingEdges> {
+  bool _before = false, _after = false;
+
+  bool _look(ScrollMetrics m) {
+    final before = m.extentBefore > 1, after = m.extentAfter > 1;
+    if (before != _before || after != _after) {
+      setState(() {
+        _before = before;
+        _after = after;
+      });
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) => NotificationListener<ScrollMetricsNotification>(
+    onNotification: (n) => _look(n.metrics),
+    child: NotificationListener<ScrollUpdateNotification>(
+      onNotification: (n) => _look(n.metrics),
+      child: ShaderMask(
+        blendMode: BlendMode.dstIn,
+        shaderCallback: (box) {
+          final edge = 28 / box.width;
+          return LinearGradient(
+            colors: [Color(_before ? 0 : 0xFF000000), Colors.black, Colors.black, Color(_after ? 0 : 0xFF000000)],
+            stops: [0, edge, 1 - edge, 1],
+          ).createShader(box);
+        },
+        child: widget.child,
+      ),
+    ),
+  );
 }
 
 /// A raised card that floats over the page.
@@ -136,7 +196,8 @@ class DockButton extends StatelessWidget {
               child: AnimatedContainer(
                 duration: Motion.quick,
                 constraints: BoxConstraints(minWidth: compact ? 44 : 52, minHeight: 48),
-                padding: const EdgeInsets.symmetric(horizontal: 3),
+                // Labels grow with the text size, and so must the space between them.
+                padding: EdgeInsets.symmetric(horizontal: MediaQuery.textScalerOf(context).scale(10) - 7),
                 decoration: BoxDecoration(
                   color: selected
                       ? context.colors.primaryContainer
@@ -154,7 +215,11 @@ class DockButton extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: tint,
                           borderRadius: BorderRadius.circular(2),
-                          border: Border.all(color: context.palette.hairline, width: 0.5),
+                          // Black must show on a dark bar, and white on a light one.
+                          border: Border.all(
+                            color: context.colors.onSurface.withValues(alpha: context.isDark ? 0.7 : 0.25),
+                            width: context.isDark ? 1 : 0.5,
+                          ),
                         ),
                       ),
                     if (!compact) ...[
