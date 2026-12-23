@@ -1,9 +1,19 @@
 ---
 import Base from '../parts/Base.astro';
 import Head from '../parts/Head.astro';
+import Fish from '../parts/Fish.astro';
 ---
 <Base title="Page not found: Paddlefish" description="There is no page at this address." hidden>
-  <Head title="This one got away" lead="There is no page at this address. The link may be old, or a letter went missing.">
-    <a class="button" href="/">Go to the first page</a>
-  </Head>
+  <div class="lost">
+    <Head title="This one got away" lead="There is no page at this address. The link may be old, or a letter went missing.">
+      <a class="button" href="/">Go to the first page</a>
+    </Head>
+    <div class="away swims"><Fish on="surface" /></div>
+  </div>
 </Base>
+<style>
+  .lost { position: relative; overflow-x: clip; padding-bottom: 9rem }
+  .away { position: absolute; right: -90px; bottom: 1rem } .away :global(svg) { width: clamp(200px, 22vw, 320px) }
+  @media (prefers-reduced-motion: no-preference) { .away { animation: away 4.2s 300ms cubic-bezier(.5, 0, .7, .6) both } }
+  @keyframes away { from { translate: -62vw 0 } 35% { rotate: -5deg } 65% { rotate: 6deg } to { translate: 420px -30px; visibility: hidden } }
+</style>

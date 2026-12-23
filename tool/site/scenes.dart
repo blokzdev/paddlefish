@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:paddlefish/core/text_reader.dart';
 import 'package:paddlefish/features/edit/edit_model.dart';
 import 'package:paddlefish/features/viewer/page_spot.dart';
 import 'package:paddlefish/features/viewer/viewer_model.dart';
@@ -16,14 +17,20 @@ export '../../test/screens/stage.dart' show Stage, desktop, phone, viewerOf;
 final _live = LiveTestWidgetsFlutterBinding()..framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
 
 /// The website shows every screen in light and dark. Each scene therefore runs twice, and saves `site_<theme>_<name>`.
-void scene(String name, Future<void> Function(Scene) play, {Size size = phone}) {
+void scene(String name, Future<void> Function(Scene) play, {Size size = phone, Future<TextReader> Function()? reader}) {
   _live;
   final wide = size.width >= 600;
   for (final theme in [ThemeMode.light, ThemeMode.dark]) {
     testWidgets(
       '$name, ${theme.name}',
       variant: TargetPlatformVariant.only(wide ? TargetPlatform.windows : TargetPlatform.android),
-      (tester) async => play(Scene(await Stage.open(tester, size: size, theme: theme), theme, wide)),
+      (tester) async => play(
+        Scene(
+          await Stage.open(tester, size: size, theme: theme, reader: await reader?.call() ?? const TextReader()),
+          theme,
+          wide,
+        ),
+      ),
     );
   }
 }
@@ -41,7 +48,9 @@ class Scene {
   Future<void> open(String name, String title) => stage.openDocument(document(name, title));
 
   String document(String name, String title) => switch (name) {
-    'guide' || 'rental' || 'signup' => File('tool/store/documents/$name.pdf').copySync(p.join(stage.root.path, '$title.pdf')).path,
+    'guide' ||
+    'rental' ||
+    'signup' => File('tool/store/documents/$name.pdf').copySync(p.join(stage.root.path, '$title.pdf')).path,
     _ => stage.fixture(name, as: title),
   };
 

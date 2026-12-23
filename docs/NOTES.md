@@ -114,7 +114,17 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 
 - `astro check` must run before `astro build` to find mistakes in the pages; the build alone doesn't look for them.
 - GitHub-style Markdown turns a bare `www.` address into a link with `http://`. Write the whole address or none.
-- A page with `script-src 'none'` can still hold JSON-LD: that is data, not a script.
+- A page whose rules forbid inline scripts can still hold JSON-LD: that is data, not a script.
+- Those rules also drop `style="…"` in the markup, without an error in the build. Use a class. A script may set `el.style`.
+- Astro keeps the styles of a part to itself, but not the names in `is:global` styles and in `querySelector`. A second
+  `.fold` or `.text` somewhere else on the page is found too. Search below the part's own element.
+- Holes in a tilted sheet: one white layer with `mask-composite: exclude`. Rows with gaps between them show their seams.
+- An element whose `visibility` fades in can't take the focus in the first frame. Let only the way out fade.
+- A deep `rootMargin` leaves things waiting that are plainly in view: with 35% at the bottom, the bill stayed blank for
+  anyone who stopped scrolling early.
+- Guard scroll effects with `@supports (animation-timeline: view())` and `prefers-reduced-motion`, or it stays unfinished.
+- Other browsers: `apt-get install webkit2gtk-driver xvfb` gives Safari's engine and a WebDriver for it. Firefox from
+  mozilla.org can be driven by `puppeteer-core`. A word clicked in the document is drawn anew, so look it up again.
 - Preloading the fonts delayed the first view on a slow phone (0.54 to 0.67 s) and gained nothing one could see.
 - The first build makes some 150 pictures and takes a minute. Later ones take seconds, thanks to `node_modules/.astro`.
 - Vercel, behind Cloudflare: the records there have to be "DNS only". With the orange cloud the site redirects forever.

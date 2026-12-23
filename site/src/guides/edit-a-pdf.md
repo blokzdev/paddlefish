@@ -3,7 +3,7 @@ order: 4
 name: Edit a PDF
 title: How to edit text and pictures in a PDF for free
 description: Change words, prices and pictures right on the page of a PDF, even in a scan. Free on Android and Windows, with no account.
-lead: Fix a typo, a price or a date right on the page. The lines around it make room.
+lead: Fix a typo, a price or a date right on the page. If the new text is longer, the rest of the paragraph moves along.
 screens: [phone-edit]
 alt: ["A letter in editing, with a paragraph picked and frames around everything that can be changed"]
 ---

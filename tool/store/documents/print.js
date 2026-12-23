@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path'), { chromium } = require('playwright');
 (async () => {
   const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 816, height: 1056 } });
-  for (const name of ['guide', 'rental', 'signup']) {
+  for (const name of ['guide', 'rental', 'recipe', 'signup']) {
     await page.goto('file://' + path.join(__dirname, `${name}.html`));
     await page.pdf({ path: path.join(__dirname, `${name}.pdf`), preferCSSPageSize: true, printBackground: true, outline: true, tagged: true });
   }

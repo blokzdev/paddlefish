@@ -52,7 +52,7 @@ in Tools takes that out before you share it.
 
 ## Our website and the downloads
 
-Our website sets no cookies, counts nobody and loads nothing from other companies. Still, somebody has to deliver it:
+Our website sets no cookies, doesn't count visits and loads nothing from other companies. Still, somebody has to deliver it:
 Vercel does, and GitHub delivers the downloads. As with any website, they see the internet address that asks, and may log
 it. The app itself never asks them for anything.
 

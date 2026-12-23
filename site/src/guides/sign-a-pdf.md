@@ -3,7 +3,7 @@ order: 3
 name: Fill in and sign
 title: How to fill in and sign a PDF for free
 description: Fill in a PDF form and put your signature on it, on your phone or PC. Free, with no account, and nothing is uploaded.
-lead: No printer, no scanner, no account. Your signature stays on your device.
+lead: You don’t need a printer for this. Fill in the form on your phone or PC, sign it with your finger or the mouse, and send it back.
 screens: [phone-signature, phone-sign]
 alt: ["The signature sheet, with a name typed in four different hands", "A sign-up form with a signature on the line"]
 ---

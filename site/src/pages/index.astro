@@ -1,77 +1,59 @@
 ---
 import Base from '../parts/Base.astro';
-import Demo from '../parts/Demo.astro';
+import Scene from '../parts/Scene.astro';
+import Try from '../parts/Try.astro';
 import Lift from '../parts/Lift.astro';
+import Private from '../parts/Private.astro';
 import Bill from '../parts/Bill.astro';
-import Waves from '../parts/Waves.astro';
+import Jobs from '../parts/Jobs.astro';
+import Fold from '../parts/Fold.astro';
 import Icon from '../parts/Icon.astro';
 import { release } from '../release';
-const description = 'Read, sign, edit, scan and redact PDFs on Android and Windows. Free, with no account and no ads, and your documents never leave your device.';
+const description = 'Read, sign, edit, scan and redact PDFs on Android and Windows. It’s free, you don’t need an account, and your documents stay on your device.';
 const data = {
   '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Paddlefish', url: 'https://www.paddlefish.app/', description,
   applicationCategory: 'BusinessApplication', operatingSystem: 'Windows 10, Windows 11, Android',
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, ...(release && { softwareVersion: release.version, datePublished: release.date }),
 };
-const none = ['An account', 'Ads', 'Statistics', 'Crash reports', 'A cloud', 'A server of ours'];
-const jobs = [
-  ['Read', 'read-a-pdf', ['Smooth scrolling, pages side by side', 'Warm and night paper', 'Reader view: one easy column of text', 'Search, chapters, bookmarks']],
-  ['Mark up', 'mark-up-a-pdf', ['Highlight, underline, draw', 'Comments, shapes, stamps', 'All of it can be changed or undone']],
-  ['Fill in and sign', 'sign-a-pdf', ['Dates and sums worked out for you', 'A signature you draw, type or photograph', 'Make it final before you send it']],
-  ['Edit', 'edit-a-pdf', ['Change text, and the lines flow on', 'Swap, move and turn pictures', 'Even the words in a scan']],
-  ['Scan', 'scan-to-pdf', ['Paper to a clean PDF on Android', 'Words recognized on your device', 'Scans you can search and copy from']],
-  ['Pages and tools', 'combine-pdfs', ['Reorder, turn, add, split and combine', 'Page numbers, watermarks, passwords', 'Smaller copies, pages as pictures']],
-] as const;
 ---
-<Base title="Paddlefish: a free PDF editor with no account and no ads" {description} {data}>
+<Base title="Paddlefish: a free PDF editor for Windows and Android" {description} {data}>
   <div class="hero">
-    <div class="wrap words">
-      <h1>Tap a PDF and it opens</h1>
-      <p class="lead">Then read it, sign it, fix a typo or black out your address. Paddlefish does it all on your own device, for free, without asking who you are.</p>
-      <div class="act"><a class="button" href="/download"><Icon name="download" />Download Paddlefish</a><span class="small">For Windows and Android</span></div>
+    <Scene />
+    <div class="stage">
+      <div class="words">
+        <h1><span>Open the PDF,</span> <span>fix it, sign it,</span> done</h1>
+        <p class="lead">With Paddlefish you can fill in forms, change the text, highlight what matters and turn paper into PDFs. It’s one app, and it’s free.</p>
+        <div class="act"><a class="button" href="/download"><Icon name="download" />Download Paddlefish</a><span class="small">For Windows and Android</span></div>
+        <div class="taste">
+          <p><strong>You can use this one.</strong> Sign it, scribble on it, fix the typo.</p>
+          <fieldset><legend class="unseen">Show it on</legend>
+            <label><input class="unseen" type="radio" name="as" id="as-window" checked />Windows</label><label><input class="unseen" type="radio" name="as" id="as-phone" />Android</label>
+          </fieldset>
+        </div>
+      </div>
+      <Try />
     </div>
-    <div class="water"><Waves /><div class="deep"></div></div>
-    <div class="wrap"><Demo /></div>
+    <svg class="near" viewBox="0 0 2000 260" preserveAspectRatio="none" aria-hidden="true"><path d="M0 84Q340 26 720 78T1440 60T2000 72V260H0Z" /></svg>
   </div>
+  <Private />
   <Lift />
   <Bill />
-  <section class="private" aria-labelledby="private">
-    <div class="wrap">
-      <div class="words">
-        <h2 id="private">It can’t phone home</h2>
-        <p>The Android app doesn’t have permission to use the internet. That isn’t a promise. Your phone enforces it.</p>
-        <p>On Windows and Android alike, everything happens on your device: finding words in a scan, checking a redaction, all of it.</p>
-        <a href="/privacy">Read the whole privacy text<span aria-hidden="true"> →</span></a>
-      </div>
-      <div class="none"><h3>What we don’t have</h3><ul>{none.map((n) => <li><Icon name="close" />{n}</li>)}</ul></div>
-    </div>
-  </section>
-  <section class="all wrap" aria-labelledby="all">
-    <h2 id="all">Everything it does</h2>
-    <div class="jobs">
-      {jobs.map(([name, guide, points]) => (
-        <div><h3><a href={`/guides/${guide}`}>{name}</a></h3><ul>{points.map((p) => <li>{p}</li>)}</ul></div>
-      ))}
-    </div>
-  </section>
+  <Jobs />
   <section class="ready">
-    <div class="wrap"><h2>Got a PDF to open?</h2><a class="button" href="/download"><Icon name="download" />Download Paddlefish</a></div>
-    <Waves />
+    <div class="wrap"><Fold /><h2>Got a PDF to open?</h2><a class="button" href="/download"><Icon name="download" />Download Paddlefish</a></div>
   </section>
 </Base>
 <style>
-  .hero { position: relative; isolation: isolate; padding-bottom: clamp(3rem, 6vw, 5rem) }
-  .hero .words { display: grid; justify-items: center; text-align: center; gap: 1.35rem; padding-block: clamp(2.2rem, 4vw, 3.4rem) clamp(2.2rem, 3vw, 2.6rem) }
-  .hero .lead { max-width: 41rem } .act { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .8rem 1.3rem }
-  .water { position: absolute; inset: auto 0 0; z-index: -1 } .deep { height: clamp(150px, 20vw, 300px); background: var(--deep) }
-  .private { background: var(--deep); color: #dcebed; padding-block: clamp(4.5rem, 9vw, 7.5rem) }
-  .private .wrap { display: grid; gap: 3rem } @media (min-width: 900px) { .private .wrap { grid-template-columns: 1.25fr 1fr; gap: 6rem; align-items: center } }
-  .private .words { display: grid; gap: 1.2rem; font-size: clamp(1.13rem, 1.05rem + .4vw, 1.3rem); line-height: 1.5 } .private h2 { color: #fff; font-size: clamp(2.3rem, 1.6rem + 3vw, 4rem) }
-  .private a { color: #fff; justify-self: start; padding: .5rem 0 }
-  .none { border: 2px solid #ffffff30; border-radius: 22px; padding: 1.8rem 2rem } .none h3 { color: #fff; margin-bottom: .9rem }
-  .none ul { list-style: none; margin: 0; padding: 0; font-size: 1.13rem } .none li { display: flex; gap: .8rem; align-items: center; padding: .42rem 0 } .none :global(svg) { color: #ff9361 }
-  .all { padding-block: clamp(5rem, 10vw, 8rem); display: grid; gap: clamp(2.2rem, 4vw, 3.4rem) }
-  .jobs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: 2.6rem clamp(2rem, 5vw, 4rem) }
-  .jobs h3 { font-size: 1.5rem; margin-bottom: .5rem } .jobs h3 a { text-decoration-color: var(--roe); text-decoration-thickness: 3px; text-underline-offset: .28em; color: var(--ink); display: inline-block; padding: .4rem 0 }
-  .jobs h3 a:hover { color: var(--river) } .jobs ul { list-style: none; margin: 0; padding: 0; color: var(--quiet) } .jobs li { padding: .16rem 0 }
-  .ready .wrap { display: grid; justify-items: center; gap: 1.8rem; text-align: center; padding-bottom: clamp(2rem, 5vw, 4rem) } .ready { border-top: 1px solid var(--hairline); padding-top: clamp(4rem, 8vw, 6.5rem) }
+  .hero { position: relative; isolation: isolate; overflow: clip; padding: clamp(1.4rem, 3vw, 3rem) 0 clamp(8rem, 14vw, 13rem) }
+  .stage { width: min(100% - 2.5rem, var(--page)); margin-inline: auto; display: grid; gap: clamp(2rem, 4vw, 4.5rem); align-items: start } @media (min-width: 1000px) { .stage { grid-template-columns: minmax(0, 1fr) minmax(0, 620px) } .hero .words { padding-top: clamp(1rem, 9vh, 6.5rem) } }
+  .hero .words { display: grid; gap: 1.5rem; justify-items: start; container-type: inline-size } .hero h1 { font-size: clamp(2.5rem, 15.4cqi, 5.5rem); letter-spacing: -.035em; line-height: .97 } h1 span { white-space: nowrap } .hero .lead { max-width: 33rem }
+  .act { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem 1.3rem }
+  .taste { display: grid; gap: .9rem; justify-items: start; margin-top: 1.2rem; max-width: 25rem }
+  .taste fieldset { display: flex; border: 1px solid var(--hairline); background: var(--raised); border-radius: 16px; padding: 4px; margin: 0 }
+  .taste label { position: relative; display: grid; place-items: center; min-height: 46px; padding: 0 1.15rem; border-radius: 12px; cursor: pointer; font-weight: 600; transition: background var(--quick) } .taste label:has(:checked) { background: var(--river-soft); color: light-dark(#06343b, #cdeff3) } .taste label:has(:focus-visible) { outline: 3px solid var(--roe); outline-offset: 2px }
+  @media (max-width: 999px) { .taste fieldset { display: none } }
+  .near { position: absolute; left: -6%; bottom: 0; width: 112%; max-width: none; height: clamp(90px, 13vw, 190px); fill: var(--deep); z-index: 1; pointer-events: none }
+  @media (prefers-reduced-motion: no-preference) { @supports (animation-timeline: scroll()) { .near { animation: near linear both; animation-timeline: scroll(); animation-range: 0 110vh } } }
+  @keyframes near { from { transform: translateY(28%) } to { transform: translate(-4%, 0) } }
+  .ready .wrap { display: grid; justify-items: center; gap: 1.8rem; text-align: center; padding-bottom: clamp(1rem, 3vw, 2.5rem) } .ready { border-top: 1px solid var(--hairline); padding-top: clamp(4rem, 8vw, 6.5rem) } .ready h2 { font-size: clamp(2.3rem, 1.6rem + 3vw, 4rem) }
 </style>

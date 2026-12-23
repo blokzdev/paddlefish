@@ -5,7 +5,7 @@ import Head from '../../parts/Head.astro';
 const guides = (await getCollection('guides')).sort((a, b) => a.data.order - b.data.order);
 ---
 <Base title="Guides to working with PDFs: Paddlefish" description="Short, free guides: sign, edit, redact, scan, combine, shrink and lock PDFs on Android and Windows, without uploading them.">
-  <Head title="How do I…" lead="Short guides to the things people do with PDFs. All of it works offline, and none of it costs anything." />
+  <Head title="How do I…" lead="Pick what you’re trying to do. Each guide is one short page, and everything in it works offline." />
   <ul class="wrap">
     {guides.map((g) => <li><a href={`/guides/${g.id}`}><strong>{g.data.name}</strong><span>{g.data.lead}</span></a></li>)}
   </ul>

@@ -1,6 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paddlefish/app.dart';
+import 'package:pdfrx_engine/pdfrx_engine.dart';
 
+import '../../test/engine/support.dart';
+import '../../test/screens/stage.dart' show StageReader;
 import 'scenes.dart';
 
 /// `tool/site/pictures.sh` runs this.
@@ -33,7 +38,6 @@ void main() {
       await s.stage.tapTip('Next field');
     }
     await s.stage.tapText('Done');
-    await s.shot('phone_fill');
     await s.stage.tapText('Sign');
     await s.stage.tapText('Type');
     await s.stage.type('Maya Lindqvist');
@@ -67,25 +71,32 @@ void main() {
     await s.shot('phone_redact');
   });
 
+  late PdfDocument paper;
+  scene(
+    'scanning',
+    reader: () async {
+      await startEngine();
+      return StageReader(paper = await PdfDocument.openFile('tool/store/documents/recipe.pdf'));
+    },
+    (s) async {
+      await s.stage.openDocument(
+        File(await scanOf(paper, 1)).copySync('${s.stage.root.path}/Aunt Vera’s cake.pdf').path,
+      );
+      await s.stage.tapTip('Search in document');
+      await s.stage.type('butter');
+      await s.stage.waitFor(find.text('Read them'));
+      await s.stage.tapText('Read them');
+      await s.stage.waitFor(find.textContaining('1 of'));
+      await s.stage.settle(4500);
+      await s.shot('phone_scan');
+    },
+  );
+
   scene('organizing', (s) async {
     await s.open('guide', 'Slow rivers');
     await s.stage.tapTip('More');
     await s.stage.tapText('Organize pages');
     await s.stage.settle(900);
     await s.shot('phone_pages');
-  });
-
-  scene('the documents', (s) async {
-    for (final (name, title) in [
-      ('form', 'Volunteer form'),
-      ('rental', 'Rental application'),
-      ('letter', 'Boat quote'),
-      ('guide', 'Slow rivers'),
-    ]) {
-      await s.open(name, title);
-      await s.stage.tapTip('Back');
-      await s.stage.settle();
-    }
-    await s.shot('phone_home');
   });
 }

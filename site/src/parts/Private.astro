@@ -1,0 +1,49 @@
+---
+// What the visitor wrote on this page, still here and nowhere else. src/play/quiet.ts
+const none = ['Sign-in screens', 'Ads', 'Tracking', 'Upload bars', '“Start your free trial”'];
+---
+<section class="private" aria-labelledby="private">
+  <div class="wrap">
+    <div class="words">
+      <h2 id="private">We never see your files</h2>
+      <p>With most free PDF websites, you have to upload your file first. Paddlefish opens it on your own phone or PC, and that’s where it stays.</p>
+      <p>On Android, the app doesn’t even have permission to go online. You can check that in your phone’s settings.</p>
+      <a href="/privacy">How we handle privacy<span aria-hidden="true"> →</span></a>
+    </div>
+    <div class="slip" hidden>
+      <h3>Same goes for this page</h3>
+      <div class="yours">
+        <span class="label">Your signature</span>
+        <div class="ink"><span class="typed"></span><svg viewBox="0 0 320 90" role="img" aria-label="The signature you drew"></svg></div>
+        <p class="signed">This is only in your browser. When you close the page, it’s gone.</p>
+        <p class="unsigned"><a href="#try">Sign the document at the top</a> and your signature shows up here too. It still won’t leave your browser.</p>
+      </div>
+      <dl><div><dt>Files from paddlefish.app</dt><dd class="ours"></dd></div><div><dt>Files from anyone else</dt><dd class="others"></dd></div></dl>
+      <p class="count">Your browser counted these just now.</p>
+    </div>
+  </div>
+  <div class="wrap none">
+    <h3>What you won’t run into</h3>
+    <ul>{none.map((n) => <li><span>{n}</span></li>)}</ul>
+  </div>
+</section>
+<script>import '../play/quiet';</script>
+<style>
+  .private { position: relative; isolation: isolate; background: var(--deep); color: #dcebed; padding-block: clamp(2.5rem, 5vw, 4.5rem) clamp(7rem, 13vw, 12rem) }
+  .private > .wrap { display: grid; gap: 3rem } @media (min-width: 900px) { .private > .wrap:not(.none) { grid-template-columns: 1.15fr minmax(0, 27rem); gap: 5rem; align-items: center } }
+  .words { display: grid; gap: 1.2rem; font-size: clamp(1.13rem, 1.05rem + .4vw, 1.3rem); line-height: 1.5 } h2 { color: #fff; font-size: clamp(2.3rem, 1.6rem + 3vw, 4rem) }
+  .words a { color: #fff; justify-self: start; padding: .5rem 0 }
+
+  .slip { background: #fff; color: #17282d; border-radius: 4px; padding: 1.9rem clamp(1.4rem, 4vw, 2.1rem) 1.5rem; rotate: 1.6deg; box-shadow: 0 1px 2px #0006, 0 30px 50px -26px #000c }
+  .slip h3 { color: #0b5561; font-size: 1.6rem; margin-bottom: 1.1rem } .label { color: #52646a } .slip p { line-height: 1.45 } .slip a { color: #0b5561 }
+  .ink { position: relative; height: 96px; border-bottom: 2px solid #17282d; margin-bottom: .7rem } .ink svg { width: 100%; height: 100%; overflow: visible; fill: #14397d } .typed { position: absolute; bottom: .1rem; font: 500 2.5rem/1.2 Hand; color: #14397d; white-space: nowrap }
+  .slip:not(.has) :is(.signed, .ink), .slip.has .unsigned { display: none } .unsigned { padding: .3rem 0 .6rem }
+  dl { margin: 1.1rem 0 .9rem } dl div { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: .6rem 0; border-top: 1px solid #d3dcdc } dd { margin: 0; white-space: nowrap; font-weight: 600; text-align: right; font-feature-settings: 'tnum' } .others { font: 700 2.1rem/1 var(--head); color: #0b5561 }
+  .count { color: #52646a; font-size: .94rem }
+
+  .none { margin-top: clamp(4rem, 8vw, 7rem); gap: 1rem !important } .none h3 { color: #a9cdd2; font: 600 1.13rem/1.4 var(--body); letter-spacing: 0 }
+  .none ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .1em 1.1em; font: 700 clamp(1.8rem, 1.2rem + 3vw, 3.7rem)/1.25 var(--head); letter-spacing: -.025em; color: #fff }
+  .none span { position: relative } .none span::after { content: ''; position: absolute; left: -.08em; right: -.08em; top: 56%; height: .08em; border-radius: .04em; background: #ff8f57; transform-origin: 0 50% }
+  @media (prefers-reduced-motion: no-preference) { @supports (animation-timeline: view()) { .none span::after { animation: strike linear both; animation-timeline: view(); animation-range: cover 18% cover 42% } } }
+  @keyframes strike { from { scale: 0 1 } }
+</style>

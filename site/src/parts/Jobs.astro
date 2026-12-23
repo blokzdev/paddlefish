@@ -1,0 +1,49 @@
+---
+// What it does. Beside the list stands a phone that shows what is being read. On a phone, one card after another. src/play/jobs.ts
+import Frame from './Frame.astro';
+import Screen from './Screen.astro';
+const jobs = [
+  ['Read', 'read-a-pdf', 'read', 'The cover of a field guide, open on a phone', 'Scroll through it, search it, and bookmark the page you’ll need again. At night you can switch to dark paper, and if the print is too small, reader view turns it into one easy column.'],
+  ['Mark up', 'mark-up-a-pdf', 'mark', 'A quote with a highlighted sentence and a circled total', 'Highlight a paragraph, circle the total, leave a comment for whoever gets it next. It’s all saved in the PDF, so they’ll see it in their own app.'],
+  ['Fill in and sign', 'sign-a-pdf', 'sign', 'A filled-in form with a signature on its line', 'Type your answers, tick the boxes and sign with your finger or the mouse. If you like your signature on paper better, take a photo of it and use that.'],
+  ['Edit', 'edit-a-pdf', 'edit', 'A letter whose paragraphs and pictures can be changed', 'Fix a typo or an old phone number right on the page, and the rest of the paragraph moves along. You can swap pictures too, and even change words in a scan.'],
+  ['Redact', 'redact-a-pdf', 'redact', 'A rental application with six details blacked out, and the note that the document was checked', 'Black out your address or card number before you pass something on. It can find most of them for you, and afterwards it checks that they’re really out of the file.'],
+  ['Scan', 'scan-to-pdf', 'scan', 'A scanned recipe, in which a search has found the word butter', 'Point your Android phone at a sheet of paper and you get a clean PDF that you can search. It can also read the old scans you already have.'],
+  ['Pages and tools', 'combine-pdfs', 'pages', 'The pages of a document as small pictures, ready to be put in order', 'Put pages in order, throw out the blank ones, make one file out of five. Page numbers, passwords and copies small enough to email are in there as well.'],
+] as const;
+---
+<section class="all" aria-labelledby="all">
+  <h2 id="all" class="wrap">What you can do with it</h2>
+  <ul class="jobs">
+    {jobs.map(([name, guide, picture, alt, text], i) => (
+      <li class:list={['job', { now: i === 0 }]}>
+        <div class="screen"><Frame kind="phone"><Screen name={`phone-${picture}`} {alt} widths={[288, 576, 864]} sizes="(min-width: 1000px) 300px, 60vw" /></Frame></div>
+        <div class="text"><h3><a href={`/guides/${guide}`}>{name}</a></h3><p>{text}</p></div>
+      </li>
+    ))}
+  </ul>
+</section>
+<script>import '../play/jobs';</script>
+<style>
+  .all { padding-block: clamp(5rem, 10vw, 8rem); display: grid; gap: clamp(1.8rem, 4vw, 3rem) }
+  ul { list-style: none; margin: 0; padding: 0 } .text p { color: var(--quiet); max-width: 33rem } @media (min-width: 1000px) { .text p { font-size: 1.15rem } }
+  h3 { font-size: clamp(1.6rem, 1.3rem + 1.4vw, 2.5rem); margin-bottom: .5rem } h3 a { text-decoration-color: var(--roe); text-decoration-thickness: 3px; text-underline-offset: .24em; color: var(--ink); display: inline-block; padding: .4rem 0 } h3 a:hover { color: var(--river) }
+
+  /* One card after another, and the next one peeks in. */
+  @media (max-width: 999px) {
+    .jobs { display: flex; gap: 1.8rem; overflow-x: auto; scroll-snap-type: x mandatory; padding: .5rem max(1.25rem, calc(50vw - var(--page) / 2)) 2rem; scrollbar-width: thin; scrollbar-color: var(--river) transparent }
+    .job { flex: 0 0 min(64vw, 17rem); scroll-snap-align: center; display: grid; align-content: start; gap: 1.6rem }
+  }
+
+  /* All the screens lie on one another. The one being read slides up over those before it. */
+  @media (min-width: 1000px) {
+    .jobs { width: min(100% - 2.5rem, var(--page)); margin-inline: auto; display: grid; grid-template: repeat(7, auto) / minmax(0, 5fr) minmax(0, 6fr); column-gap: 2rem; --top: max(88px, 50vh - 315px) } .job { display: contents }
+    .screen { grid-column: 2; grid-row: 1 / -1; align-self: start; justify-self: center; position: sticky; top: var(--top); width: 302px; margin-block: 1rem }
+    .job:not(:first-child) .screen { transition: clip-path 620ms var(--water); clip-path: inset(100% -1px 0) } .job:not(:first-child):is(.now, :has(~ .now)) .screen { clip-path: inset(-1px) }
+    .job:not(:first-child) .screen :global(.phone) { box-shadow: 0 0 0 1px light-dark(transparent, #44575d) }
+    .jobs::before { content: ''; grid-column: 2; grid-row: 1 / -1; align-self: start; justify-self: center; position: sticky; top: calc(var(--top) + 78px); width: min(100%, 500px); aspect-ratio: 1; margin-block: calc(1rem + 78px); border-radius: 50%; background: var(--river-soft) }
+    .text { grid-column: 1; position: relative; padding: clamp(1.6rem, 3.4vh, 2.4rem) 0 clamp(1.6rem, 3.4vh, 2.4rem) 2.4rem; border-left: 3px solid var(--hairline) }
+    .text::before { content: ''; position: absolute; left: -3px; top: 0; width: 3px; height: 100%; background: var(--roe); scale: 1 0; transform-origin: 50% 0; transition: scale var(--morph) } .job:is(.now, :has(~ .now)) .text::before { scale: 1 1 }
+    .job:not(.now) h3 a { text-decoration-color: transparent } h3 a:hover { text-decoration-color: var(--roe) !important }
+  }
+</style>
