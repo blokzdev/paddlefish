@@ -256,7 +256,7 @@ class EditModel extends ChangeNotifier {
     notifyListeners();
     try {
       final report = await session.editPage(label, edit);
-      final area = report.area;
+      final area = report.areas.firstOrNull;
       if (area == null) {
         _picked = null;
       } else {

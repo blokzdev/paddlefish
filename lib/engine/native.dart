@@ -6,6 +6,7 @@ library;
 
 import 'dart:ffi';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:ffi/ffi.dart';
 import 'package:pdfium_dart/pdfium_dart.dart';
@@ -113,6 +114,15 @@ class PageOrigin {
 
   PdfRect toPage(PdfRect raw) => raw.translate(-x, -y);
   PdfRect toRaw(PdfRect page) => page.translate(x, y);
+
+  /// Where the page starts and ends, going in a direction.
+  (double, double) along(double ux, double uy) {
+    final ends = [
+      for (final x in [x, x + width])
+        for (final y in [y, y + height]) x * ux + y * uy,
+    ];
+    return (ends.reduce(min), ends.reduce(max));
+  }
 }
 
 /// Opens an independent copy of the document at [path] for the duration of [body].

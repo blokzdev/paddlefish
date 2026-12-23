@@ -121,7 +121,8 @@ PdfData pictureData(PlainPdf file, Uint8List bytes) {
   }
   final decoded = img.decodeImage(bytes);
   if (decoded == null) throw const EngineException("That image is in a format Paddlefish can't read.");
-  final image = img.bakeOrientation(decoded).convert(numChannels: 4), w = image.width, h = image.height;
+  final image = img.bakeOrientation(decoded).convert(format: img.Format.uint8, numChannels: 4);
+  final w = image.width, h = image.height;
   final pixels = image.getBytes(order: img.ChannelOrder.rgba), colors = Uint8List(w * h * 3), alpha = Uint8List(w * h);
   for (var i = 0; i < w * h; i++) {
     colors.setRange(i * 3, i * 3 + 3, pixels, i * 4);

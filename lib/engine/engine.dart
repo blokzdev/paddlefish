@@ -20,7 +20,17 @@ import 'read_engine.dart' as scans;
 import 'redact_engine.dart' as redact;
 
 export 'edit_engine.dart'
-    show AddPicture, AddText, ChangePicture, ChangeText, EditReport, PageEdit, RemovePicture, RemoveText, SwapPicture;
+    show
+        AddPicture,
+        AddText,
+        ChangePicture,
+        ChangeText,
+        EditReport,
+        PageEdit,
+        RemovePicture,
+        RemoveText,
+        Several,
+        SwapPicture;
 export 'fonts.dart' show FontPaths, Typeface, textBoxHeight, textBoxPadding;
 export 'form_engine.dart' show FieldChange, FieldFill, FieldType, PdfField;
 export 'form_rules.dart' show FieldHint, numberIn;
