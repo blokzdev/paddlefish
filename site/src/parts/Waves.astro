@@ -1,0 +1,13 @@
+---
+// Paper water: flat shapes, one on another, like the cover of the guide in our pictures.
+interface Props { flip?: boolean }
+---
+<svg class="waves" viewBox="0 0 1600 220" preserveAspectRatio="none" aria-hidden="true">
+  <path class="a" d="M0 96 Q240 20 520 84 T1060 70 T1600 44 V220 H0Z" />
+  <path class="b" d="M0 140 Q320 84 640 134 T1200 120 T1600 104 V220 H0Z" />
+  <path class="c" d="M0 184 Q360 142 760 180 T1600 160 V221 H0Z" />
+</svg>
+<style>
+  .waves { width: 100%; height: clamp(90px, 14vw, 220px) }
+  .a { fill: light-dark(#bfe0e3, #0f2a30) } .b { fill: light-dark(#7fbfc7, #0d3a43) } .c { fill: var(--deep) }
+</style>

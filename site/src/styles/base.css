@@ -1,0 +1,63 @@
+/* The app's colors (lib/ui/tokens.dart) and letters. */
+@font-face { font-family: Bricolage; font-weight: 700; font-display: swap; src: url(../fonts/BricolageGrotesque-Bold.woff2) format('woff2') }
+@font-face { font-family: Instrument; font-weight: 400; font-display: swap; src: url(../fonts/InstrumentSans-Regular.woff2) format('woff2') }
+@font-face { font-family: Instrument; font-weight: 600; font-display: swap; src: url(../fonts/InstrumentSans-SemiBold.woff2) format('woff2') }
+
+:root {
+  color-scheme: light dark;
+  --river: light-dark(#0b5561, #7ccbd4);
+  --on-river: light-dark(#ffffff, #00252b);
+  --river-soft: light-dark(#cfe6e8, #17434b);
+  --roe: light-dark(#eb6a2f, #ff9361);
+  --roe-text: light-dark(#a83e0c, #ffa67d);
+  --surface: light-dark(#f2f6f6, #111a1d);
+  --raised: light-dark(#ffffff, #1b262a);
+  --desk: light-dark(#dfe6e6, #0a1012);
+  --hairline: light-dark(#d3dcdc, #2c3a3f);
+  --ink: light-dark(#10211f, #e9f0f0);
+  --quiet: light-dark(#52646a, #a3b4b8);
+  --good: light-dark(#1f7a4d, #7ed3a4);
+  /* The deep part of the river is the same day and night. */
+  --deep: #0b5561;
+  --deeper: #083f49;
+  --head: Bricolage, 'Trebuchet MS', system-ui, sans-serif;
+  --body: Instrument, system-ui, sans-serif;
+  --page: 1160px;
+  --quick: 180ms cubic-bezier(.215, .61, .355, 1);
+  --morph: 260ms cubic-bezier(.215, .61, .355, 1);
+}
+
+*, ::before, ::after { box-sizing: border-box }
+html { scroll-behavior: smooth; scroll-padding-top: 88px; -webkit-text-size-adjust: 100% }
+body { margin: 0; background: var(--surface); color: var(--ink); font: 400 1.0625rem/1.6 var(--body); overflow-x: clip }
+h1, h2, h3 { font-family: var(--head); font-weight: 700; letter-spacing: -.02em; line-height: 1.08; margin: 0; text-wrap: balance }
+h1 { font-size: clamp(2.6rem, 1.5rem + 4.6vw, 5rem); line-height: 1 }
+h2 { font-size: clamp(1.9rem, 1.4rem + 2.2vw, 3.1rem) }
+h3 { font-size: 1.3rem; line-height: 1.2; letter-spacing: -.01em }
+p { margin: 0; text-wrap: pretty }
+img, svg { display: block; max-width: 100% }
+a { color: var(--river); text-underline-offset: .18em; text-decoration-thickness: 1px }
+a:hover { text-decoration-thickness: 2px }
+strong { font-weight: 600 }
+:focus-visible { outline: 3px solid var(--roe); outline-offset: 3px; border-radius: 6px }
+::selection { background: var(--roe); color: #2b0e00 }
+
+.wrap { width: min(100% - 2.5rem, var(--page)); margin-inline: auto }
+.lead { font-size: clamp(1.13rem, 1.05rem + .4vw, 1.35rem); line-height: 1.5; color: var(--quiet) }
+.small { font-size: .94rem; color: var(--quiet) }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+
+.button {
+  display: inline-flex; align-items: center; justify-content: center; gap: .55rem; min-height: 56px; padding: 0 1.6rem;
+  border-radius: 16px; background: var(--river); color: var(--on-river); font: 600 1.0625rem/1.2 var(--body);
+  text-decoration: none; transition: background var(--quick), translate var(--quick);
+}
+.button:hover { background: color-mix(in oklab, var(--river), var(--ink) 18%) }
+.button:active { translate: 0 1px }
+.button svg { width: 22px; height: 22px; flex: none }
+.button.slim { min-height: 48px; padding: 0 1.2rem; border-radius: 14px; font-size: 1rem }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto }
+  *, ::before, ::after { transition-duration: .01ms !important; animation-duration: .01ms !important }
+}

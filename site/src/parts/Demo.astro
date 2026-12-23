@@ -1,0 +1,68 @@
+---
+// The app at work, one job at a time. Picked with radio buttons, so it needs no script.
+import Screen from './Screen.astro';
+import Frame from './Frame.astro';
+import Icon from './Icon.astro';
+import type { IconName } from './icons';
+const jobs: { id: string; icon: IconName; name: string; window: string; phone: string; title: string; text: string; guide: string; more: string; alt: string }[] = [
+  { id: 'read', icon: 'read', name: 'Read', window: 'desktop-read', phone: 'phone-read', title: 'Just the document',
+    text: 'Chapters, search and bookmarks are there when you want them, and out of the way when you don’t.', guide: 'read-a-pdf', more: 'More on reading',
+    alt: 'A field guide open in Paddlefish, with its chapters beside the page' },
+  { id: 'mark', icon: 'mark', name: 'Mark up', window: 'desktop-mark', phone: 'phone-mark', title: 'Think out loud in the margins',
+    text: 'Highlight, draw, comment and stamp. Everything can be changed later, and shows in other PDF apps too.', guide: 'mark-up-a-pdf', more: 'More on marking up',
+    alt: 'A repair quote with a sentence highlighted in yellow and one item circled with a blue pen' },
+  { id: 'sign', icon: 'sign', name: 'Fill & sign', window: 'desktop-fill', phone: 'phone-sign', title: 'Forms, done and signed',
+    text: 'Go from field to field, then draw your signature, type it, or lift it off a photo of paper.', guide: 'sign-a-pdf', more: 'More on signing',
+    alt: 'A sign-up form for a river trip, filled in, with a signature on the line' },
+  { id: 'edit', icon: 'edit', name: 'Edit', window: 'desktop-edit', phone: 'phone-edit', title: 'Fix a word right on the page',
+    text: 'Pick a paragraph and type. The lines flow on, and tables keep their edges. It even works on scans.', guide: 'edit-a-pdf', more: 'More on editing',
+    alt: 'A paragraph of a letter, picked and ready for typing' },
+  { id: 'redact', icon: 'redact', name: 'Redact', window: 'desktop-marked', phone: 'phone-redact', title: 'Black it out for good',
+    text: 'Paddlefish finds phone, card and ID numbers for you, and deletes what you black out from the file.', guide: 'redact-a-pdf', more: 'More on redacting',
+    alt: 'A rental application with the phone number, email address and ID number marked to be redacted' },
+];
+---
+<section class="demo" aria-label="What it does">
+  <fieldset>
+    <legend class="unseen">Choose what to see</legend>
+    {jobs.map((job, i) => (
+      <label><input type="radio" name="job" id={`show-${job.id}`} checked={i === 0} class="unseen" /><Icon name={job.icon} /><span>{job.name}</span></label>
+    ))}
+  </fieldset>
+  <div class="stack">
+    {jobs.map((job, i) => (
+      <div class:list={['job', job.id]}>
+        <div class="words"><h2>{job.title}</h2><p>{job.text} <a href={`/guides/${job.guide}`}>{job.more}<span aria-hidden="true"> →</span></a></p></div>
+        <div class="screens">
+          <Frame kind="window"><Screen name={job.window} alt={job.alt} widths={[960, 1280, 1920, 2560]} sizes="(min-width: 1240px) 1040px, 88vw" first={i === 0} /></Frame>
+          <Frame kind="phone"><Screen name={job.phone} alt={`The same on a phone`} widths={[260, 390, 520, 786]} sizes="(min-width: 720px) 230px, 270px" /></Frame>
+        </div>
+      </div>
+    ))}
+  </div>
+</section>
+<style is:global>
+  .demo fieldset { border: 1px solid var(--hairline); background: var(--raised); border-radius: 22px; padding: 6px; margin: 0 auto; width: fit-content; max-width: 100%; display: flex; gap: 2px; box-shadow: 0 8px 24px -12px light-dark(#0a465055, #000) }
+  .demo label { position: relative; display: flex; align-items: center; gap: .5rem; min-height: 52px; padding: 0 1.1rem; border-radius: 16px; cursor: pointer; font-weight: 600; font-size: 1rem; white-space: nowrap; transition: background var(--quick) }
+  .demo label:hover { background: light-dark(#e9efef, #223035) }
+  .demo label:has(:checked) { background: var(--river-soft); color: light-dark(#06343b, #cdeff3) }
+  .demo label:has(:focus-visible) { outline: 3px solid var(--roe); outline-offset: 2px }
+  .demo .stack { display: grid }
+  .demo .job { grid-area: 1 / 1; visibility: hidden; opacity: 0; transition: opacity var(--morph), visibility var(--morph) }
+  .demo:has(#show-read:checked) .job.read, .demo:has(#show-mark:checked) .job.mark, .demo:has(#show-sign:checked) .job.sign,
+  .demo:has(#show-edit:checked) .job.edit, .demo:has(#show-redact:checked) .job.redact { visibility: visible; opacity: 1 }
+  .demo .words { display: grid; justify-items: center; text-align: center; gap: .35rem; padding: 1.4rem 0 1.5rem; min-height: 8.2rem; align-content: start }
+  .demo .words h2 { font-size: clamp(1.4rem, 1.2rem + .8vw, 1.9rem) }
+  .demo .words p { max-width: 44rem; color: var(--quiet) }
+  .demo .words a { white-space: nowrap }
+  .demo .screens { position: relative; padding: 0 60px 46px 0; max-width: 1100px; margin: 0 auto }
+  .demo .screens .phone { position: absolute; right: 0; bottom: 0; width: 230px }
+  @media (max-width: 1000px) { .demo .screens .phone { width: 180px; border-width: 7px; border-radius: 30px } .demo .screens .phone img { border-radius: 23px } .demo .screens { padding: 0 30px 40px 0 } }
+  @media (max-width: 719px) {
+    .demo fieldset { width: 100%; justify-content: space-between; border-radius: 20px }
+    .demo label { flex: 1; flex-direction: column; justify-content: center; gap: .2rem; padding: .5rem .1rem; font-size: clamp(.68rem, 3.1vw, .82rem); min-height: 58px; border-radius: 15px }
+    .demo .words { min-height: 12.2rem }
+    .demo .screens { padding: 0 } .demo .screens .window { display: none }
+    .demo .screens .phone { position: static; width: min(270px, 78%); margin: 0 auto; border-width: 9px; border-radius: 38px } .demo .screens .phone img { border-radius: 28px }
+  }
+</style>
