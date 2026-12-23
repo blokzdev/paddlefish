@@ -39,23 +39,30 @@ void main() {
         [PdfPoint(r.left + 12, r.bottom + 4), PdfPoint(r.left + 60, r.top + 2), PdfPoint(r.left + 108, r.bottom + 5)],
       ],
     );
-    await engine.applyMarkup(doc, MarkupChange(add: [mark]));
-    expect((await look(doc, 'signed-1')).$1, greaterThan(60));
 
-    // Other viewers draw it from the file.
-    final path = tempPath('signed.pdf');
-    await engine.save(doc, path);
-    final again = await PdfDocument.openFile(path);
-    addTearDown(again.dispose);
-    expect((await look(again, 'signed-2')).$1, greaterThan(60));
-    expect((await engine.readFields(again)).where((f) => f.name == 'signed'), hasLength(1));
-
-    // Moved away or gone, it leaves the field as it was.
-    await engine.applyMarkup(again, MarkupChange(remove: [mark]));
-    expect(await look(again, 'signed-3'), before);
-    // What someone typed is never hidden.
-    await engine.fillFields(doc, [(field, const FieldChange.text('Martin Osei'))], pages: {1});
-    await engine.applyMarkup(doc, MarkupChange(remove: [mark], add: [mark.copyWith(color: 0x1D3FA8)]));
-    expect((await look(doc, 'signed-4')).$1, greaterThan(60));
+    // Whether the field is empty or filled in, the signature shows, and so do the words.
+    for (final answer in ['', 'Martin Osei']) {
+      final form = tempPath('form.pdf'), clear = tempPath('clear.pdf'), signed = tempPath('signed.pdf');
+      await engine.fillFields(doc, [(field, FieldChange.text(answer))], pages: {1});
+      final words = (await look(doc, 'signed-words')).$1;
+      final painted = await engine.paintedUnder(doc, {
+        1: [mark.rect],
+      });
+      expect(painted[1], hasLength(1));
+      await engine.save(doc, form);
+      await engine.clearPaint(from: form, boxes: painted, to: clear);
+      final open = await PdfDocument.openFile(clear);
+      final (dark, blue) = await look(open, 'signed-1');
+      expect(blue, 0);
+      expect(dark, words == 0 ? 0 : greaterThan(words / 2), reason: 'letters have softer edges on white');
+      await engine.applyMarkup(open, MarkupChange(add: [mark]));
+      // Other viewers draw it from the file.
+      await engine.save(open, signed);
+      await open.dispose();
+      final again = await PdfDocument.openFile(signed);
+      expect((await look(again, 'signed-2')).$1, greaterThan(words + 60));
+      expect((await engine.readFields(again)).firstWhere((f) => f.name == 'signed').value, answer);
+      await again.dispose();
+    }
   });
 }

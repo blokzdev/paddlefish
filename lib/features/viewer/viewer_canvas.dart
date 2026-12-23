@@ -8,11 +8,11 @@ import 'package:flutter/rendering.dart' show BoxHitTestResult, RenderRepaintBoun
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/settings.dart';
 import '../../ui/feedback.dart';
 import '../../ui/keys.dart';
+import '../../ui/link.dart';
 import '../../ui/tokens.dart';
 import '../edit/edit_layer.dart';
 import '../edit/edit_menu.dart';
@@ -319,22 +319,7 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
     if (url == null) {
       return viewer.moves.follow(link.dest);
     }
-    // Only kinds of link a document has a good reason to hold. Never file: or intent:.
-    if (!const {'http', 'https', 'mailto', 'tel'}.contains(url.scheme)) {
-      say(context, "Paddlefish doesn't open this kind of link.");
-      return;
-    }
-    final go = await confirm(
-      context,
-      title: url.scheme.startsWith('http') ? 'Open ${url.host}?' : 'Open this link?',
-      body: url.toString(),
-      action: 'Open',
-      danger: false,
-    );
-    if (!go) return;
-    if (!await launchUrl(url, mode: LaunchMode.externalApplication) && context.mounted) {
-      say(context, 'No app on this device can open that link.');
-    }
+    return openLink(context, url);
   }
 }
 

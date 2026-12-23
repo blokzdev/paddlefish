@@ -103,6 +103,11 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 - Scanners write their hidden text in odd ways: a space of its own after each word, a word in two pieces, lines that run
   past the paper, and (an Epson, `indirect-rotation.pdf` of PyMuPDF) up to three quarters of the words beside their ink.
   `hasSlipped` counts how many lie on bare paper: 19% or more there, at most 3% in every other file.
+- PDFium's flattening takes a page at its word: it ignores a page size stated once for all pages, honors a crop larger
+  than the paper, and ticks a box whose state isn't stated. `_stateSize` and `flattenPage` settle all three first.
+- PDFium leaves half a pointer (`/N 00 R`) where a reference led nowhere. Other readers skip it, and so does `PlainPdf`.
+- `PdfPage.render` draws form fields and `FPDF_RenderPageBitmap` alone doesn't. Compare pages drawn the same way.
+- The passes over a collection take one core each. `PART=0 OF=3` and so on share the work between three.
 - A line may start with a star, a raised number or a blank of another size. Never take its size from its first letter.
 
 ## Git and GitHub

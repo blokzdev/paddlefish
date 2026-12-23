@@ -1,7 +1,8 @@
-/// Locks a finished PDF with a password, using AES-256 as set out in PDF 2.0 (security handler revision 6).
+/// The last pass over a file that PDFium saved, before it leaves the app: packing it, and locking it with a password.
 ///
-/// PDFium can open locked files but not make them, so locking is a last pass over the file it saved: encrypt every string
-/// and stream, then write a new index.
+/// PDFium writes every small thing out in full, so a file that came tightly packed could end up several times as large.
+/// It can also open locked files, but not make them. We use AES-256 as set out in PDF 2.0 (security handler revision 6):
+/// encrypt every string and stream, then write a new index.
 library;
 
 import 'dart:convert';
@@ -10,17 +11,63 @@ import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:collection/collection.dart';
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:pointycastle/export.dart'
     show AESEngine, CBCBlockCipher, ECBBlockCipher, KeyParameter, ParametersWithIV;
 
+import 'native.dart';
 import 'plain_pdf.dart';
 
-/// Replaces the unlocked PDF at [path] with one that needs [password] to open.
-Future<void> lockPdf(String path, String password) => Isolate.run(() {
-  final locked = lockBytes(File(path).readAsBytesSync(), password);
-  File(path).writeAsBytesSync(locked, flush: true);
-});
+/// Files larger than this are mostly pictures. Packing the rest wouldn't be worth the wait, nor the memory.
+const _tooLarge = 100 << 20;
+
+/// Whether the PDF at [path] has its small parts packed together.
+bool isTight(String path) {
+  final file = File(path).openSync();
+  try {
+    final length = file.lengthSync();
+    file.setPositionSync(max(0, length - 2048));
+    final last = RegExp(r'startxref\s+(\d+)').allMatches(latin1.decode(file.readSync(2048))).lastOrNull;
+    final at = int.parse(last?[1] ?? '0');
+    if (at <= 0 || at >= length) return false;
+    file.setPositionSync(at);
+    return RegExp(r'^\s*\d+\s+\d+\s+obj').hasMatch(latin1.decode(file.readSync(40)));
+  } finally {
+    file.closeSync();
+  }
+}
+
+/// Makes the PDF at [path], which PDFium saved without a password, ready to leave: [tight] packs it, and [password] locks
+/// it. A file that can't be packed stays as it is. One that can't be locked is an error.
+Future<void> finishPdf(String path, {String? password, bool tight = false}) async {
+  final file = File(path), mayPack = tight && await file.length() <= _tooLarge;
+  if (password == null && !mayPack) return;
+  final made = '$path.part';
+  try {
+    await Isolate.run(() {
+      final pdf = PlainPdf.parse(File(path).readAsBytesSync());
+      if (pdf.trailer.containsKey('/Encrypt')) throw const EngineException('This document is locked already.');
+      final bytes = password == null ? pdf.write(tight: true) : _lock(pdf, password, tight: mayPack);
+      File(made).writeAsBytesSync(bytes, flush: true);
+    });
+    await onEngine(_compare, (path, made, password));
+    await File(made).rename(path);
+  } catch (e) {
+    if (File(made).existsSync()) await File(made).delete();
+    if (password != null) rethrow;
+    debugPrint('Not packed: $e');
+  }
+}
+
+/// Makes sure that [made] opens and has the pages of [path], as it is about to take its place.
+void _compare((String path, String made, String? password) m) {
+  final (path, made, password) = m;
+  final before = withFile(path, pdf.FPDF_GetPageCount),
+      after = withFile(made, password: password, pdf.FPDF_GetPageCount);
+  if (before != after) throw const EngineException('This document could not be processed. Nothing was changed.');
+}
 
 final _random = Random.secure();
 Uint8List _randomBytes(int n) => Uint8List.fromList([for (var i = 0; i < n; i++) _random.nextInt(256)]);
@@ -64,7 +111,7 @@ Uint8List _harden(List<int> password, List<int> salt, [List<int> user = const []
   return Uint8List.fromList(k.sublist(0, 32));
 }
 
-Uint8List lockBytes(Uint8List plain, String password) {
+Uint8List _lock(PlainPdf pdf, String password, {required bool tight}) {
   final secret = utf8.encode(password).take(127).toList(), owner = _randomBytes(32);
   final fileKey = _randomBytes(32), noIv = Uint8List(16);
 
@@ -83,7 +130,7 @@ Uint8List lockBytes(Uint8List plain, String password) {
   final sealedPerms = Uint8List(16);
   (ECBBlockCipher(AESEngine())..init(true, KeyParameter(fileKey))).processBlock(perms, 0, sealedPerms, 0);
 
-  final pdf = PlainPdf.parse(plain), id = PdfText(_randomBytes(16));
+  final id = PdfText(_randomBytes(16));
   Object atom(String text) => PdfAtom(text);
   final lock = pdf.add({
     '/Filter': atom('/Standard'),
@@ -104,5 +151,5 @@ Uint8List lockBytes(Uint8List plain, String password) {
   });
   pdf.trailer['/Encrypt'] = lock;
   pdf.trailer['/ID'] = [id, id];
-  return pdf.write(seal: (data) => _seal(fileKey, data), open: lock.number);
+  return pdf.write(seal: (data) => _seal(fileKey, data), open: lock.number, tight: tight);
 }

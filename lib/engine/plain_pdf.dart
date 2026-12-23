@@ -10,6 +10,8 @@ import 'dart:io' show zlib;
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:collection/collection.dart';
+
 import 'native.dart' show EngineException;
 
 /// Dictionaries are maps from raw names, arrays are lists, and everything without inner structure is a [PdfAtom].
@@ -203,14 +205,15 @@ class PlainPdf {
   }
 
   /// Writes the file. Every string and stream goes through [seal], except in the object [open].
-  Uint8List write({Uint8List Function(Uint8List data)? seal, int? open}) {
-    final out = BytesBuilder(copy: false)..add(_head);
+  ///
+  /// [tight] packs the small things together and the rest by itself, which any reader since 2003 understands. We can't
+  /// read that back, so it is for files that are finished.
+  Uint8List write({Uint8List Function(Uint8List data)? seal, int? open, bool tight = false}) {
+    final out = BytesBuilder(copy: false)..add(tight ? _newerHead : _head);
     final offsets = <int, int>{};
-    for (final number in objects.keys.toList()..sort()) {
+    void put(int number, Object value, Uint8List Function(Uint8List)? s) {
       offsets[number] = out.length;
-      final s = number == open ? null : seal;
       out.add(ascii.encode('$number 0 obj\r\n'));
-      final value = objects[number]!;
       if (value is PdfData) {
         final data = s == null ? value.bytes : s(value.bytes);
         final head = BytesBuilder();
@@ -227,6 +230,20 @@ class PlainPdf {
       }
       out.add(ascii.encode('\r\nendobj\r\n'));
     }
+
+    final numbers = objects.keys.toList()..sort(), small = <int>[];
+    for (final number in numbers) {
+      final value = objects[number]!;
+      if (tight && value is! PdfData && number != open) {
+        small.add(number);
+      } else {
+        put(number, tight && value is PdfData ? _packed(value) : value, number == open ? null : seal);
+      }
+    }
+    if (tight) {
+      _writeTightIndex(out, offsets, small, (number, value) => put(number, value, seal));
+      return out.takeBytes();
+    }
     final index = out.length, last = offsets.keys.fold(0, max);
     final table = StringBuffer('xref\r\n0 ${last + 1}\r\n0000000000 65535 f\r\n');
     for (var i = 1; i <= last; i++) {
@@ -240,6 +257,66 @@ class PlainPdf {
       ..add(end.takeBytes())
       ..add(ascii.encode('\r\nstartxref\r\n$index\r\n%%EOF\r\n'));
     return out.takeBytes();
+  }
+
+  /// Packing things together came with PDF 1.5.
+  Uint8List get _newerHead =>
+      Uint8List.fromList(latin1.encode(latin1.decode(_head).replaceFirst(RegExp(r'%PDF-1\.[0-4]'), '%PDF-1.5')));
+
+  static PdfData _packed(PdfData data) {
+    // Descriptions of a file stay readable for tools that only look for them.
+    if (data.bytes.length < 100 || data.dict.keys.any(const {'/Filter', '/F'}.contains)) return data;
+    if ('${data.dict['/Type']}' == '/Metadata') return data;
+    final packed = PdfData.pack(data.bytes, data.dict);
+    return packed.bytes.length < data.bytes.length ? packed : data;
+  }
+
+  /// Writes the objects [small], many to a stream, and then where everything is: at one of [offsets], or in a stream.
+  void _writeTightIndex(
+    BytesBuilder out,
+    Map<int, int> offsets,
+    List<int> small,
+    void Function(int number, Object value) put,
+  ) {
+    PdfAtom atom(Object value) => PdfAtom('$value');
+    final homes = <int, (int stream, int index)>{};
+    var last = objects.keys.fold(0, max);
+    for (final group in small.slices(200)) {
+      final index = StringBuffer(), all = BytesBuilder(), home = ++last;
+      for (final (i, number) in group.indexed) {
+        index.write('$number ${all.length} ');
+        _put(all, objects[number]!, null);
+        all.addByte(10);
+        homes[number] = (home, i);
+      }
+      final data = Uint8List.fromList([...ascii.encode('$index'), ...all.takeBytes()]);
+      put(home, PdfData.pack(data, {'/Type': atom('/ObjStm'), '/N': atom(group.length), '/First': atom(index.length)}));
+    }
+    final self = ++last, start = offsets[self] = out.length;
+    // For each number: free, at a place in the file, or in a stream.
+    final places = BytesBuilder();
+    for (var i = 0; i <= last; i++) {
+      final (kind, a, b) = switch ((offsets[i], homes[i])) {
+        (final at?, _) => (1, at, 0),
+        (_, (final stream, final index)) => (2, stream, index),
+        _ => (0, 0, i == 0 ? 255 : 0),
+      };
+      places.add([kind, a >> 24 & 255, a >> 16 & 255, a >> 8 & 255, a & 255, b]);
+    }
+    final index = PdfData.pack(places.takeBytes(), {
+      ...trailer,
+      '/Type': atom('/XRef'),
+      '/Size': atom(last + 1),
+      '/W': [atom(1), atom(4), atom(1)],
+    });
+    final head = BytesBuilder();
+    _put(head, {...index.dict, '/Length': atom(index.bytes.length)}, null);
+    out
+      ..add(ascii.encode('$self 0 obj\r\n'))
+      ..add(head.takeBytes())
+      ..add(ascii.encode('stream\r\n'))
+      ..add(index.bytes)
+      ..add(ascii.encode('\r\nendstream\r\nendobj\r\nstartxref\r\n$start\r\n%%EOF\r\n'));
   }
 
   static void _put(BytesBuilder out, Object value, Uint8List Function(Uint8List)? seal) {
@@ -452,7 +529,10 @@ class _Parser {
         i += 2;
         final map = <String, Object>{};
         for (_space(); b[i] != 0x3E; _space()) {
-          final key = _word(), value = _value();
+          final key = _word();
+          // PDFium may leave half a pointer behind, such as "/N 00 R", if it led nowhere.
+          if (!key.startsWith('/')) continue;
+          final value = _value();
           if (value != null) map[key] = value;
         }
         i += 2;

@@ -189,7 +189,7 @@ class Stage {
   Future<void> shot(String name) async {
     if (!Platform.environment.containsKey('SHOTS')) return;
     final boundary = tester.renderObject<RenderRepaintBoundary>(find.byType(RepaintBoundary).first);
-    final image = await boundary.toImage(pixelRatio: 1.5);
+    final image = await boundary.toImage(pixelRatio: double.parse(Platform.environment['SCALE'] ?? '1.5'));
     final png = await image.toByteData(format: ui.ImageByteFormat.png);
     image.dispose();
     File('build/shots/$name.png')
@@ -211,7 +211,9 @@ class Stage {
       }
       await loader.load();
     }
-    // Android's own font, which a test doesn't have and would show as boxes.
-    await (FontLoader('sans-serif')..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'))).load();
+    // The systems' own fonts, which a test doesn't have and would show as boxes.
+    for (final own in ['sans-serif', 'Segoe UI']) {
+      await (FontLoader(own)..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'))).load();
+    }
   }
 }

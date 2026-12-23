@@ -58,7 +58,12 @@ class _LibraryPageState extends State<LibraryPage> {
         from: from,
         title: 'Make a PDF',
         choices: const [
-          SheetChoice(true, Icons.document_scanner_outlined, 'Scan paper', detail: 'With the camera'),
+          SheetChoice(
+            true,
+            Icons.document_scanner_outlined,
+            'Scan paper',
+            detail: "With the camera, in Google's scanner",
+          ),
           SheetChoice(
             false,
             Icons.library_add_outlined,

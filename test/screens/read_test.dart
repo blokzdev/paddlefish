@@ -8,6 +8,10 @@ import 'package:pdfrx/pdfrx.dart' show PdfViewer;
 
 import 'stage.dart';
 
+/// The version without its build number.
+String versionOf(File pubspec) =>
+    RegExp(r'^version: ([\d.]+)', multiLine: true).firstMatch(pubspec.readAsStringSync())!.group(1)!;
+
 void main() {
   const windows = TargetPlatformVariant({TargetPlatform.windows});
   LiveTestWidgetsFlutterBinding().framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
@@ -87,6 +91,10 @@ void main() {
     expect(find.text('Old letter'), findsOneWidget);
     await stage.tapTip('Settings');
     await stage.shot('settings');
+    expect(find.textContaining('Version ${versionOf(File('pubspec.yaml'))}.'), findsOneWidget);
+    await stage.tapText('Your documents stay on this device');
+    await stage.waitFor(find.text('What never leaves your device'));
+    await stage.shot('privacy');
   });
 
   testWidgets('locked and broken documents explain themselves', (tester) async {

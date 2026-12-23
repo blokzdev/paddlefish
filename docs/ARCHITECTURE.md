@@ -77,7 +77,7 @@ every page where a changed field shows, since PDFium only redraws the copies it 
 `FieldRules` recognizes what a field's scripts expect (a date and its pattern, a number, a sum) without running them, and
 the session works out the sums. `PrintedLabels` finds a field's name on the page when the form gives none worth showing.
 `FillModel` groups fields into one stop per question and counts what is left. A signature is an ordinary mark, also when
-it stands in a field, and `uncoverSignatures` keeps the field from hiding it.
+it stands in a field, and `field_shade.dart` keeps the field from hiding it.
 
 ## Pages and passwords
 
@@ -96,7 +96,8 @@ Printing again drops the old ones first. It never touches the page's own instruc
 Everything that makes new files ends in `_handOver` (`exports.dart`): save them, all to one folder if there are several, or
 share them. PDFs saved this way join the library.
 
-PDFium can open locked files but not make them, so `pdf_crypt.dart` encrypts the finished file (AES-256, revision 6). The
+PDFium writes every object out in full and can't lock a file, so `finish.dart` goes over what it saved: it packs small
+objects together if the file came that way (`isTight`) or is ours, and encrypts it if asked to (AES-256, revision 6). The
 live document keeps the lock it was opened with; a new password is applied to everything the session writes.
 
 ## Redacting
@@ -191,4 +192,7 @@ in for.
 
 `CORPUS=<folder> flutter test test/corpus_test.dart` rewrites text and pictures in every PDF in a folder without changing
 them, prints on the pages and takes that off again, and picks out pages. It reports each page that comes out different.
-Run it after touching the engine.
+Run it after touching the engine. `test/corpus_app_test.dart` opens the same folder in the app and visits every mode, view
+and tool with each document; `WIDE=1` does it on a desktop.
+
+`tool/store/scenes_test.dart` sets the scenes for the store's pictures, and `tool/store/render.js` puts words around them.

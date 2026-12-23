@@ -25,3 +25,14 @@ keyPassword=...
 ```
 
 Never commit the key or its passwords.
+
+## Google Play
+
+Play wants one bundle instead of an app per processor:
+
+```bash
+flutter build appbundle --release    # build/app/outputs/bundle/release/app-release.aab
+```
+
+Raise both parts of `version:` in `pubspec.yaml` for every upload, such as `1.0.1+2`. Everything to fill in is in
+[the store listing](STORE.md).

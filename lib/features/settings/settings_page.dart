@@ -10,6 +10,7 @@ import '../../ui/keys.dart';
 import '../../ui/mark.dart';
 import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
+import 'privacy_page.dart';
 import 'shortcuts_sheet.dart';
 
 class SettingsPage extends StatelessWidget {
@@ -76,10 +77,11 @@ class SettingsPage extends StatelessWidget {
                     onTap: () => showShortcuts(context),
                   ),
                 heading('Privacy'),
-                const ListTile(
+                ListTile(
                   contentPadding: inset,
-                  title: Text('Nothing leaves this device'),
-                  subtitle: Text('No account, no ads, no tracking. Paddlefish works entirely offline.'),
+                  title: const Text('Your documents stay on this device'),
+                  subtitle: const Text('No account, no ads, no tracking. Read what that means.'),
+                  onTap: () => Navigator.push(context, PrivacyPage.route()),
                 ),
                 ListTile(
                   contentPadding: inset,

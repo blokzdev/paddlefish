@@ -306,41 +306,6 @@ void writeMarkup(FPDF_DOCUMENT doc, FPDF_PAGE page, Markup m, FontPaths fonts) =
   }
 });
 
-/// Lets signatures show on form fields. Many viewers draw fields over all else, so a field with a color of its own
-/// would hide the signature put in it. An empty one goes without its color, but not its lines, while it is signed.
-void uncoverSignatures(FPDF_DOCUMENT doc, FPDF_PAGE page, int number) => using((a) {
-  final origin = PageOrigin.of(page), r = a<FS_RECTF>();
-  final signatures = [
-    for (final m in readMarkup(doc, number))
-      if (m.type == MarkupType.signature) origin.toRaw(m.rect),
-  ];
-  for (var i = 0; i < pdf.FPDFPage_GetAnnotCount(page); i++) {
-    final annot = pdf.FPDFPage_GetAnnot(page, i);
-    if (annot == nullptr) continue;
-    try {
-      if (pdf.FPDFAnnot_GetSubtype(annot) != FPDF_ANNOT_WIDGET || pdf.FPDFAnnot_GetRect(annot, r) == 0) continue;
-      final box = PdfRect(r.ref.left, r.ref.top, r.ref.right, r.ref.bottom), signed = signatures.any(box.overlaps);
-      final look = readWide((b, n) => pdf.FPDFAnnot_GetAP(annot, FPDF_ANNOT_APPEARANCEMODE_NORMAL, b, n));
-      final isOpen = look.contains('%was ');
-      // Leave alone what holds words or a picture.
-      if (signed == isOpen || signed && look.contains(RegExp(r'\b(Tj|TJ|Do)\b'))) continue;
-      // What painted an area no longer does, with a note of what it was.
-      final next = signed
-          ? look.replaceAllMapped(
-              RegExp(r'(?<=^|\s)[fFbB]\*?(?=\s|$)'),
-              (m) => '${const {'b': 's', 'B': 'S'}[m[0]![0]] ?? 'n'} %was ${m[0]}\n',
-            )
-          : look.replaceAllMapped(RegExp(r'[nsS] %was (\S+)\n'), (m) => m[1]!);
-      if (next == look) continue;
-      // Fields draw from their own corner, but what we write draws from the page's.
-      final move = '1 0 0 1 ${num2(box.left)} ${num2(box.bottom)} cm\n';
-      pdf.FPDFAnnot_SetAP(annot, FPDF_ANNOT_APPEARANCEMODE_NORMAL, a.wide(look.startsWith(move) ? next : '$move$next'));
-    } finally {
-      pdf.FPDFPage_CloseAnnot(annot);
-    }
-  }
-});
-
 void _setRect(FPDF_ANNOTATION annot, PdfRect r) => using((a) {
   final rect = a<FS_RECTF>();
   rect.ref
