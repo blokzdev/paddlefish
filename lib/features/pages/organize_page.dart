@@ -468,6 +468,7 @@ class _OrganizePageState extends State<OrganizePage> {
           ctrl(LogicalKeyboardKey.keyY): () => _step(_future, _past),
           ctrl(LogicalKeyboardKey.keyZ, shift: true): () => _step(_future, _past),
           if (some) const SingleActivator(LogicalKeyboardKey.delete): _delete,
+          if (!_busy) ctrl(LogicalKeyboardKey.keyS): _done,
           if (some) ctrl(LogicalKeyboardKey.keyR): () => _turn(1),
           if (some) ctrl(LogicalKeyboardKey.keyR, shift: true): () => _turn(-1),
           const SingleActivator(LogicalKeyboardKey.escape): () => Navigator.maybePop(context),

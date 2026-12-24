@@ -116,13 +116,19 @@ class _DrawSurfaceState extends State<_DrawSurface> {
   ViewerModel get viewer => widget.viewer;
   MarkupModel get model => viewer.markup;
 
+  static const _freehand = {MarkTool.pen, MarkTool.marker, MarkTool.eraser};
+
+  /// The other end of a pen rubs out what the pen draws.
+  MarkTool _toolOf(PageStroke s) =>
+      s.kind == PointerDeviceKind.invertedStylus && _freehand.contains(model.tool) ? MarkTool.eraser : model.tool!;
+
   void _start(PageStroke s) {
     model.isDrawing = true;
     _swipe = Object();
     _points.clear();
     _began = DateTime.now();
     _wet.removeWhere((w) => _began.difference(w.$1) > const Duration(milliseconds: 500));
-    if (model.tool!.group == ToolGroup.words) unawaited(model.loadText(s.spot.number));
+    if (_toolOf(s).group == ToolGroup.words) unawaited(model.loadText(s.spot.number));
     _draw(s);
   }
 
@@ -136,7 +142,7 @@ class _DrawSurfaceState extends State<_DrawSurface> {
     setState(() => _eraserAt = null);
     if (!model.isDrawing) return;
     model.isDrawing = false;
-    final spot = s.spot, tool = model.tool!, draft = model.draft.value;
+    final spot = s.spot, tool = _toolOf(s), draft = model.draft.value;
     model.hideOptions();
     if (s.travelled < 6 && _tapMark(tool, s.at)) return;
     if (s.travelled < 12 && viewer.mode == ViewerMode.fill) {
@@ -211,7 +217,7 @@ class _DrawSurfaceState extends State<_DrawSurface> {
   }
 
   void _draw(PageStroke s) {
-    final spot = s.spot, tool = model.tool!, at = spot.clamp(s.at), from = s.from;
+    final spot = s.spot, tool = _toolOf(s), at = spot.clamp(s.at), from = s.from;
     switch (tool) {
       case MarkTool.pen || MarkTool.marker:
         _points.add(spot.toPage(at));
@@ -273,6 +279,7 @@ class _DrawSurfaceState extends State<_DrawSurface> {
   @override
   Widget build(BuildContext context) => PageTouch(
     pdf: viewer.pdf,
+    freehand: _freehand.contains(model.tool),
     cursor: switch (model.tool?.group) {
       ToolGroup.words || ToolGroup.text => SystemMouseCursors.text,
       _ => SystemMouseCursors.precise,

@@ -85,5 +85,10 @@ fish. Everything is flat cut paper, moved by scrolling or by hand.
 - With a mouse: what is under it lights up, one click acts, a drag moves, Shift or Ctrl adds, a right-click offers what else
   there is. With a finger: a tap picks, another opens, holding adds.
 - A hint is there until the reader has done it once, and again when something they tried can't work. Then it says why.
+- A pen on the page wins over the hand beside it. Its other end rubs out. Once a pen has been used, fingers no longer draw,
+  but they still tap, move and zoom.
+- With keys, an orange ring shows where you are, on every button. Nothing needs a mouse: Tab goes on, arrows go around
+  inside, Esc goes back, and the menu key opens what a right-click would.
+- To a screen reader a page is its paragraphs, its headings to jump between, and its links by their words.
 - Tooltips name the key that does the same, wherever there is a keyboard.
 - Minimum target 48 dp. Text contrast at least 4.5:1 in both themes.

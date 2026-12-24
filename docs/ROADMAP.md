@@ -193,14 +193,14 @@ are gone through, and nothing is released until they work in the build that peop
 
 ## Phase 27 – Every screen
 Tablets, foldables, Chromebooks and small windows, as well cared for as phones and PCs.
-- [ ] Testers use the app at each size: small phone, phone on its side, folded and unfolded, both tablets, half a screen
-- [ ] Folding, turning and resizing in the middle of anything keeps the place, the words typed and the marks
-- [ ] Room is used well at every width: dialogs, bars, two pages, organizing pages, the list of documents
-- [ ] Keyboard, mouse and pen work on Android as they do on Windows
+- [x] Testers use the app at each size: small phone, phone on its side, folded and unfolded, both tablets, half a screen
+- [x] Folding, turning and resizing in the middle of anything keeps the place, the words typed and the marks
+- [x] Room is used well at every width: dialogs, bars, two pages, organizing pages, the list of documents
+- [x] Keyboard, mouse and pen work on Android as they do on Windows, and a hand may rest on the page while the pen writes
 - [x] Everything on a screen is apart and has a name for screen readers
-- [ ] So do the links and form fields in a page, for which `pdfrx` has none
+- [x] So do the links and form fields in a page, and its words come in whole paragraphs, with headings to jump between
 - [x] The fish sits in the middle of its icon, as it does in the store
-- [ ] A test takes every main screen at every size, so that it stays this way
+- [x] A test takes every main screen at every size, so that it stays this way
 
 ## Phase 28 – Privacy and terms
 Who makes Paddlefish, what it keeps and what we answer for, in words that anyone understands. In the app as on the website.

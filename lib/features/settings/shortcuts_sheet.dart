@@ -53,6 +53,7 @@ const _shortcuts = {
     'Pick a range': 'Shift and arrows, Shift click',
     'Pick all': 'Ctrl A',
     'Rotate right and left': 'Ctrl R, Ctrl Shift R',
+    'Done': 'Ctrl S',
     'Delete': 'Delete',
   },
   'Forms': {'Next and previous field': 'Tab, Shift Tab', 'Check, choose or sign': 'Space', 'Done with a field': 'Esc'},
