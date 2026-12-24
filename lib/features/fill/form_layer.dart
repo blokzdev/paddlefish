@@ -10,6 +10,7 @@ import '../../ui/takes_focus.dart';
 import '../../ui/tokens.dart';
 import '../markup/tools.dart';
 import '../viewer/page_spot.dart';
+import '../viewer/pick_frame.dart';
 import '../viewer/viewer_model.dart';
 import 'fill_model.dart';
 import 'option_sheet.dart';
@@ -45,11 +46,9 @@ class FormLayer extends StatelessWidget {
                 // One editor moves from field to field, so the keyboard stays and no key is lost on the way.
                 key: const ValueKey('typing'),
                 rect: box.inflate(1.5),
-                child: FollowsCaret(
-                  onMove: (caret) {
-                    final corner = pdf.localToGlobal(Offset.zero);
-                    if (corner != null) viewer.moves.keepUp(caret.shift(-corner));
-                  },
+                child: _FieldSpot(
+                  viewer: viewer,
+                  field: f,
                   child: _FieldEditor(form: form, field: f, zoom: zoom),
                 ),
               )
@@ -217,6 +216,51 @@ class _TintPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_TintPainter old) => old.wash != wash || old.edge != edge || old.width != width;
+}
+
+/// Keeps the field that is typed into, or the line in it if it is a tall one, in sight above the keyboard and the dock.
+class _FieldSpot extends StatefulWidget {
+  const _FieldSpot({required this.viewer, required this.field, required this.child});
+  final ViewerModel viewer;
+  final PdfField field;
+  final Widget child;
+
+  @override
+  State<_FieldSpot> createState() => _FieldSpotState();
+}
+
+class _FieldSpotState extends State<_FieldSpot> with WidgetsBindingObserver, AboveDock {
+  /// The cursor, measured from the corner of the field.
+  Rect? _caret;
+
+  @override
+  ViewerModel get viewer => widget.viewer;
+
+  @override
+  Rect? boxOn(RenderBox desk) {
+    final field = context.findRenderObject() as RenderBox?;
+    if (field == null || !field.hasSize) return null;
+    final caret = _caret, corner = field.localToGlobal(Offset.zero, ancestor: desk);
+    return (field.size.height > 64 && caret != null ? caret.inflate(Gap.s) : Offset.zero & field.size).shift(corner);
+  }
+
+  @override
+  void didUpdateWidget(_FieldSpot old) {
+    super.didUpdateWidget(old);
+    if (identical(old.field, widget.field)) return;
+    _caret = null;
+    stayInSight();
+  }
+
+  void _follow(Rect caret) {
+    final pages = viewer.pdf.localToGlobal(Offset.zero);
+    if (pages != null) viewer.moves.keepUp(caret.shift(-pages));
+    _caret = caret.shift(-(context.findRenderObject()! as RenderBox).localToGlobal(Offset.zero));
+    stayInSight();
+  }
+
+  @override
+  Widget build(BuildContext context) => FollowsCaret(onMove: _follow, child: widget.child);
 }
 
 class _FieldEditor extends StatelessWidget {

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../ui/keys.dart';
+import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
 import '../scan/scan_reader.dart';
 import 'search_results.dart';
@@ -109,14 +110,16 @@ class _ViewerSearchBarState extends State<ViewerSearchBar> {
                 : Tooltip(
                     message: 'List all matches',
                     excludeFromSemantics: true,
-                    child: TextButton(
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(48, 48),
-                        padding: const EdgeInsets.symmetric(horizontal: Gap.s),
-                        textStyle: context.text.labelMedium,
+                    child: Builder(
+                      builder: (button) => TextButton(
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                          padding: const EdgeInsets.symmetric(horizontal: Gap.s),
+                          textStyle: context.text.labelMedium,
+                        ),
+                        onPressed: () => showMatches(context, from: button.place),
+                        child: Text(status, semanticsLabel: '$status. List all matches'),
                       ),
-                      onPressed: () => showMatches(context),
-                      child: Text(status, semanticsLabel: '$status. List all matches'),
                     ),
                   ),
           ),

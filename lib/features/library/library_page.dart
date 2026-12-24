@@ -285,13 +285,16 @@ class _LibraryPageState extends State<LibraryPage> {
     child: Row(
       children: [
         IconButton(tooltip: 'Close search', onPressed: _endSearch, icon: const Icon(Icons.arrow_back_rounded)),
-        Expanded(
-          child: TakesFocus(
-            builder: (focus) => TextField(
-              controller: _query,
-              focusNode: focus,
-              textInputAction: TextInputAction.search,
-              decoration: const InputDecoration(hintText: 'Search by name', isDense: true),
+        Flexible(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: TakesFocus(
+              builder: (focus) => TextField(
+                controller: _query,
+                focusNode: focus,
+                textInputAction: TextInputAction.search,
+                decoration: const InputDecoration(hintText: 'Search by name', isDense: true),
+              ),
             ),
           ),
         ),

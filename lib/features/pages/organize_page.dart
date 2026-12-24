@@ -482,7 +482,12 @@ class _OrganizePageState extends State<OrganizePage> {
                 onPressed: () => Navigator.maybePop(context),
                 icon: const Icon(Icons.close_rounded),
               ),
-              title: Text(some ? '${_picked.length} selected' : 'Organize pages'),
+              titleSpacing: Gap.xs,
+              // With undo and redo beside it, a small phone has room for smaller letters, but not for fewer.
+              title: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(some ? '${_picked.length} selected' : 'Organize pages'),
+              ),
               actions: [
                 if (_past.isNotEmpty || _future.isNotEmpty) ...[
                   IconButton(
@@ -529,29 +534,25 @@ class _OrganizePageState extends State<OrganizePage> {
     children: some
         ? [
             // A phone has room for one of these. It gets everywhere, too.
-            if (context.isWide)
+            if (context.isRoomy)
               DockButton(icon: Icons.rotate_left_rounded, label: 'Rotate left', onPressed: () => _turn(-1)),
             DockButton(
               icon: Icons.rotate_right_rounded,
-              label: context.isWide ? 'Rotate right' : 'Rotate',
+              label: context.isRoomy ? 'Rotate right' : 'Rotate',
               name: 'Rotate right',
               onPressed: () => _turn(1),
             ),
-            _from(
-              (at) => DockButton(
-                icon: Icons.low_priority_rounded,
-                label: 'Move',
-                onPressed: () => _askWhere(from: at()),
-              ),
+            DockButton(
+              icon: Icons.low_priority_rounded,
+              label: 'Move',
+              onOpen: (at) => _askWhere(from: at),
             ),
             DockButton(icon: Icons.delete_outline_rounded, label: 'Delete', onPressed: _delete),
-            _from(
-              (at) => DockButton(
-                icon: Icons.file_copy_outlined,
-                label: 'Save as',
-                name: 'Save or share these pages',
-                onPressed: () => _export(from: at()),
-              ),
+            DockButton(
+              icon: Icons.file_copy_outlined,
+              label: 'Save as',
+              name: 'Save or share these pages',
+              onOpen: (at) => _export(from: at),
             ),
             DockButton(icon: Icons.copy_all_rounded, label: 'Duplicate', onPressed: _duplicate),
             _addButton('Add'),
@@ -562,17 +563,11 @@ class _OrganizePageState extends State<OrganizePage> {
           ],
   );
 
-  Widget _addButton(String label) => _from(
-    (at) => DockButton(
-      icon: Icons.add_rounded,
-      label: label,
-      onPressed: _busy ? null : () => _add(from: at()),
-    ),
+  Widget _addButton(String label) => DockButton(
+    icon: Icons.add_rounded,
+    label: label,
+    onOpen: _busy ? null : (at) => _add(from: at),
   );
-
-  /// A button that can say where it is, for what opens beside it.
-  Widget _from(Widget Function(Rect Function() at) button) =>
-      Builder(builder: (context) => button(() => context.place));
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (event is KeyUpEvent || HardwareKeyboard.instance.isControlPressed) return KeyEventResult.ignored;

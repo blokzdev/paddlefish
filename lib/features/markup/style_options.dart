@@ -20,30 +20,34 @@ class StyleOptions extends StatelessWidget {
     final kind = tick ?? tool, variants = model.typing == null && kind != null ? kind.group.tools : const <MarkTool>[];
     final pale = type == MarkupType.highlight || type == MarkupType.marker || type == MarkupType.note;
     final sliders = type != null && type.hasStroke && kind?.group != ToolGroup.ticks;
+    final kinds = [
+      if (variants.length > 1)
+        for (final t in variants)
+          DockButton(
+            icon: t.icon,
+            label: t.label,
+            selected: t == kind,
+            onPressed: () => t == kind
+                ? null
+                : tick == null
+                ? model.take(t)
+                : model.turnTick(picked!, t),
+          ),
+    ];
+    // On a phone on its side they lie side by side, so that they don't cover half the page.
+    final isLow = context.isLow, isTogether = isLow && kinds.isNotEmpty && type != null && type != MarkupType.text;
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 420),
+      constraints: BoxConstraints(maxWidth: isLow ? 580 : 420),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: Gap.xs),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (variants.length > 1)
-              OptionRow([
-                for (final t in variants)
-                  DockButton(
-                    icon: t.icon,
-                    label: t.label,
-                    selected: t == kind,
-                    onPressed: () => t == kind
-                        ? null
-                        : tick == null
-                        ? model.take(t)
-                        : model.turnTick(picked!, t),
-                  ),
-              ]),
+            if (kinds.isNotEmpty && !isTogether) OptionRow(kinds),
             if (type != null && style != null) ...[
               if (type == MarkupType.text) ..._textRows(context, style),
               OptionRow([
+                if (isTogether) ...[...kinds, const DockDivider()],
                 for (final c in pale ? highlighterColors : (type == MarkupType.signature ? signatureInks : inkColors))
                   InkSwatch(
                     color: c,
@@ -52,22 +56,30 @@ class StyleOptions extends StatelessWidget {
                   ),
               ]),
               if (sliders)
-                _slider(
-                  label: 'Thickness',
-                  value: style.width,
-                  min: type == MarkupType.marker ? 6 : 0.5,
-                  max: type == MarkupType.marker ? 36 : 12,
-                  show: (v) => '${v.toStringAsFixed(v < 10 ? 1 : 0)} pt',
-                  onDone: (v) => model.restyle(style.copyWith(width: v)),
-                ),
-              if (sliders)
-                _slider(
-                  label: 'Opacity',
-                  value: style.opacity,
-                  min: 0.1,
-                  max: 1,
-                  show: (v) => '${(v * 100).round()}%',
-                  onDone: (v) => model.restyle(style.copyWith(opacity: v)),
+                Flex(
+                  direction: isLow ? Axis.horizontal : Axis.vertical,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final slider in [
+                      _slider(
+                        label: 'Thickness',
+                        value: style.width,
+                        min: type == MarkupType.marker ? 6 : 0.5,
+                        max: type == MarkupType.marker ? 36 : 12,
+                        show: (v) => '${v.toStringAsFixed(v < 10 ? 1 : 0)} pt',
+                        onDone: (v) => model.restyle(style.copyWith(width: v)),
+                      ),
+                      _slider(
+                        label: 'Opacity',
+                        value: style.opacity,
+                        min: 0.1,
+                        max: 1,
+                        show: (v) => '${(v * 100).round()}%',
+                        onDone: (v) => model.restyle(style.copyWith(opacity: v)),
+                      ),
+                    ])
+                      isLow ? Expanded(child: slider) : slider,
+                  ],
                 ),
               if (type.isShape)
                 SizedBox(

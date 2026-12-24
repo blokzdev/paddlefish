@@ -218,7 +218,8 @@ mixin AboveDock<T extends StatefulWidget> on State<T>, WidgetsBindingObserver {
     if (dock == null || !dock.hasSize || desk == null) return;
     final box = boxOn(desk);
     if (box == null) return;
-    final ceiling = MediaQuery.paddingOf(context).top + ViewerScreen.barHeight + Gap.s;
+    final bar = context.isCramped && viewer.isTyping ? 0 : ViewerScreen.barHeight;
+    final ceiling = MediaQuery.paddingOf(context).top + bar + Gap.s;
     final floor = dock.localToGlobal(Offset.zero).dy - Gap.m;
     // What is too large to be seen as a whole is best left where it is, unless hardly any of it shows.
     final bottom = box.height > floor - ceiling ? box.top + 96 : box.bottom;

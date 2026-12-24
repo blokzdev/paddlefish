@@ -8,16 +8,19 @@ import '../../ui/tokens.dart';
 import '../markup/marks_list.dart';
 import 'viewer_model.dart';
 
-/// Contents in a sheet, for narrow screens.
-Future<void> showContentsSheet(BuildContext context) {
+/// Contents over the pages, for screens that have no room beside them. A card at [from] if there is space for one.
+Future<void> showContentsSheet(BuildContext context, {Rect? from}) {
   final viewer = context.viewer;
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
+  return showSheet<void>(
+    context,
+    from: from,
+    width: 360,
     builder: (context) => ViewerScope(
       viewer: viewer,
-      child: FractionallySizedBox(heightFactor: 0.86, child: ContentsPanel(onPicked: () => Navigator.pop(context))),
+      child: FractionallySizedBox(
+        heightFactor: context.isRoomy ? 1 : 0.86,
+        child: ContentsPanel(onPicked: () => Navigator.pop(context)),
+      ),
     ),
   );
 }
@@ -335,7 +338,7 @@ class _Bookmarks extends StatelessWidget {
         title: 'No bookmarks yet',
         body: !viewer.canBookmark
             ? 'Save this PDF first. Then you can mark the pages you want to find again.'
-            : context.isWide || !viewer.hasChanges
+            : context.isRoomy || !viewer.hasChanges
             ? 'Tap the ribbon at the top on any page you want to find again.'
             : 'On any page you want to find again, tap the three dots at the top, then "Bookmark this page".',
       );

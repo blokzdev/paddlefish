@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'keys.dart';
+import 'sheet.dart';
 import 'tokens.dart';
 
 /// The one floating bar at the bottom of a document. Whatever the reader is doing, its tools are here.
@@ -206,7 +207,8 @@ class DockButton extends StatelessWidget {
     super.key,
     required this.icon,
     required this.label,
-    required this.onPressed,
+    this.onPressed,
+    this.onOpen,
     this.selected = false,
     this.compact = false,
     this.tint,
@@ -220,6 +222,9 @@ class DockButton extends StatelessWidget {
   /// What it is called where there is more room, and for screen readers.
   final String name;
   final VoidCallback? onPressed;
+
+  /// Instead of [onPressed], for what opens beside the button. It is told where the button is.
+  final ValueChanged<Rect>? onOpen;
   final bool selected, compact;
 
   /// Colour the tool will draw with, shown as a small bar under its icon.
@@ -230,7 +235,8 @@ class DockButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = onPressed == null
+    final open = onOpen, press = open == null ? onPressed : () => open(context.place);
+    final color = press == null
         ? context.palette.quiet.withValues(alpha: 0.45)
         : selected
         ? context.colors.onPrimaryContainer
@@ -244,14 +250,14 @@ class DockButton extends StatelessWidget {
         child: Semantics(
           button: true,
           selected: selected,
-          enabled: onPressed != null,
+          enabled: press != null,
           label: name,
           excludeSemantics: true,
-          onTap: onPressed,
+          onTap: press,
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: InkWell(
-              onTap: onPressed,
+              onTap: press,
               borderRadius: BorderRadius.circular(Corner.m),
               child: AnimatedContainer(
                 duration: Motion.quick,

@@ -15,7 +15,7 @@ import 'viewer_model.dart';
 
 /// How pages look, turn and fit.
 Future<void> showViewOptions(BuildContext context, {Rect? from}) async {
-  final viewer = context.viewer, settings = viewer.settings, wide = context.isWide;
+  final viewer = context.viewer, settings = viewer.settings, roomy = context.isRoomy;
   final read = await showSheet<bool>(
     context,
     from: from,
@@ -42,7 +42,7 @@ Future<void> showViewOptions(BuildContext context, {Rect? from}) async {
               ),
             ),
             const SizedBox(height: Gap.xl),
-            if (wide) ...[
+            if (roomy) ...[
               Text('Size', style: context.text.titleMedium),
               const SizedBox(height: Gap.s),
               _ZoomRow(viewer),
@@ -146,8 +146,8 @@ Future<void> showViewerMenu(BuildContext context, {Rect? from, bool crowded = fa
   final choice = await showChoices<Future<void> Function()>(
     context,
     from: from,
-    // On wide screens it opens right under the name.
-    title: context.isWide ? null : session.source.title,
+    // With enough room it opens right under the name.
+    title: context.isRoomy ? null : session.source.title,
     choices: [
       if (crowded) ...[
         SheetChoice(() async => viewer.search.open(), Icons.search_rounded, 'Search in document'),
@@ -157,14 +157,13 @@ Future<void> showViewerMenu(BuildContext context, {Rect? from, bool crowded = fa
               : SheetChoice(() async => viewer.toggleBookmark(), Icons.bookmark_outline_rounded, 'Bookmark this page'),
       ],
       SheetChoice(() => organizePages(context, viewer), Icons.grid_view_rounded, 'Organize pages'),
-      if (!context.isWide) ...[
+      if (!context.isRoomy)
         SheetChoice(
           () async => viewer.enter(ViewerMode.redact),
           Icons.visibility_off_outlined,
           'Redact',
           detail: 'Remove private details for good',
         ),
-      ],
       SheetChoice(
         () => showTools(context, viewer, from: from),
         Icons.construction_rounded,

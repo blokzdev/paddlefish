@@ -15,12 +15,26 @@ abstract final class Motion {
   static const curve = Curves.easeOutCubic;
 }
 
-/// Width from which side content sits beside the page instead of in a sheet.
-const double kWide = 900;
+/// Width from which there is room for every button, and options open at theirs instead of coming up from the bottom.
+const double kRoomy = 600;
+
+/// Width from which side content sits beside the page instead of over it.
+const double kWide = 840;
 const double kDockHeight = 60;
 
 extension Layout on BuildContext {
+  bool get isRoomy => MediaQuery.sizeOf(this).width >= kRoomy;
   bool get isWide => MediaQuery.sizeOf(this).width >= kWide;
+
+  /// Whether there is width to spare but hardly any height, as on a phone on its side.
+  bool get isLow => MediaQuery.heightOf(this) < 480 && isRoomy;
+
+  /// Whether a keyboard leaves room for only a few lines, as it does on a phone on its side.
+  bool get isCramped {
+    final keyboard = MediaQuery.viewInsetsOf(this).bottom;
+    return keyboard > 0 && MediaQuery.sizeOf(this).height - keyboard < 320;
+  }
+
   bool get isDark => Theme.of(this).brightness == Brightness.dark;
   Palette get palette => Theme.of(this).extension<Palette>()!;
   TextTheme get text => Theme.of(this).textTheme;

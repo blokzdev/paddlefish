@@ -29,8 +29,19 @@ class MarkupDock extends StatelessWidget {
     if (model.typing != null) {
       return Dock(
         id: 'typing',
-        above: StyleOptions(model: model),
-        children: [DockButton(icon: Dock.doneIcon, label: 'Done', selected: true, onPressed: model.finishText)],
+        above: !context.isCramped || model.options ? StyleOptions(model: model) : null,
+        children: [
+          DockButton(icon: Dock.doneIcon, label: 'Done', selected: true, onPressed: model.finishText),
+          if (context.isCramped) ...[
+            const DockDivider(),
+            DockButton(
+              icon: Icons.palette_outlined,
+              label: 'Style',
+              selected: model.options,
+              onPressed: model.toggleOptions,
+            ),
+          ],
+        ],
       );
     }
     if (picked != null) return _pickedDock(context, viewer, picked);
@@ -62,11 +73,11 @@ class MarkupDock extends StatelessWidget {
         DockButton(
           icon: Icons.add_photo_alternate_outlined,
           label: 'Insert',
-          onPressed: () => _insert(context, viewer),
+          onOpen: (at) => _insert(context, viewer, from: at),
         ),
-        // Where people on a phone look first for a way to black something out. Wide screens show it beside this dock's
-        // own button.
-        if (!context.isWide)
+        // Where people on a phone look first for a way to black something out. Larger screens show it beside this
+        // dock's own button.
+        if (!context.isRoomy)
           DockButton(
             icon: Icons.visibility_off_outlined,
             label: 'Redact',
@@ -118,11 +129,11 @@ class MarkupDock extends StatelessWidget {
     );
   }
 
-  Future<void> _insert(BuildContext context, ViewerModel viewer) async {
+  Future<void> _insert(BuildContext context, ViewerModel viewer, {required Rect from}) async {
     viewer.markup.take(null);
     final choice = await showChoices<String>(
       context,
-      from: context.place,
+      from: from,
       title: 'Insert',
       choices: const [
         SheetChoice('picture', Icons.image_outlined, 'Picture', detail: 'From this device'),

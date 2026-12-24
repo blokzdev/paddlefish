@@ -158,6 +158,14 @@ class Stage {
     await settle();
   }
 
+  /// Opens a keyboard of this [height], or closes it. While it is open it lies over the gesture bar.
+  Future<void> keyboard(double height) async {
+    final ratio = tester.view.devicePixelRatio;
+    tester.view.viewInsets = FakeViewPadding(bottom: height * ratio);
+    tester.view.padding = FakeViewPadding(top: tester.view.padding.top, bottom: height > 0 ? 0 : 24 * ratio);
+    await settle();
+  }
+
   String fixture(String name, {String? as}) =>
       File('test/fixtures/$name.pdf').copySync(p.join(root.path, '${as ?? name}.pdf')).path;
 

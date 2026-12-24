@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
@@ -308,7 +309,8 @@ class _Preview extends StatelessWidget {
       ),
     );
     return Container(
-      height: edge == null ? 248 : 168,
+      // Low enough for the first choices to be in sight below it.
+      height: min(edge == null ? 248 : 168, MediaQuery.heightOf(context) * 0.3),
       clipBehavior: Clip.antiAlias,
       padding: edge == null
           ? const EdgeInsets.all(Gap.m)

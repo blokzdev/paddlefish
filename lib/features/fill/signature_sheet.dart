@@ -86,7 +86,7 @@ class _SignatureSheetState extends State<_SignatureSheet> {
   int _color = signatureInks.first;
 
   late final _strokes = widget.pad.strokes;
-  final _name = TextEditingController();
+  final _name = TextEditingController(), _chosen = GlobalKey();
   int _hand = 0;
   ({Uint8List png, Size size})? _picture;
   bool _busy = false;
@@ -321,11 +321,19 @@ class _SignatureSheetState extends State<_SignatureSheet> {
       maxLength: 40,
       onSubmitted: (_) => _ready ? unawaited(_use()) : null,
       decoration: const InputDecoration(hintText: 'Your name or initials', counterText: ''),
-      onChanged: (_) => setState(() => _problem = null),
+      onChanged: (_) {
+        setState(() => _problem = null);
+        // Above a keyboard there may be room for the name and one signature. Nobody should have to type blind.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final chosen = _chosen.currentContext;
+          if (chosen != null) unawaited(Scrollable.ensureVisible(chosen, alignmentPolicy: .keepVisibleAtEnd));
+        });
+      },
     ),
     const SizedBox(height: Gap.m),
     for (final (i, family) in _hands.indexed)
       Padding(
+        key: i == _hand ? _chosen : null,
         padding: const EdgeInsets.only(bottom: Gap.s),
         child: Semantics(
           button: true,
