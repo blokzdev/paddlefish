@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../ui/link.dart';
 import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
 import '../edit/edit_menu.dart';
 import '../markup/markup_dock.dart';
 import '../markup/tools.dart';
+import 'links.dart';
 import 'page_spot.dart';
 import 'page_thumb.dart';
 import 'reader_page.dart';
@@ -64,6 +66,8 @@ Future<void> showPageMenu(ViewerModel viewer, Offset at) async {
   final page = PageSpot.under(viewer.pdf, box.globalToLocal(at), reach: 12)?.number ?? viewer.page;
   final words = viewer.selection, mark = words.isEmpty ? viewer.markup.markAt(box.globalToLocal(at)) : null;
   if (mark != null) viewer.markup.select(mark);
+  final url = mark == null && words.isEmpty ? await addressAt(viewer, box.globalToLocal(at)) : null;
+  if (!context.mounted) return;
   final choice = await showChoices<Function()>(
     context,
     from: at & Size.zero,
@@ -81,6 +85,10 @@ Future<void> showPageMenu(ViewerModel viewer, Offset at) async {
             ?_searchFor(viewer),
           ]
         : [
+            if (url != null) ...[
+              SheetChoice(() => openLink(context, url), Icons.open_in_new_rounded, 'Open link'),
+              SheetChoice(() => copyLink(context, url), Icons.link_rounded, 'Copy link'),
+            ],
             if (viewer.canBookmark)
               viewer.bookmarks.contains(page)
                   ? SheetChoice(() => viewer.toggleBookmark(page), Icons.bookmark_rounded, 'Remove bookmark')

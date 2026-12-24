@@ -415,8 +415,8 @@ class PageMoves extends ChangeNotifier {
     return way > 0 ? seen.bottom >= sheet.bottom - near : seen.top <= sheet.top + near;
   }
 
-  /// Moves the pages up by [height], or as far as they go. Returns how far that is.
-  double rise(double height) => pdf.isLaidOut ? _shift(Offset(0, height), duration: Motion.quick) : 0;
+  /// Puts the pages higher by [height], or as far as they go. Returns how far that is.
+  double rise(double height) => pdf.isLaidOut ? _shift(Offset(0, height)) : 0;
 
   double _shift(Offset by, {Duration duration = Duration.zero}) {
     final from = pdf.value.yZoomed;

@@ -3,6 +3,7 @@ import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import 'links.dart';
 import 'page_spot.dart';
 import 'reflow.dart';
 import 'viewer_model.dart';
@@ -13,9 +14,6 @@ class SpokenLayer extends StatefulWidget {
   const SpokenLayer({super.key, required this.viewer, required this.onLink});
   final ViewerModel viewer;
   final ValueChanged<PdfLink> onLink;
-
-  /// Whether [link] leads anywhere.
-  static bool leads(PdfLink link) => link.url != null || link.dest != null;
 
   @override
   State<SpokenLayer> createState() => _SpokenLayerState();
@@ -82,7 +80,7 @@ class _Said {
   static Future<List<_Said>> on(PdfPage page) async {
     final text = await page.loadStructuredText();
     final said = [for (final b in reflow(text)) _Said(b.text, b.box, isHeading: b.heading)];
-    for (final link in (await page.loadLinks()).where(SpokenLayer.leads)) {
+    for (final link in (await page.loadLinks()).where(leads)) {
       final box = link.rects.boundingRect(), at = box.center;
       final words = [
         for (final (i, letter) in text.charRects.indexed)

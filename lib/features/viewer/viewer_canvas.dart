@@ -13,7 +13,6 @@ import '../../core/settings.dart';
 import '../../engine/engine.dart' show MarkupType;
 import '../../ui/feedback.dart';
 import '../../ui/keys.dart';
-import '../../ui/link.dart';
 import '../../ui/tokens.dart';
 import '../edit/edit_layer.dart';
 import '../edit/edit_menu.dart';
@@ -21,11 +20,12 @@ import '../fill/form_layer.dart';
 import '../markup/markup_layer.dart';
 import '../redact/redact_layer.dart';
 import 'column_layout.dart';
+import 'links.dart';
 import 'night.dart';
 import 'page_menu.dart';
 import 'page_moves.dart';
-import 'spread_layout.dart';
 import 'spoken_layer.dart';
+import 'spread_layout.dart';
 import 'viewer_model.dart';
 
 /// The pages themselves.
@@ -62,7 +62,6 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
     }
   }
 
-  /// The viewer reports every annotation as a link. Only these really go somewhere.
   /// Picks the mark or form field at [at], or lets go of the one in hand. False if the tap was on neither.
   bool _pick(ViewerModel viewer, Offset at) {
     if (viewer.mode == ViewerMode.edit) {
@@ -237,12 +236,12 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
               linkHandlerParams: PdfLinkHandlerParams(
                 customPainter: (canvas, pageRect, page, links) {
                   final paint = Paint()..color = river.withValues(alpha: 0.10);
-                  for (final r in links.where(SpokenLayer.leads).expand((l) => l.rects)) {
+                  for (final r in links.where(leads).expand((l) => l.rects)) {
                     canvas.drawRect(r.toRectInDocument(page: page, pageRect: pageRect), paint);
                   }
                 },
-                onLinkTap: (link) => SpokenLayer.leads(link) && viewer.mode != ViewerMode.edit
-                    ? _followLink(context, viewer, link)
+                onLinkTap: (link) => leads(link) && viewer.mode != ViewerMode.edit
+                    ? followLink(context, viewer, link)
                     : _pick(viewer, _lastTouch),
               ),
               errorBannerBuilder: (context, error, _, _) =>
@@ -282,7 +281,7 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
                             fit: StackFit.expand,
                             children: [
                               if (viewer.mode != ViewerMode.edit) ...[
-                                SpokenLayer(viewer: viewer, onLink: (link) => _followLink(context, viewer, link)),
+                                SpokenLayer(viewer: viewer, onLink: (link) => followLink(context, viewer, link)),
                                 FormLayer(viewer: viewer),
                               ],
                               RedactLayer(viewer: viewer),
@@ -337,14 +336,6 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
         ),
       ),
     );
-  }
-
-  Future<void> _followLink(BuildContext context, ViewerModel viewer, PdfLink link) async {
-    final url = link.url;
-    if (url == null) {
-      return viewer.moves.follow(link.dest);
-    }
-    return openLink(context, url);
   }
 }
 

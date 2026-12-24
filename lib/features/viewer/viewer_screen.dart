@@ -78,7 +78,7 @@ class _Screen extends StatelessWidget {
                   valueListenable: viewer.lift,
                   builder: (context, lift, pages) => TweenAnimationBuilder(
                     tween: Tween(end: lift),
-                    duration: Motion.quick,
+                    duration: viewer.lift.glides ? Motion.quick : Duration.zero,
                     curve: Motion.curve,
                     builder: (context, lift, pages) => Transform.translate(offset: Offset(0, -lift), child: pages),
                     child: pages,

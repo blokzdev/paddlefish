@@ -222,6 +222,16 @@ void main() {
     await stage.shot('wide_page_menu');
     await stage.tapText('Bookmark this page');
     expect(viewer.isBookmarked, isTrue);
+
+    // A link has more to offer, wherever it is in a page.
+    final link = (await tester.runAsync(pdf.pages.first.loadLinks))!.firstWhere((l) => l.url != null);
+    final on = link.rects.first.toRectInDocument(page: pdf.pages.first, pageRect: sheet).center;
+    await tester.tapAt(pdf.documentToGlobal(on)!, buttons: kSecondaryButton, kind: PointerDeviceKind.mouse);
+    await stage.settle();
+    expect(find.text('Open link'), findsOne);
+    await stage.tapText('Copy link');
+    expect(find.text('Copied ${link.url}'), findsOne);
+
     // A click on the page leaves the bars alone.
     await click();
     await stage.settle();
