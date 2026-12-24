@@ -216,6 +216,18 @@ PageReading slipped(ScanPicture picture, PageReading reading) => PageReading(pic
       ]),
 ]);
 
+/// How a sheet is seen whose corners are at [corners], clockwise. With x and y from 0 to 1 on the sheet, the photo has it at
+/// (a x + b y + c, d x + e y + f) / (g x + h y + 1).
+List<double> seenAs(List<(double, double)> corners) {
+  final [p, q, r, s] = corners;
+  final ex = p.$1 - q.$1 + r.$1 - s.$1, ey = p.$2 - q.$2 + r.$2 - s.$2;
+  final ax = q.$1 - r.$1, ay = q.$2 - r.$2, bx = s.$1 - r.$1, by = s.$2 - r.$2, size = ax * by - bx * ay;
+  final g = (ex * by - bx * ey) / size, h = (ax * ey - ex * ay) / size;
+  final a = q.$1 - p.$1 + g * q.$1, b = s.$1 - p.$1 + h * s.$1;
+  final d = q.$2 - p.$2 + g * q.$2, e = s.$2 - p.$2 + h * s.$2;
+  return [a, b, p.$1, d, e, p.$2, g, h];
+}
+
 /// A photo of the page that is the picture at [page], lying on a table with its corners at [on], which are shares of the
 /// photo. The light falls in from the left.
 File photoOfPaper(
@@ -227,13 +239,7 @@ File photoOfPaper(
 }) {
   final sheet = img.decodeImage(File(page).readAsBytesSync())!.convert(format: img.Format.uint8, numChannels: 3);
   final photo = img.Image(width: width, height: height), chance = Random(7);
-  final [p, q, r, s] = [for (final (x, y) in on) (x * width, y * height)];
-  // From the sheet to the photo: (a x + b y + c, d x + e y + f) / (g x + h y + 1), with x and y from 0 to 1.
-  final ex = p.$1 - q.$1 + r.$1 - s.$1, ey = p.$2 - q.$2 + r.$2 - s.$2;
-  final ax = q.$1 - r.$1, ay = q.$2 - r.$2, bx = s.$1 - r.$1, by = s.$2 - r.$2, size = ax * by - bx * ay;
-  final g = (ex * by - bx * ey) / size, h = (ax * ey - ex * ay) / size;
-  final a = q.$1 - p.$1 + g * q.$1, b = s.$1 - p.$1 + h * s.$1, c = p.$1;
-  final d = q.$2 - p.$2 + g * q.$2, e = s.$2 - p.$2 + h * s.$2, f = p.$2;
+  final [a, b, c, d, e, f, g, h] = seenAs([for (final (x, y) in on) (x * width, y * height)]);
   for (final dot in photo) {
     final x = dot.x.toDouble(), y = dot.y.toDouble();
     final z = (d * h - e * g) * x + (b * g - a * h) * y + a * e - b * d;

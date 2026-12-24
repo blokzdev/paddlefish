@@ -148,6 +148,7 @@ class _TryFiles extends DesktopFiles {
 
   @override
   Future<List<String>> scan(String folder) async {
+    if (File('$_place/no-scanner').existsSync()) throw const NoScanner("Google's scanner isn't ready on this device.");
     final pages = Directory('$_place/paper').listSync().whereType<File>().toList()
       ..sort((a, b) => a.path.compareTo(b.path));
     final go = await _dialog<bool>(

@@ -19,6 +19,7 @@ import 'package:paddlefish/core/library.dart';
 import 'package:paddlefish/core/services.dart';
 import 'package:paddlefish/core/settings.dart';
 import 'package:paddlefish/engine/engine.dart';
+import 'package:paddlefish/engine/paper.dart';
 import 'package:paddlefish/engine/pictures.dart';
 import 'package:paddlefish/engine/windows_print.dart';
 import 'package:paddlefish/features/scan/scan_reader.dart';
@@ -27,6 +28,7 @@ import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../test/engine/support.dart' show assembled, tempPath;
+import 'papers.dart';
 
 const _size = Size(1240, 1754);
 const _letter = '''
@@ -138,6 +140,29 @@ void main() {
       }
       await document.dispose();
       expect(wrong, isEmpty);
+    });
+  });
+
+  testWidgets('finds the words on creased, dim, slanted and closely printed paper', (tester) async {
+    await tester.runAsync(() async {
+      final poor = <String>[];
+      for (final paper in papers) {
+        final photo = await paper.photograph(), corners = findPaper(photo);
+        if (corners == null) poor.add('${paper.name}: no paper was found');
+        final flat = flatten(photo, corners ?? wholePhoto), path = services.folders.workFile();
+        await services.engine.fromPictures([
+          (bytes: img.encodeJpg(flat, quality: 88), width: flat.width, height: flat.height),
+        ], path);
+        final scan = await PdfDocument.openFile(path), seen = await readScans(services, scan, Progress());
+        await scan.dispose();
+        final found = {for (final r in seen!.readings) ...r.words.map((w) => w.text)};
+        final words = paper.words.toList(), missing = words.where((w) => !found.contains(w)).toList();
+        final share = 1 - missing.length / words.length;
+        // Shown in the test's log, to see what a reader makes of it.
+        debugPrint('${paper.name}: ${(share * 100).round()} % of ${words.length} words, without ${missing.join(' ')}');
+        if (share < 0.9) poor.add('${paper.name}: only ${(share * 100).round()} %');
+      }
+      expect(poor, isEmpty);
     });
   });
 
