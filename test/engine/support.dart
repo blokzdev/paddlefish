@@ -53,7 +53,7 @@ String assembled(List<String> parts) {
 Future<void> startEngine() => pdfrxInitialize(tmpPath: _dir.path);
 
 /// The path of two pages with a form. The answers "Private Person", on page 1, and "Shared Secret", on both, stand one level
-/// above the boxes that show them. [twice] adds the second copy that only Acrobat reads, and the permit that comes with it.
+/// above the boxes that show them. "Hidden rate" is in no box at all. [twice] adds the second copy that only Acrobat reads, and the permit that comes with it.
 String formWithParents({bool twice = false}) {
   const font = '/Resources<</Font<</F1 5 0 R>>>>', widget = '/Type/Annot/Subtype/Widget/F 4/Rect';
   String stream(String rest, String code) => '<<$rest/Length ${code.length}>>stream\n$code\nendstream';
@@ -62,8 +62,8 @@ String formWithParents({bool twice = false}) {
   String page(int contents, String marks) =>
       '<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 300]$font/Contents $contents 0 R/Annots[$marks]>>';
   return assembled([
-    '<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[8 0 R 11 0 R]/DR<</Font<</F1 5 0 R>>>>/DA(/F1 12 Tf 0 g)'
-        '${twice ? '/XFA 15 0 R>>/Perms<</UR3 16 0 R>>>>' : '>>>>'}',
+    '<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[8 0 R 11 0 R 15 0 R]/DR<</Font<</F1 5 0 R>>>>/DA(/F1 12 Tf 0 g)'
+        '${twice ? '/XFA 16 0 R>>/Perms<</UR3 17 0 R>>>>' : '>>>>'}',
     '<</Type/Pages/Kids[3 0 R 4 0 R]/Count 2>>',
     page(6, '9 0 R 12 0 R'),
     page(7, '13 0 R'),
@@ -77,6 +77,7 @@ String formWithParents({bool twice = false}) {
     '<<$widget[30 140 230 170]/Parent 11 0 R/P 3 0 R/AP<</N 14 0 R>>>>',
     '<<$widget[30 140 230 170]/Parent 11 0 R/P 4 0 R/AP<</N 14 0 R>>>>',
     look('Shared Secret'),
+    '<</FT/Tx/T(rate)/V(Hidden rate)>>',
     if (twice) ...[stream('', '<xdp>Second copy</xdp>'), '<</Type/Sig/Reason(Permit)>>'],
   ]);
 }

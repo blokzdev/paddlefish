@@ -379,7 +379,7 @@ void main() {
   test('what was filled in on pages that are gone is gone', () async {
     final to = tempPath('second-page.pdf');
     await engine.arrange(from: formWithParents(), plan: const [PageSlot(2)], to: to);
-    expect(everythingIn(to), allOf(isNot(contains('Private')), contains('Shared Secret')));
+    expect(everythingIn(to), allOf(isNot(contains('Private')), contains('Shared Secret'), contains('Hidden rate')));
   });
 
   test('what a document says of its pages goes with them, and stays when they do', () async {

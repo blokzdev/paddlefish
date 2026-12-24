@@ -111,7 +111,7 @@ void arrangePages({required String from, String? password, required List<PageSlo
           if (slot.file == null && slot.page != null) now.putIfAbsent(slot.page!, () => i + 1);
         }
         mendChapters(file, chapters, count, now);
-        tidyFields(file);
+        tidyFields(file, keepsHidden: true);
         tidyTags(file);
       }
       file.dropUnused();

@@ -187,7 +187,7 @@ RedactionReport redactFile({required String from, String? password, required Red
     });
     dropReplaced(file, replaced);
     final words = {...what.words, for (final some in under.values) ...some.where(_isTelling)};
-    tidyFields(file);
+    tidyFields(file, keepsHidden: false);
     scrub(file, covered: under, words: words, chapters: chapters);
     File(to).writeAsBytesSync(file.write(), flush: true);
     final (:elsewhere, :unsearched) = _prove(to, what.areas, words);

@@ -10,8 +10,9 @@ import 'plain_pdf.dart';
 const redactedMark = 'PaddlefishGone';
 
 /// Takes fields that show on no page any more out of the form, answers and all. What stood in a box with a
-/// [redactedMark] goes from everywhere the same field shows.
-void tidyFields(PlainPdf file) {
+/// [redactedMark] goes from everywhere the same field shows. Fields that never had a box, which forms use to work things
+/// out, go too unless this [keepsHidden] ones.
+void tidyFields(PlainPdf file, {required bool keepsHidden}) {
   final marked = [
     for (final o in file.objects.values)
       if (o is Map<String, Object> && o.containsKey('/$redactedMark')) o,
@@ -35,7 +36,7 @@ void tidyFields(PlainPdf file) {
       field['/Kids'] = some;
       stays = some.isNotEmpty;
     } else {
-      stays = shown.contains(ref.number);
+      stays = shown.contains(ref.number) || keepsHidden && !field.containsKey('/Rect');
     }
     if (!stays) {
       gone.add(ref.number);

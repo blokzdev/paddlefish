@@ -42,7 +42,7 @@ void main() {
       }),
       to: to,
     );
-    expect(everythingIn(to), allOf(isNot(contains('Private')), contains('Shared Secret')));
+    expect(everythingIn(to), allOf(isNot(matches('Private|Hidden')), contains('Shared Secret')));
     // The same answer shows on two pages. Taken out of one, it can't stay in the other.
     await engine.redactFile(
       from: form,
