@@ -32,6 +32,9 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 - It draws every page at 200 dpi, whatever the screen shows, and keeps up to 100 MB of that. Drawing pages just as large
   as the screen needs (`getPageRenderingScale`) saves about 50 MB, but the letters come out visibly softer. Not worth it.
 - It breaks on a page so small that filling the view takes more than `maxScale`. `_closest` in the viewer keeps ahead.
+- To screen readers it gives a page line by line, and its links without a name. `SpokenLayer` says it better, so what it
+  says itself is left out (`ExcludeSemantics` around it).
+- With a key handler of its own it is an invisible stop for Tab. The app handles all keys, and switches that off.
 
 ## PDFium
 
@@ -70,6 +73,10 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 - Where a cursor is on the screen goes stale as soon as the page moves. Ask the `RenderEditable` each time.
 - Fields laid over a page take on the phone's text size. `ViewerCanvas` switches that off for all of its layers.
 - A text field that isn't in a scroll view can't bring its cursor into sight. `FollowsCaret` reports it instead.
+- What is picked is kept clear of the dock while that still changes its height: a hint above it goes, options open. So the
+  pages are lifted first, which can be taken back, and that turns into scrolling only once everything rests (`Lift`).
+  Scrolling at once goes too far, and the second tap of a double tap lands on something else.
+- `find.semantics.byLabel` finds several nodes. `isSemantics` wants one of them: `.evaluate().single`.
 
 ## Test documents
 
@@ -280,6 +287,7 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 - `PdfPage.render` draws form fields and `FPDF_RenderPageBitmap` alone doesn't. Compare pages drawn the same way.
 - The passes over a collection take one core each. `PART=0 OF=3` and so on share the work between three.
 - A line may start with a star, a raised number or a blank of another size. Never take its size from its first letter.
+- PDFium counts an empty signature field as a signature. Only one with a byte range has been signed.
 
 ## Pictures
 
@@ -292,6 +300,14 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   It only works outside of an isolate, and knows no TIFF.
 - What is see-through in a picture is black in its colors. Mind `a` when looking for ink or light.
 - Make test pictures with `convert`, but check them with Pillow: `convert` wrote a color page with one bit per color.
+
+## Names and licenses
+
+- On Windows, `CompanyName` in `Runner.rc` is part of the path of people's lists and signatures (`path_provider`). It says
+  Paddlefish, not Blokz Development Co., and has to stay that way.
+- Flutter's list of licenses only knows Dart packages. PDFium, what is in it, and Android's libraries are missing from it
+  without a word. `tool/licenses.py` gathers them: PDFium's from the archive that the build downloads, Google's from the
+  `third_party_licenses` files inside its libraries.
 
 ## Git and GitHub
 

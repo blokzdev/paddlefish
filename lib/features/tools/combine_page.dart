@@ -131,29 +131,22 @@ class _CombinePageState extends State<CombinePage> {
                 padding: const EdgeInsets.all(Gap.l),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: Gap.m,
                   children: [
-                    OutlinedButton.icon(
-                      onPressed: _add,
-                      icon: const Icon(Icons.add_rounded),
-                      label: const Text('Add PDFs or pictures'),
-                    ),
-                    if (_files.where((f) => f.wasLocked).firstOrNull case final locked?) ...[
-                      const SizedBox(height: Gap.m),
+                    if (_files.where((f) => f.wasLocked).firstOrNull case final locked?)
                       Text(
                         '"${locked.name}" has a password, but the new PDF won\'t. You can set one under Tools.',
                         style: context.text.bodyMedium!.copyWith(color: context.palette.quiet),
                         textAlign: TextAlign.center,
                       ),
-                    ],
-                    const SizedBox(height: Gap.m),
-                    FilledButton(
-                      onPressed: _files.isEmpty ? null : _combine,
-                      child: Text(switch (_pages) {
-                        0 => 'Make PDF',
-                        1 => 'Make a PDF with 1 page',
-                        _ => 'Make a PDF with $_pages pages',
-                      }),
-                    ),
+                    // Side by side where there is room, which leaves more of the list in sight on a phone on its side.
+                    if (context.isRoomy)
+                      Row(
+                        spacing: Gap.m,
+                        children: [for (final button in _buttons()) Expanded(child: button)],
+                      )
+                    else
+                      ..._buttons(),
                   ],
                 ),
               ),
@@ -163,6 +156,22 @@ class _CombinePageState extends State<CombinePage> {
       ),
     ),
   );
+
+  List<Widget> _buttons() => [
+    OutlinedButton.icon(
+      onPressed: _add,
+      icon: const Icon(Icons.add_rounded),
+      label: const Text('Add PDFs or pictures'),
+    ),
+    FilledButton(
+      onPressed: _files.isEmpty ? null : _combine,
+      child: Text(switch (_pages) {
+        0 => 'Make PDF',
+        1 => 'Make a PDF with 1 page',
+        _ => 'Make a PDF with $_pages pages',
+      }),
+    ),
+  ];
 }
 
 class _Row extends StatelessWidget {

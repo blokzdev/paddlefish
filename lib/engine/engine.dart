@@ -1,6 +1,7 @@
 /// The one door between the app and PDFium. Each call hops to the PDFium worker, does its work, and comes back.
 library;
 
+import 'dart:ffi' show nullptr;
 import 'dart:ui' show Rect;
 
 import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfDocument, PdfOutlineNode;
@@ -285,6 +286,17 @@ class Engine {
       scans.addReadings(from: m.$1, password: m.$2, readings: m.$3, turnsPages: m.$4, to: m.$5);
 
   /// What the file says about itself, by plain-language label. Leaves out anything blank.
+  /// Whether [doc] carries a digital signature, which only holds for as long as nothing in the file changes.
+  Future<bool> isSigned(PdfDocument doc) async => onEngine(_isSigned, await doc.address);
+  static bool _isSigned(int address) {
+    final doc = docAt(address);
+    // An empty field for one covers no part of the file.
+    for (var i = 0; i < pdf.FPDF_GetSignatureCount(doc); i++) {
+      if (pdf.FPDFSignatureObj_GetByteRange(pdf.FPDF_GetSignatureObject(doc, i), nullptr, 0) > 0) return true;
+    }
+    return false;
+  }
+
   Future<Map<String, String>> readDetails(PdfDocument doc) async => onEngine(_readDetails, await doc.address);
   static Map<String, String> _readDetails(int address) => using((a) {
     final doc = docAt(address);

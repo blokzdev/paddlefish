@@ -64,7 +64,9 @@ class DocumentSession extends ChangeNotifier {
     final tight = source.isNew || recovered != null || isTight(path);
     final session = DocumentSession._(files, folders, engine, source, document, password, path, tight).._stamp = stamp;
     if (recovered != null) session._savedAt = -1;
-    session._listen();
+    session
+      .._isSigned = await engine.isSigned(document)
+      .._listen();
     // A document that was just made is nowhere else yet.
     if (source.isNew) unawaited(session.keepForRecovery());
     return session;
@@ -802,6 +804,10 @@ class DocumentSession extends ChangeNotifier {
   };
   String? _stamp;
 
+  /// Whether the file has a digital signature of somebody. Saving over it breaks that, as it stands for the whole file.
+  bool get isSigned => _isSigned;
+  bool _isSigned = false;
+
   /// Where the file is kept as it was before it was first saved over. Goes when the document is closed.
   String? get original => _original;
   String? _original;
@@ -854,6 +860,7 @@ class DocumentSession extends ChangeNotifier {
       try {
         if (!await put(path)) return false;
         _size = File(path).lengthSync();
+        _isSigned = false;
       } finally {
         dropFile(path);
       }

@@ -212,8 +212,8 @@ class Question extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Above the keyboard of a phone on its side there is room for little more than the field and the buttons.
-    final isLow = MediaQuery.sizeOf(context).height - MediaQuery.viewInsetsOf(context).bottom < 320;
+    // Above the keyboard of a phone on its side there is room for the question and the field, with the buttons beside it.
+    final isLow = context.isCramped, isBeside = isLow && context.isRoomy;
     return AlertDialog(
       // With large text and a keyboard there may be little room left.
       scrollable: true,
@@ -221,11 +221,19 @@ class Question extends StatelessWidget {
       titlePadding: isLow ? const EdgeInsets.fromLTRB(Gap.xl, Gap.m, Gap.xl, 0) : null,
       contentPadding: isLow ? const EdgeInsets.fromLTRB(Gap.xl, Gap.s, Gap.xl, Gap.xs) : null,
       actionsPadding: isLow ? const EdgeInsets.fromLTRB(Gap.xl, 0, Gap.xl, Gap.xs) : null,
-      title: Text(title),
+      title: isBeside
+          ? Row(
+              spacing: Gap.s,
+              children: [
+                Expanded(child: Text(title)),
+                ...actions,
+              ],
+            )
+          : Text(title),
       content: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 400), child: body),
       actionsOverflowDirection: VerticalDirection.up,
       actionsOverflowButtonSpacing: Gap.s,
-      actions: actions,
+      actions: isBeside ? null : actions,
     );
   }
 }
@@ -388,35 +396,46 @@ class Notice extends StatelessWidget {
   final List<Widget> actions;
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: SingleChildScrollView(
-      padding: const EdgeInsets.all(Gap.xl),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 360),
-        child: Column(
+  Widget build(BuildContext context) {
+    // On a phone on its side the picture goes beside the words, so that the button below them stays in sight.
+    final isLow = context.isLow;
+    final words = ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 360),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(title, style: context.text.headlineSmall, textAlign: TextAlign.center),
+          if (body != null) ...[
+            const SizedBox(height: Gap.s),
+            Text(
+              body!,
+              style: context.text.bodyMedium!.copyWith(color: context.palette.quiet),
+              textAlign: TextAlign.center,
+            ),
+          ],
+          if (actions.isNotEmpty) ...[
+            SizedBox(height: isLow ? Gap.l : Gap.xl),
+            Wrap(spacing: Gap.s, runSpacing: Gap.s, alignment: WrapAlignment.center, children: actions),
+          ],
+        ],
+      ),
+    );
+    return Center(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.symmetric(horizontal: Gap.xl, vertical: isLow ? Gap.s : Gap.xl),
+        child: Flex(
+          direction: isLow ? Axis.horizontal : Axis.vertical,
           mainAxisSize: MainAxisSize.min,
+          spacing: isLow ? Gap.xl : Gap.l,
           children: [
             ?leading,
             if (icon != null) Icon(icon, size: 40, color: context.palette.quiet),
-            const SizedBox(height: Gap.l),
-            Text(title, style: context.text.headlineSmall, textAlign: TextAlign.center),
-            if (body != null) ...[
-              const SizedBox(height: Gap.s),
-              Text(
-                body!,
-                style: context.text.bodyMedium!.copyWith(color: context.palette.quiet),
-                textAlign: TextAlign.center,
-              ),
-            ],
-            if (actions.isNotEmpty) ...[
-              const SizedBox(height: Gap.xl),
-              Wrap(spacing: Gap.s, runSpacing: Gap.s, alignment: WrapAlignment.center, children: actions),
-            ],
+            isLow ? Flexible(child: words) : words,
           ],
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// Takes the place of anything that fails to draw, which would otherwise be a blank gray area. It may land outside the

@@ -3,6 +3,16 @@
 <!-- For the people who use Paddlefish. A release and Google Play show the part with its version (500 characters at most),
      and the website every version that is out. What's coming can be written down here as it is done. -->
 
+## 1.1.0
+
+- **Tablets, foldables and Chromebooks** get room where there is some: lists beside the pages, buttons side by side. Fold,
+  turn or resize in the middle of anything, and it stays before you.
+- **A pen** writes with your hand resting on the page, and its other end rubs out.
+- **Every button by keyboard**, with a ring that shows where you are.
+- **Screen readers** read whole paragraphs, jump between headings, and name links.
+- Right-click a link to copy it.
+- Paddlefish says so before a change breaks somebody's **digital signature**.
+
 ## 1.0.2
 
 - **Scanning paper** works, and scans can be searched. Both failed on Android in 1.0.1.

@@ -1,0 +1,28 @@
+---
+import Base from '../../parts/Base.astro';
+import Head from '../../parts/Head.astro';
+import Prose from '../../parts/Prose.astro';
+import { licenses, packages } from '../../licenses';
+const names = (part: string) => [...new Set(licenses[part].flatMap(([names]) => names))].sort((a, b) => a.localeCompare(b));
+---
+<Base title="Parts made by others: Paddlefish" description="The open source software and fonts in Paddlefish, who they are for, and the license of each.">
+  <Head title="Parts made by others" lead="Paddlefish stands on the work of many people who gave theirs away. Thank you. Here is who, and every license in full." />
+  <div class="wrap page"><Prose>
+    <h2>PDFium</h2>
+    <p>Reads, draws and writes the PDFs. It is the one in Chrome, and brings these along: {names('pdfium').filter((n) => n !== 'PDFium').join(', ')}.</p>
+    <p><a href="/licenses/pdfium.txt">The licenses of PDFium and its parts</a></p>
+    <h2>Flutter and Dart packages</h2>
+    <p><a href="https://github.com/flutter/flutter/blob/master/LICENSE">Flutter</a> draws the app, with these packages and the ones they build on. Each link leads to a license: {packages.map((name, i) => <>{i > 0 && ', '}<a href={`https://pub.dev/packages/${name}/license`}>{name}</a></>)}.</p>
+    <h2>On Android</h2>
+    <p>Google’s scanner and text reader, and the libraries that Android apps are built with. Google’s parts come under <a href="https://developers.google.com/ml-kit/terms">Google’s own terms</a>. What others made in them comes under licenses of its own.</p>
+    <details><summary>All {names('android').length} names</summary><p>{names('android').join(', ')}</p></details>
+    <p><a href="/licenses/android.txt">The licenses of these parts</a></p>
+    <h2>Fonts</h2>
+    <p>For the app, for this website, and for what you write in a PDF: {names('fonts').join(', ')}.</p>
+    <p><a href="/licenses/fonts.txt">The licenses of the fonts</a></p>
+  </Prose></div>
+</Base>
+<style>
+  .page { padding-bottom: clamp(4rem, 9vw, 7rem) }
+  summary { cursor: pointer; padding: .7rem 0 } details p { overflow-wrap: anywhere }
+</style>

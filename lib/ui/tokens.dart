@@ -15,12 +15,26 @@ abstract final class Motion {
   static const curve = Curves.easeOutCubic;
 }
 
-/// Width from which side content sits beside the page instead of in a sheet.
-const double kWide = 900;
+/// Width from which there is room for every button, and options open at theirs instead of coming up from the bottom.
+const double kRoomy = 600;
+
+/// Width from which side content sits beside the page instead of over it.
+const double kWide = 840;
 const double kDockHeight = 60;
 
 extension Layout on BuildContext {
+  bool get isRoomy => MediaQuery.sizeOf(this).width >= kRoomy;
   bool get isWide => MediaQuery.sizeOf(this).width >= kWide;
+
+  /// Whether there is width to spare but hardly any height, as on a phone on its side.
+  bool get isLow => MediaQuery.heightOf(this) < 480 && isRoomy;
+
+  /// Whether a keyboard leaves room for only a few lines, as it does on a phone on its side.
+  bool get isCramped {
+    final keyboard = MediaQuery.viewInsetsOf(this).bottom;
+    return keyboard > 0 && MediaQuery.sizeOf(this).height - keyboard < 320;
+  }
+
   bool get isDark => Theme.of(this).brightness == Brightness.dark;
   Palette get palette => Theme.of(this).extension<Palette>()!;
   TextTheme get text => Theme.of(this).textTheme;
@@ -153,6 +167,11 @@ ThemeData _build(Brightness brightness) {
 
   final round = RoundedRectangleBorder(borderRadius: BorderRadius.circular(Corner.m));
   const tall = Size(64, 48);
+  // Shows which button has the keys. After a tap there is nothing to show.
+  BorderSide? ring(Set<WidgetState> states) =>
+      states.contains(WidgetState.focused) && FocusManager.instance.highlightMode == FocusHighlightMode.traditional
+      ? BorderSide(color: p.roe, width: 2.5, strokeAlign: BorderSide.strokeAlignOutside)
+      : null;
   return ThemeData(
     useMaterial3: true,
     // The same touch-friendly sizes everywhere. Desktops would get smaller ones.
@@ -164,6 +183,7 @@ ThemeData _build(Brightness brightness) {
     fontFamily: body,
     extensions: [p],
     splashFactory: InkSparkle.splashFactory,
+    focusColor: scheme.primary.withValues(alpha: 0.22),
     appBarTheme: AppBarTheme(
       backgroundColor: surface,
       surfaceTintColor: Colors.transparent,
@@ -172,23 +192,34 @@ ThemeData _build(Brightness brightness) {
       centerTitle: false,
     ),
     filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(minimumSize: tall, shape: round, textStyle: text.labelLarge),
+      style: FilledButton.styleFrom(
+        minimumSize: tall,
+        shape: round,
+        textStyle: text.labelLarge,
+      ).copyWith(side: WidgetStateProperty.resolveWith(ring)),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         minimumSize: tall,
         shape: round,
         textStyle: text.labelLarge,
-        side: BorderSide(color: scheme.outline),
-      ),
+      ).copyWith(side: WidgetStateProperty.resolveWith((s) => ring(s) ?? BorderSide(color: scheme.outline))),
     ),
     textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(minimumSize: tall, shape: round, textStyle: text.labelLarge),
+      style: TextButton.styleFrom(
+        minimumSize: tall,
+        shape: round,
+        textStyle: text.labelLarge,
+      ).copyWith(side: WidgetStateProperty.resolveWith(ring)),
     ),
-    iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(minimumSize: const Size(48, 48))),
+    iconButtonTheme: IconButtonThemeData(
+      style: IconButton.styleFrom(minimumSize: const Size(48, 48))
+          .copyWith(side: WidgetStateProperty.resolveWith(ring)),
+    ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       backgroundColor: scheme.primary,
       foregroundColor: scheme.onPrimary,
+      focusColor: scheme.onPrimary.withValues(alpha: 0.3),
       elevation: 3,
       highlightElevation: 3,
       extendedTextStyle: text.labelLarge,

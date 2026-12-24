@@ -33,10 +33,10 @@ const topics: { name: string; questions: [string, string][] }[] = [
     {topics.map(({ name, questions }) => (
       <section><h2>{name}</h2><div>{questions.map(([q, a]) => <details><summary>{q}</summary><div class="answer" set:html={a} /></details>)}</div></section>
     ))}
-    <section class="else">
+    <section class="else" id="else">
       <h2>Something else?</h2>
-      <div><p>Tell us what you did, what happened, and whether it was on Android or Windows. Anyone can read what is written there, so leave out private documents.</p>
-      <a class="button slim" href="https://github.com/blokzdev/paddlefish/issues">Report it on GitHub</a></div>
+      <div><p>Write to <a href="mailto:hello@paddlefish.app">hello@paddlefish.app</a>. Tell us what you did, what happened, and whether it was on Android or Windows.</p>
+      <p>If you use GitHub, you can also <a href="https://github.com/blokzdev/paddlefish/issues">report it there</a>. Everyone can read what is on GitHub, so leave out private documents.</p></div>
     </section>
   </div>
 </Base>

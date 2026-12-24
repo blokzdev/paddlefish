@@ -9,6 +9,7 @@ const sizes = {
   'phone': phone,
   'small phone': Size(320, 568),
   'phone on its side': Size(852, 393),
+  'small phone on its side': Size(640, 360),
   'half a phone': Size(393, 420),
   'folded': Size(368, 864),
   'unfolded': Size(832, 864),
@@ -25,6 +26,12 @@ void main() {
   LiveTestWidgetsFlutterBinding().framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
 
   Future<void> report(Stage stage) => stage.openDocument(stage.fixture('report', as: 'Riverside survey report'));
+
+  // Phones have it in the menu, larger screens in the bar.
+  Future<void> redact(Stage stage) async {
+    if (find.text('Redact').evaluate().isEmpty) await stage.tapTip('More');
+    await stage.tapText('Redact');
+  }
 
   final screens = <String, Future<void> Function(Stage)>{
     'home, empty': (stage) async {},
@@ -83,14 +90,25 @@ void main() {
     },
     'redacting': (stage) async {
       await stage.openDocument(stage.fixture('letter', as: 'Boat quote'));
-      await stage.tapTip('More');
-      await stage.tapText('Redact');
+      await redact(stage);
     },
     'finding what to redact': (stage) async {
       await stage.openDocument(stage.fixture('secrets', as: 'Contacts'));
-      await stage.tapTip('More');
-      await stage.tapText('Redact');
+      await redact(stage);
       await stage.tapText('Find');
+    },
+    'cropping': (stage) async {
+      await report(stage);
+      await stage.tapTip('More');
+      await stage.tapText('Tools');
+      await stage.tapText('Crop');
+      await stage.settle();
+    },
+    'watermark': (stage) async {
+      await report(stage);
+      await stage.tapTip('More');
+      await stage.tapText('Tools');
+      await stage.tapText('Watermark');
     },
     'organizing': (stage) async {
       await report(stage);
@@ -111,6 +129,17 @@ void main() {
         expect(outOfReach(tester, size), isEmpty, reason: '$name, $device');
       }
     }, variant: const TargetPlatformVariant({TargetPlatform.android}));
+
+    // What was opened on a phone stays as it opened. Where there is room it opens as a card, beside what asked for it.
+    for (final device in ['7-inch tablet', 'small phone on its side']) {
+      testWidgets('$name, opened on a $device', (tester) async {
+        final size = sizes[device]!, stage = await Stage.open(tester, size: size);
+        await open(stage);
+        await stage.shot('sizes/$name/opened on a $device');
+        expect(tester.takeException(), isNull);
+        expect(outOfReach(tester, size), isEmpty);
+      }, variant: const TargetPlatformVariant({TargetPlatform.android}));
+    }
   }
 }
 

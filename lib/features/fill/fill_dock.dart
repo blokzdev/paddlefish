@@ -147,9 +147,14 @@ class _About extends StatelessWidget {
       final about = Padding(
         padding: const EdgeInsets.symmetric(horizontal: Gap.s),
         child: ConstrainedBox(
-          constraints: BoxConstraints(
-            minHeight: 48,
-            maxWidth: MediaQuery.sizeOf(context).width >= 480 ? 260 : (isAlone ? 190 : 136),
+          // Always as wide, whatever it says, or the arrows would move away from under someone's finger.
+          constraints: BoxConstraints(minHeight: 48).tighten(
+            width: switch ((MediaQuery.sizeOf(context).width >= 480, isAlone)) {
+              (true, true) => 260,
+              (true, false) => 200,
+              (false, true) => 190,
+              (false, false) => 136,
+            },
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,

@@ -5,10 +5,10 @@ import 'package:material_ui/material_ui.dart';
 
 import 'tokens.dart';
 
-/// Shows something small over the current screen: a sheet from the bottom on phones, and on wide screens a card beside
+/// Shows something small over the current screen: a sheet from the bottom on phones, and where there is room a card beside
 /// [from], the control that asked for it. Without [from] the card is in the middle.
 Future<T?> showSheet<T>(BuildContext context, {Rect? from, double width = 420, required WidgetBuilder builder}) =>
-    context.isWide
+    context.isRoomy
     ? Navigator.of(context, rootNavigator: true).push(
         _CardRoute<T>(
           from: from,
@@ -26,6 +26,9 @@ extension OnScreen on BuildContext {
     return box.localToGlobal(Offset.zero) & box.size;
   }
 }
+
+/// Below this height, as on a phone on its side, a sheet puts its button beside what it is for.
+const _low = 360.0;
 
 /// What most sheets hold: a title, then a few things under each other. Scrolls if it must, and stays above the keyboard.
 class SheetBody extends StatelessWidget {
@@ -66,7 +69,7 @@ class SheetBody extends StatelessWidget {
   /// Beside the title.
   final Widget? trailing;
 
-  /// Stays in sight below whatever scrolls.
+  /// Stays in sight below whatever scrolls. Where there is little height it goes beside it.
   final Widget? footer;
 
   /// Whether the children reach the edges, as rows that can be tapped should.
@@ -83,65 +86,84 @@ class SheetBody extends StatelessWidget {
   final double? extent;
 
   @override
-  Widget build(BuildContext context) {
-    final foot = Gap.l + MediaQuery.paddingOf(context).bottom, end = EdgeInsets.only(bottom: footer == null ? foot : 0);
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (title != null)
-            Padding(
-              padding: EdgeInsets.fromLTRB(Gap.xl, 0, trailing == null ? Gap.xl : Gap.m, flush ? Gap.s : Gap.l),
-              child: Row(
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final keyboard = MediaQuery.viewInsetsOf(context).bottom, foot = MediaQuery.paddingOf(context).bottom;
+      final height = box.maxHeight - keyboard;
+      final isBeside = footer != null && height < _low && box.maxWidth >= 480;
+      // What is being typed or drawn comes first. The button says what this is about.
+      final showsTitle = title != null && (footer == null || height >= 300);
+      return Padding(
+        padding: EdgeInsets.only(bottom: keyboard),
+        // The same for both, each part with a key, or a field would lose the keyboard as soon as it opens.
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            title!,
-                            style: context.text.titleLarge,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        if (note != null) Text(note!, style: context.text.bodySmall),
-                      ],
-                    ),
+                  if (showsTitle) KeyedSubtree(key: const ValueKey('title'), child: _title(context)),
+                  if (above != null) KeyedSubtree(key: const ValueKey('above'), child: above!),
+                  Flexible(
+                    key: const ValueKey('content'),
+                    child: _content(EdgeInsets.only(bottom: footer == null || isBeside ? foot + Gap.l : 0)),
                   ),
-                  ?trailing,
+                  if (footer != null && !isBeside)
+                    Padding(padding: EdgeInsets.fromLTRB(Gap.xl, Gap.l, Gap.xl, foot + Gap.l), child: footer),
                 ],
               ),
             ),
-          ?above,
-          Flexible(
-            child: item != null
-                ? ListView.builder(
-                    controller: scroll,
-                    itemExtent: extent,
-                    shrinkWrap: true,
-                    padding: end,
-                    itemCount: count,
-                    itemBuilder: item!,
-                  )
-                : SingleChildScrollView(
-                    padding: flush ? end : end + const EdgeInsets.symmetric(horizontal: Gap.xl),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: children,
-                    ),
-                  ),
+            if (isBeside)
+              Padding(
+                padding: const EdgeInsets.only(right: Gap.l),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [footer!, if (!showsTitle) ?trailing]),
+              ),
+          ],
+        ),
+      );
+    },
+  );
+
+  Widget _title(BuildContext context) => Padding(
+    padding: EdgeInsets.fromLTRB(Gap.xl, 0, trailing == null ? Gap.xl : Gap.m, flush ? Gap.s : Gap.l),
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(title!, style: context.text.titleLarge, maxLines: 2, overflow: TextOverflow.ellipsis),
+              ),
+              if (note != null) Text(note!, style: context.text.bodySmall),
+            ],
           ),
-          if (footer != null) Padding(padding: EdgeInsets.fromLTRB(Gap.xl, Gap.l, Gap.xl, foot), child: footer),
-        ],
-      ),
-    );
-  }
+        ),
+        ?trailing,
+      ],
+    ),
+  );
+
+  Widget _content(EdgeInsets end) => item != null
+      ? ListView.builder(
+          controller: scroll,
+          itemExtent: extent,
+          shrinkWrap: true,
+          padding: end,
+          itemCount: count,
+          itemBuilder: item!,
+        )
+      : SingleChildScrollView(
+          padding: flush ? end : end + const EdgeInsets.symmetric(horizontal: Gap.xl),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          ),
+        );
 }
 
 /// A card that grows out of the control it belongs to.
@@ -165,9 +187,12 @@ class _CardRoute<T> extends PopupRoute<T> {
   Widget buildPage(BuildContext context, Animation<double> animation, _) => themes.wrap(
     Builder(
       builder: (context) {
-        final media = MediaQuery.of(context);
+        final media = MediaQuery.of(context), taken = media.padding + media.viewInsets;
+        final isLow = media.size.height - taken.vertical - Gap.s * 2 - Gap.l < _low;
+        // Room for the button, which goes beside what it is for then. What opens beside a control has none.
+        final width = isLow && from == null ? this.width + 160 : this.width;
         return CustomSingleChildLayout(
-          delegate: _Beside(from, media.padding + media.viewInsets + const EdgeInsets.all(Gap.s), width),
+          delegate: _Beside(from, taken + EdgeInsets.all(isLow ? Gap.xs : Gap.s), width),
           child: FadeTransition(
             opacity: CurvedAnimation(parent: animation, curve: Motion.curve),
             child: MediaQuery(
@@ -182,7 +207,7 @@ class _CardRoute<T> extends PopupRoute<T> {
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: Padding(
-                  padding: const EdgeInsets.only(top: Gap.l),
+                  padding: EdgeInsets.only(top: isLow ? Gap.s : Gap.l),
                   child: Builder(builder: builder),
                 ),
               ),
@@ -203,11 +228,15 @@ class _Beside extends SingleChildLayoutDelegate {
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints box) {
-    final room = box.deflate(margin);
+    final room = box.deflate(margin), from = this.from;
+    // Long lists stay clear of the control, unless that would leave them too little.
+    final beside = from == null
+        ? 640.0
+        : max(_low + Gap.l, max(from.top - margin.top, box.maxHeight - margin.bottom - from.bottom) - Gap.xs);
     return BoxConstraints(
       minWidth: min(width, room.maxWidth),
       maxWidth: min(width, room.maxWidth),
-      maxHeight: from == null ? min(room.maxHeight, 640) : room.maxHeight,
+      maxHeight: min(room.maxHeight, beside),
     );
   }
 
@@ -266,7 +295,7 @@ Future<T?> showChoices<T>(
           ),
         ListTile(
           contentPadding: const EdgeInsets.symmetric(horizontal: Gap.xl),
-          minVerticalPadding: context.isWide ? Gap.s : null,
+          minVerticalPadding: context.isRoomy ? Gap.s : null,
           leading: Icon(c.icon, color: c.danger ? context.colors.error : null),
           title: Text(c.label, style: c.danger ? TextStyle(color: context.colors.error) : null),
           subtitle: c.detail == null ? null : Text(c.detail!),
@@ -372,4 +401,32 @@ class Segments<T> extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Around what a sheet shows only because there is no room beside the pages. Once there is, the sheet closes and [onWide]
+/// shows it there.
+class UntilWide extends StatefulWidget {
+  const UntilWide({super.key, required this.onWide, required this.child});
+  final VoidCallback onWide;
+  final Widget child;
+
+  @override
+  State<UntilWide> createState() => _UntilWideState();
+}
+
+class _UntilWideState extends State<UntilWide> {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Not while a question lies over the sheet.
+    if (!context.isWide || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !context.isWide || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
+      Navigator.pop(context);
+      widget.onWide();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

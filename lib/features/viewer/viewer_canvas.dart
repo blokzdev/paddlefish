@@ -13,7 +13,6 @@ import '../../core/settings.dart';
 import '../../engine/engine.dart' show MarkupType;
 import '../../ui/feedback.dart';
 import '../../ui/keys.dart';
-import '../../ui/link.dart';
 import '../../ui/tokens.dart';
 import '../edit/edit_layer.dart';
 import '../edit/edit_menu.dart';
@@ -21,9 +20,11 @@ import '../fill/form_layer.dart';
 import '../markup/markup_layer.dart';
 import '../redact/redact_layer.dart';
 import 'column_layout.dart';
+import 'links.dart';
 import 'night.dart';
 import 'page_menu.dart';
 import 'page_moves.dart';
+import 'spoken_layer.dart';
 import 'spread_layout.dart';
 import 'viewer_model.dart';
 
@@ -60,9 +61,6 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
       entry.target.handleEvent(event.transformed(entry.transform), entry);
     }
   }
-
-  /// The viewer reports every annotation as a link. Only these really go somewhere.
-  static bool _isLink(PdfLink link) => link.url != null || link.dest != null;
 
   /// Picks the mark or form field at [at], or lets go of the one in hand. False if the tap was on neither.
   bool _pick(ViewerModel viewer, Offset at) {
@@ -223,8 +221,8 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
               pagePaintCallbacks: [
                 (canvas, sheet, page) => viewer.search.paint(canvas, sheet, page, accent: context.palette.roe),
               ],
-              // Keys are handled in one place, for the whole screen: see `_Shortcuts`.
-              onKey: (_, _, _) => false,
+              // Keys are handled in one place, for the whole screen: see `_Shortcuts`. Tab would stop here a second time.
+              keyHandlerParams: const PdfViewerKeyHandlerParams(enabled: false),
               onViewerReady: (_, _) => viewer.ready(),
               onPageChanged: viewer.moves.pageChanged,
               onGeneralTap: (context, _, tap) => _tap(context, viewer, tap),
@@ -238,12 +236,12 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
               linkHandlerParams: PdfLinkHandlerParams(
                 customPainter: (canvas, pageRect, page, links) {
                   final paint = Paint()..color = river.withValues(alpha: 0.10);
-                  for (final r in links.where(_isLink).expand((l) => l.rects)) {
+                  for (final r in links.where(leads).expand((l) => l.rects)) {
                     canvas.drawRect(r.toRectInDocument(page: page, pageRect: pageRect), paint);
                   }
                 },
-                onLinkTap: (link) => _isLink(link) && viewer.mode != ViewerMode.edit
-                    ? _followLink(context, viewer, link)
+                onLinkTap: (link) => leads(link) && viewer.mode != ViewerMode.edit
+                    ? followLink(context, viewer, link)
                     : _pick(viewer, _lastTouch),
               ),
               errorBannerBuilder: (context, error, _, _) =>
@@ -272,14 +270,20 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
                             // By the time a tap is known not to be a double tap, the key may be up again.
                             _adds = addsToPicks;
                           },
-                          child: RepaintBoundary(key: _pages, child: view),
+                          // What it says of its pages is only lines, and links without a name. See [SpokenLayer].
+                          child: ExcludeSemantics(
+                            child: RepaintBoundary(key: _pages, child: view),
+                          ),
                         ),
                         // What is written on a page has the page's size, whatever size the phone writes in.
                         MediaQuery.withNoTextScaling(
                           child: Stack(
                             fit: StackFit.expand,
                             children: [
-                              if (viewer.mode != ViewerMode.edit) FormLayer(viewer: viewer),
+                              if (viewer.mode != ViewerMode.edit) ...[
+                                SpokenLayer(viewer: viewer, onLink: (link) => followLink(context, viewer, link)),
+                                FormLayer(viewer: viewer),
+                              ],
                               RedactLayer(viewer: viewer),
                               MarkupLayer(viewer: viewer),
                               EditLayer(viewer: viewer),
@@ -332,14 +336,6 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
         ),
       ),
     );
-  }
-
-  Future<void> _followLink(BuildContext context, ViewerModel viewer, PdfLink link) async {
-    final url = link.url;
-    if (url == null) {
-      return viewer.moves.follow(link.dest);
-    }
-    return openLink(context, url);
   }
 }
 

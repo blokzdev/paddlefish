@@ -18,8 +18,8 @@ class PageStroke {
   double travelled = 0;
 }
 
-/// Takes every touch over the pages. One finger works, two move the page. Once a stylus has been used, fingers only ever
-/// move the page, so a resting palm can't scribble.
+/// Takes every touch over the pages. One finger works, two move the page. While a stylus is on the page, a hand resting
+/// beside it does nothing.
 class PageTouch extends StatefulWidget {
   const PageTouch({
     super.key,
@@ -29,6 +29,7 @@ class PageTouch extends StatefulWidget {
     required this.onEnd,
     required this.onCancel,
     this.onMenu,
+    this.freehand = false,
     this.reach = 0,
     this.cursor = SystemMouseCursors.precise,
     this.child = const SizedBox.expand(),
@@ -41,6 +42,10 @@ class PageTouch extends StatefulWidget {
   final ValueChanged<Offset>? onMenu;
   final MouseCursor cursor;
 
+  /// Whether every move leaves a line. Once a stylus has been used, fingers then only move the page, so that a palm can't
+  /// scribble.
+  final bool freehand;
+
   /// How far off a page a touch may start and still count for it.
   final double reach;
   final Widget child;
@@ -51,6 +56,8 @@ class PageTouch extends StatefulWidget {
 
 class _PageTouchState extends State<PageTouch> {
   static bool _stylusSeen = false;
+  static bool _isStylus(PointerDeviceKind kind) =>
+      kind == PointerDeviceKind.stylus || kind == PointerDeviceKind.invertedStylus;
 
   final _down = <int, Offset>{};
   int? _working;
@@ -61,10 +68,16 @@ class _PageTouchState extends State<PageTouch> {
       if (e.buttons == kSecondaryButton && _working == null) widget.onMenu?.call(e.position);
       return;
     }
-    if (e.kind == PointerDeviceKind.stylus) _stylusSeen = true;
+    if (_isStylus(e.kind)) {
+      _stylusSeen = true;
+      if (_working != null) _cancel();
+      _down.clear();
+    } else if (_working != null && _isStylus(_stroke!.kind)) {
+      return;
+    }
     _down[e.pointer] = e.localPosition;
     if (_down.length > 1) return _cancel();
-    if (_stylusSeen && e.kind == PointerDeviceKind.touch) return;
+    if (widget.freehand && _stylusSeen && e.kind == PointerDeviceKind.touch) return;
     final spot = PageSpot.under(widget.pdf, e.localPosition, reach: widget.reach);
     if (spot == null) return;
     _working = e.pointer;

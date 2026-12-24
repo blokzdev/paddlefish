@@ -157,13 +157,25 @@ class Lift extends ValueNotifier<double> {
   Lift() : super(0);
   Object? _by;
 
+  /// Whether the pages glide there.
+  bool glides = true;
+
   void hold(Object by, double height) {
     _by = by;
+    glides = true;
     value = max(0, height);
   }
 
+  /// The pages have just scrolled by [height] instead, so nothing is to move.
+  void handOver(double height) {
+    glides = false;
+    value = max(0, value - height);
+  }
+
   void letGo(Object by) {
-    if (_by == by) value = 0;
+    if (_by != by) return;
+    glides = true;
+    value = 0;
   }
 }
 
@@ -200,7 +212,7 @@ mixin AboveDock<T extends StatefulWidget> on State<T>, WidgetsBindingObserver {
   void stayInSight() {
     WidgetsBinding.instance.addPostFrameCallback((_) => _look());
     _settled?.cancel();
-    _settled = Timer(Motion.morph + const Duration(milliseconds: 60), _look);
+    _settled = Timer(Motion.morph + const Duration(milliseconds: 60), () => _look(settled: true));
   }
 
   /// The end of the box that [key] is on, which is where someone typing is looking.
@@ -211,17 +223,25 @@ mixin AboveDock<T extends StatefulWidget> on State<T>, WidgetsBindingObserver {
     return Rect.fromLTWH(end.dx, end.dy - height, box.size.width, height);
   }
 
-  void _look() {
+  void _look({bool settled = false}) {
     if (!mounted) return;
     final dock = viewer.dock.currentContext?.findRenderObject() as RenderBox?;
     final desk = viewer.desk.currentContext?.findRenderObject() as RenderBox?;
     if (dock == null || !dock.hasSize || desk == null) return;
     final box = boxOn(desk);
     if (box == null) return;
-    final ceiling = MediaQuery.paddingOf(context).top + ViewerScreen.barHeight + Gap.s;
+    final bar = context.isCramped && viewer.isTyping ? 0 : ViewerScreen.barHeight;
+    final ceiling = MediaQuery.paddingOf(context).top + bar + Gap.s;
     final floor = dock.localToGlobal(Offset.zero).dy - Gap.m;
     // What is too large to be seen as a whole is best left where it is, unless hardly any of it shows.
     final bottom = box.height > floor - ceiling ? box.top + 96 : box.bottom;
-    viewer.lift.hold(this, min(bottom - floor, box.top - ceiling));
+    final up = min(bottom - floor, box.top - ceiling);
+    final rests = (viewer.lift.value - up).abs() < 1, more = up - MediaQuery.viewInsetsOf(context).bottom;
+    viewer.lift.hold(this, up);
+    // Lifting the pages leaves nothing below them. That is all right behind a keyboard. What goes beyond it becomes
+    // scrolling, but not before everything rests: until then the dock may still give way.
+    if (!settled || more <= 1) return;
+    if (rests) return viewer.lift.handOver(viewer.moves.rise(more));
+    _settled = Timer(Motion.quick + const Duration(milliseconds: 60), () => _look(settled: true));
   }
 }

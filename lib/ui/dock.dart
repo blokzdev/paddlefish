@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'keys.dart';
+import 'sheet.dart';
 import 'tokens.dart';
 
 /// The one floating bar at the bottom of a document. Whatever the reader is doing, its tools are here.
@@ -200,13 +201,44 @@ class FloatingSurface extends StatelessWidget {
   );
 }
 
+/// Shows that what is in it has the keys, as the theme does for plain buttons. After a tap there is nothing to show.
+class FocusRing extends StatefulWidget {
+  const FocusRing({super.key, required this.child, this.radius = Corner.m});
+  final Widget child;
+  final double radius;
+
+  @override
+  State<FocusRing> createState() => _FocusRingState();
+}
+
+class _FocusRingState extends State<FocusRing> {
+  bool _isShown = false;
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    canRequestFocus: false,
+    skipTraversal: true,
+    onFocusChange: (has) =>
+        setState(() => _isShown = has && FocusManager.instance.highlightMode == FocusHighlightMode.traditional),
+    child: DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(widget.radius),
+        border: _isShown ? Border.all(color: context.palette.roe, width: 2.5) : null,
+      ),
+      child: widget.child,
+    ),
+  );
+}
+
 /// One item in the dock. Shows its label under the icon unless [compact].
 class DockButton extends StatelessWidget {
   const DockButton({
     super.key,
     required this.icon,
     required this.label,
-    required this.onPressed,
+    this.onPressed,
+    this.onOpen,
     this.selected = false,
     this.compact = false,
     this.tint,
@@ -220,6 +252,9 @@ class DockButton extends StatelessWidget {
   /// What it is called where there is more room, and for screen readers.
   final String name;
   final VoidCallback? onPressed;
+
+  /// Instead of [onPressed], for what opens beside the button. It is told where the button is.
+  final ValueChanged<Rect>? onOpen;
   final bool selected, compact;
 
   /// Colour the tool will draw with, shown as a small bar under its icon.
@@ -230,7 +265,8 @@ class DockButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = onPressed == null
+    final open = onOpen, press = open == null ? onPressed : () => open(context.place);
+    final color = press == null
         ? context.palette.quiet.withValues(alpha: 0.45)
         : selected
         ? context.colors.onPrimaryContainer
@@ -244,49 +280,51 @@ class DockButton extends StatelessWidget {
         child: Semantics(
           button: true,
           selected: selected,
-          enabled: onPressed != null,
+          enabled: press != null,
           label: name,
           excludeSemantics: true,
-          onTap: onPressed,
+          onTap: press,
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
-            child: InkWell(
-              onTap: onPressed,
-              borderRadius: BorderRadius.circular(Corner.m),
-              child: AnimatedContainer(
-                duration: Motion.quick,
-                constraints: BoxConstraints(minWidth: compact ? 44 : 52, minHeight: 48),
-                // Labels grow with the text size, and so must the space between them.
-                padding: EdgeInsets.symmetric(horizontal: MediaQuery.textScalerOf(context).scale(10) - 7),
-                decoration: BoxDecoration(
-                  color: selected
-                      ? context.colors.primaryContainer
-                      : context.colors.primaryContainer.withValues(alpha: 0),
-                  borderRadius: BorderRadius.circular(Corner.m),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(icon, size: 22, color: color),
-                    if (tint != null)
-                      Container(
-                        width: 20,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: tint,
-                          borderRadius: BorderRadius.circular(2),
-                          // Black must show on a dark bar, and white on a light one.
-                          border: Border.all(
-                            color: context.colors.onSurface.withValues(alpha: context.isDark ? 0.7 : 0.25),
-                            width: context.isDark ? 1 : 0.5,
+            child: FocusRing(
+              child: InkWell(
+                onTap: press,
+                borderRadius: BorderRadius.circular(Corner.m),
+                child: AnimatedContainer(
+                  duration: Motion.quick,
+                  constraints: BoxConstraints(minWidth: compact ? 44 : 52, minHeight: 48),
+                  // Labels grow with the text size, and so must the space between them.
+                  padding: EdgeInsets.symmetric(horizontal: MediaQuery.textScalerOf(context).scale(10) - 7),
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? context.colors.primaryContainer
+                        : context.colors.primaryContainer.withValues(alpha: 0),
+                    borderRadius: BorderRadius.circular(Corner.m),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(icon, size: 22, color: color),
+                      if (tint != null)
+                        Container(
+                          width: 20,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: tint,
+                            borderRadius: BorderRadius.circular(2),
+                            // Black must show on a dark bar, and white on a light one.
+                            border: Border.all(
+                              color: context.colors.onSurface.withValues(alpha: context.isDark ? 0.7 : 0.25),
+                              width: context.isDark ? 1 : 0.5,
+                            ),
                           ),
                         ),
-                      ),
-                    if (!compact) ...[
-                      SizedBox(height: tint == null ? 2 : 1),
-                      Text(label, maxLines: 1, style: context.text.labelSmall!.copyWith(color: color)),
+                      if (!compact) ...[
+                        SizedBox(height: tint == null ? 2 : 1),
+                        Text(label, maxLines: 1, style: context.text.labelSmall!.copyWith(color: color)),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),

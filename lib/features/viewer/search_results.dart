@@ -6,16 +6,20 @@ import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
 import 'viewer_model.dart';
 
-/// Lists the matches: beside the pages on wide screens, in a sheet on phones.
-void showMatches(BuildContext context) {
+/// Lists the matches: beside the pages on wide screens, else over them, at [from] if there is space for a card.
+void showMatches(BuildContext context, {required Rect from}) {
   final viewer = context.viewer;
   if (context.isWide) return viewer.toggleMatches();
   viewer.search.focus.unfocus();
   showSheet<void>(
     context,
+    from: from,
     builder: (context) => ViewerScope(
       viewer: viewer,
-      child: FractionallySizedBox(heightFactor: 0.7, child: SearchResults(onPicked: () => Navigator.pop(context))),
+      child: UntilWide(
+        onWide: () => viewer.search.listed ? null : viewer.toggleMatches(),
+        child: FractionallySizedBox(heightFactor: 0.7, child: SearchResults(onPicked: () => Navigator.pop(context))),
+      ),
     ),
   );
 }

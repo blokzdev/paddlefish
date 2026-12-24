@@ -41,6 +41,10 @@ flutter:
   assets:
     - assets/fonts/
     - docs/PRIVACY.md
+    - docs/TERMS.md
+    - assets/licenses/pdfium.gz
+    - path: assets/licenses/android.gz
+      platforms: [android]
   fonts:
     - family: Bricolage Grotesque
       fonts:

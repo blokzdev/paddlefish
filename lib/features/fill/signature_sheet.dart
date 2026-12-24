@@ -11,7 +11,9 @@ import '../../core/files.dart';
 import '../../core/services.dart';
 import '../../engine/engine.dart';
 import '../../ui/feedback.dart';
+import '../../ui/prose.dart';
 import '../../ui/sheet.dart';
+import '../../ui/takes_focus.dart';
 import '../../ui/tokens.dart';
 import '../markup/markup_painter.dart';
 import '../markup/style_options.dart';
@@ -86,7 +88,7 @@ class _SignatureSheetState extends State<_SignatureSheet> {
   int _color = signatureInks.first;
 
   late final _strokes = widget.pad.strokes;
-  final _name = TextEditingController();
+  final _name = TextEditingController(), _chosen = GlobalKey();
   int _hand = 0;
   ({Uint8List png, Size size})? _picture;
   bool _busy = false;
@@ -176,11 +178,37 @@ class _SignatureSheetState extends State<_SignatureSheet> {
   @override
   Widget build(BuildContext context) => SheetBody(
     title: _making ? 'Your signature' : 'Sign',
-    trailing: _making && _shelf.all.isNotEmpty
-        ? TextButton(onPressed: () => setState(() => _making = false), child: const Text('Saved ones'))
-        : null,
+    trailing: !_making
+        ? null
+        : Row(
+            mainAxisSize: .min,
+            children: [
+              if (_shelf.all.isNotEmpty)
+                TextButton(onPressed: () => setState(() => _making = false), child: const Text('Saved ones')),
+              IconButton(
+                tooltip: 'What it counts for',
+                onPressed: () => _explain(context),
+                icon: const Icon(Icons.info_outline_rounded),
+              ),
+            ],
+          ),
     footer: _making ? FilledButton(onPressed: _ready ? _use : null, child: const Text('Use signature')) : null,
     children: _making ? _maker(context) : _saved(context),
+  );
+
+  static Future<void> _explain(BuildContext context) => showSheet<void>(
+    context,
+    builder: (context) => const SheetBody(
+      title: 'What it counts for',
+      children: [
+        Prose(
+          'Paddlefish puts a picture of your signature on the page. For many papers that is enough.\n\n'
+          "It isn't a certified digital signature, which proves who signed and that nothing has changed since. Some papers "
+          'need one of those, or ink, or a witness.\n\n'
+          "If you aren't sure, ask whoever wants your signature.",
+        ),
+      ],
+    ),
   );
 
   List<Widget> _saved(BuildContext context) => [
@@ -314,18 +342,28 @@ class _SignatureSheetState extends State<_SignatureSheet> {
   ];
 
   List<Widget> _typing(BuildContext context) => [
-    TextField(
-      controller: _name,
-      autofocus: true,
-      textCapitalization: TextCapitalization.words,
-      maxLength: 40,
-      onSubmitted: (_) => _ready ? unawaited(_use()) : null,
-      decoration: const InputDecoration(hintText: 'Your name or initials', counterText: ''),
-      onChanged: (_) => setState(() => _problem = null),
+    TakesFocus(
+      builder: (focus) => TextField(
+        controller: _name,
+        focusNode: focus,
+        textCapitalization: TextCapitalization.words,
+        maxLength: 40,
+        onSubmitted: (_) => _ready ? unawaited(_use()) : null,
+        decoration: const InputDecoration(hintText: 'Your name or initials', counterText: ''),
+        onChanged: (_) {
+          setState(() => _problem = null);
+          // Above a keyboard there may be room for the name and one signature. Nobody should have to type blind.
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            final chosen = _chosen.currentContext;
+            if (chosen != null) unawaited(Scrollable.ensureVisible(chosen, alignmentPolicy: .keepVisibleAtEnd));
+          });
+        },
+      ),
     ),
     const SizedBox(height: Gap.m),
     for (final (i, family) in _hands.indexed)
       Padding(
+        key: i == _hand ? _chosen : null,
         padding: const EdgeInsets.only(bottom: Gap.s),
         child: Semantics(
           button: true,

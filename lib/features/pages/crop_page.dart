@@ -164,6 +164,7 @@ class _CropPageState extends State<CropPage> {
   }
 
   Widget _page(BuildContext context, bool ready) {
+    final window = MediaQuery.sizeOf(context), isBeside = context.isRoomy && window.width > window.height;
     final copy = _copy, trouble = _trouble;
     return Scaffold(
       backgroundColor: context.palette.desk,
@@ -185,7 +186,10 @@ class _CropPageState extends State<CropPage> {
           ),
         ],
       ),
-      body: Column(
+      // In a window wider than high the page needs all the height there is.
+      body: Flex(
+        direction: isBeside ? Axis.horizontal : Axis.vertical,
+        crossAxisAlignment: isBeside ? CrossAxisAlignment.stretch : CrossAxisAlignment.center,
         children: [
           Expanded(
             child: LayoutBuilder(
@@ -247,8 +251,8 @@ class _CropPageState extends State<CropPage> {
               child: Center(
                 heightFactor: 1,
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 520),
-                  child: Padding(
+                  constraints: BoxConstraints(maxWidth: isBeside ? 280 : 520),
+                  child: SingleChildScrollView(
                     padding: const EdgeInsets.all(Gap.l),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,

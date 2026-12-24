@@ -55,7 +55,9 @@ class _Screen extends StatelessWidget {
     final viewer = context.viewer, safe = MediaQuery.paddingOf(context), wide = context.isWide;
     final still = MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.quick;
     viewer.barsStay = MediaQuery.accessibleNavigationOf(context);
-    final topAway = wide ? viewer.bare : viewer.tucked;
+    // Where a keyboard leaves hardly any room, what is being typed gets all of it.
+    final topAway =
+        (wide ? viewer.bare : viewer.tucked) || context.isCramped && viewer.isTyping && !viewer.search.isOpen;
     final dockAway = viewer.tucked || viewer.search.isOpen;
     // It must not lie on top of something being worked on.
     final thumbAway = viewer.bare || viewer.markup.selected != null || viewer.isTyping;
@@ -76,7 +78,7 @@ class _Screen extends StatelessWidget {
                   valueListenable: viewer.lift,
                   builder: (context, lift, pages) => TweenAnimationBuilder(
                     tween: Tween(end: lift),
-                    duration: Motion.quick,
+                    duration: viewer.lift.glides ? Motion.quick : Duration.zero,
                     curve: Motion.curve,
                     builder: (context, lift, pages) => Transform.translate(offset: Offset(0, -lift), child: pages),
                     child: pages,
@@ -148,7 +150,9 @@ class _Screen extends StatelessWidget {
               ),
               VerticalDivider(width: 1, color: context.palette.hairline),
             ],
-            Expanded(child: page),
+            Expanded(
+              child: _TurnKeys(viewer: viewer, child: page),
+            ),
           ],
         ),
       ),
@@ -199,7 +203,7 @@ class _TopBar extends StatelessWidget {
 
   /// Whether the bar has room for everything. A phone's hasn't while there are changes to undo and save, so the menu
   /// takes some of it.
-  static bool hasRoom(BuildContext context, ViewerModel viewer) => context.isWide || !viewer.hasChanges;
+  static bool hasRoom(BuildContext context, ViewerModel viewer) => context.isRoomy || !viewer.hasChanges;
 
   @override
   Widget build(BuildContext context) {
@@ -325,14 +329,9 @@ class _ViewerDock extends StatelessWidget {
             onPressed: () => viewer.commentSelection(context),
           ),
           DockButton(icon: Icons.edit_note_rounded, label: 'Edit', onPressed: viewer.editSelection),
-          if (wide) DockButton(icon: Icons.visibility_off_outlined, label: 'Redact', onPressed: viewer.redactSelection),
-          Builder(
-            builder: (button) => DockButton(
-              icon: Icons.more_horiz_rounded,
-              label: 'More',
-              onPressed: () => showSelectionMenu(viewer, button.place, isWide: wide),
-            ),
-          ),
+          if (context.isRoomy)
+            DockButton(icon: Icons.visibility_off_outlined, label: 'Redact', onPressed: viewer.redactSelection),
+          DockButton(icon: Icons.more_horiz_rounded, label: 'More', onOpen: (at) => showSelectionMenu(viewer, at)),
         ],
       );
     }
@@ -348,13 +347,13 @@ class _ViewerDock extends StatelessWidget {
           icon: Icons.toc_rounded,
           label: 'Contents',
           selected: context.isWide && viewer.panel,
-          onPressed: () => context.isWide ? viewer.togglePanel() : showContentsSheet(context),
+          onOpen: (at) => context.isWide ? viewer.togglePanel() : showContentsSheet(context, from: at),
         ),
         DockButton(icon: Icons.draw_outlined, label: 'Mark up', onPressed: () => viewer.enter(ViewerMode.markup)),
         DockButton(icon: Icons.edit_document, label: 'Fill & sign', onPressed: () => viewer.enter(ViewerMode.fill)),
         DockButton(icon: Icons.edit_note_rounded, label: 'Edit', onPressed: () => viewer.enter(ViewerMode.edit)),
         // Phones have this in the menu, to keep the dock calm.
-        if (context.isWide)
+        if (context.isRoomy)
           DockButton(
             icon: Icons.visibility_off_outlined,
             label: 'Redact',
@@ -363,7 +362,7 @@ class _ViewerDock extends StatelessWidget {
         DockButton(
           icon: Icons.format_size_rounded,
           label: 'View',
-          onPressed: () => showViewOptions(context, from: context.place),
+          onOpen: (at) => showViewOptions(context, from: at),
         ),
       ],
     );
@@ -452,6 +451,27 @@ class _Shortcuts extends StatelessWidget {
   }
 }
 
+/// The keys that only ever turn pages. They work from the pages, and from a button in a bar as well.
+class _TurnKeys extends StatelessWidget {
+  const _TurnKeys({required this.viewer, required this.child});
+  final ViewerModel viewer;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => CallbackShortcuts(
+    bindings: {
+      if (!viewer.isTyping) ...{
+        const SingleActivator(LogicalKeyboardKey.pageDown): () => viewer.moves.turn(1),
+        const SingleActivator(LogicalKeyboardKey.pageUp): () => viewer.moves.turn(-1),
+        const SingleActivator(LogicalKeyboardKey.home): () => viewer.moves.jump(() => viewer.moves.goTo(1)),
+        const SingleActivator(LogicalKeyboardKey.end): () =>
+            viewer.moves.jump(() => viewer.moves.goTo(viewer.session.pageCount, down: 1)),
+      },
+    },
+    child: child,
+  );
+}
+
 /// Keys that move the pages. Only while the pages have the focus, because buttons and lists use the same keys.
 class _PageKeys extends StatefulWidget {
   const _PageKeys({required this.child});
@@ -516,8 +536,6 @@ class _PageKeysState extends State<_PageKeys> {
             key(arrowKey): () => arrow(by),
             if (marks.selected != null || edit.picks.isNotEmpty) key(arrowKey, shift: true): () => arrow(by, step: 10),
           },
-          key(LogicalKeyboardKey.pageDown): () => moves.turn(1),
-          key(LogicalKeyboardKey.pageUp): () => moves.turn(-1),
           // Every binding that fits a key runs, so a key can only be listed for one thing at a time.
           if (field == null) ...{
             key(LogicalKeyboardKey.space): () => moves.turn(1),
@@ -529,9 +547,10 @@ class _PageKeysState extends State<_PageKeys> {
               LogicalKeyboardKey.numpadEnter,
             ])
               key(act): () => actOn(context, viewer, field),
-          key(LogicalKeyboardKey.home): () => moves.jump(() => moves.goTo(1)),
-          key(LogicalKeyboardKey.end): () => moves.jump(() => moves.goTo(viewer.session.pageCount, down: 1)),
         },
+        if (!viewer.isTyping)
+          for (final menu in [key(LogicalKeyboardKey.contextMenu), key(LogicalKeyboardKey.f10, shift: true)])
+            menu: () => showMenuByKey(viewer),
         if (edit.picks.isNotEmpty && edit.typing == null) ...{
           key(LogicalKeyboardKey.tab): () => edit.step(1),
           key(LogicalKeyboardKey.tab, shift: true): () => edit.step(-1),
@@ -550,7 +569,16 @@ class _PageKeysState extends State<_PageKeys> {
           key(LogicalKeyboardKey.tab): () {
             viewer.fillField();
             form.step(1);
-          },
+          }
+        // Reading on has put the bars away. Tab brings them back and goes on to their buttons.
+        else if (viewer.tucked)
+          for (final back in const [false, true])
+            key(LogicalKeyboardKey.tab, shift: back): () {
+              viewer.toggleBars();
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) back ? _focus.previousFocus() : _focus.nextFocus();
+              });
+            },
       },
       child: Focus(focusNode: _focus, autofocus: true, child: widget.child),
     );

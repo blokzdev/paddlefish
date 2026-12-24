@@ -193,25 +193,25 @@ are gone through, and nothing is released until they work in the build that peop
 
 ## Phase 27 – Every screen
 Tablets, foldables, Chromebooks and small windows, as well cared for as phones and PCs.
-- [ ] Testers use the app at each size: small phone, phone on its side, folded and unfolded, both tablets, half a screen
-- [ ] Folding, turning and resizing in the middle of anything keeps the place, the words typed and the marks
-- [ ] Room is used well at every width: dialogs, bars, two pages, organizing pages, the list of documents
-- [ ] Keyboard, mouse and pen work on Android as they do on Windows
+- [x] Testers use the app at each size: small phone, phone on its side, folded and unfolded, both tablets, half a screen
+- [x] Folding, turning and resizing in the middle of anything keeps the place, the words typed and the marks
+- [x] Room is used well at every width: dialogs, bars, two pages, organizing pages, the list of documents
+- [x] Keyboard, mouse and pen work on Android as they do on Windows, and a hand may rest on the page while the pen writes
 - [x] Everything on a screen is apart and has a name for screen readers
-- [ ] So do the links and form fields in a page, for which `pdfrx` has none
+- [x] So do the links and form fields in a page, and its words come in whole paragraphs, with headings to jump between
 - [x] The fish sits in the middle of its icon, as it does in the store
-- [ ] A test takes every main screen at every size, so that it stays this way
+- [x] A test takes every main screen at every size, so that it stays this way
 
 ## Phase 28 – Privacy and terms
 Who makes Paddlefish, what it keeps and what we answer for, in words that anyone understands. In the app as on the website.
 - [x] The website has a full privacy policy and terms of use, linked at the foot of every page
-- [ ] The app shows both under Settings, from the same files, with an address to write to. Nobody has to accept anything to
+- [x] The app shows both under Settings, from the same files, with an address to write to. Nobody has to accept anything to
   open a PDF
-- [ ] Where someone relies on it, the app says what they need to know: signing, redacting, changing a signed document
-- [ ] Every part made by others is listed with its license, on the website too
-- [ ] The app, the installer and the website name the same maker
-- [ ] The help page and the way to report something offer an address that isn't public
-- [ ] Google Play's questions about data, and its fields for the policy and the contact, match all of this
+- [x] Where someone relies on it, the app says what they need to know: signing, redacting, changing a signed document
+- [x] Every part made by others is listed with its license, on the website too
+- [x] The app, the installer and the website name the same maker
+- [x] The help page and the way to report something offer an address that isn't public
+- [x] Google Play's questions about data, and its fields for the policy and the contact, match all of this
 
 ## Phase 29 – Paper to PDF
 Scanning failed on every phone in 1.0.1, and took "Open PDF" down with it. 1.0.2 repairs both. This phase makes sure of the

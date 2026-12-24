@@ -415,11 +415,19 @@ class PageMoves extends ChangeNotifier {
     return way > 0 ? seen.bottom >= sheet.bottom - near : seen.top <= sheet.top + near;
   }
 
-  void _shift(Offset by, {Duration duration = Duration.zero}) {
-    final to = pdf.value.clone()
-      ..xZoomed -= by.dx
-      ..yZoomed -= by.dy;
-    pdf.goTo(pdf.makeMatrixInSafeRange(to, forceClamp: true), duration: duration);
+  /// Puts the pages higher by [height], or as far as they go. Returns how far that is.
+  double rise(double height) => pdf.isLaidOut ? _shift(Offset(0, height)) : 0;
+
+  double _shift(Offset by, {Duration duration = Duration.zero}) {
+    final from = pdf.value.yZoomed;
+    final to = pdf.makeMatrixInSafeRange(
+      pdf.value.clone()
+        ..xZoomed -= by.dx
+        ..yZoomed -= by.dy,
+      forceClamp: true,
+    );
+    pdf.goTo(to, duration: duration);
+    return from - to.yZoomed;
   }
 
   /// Brings part of a page to where it can be read. With a [fontSize], to where it can be typed into: above a keyboard,

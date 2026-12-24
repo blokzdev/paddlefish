@@ -1,7 +1,9 @@
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 import 'package:paddlefish/engine/engine.dart';
+import 'package:paddlefish/features/markup/tools.dart' show MarkTool;
 import 'package:pdfrx/pdfrx.dart' show PdfDocument;
 
 import 'dart:io';
@@ -198,5 +200,55 @@ void main() {
     await stage.tapText("Don't save");
     expect(find.text('Continue'), findsNothing);
     expect(Directory(stage.services.folders.recovery).listSync(), isEmpty);
+  });
+
+  // Last in this file, because from the first touch of a pen on, fingers no longer draw.
+  testWidgets('a pen writes with the hand resting on the page, and its other end rubs out', (tester) async {
+    final stage = await Stage.open(tester, size: const Size(900, 1000));
+    await stage.openDocument(stage.fixture('report'));
+    await stage.tapText('Mark up');
+    await stage.tapText('Draw');
+    final model = viewerOf(tester).markup, pdf = viewerOf(tester).pdf;
+    int lines() => model.session.marksOn(1).fold(0, (n, m) => n + m.strokes.length);
+    Future<void> write(double y, {PointerDeviceKind kind = PointerDeviceKind.stylus}) async {
+      final pen = await tester.startGesture(Offset(300, y), kind: kind);
+      for (var i = 1; i <= 8; i++) {
+        await pen.moveTo(Offset(300 + i * 25, y));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await pen.up();
+      await stage.settle(900);
+    }
+
+    final place = pdf.visibleRect;
+    // The palm comes first, stays, shifts a little, and lifts last.
+    var palm = await tester.startGesture(const Offset(600, 800));
+    await write(600);
+    await palm.moveBy(const Offset(0, -40));
+    await palm.up();
+    expect(lines(), 1);
+    // Or it comes down in the middle of a word.
+    final pen = await tester.startGesture(const Offset(300, 660), kind: PointerDeviceKind.stylus);
+    await pen.moveBy(const Offset(60, 0));
+    palm = await tester.startGesture(const Offset(600, 850));
+    await pen.moveBy(const Offset(60, 0));
+    await palm.moveBy(const Offset(0, -30));
+    await pen.moveBy(const Offset(60, 0));
+    await pen.up();
+    await palm.up();
+    await stage.settle(900);
+    expect(lines(), 2);
+    expect(pdf.visibleRect, place);
+
+    // The other end rubs out, with the pen still in hand.
+    await write(660, kind: PointerDeviceKind.invertedStylus);
+    expect(lines(), 1);
+    expect(model.tool, MarkTool.pen);
+
+    // A finger now moves the page, and still puts down what takes a tap.
+    await tester.dragFrom(const Offset(450, 800), const Offset(0, -100));
+    await stage.settle();
+    expect(lines(), 1);
+    expect(pdf.visibleRect.top, greaterThan(place.top));
   });
 }
