@@ -1,4 +1,4 @@
-# For now: tries the way through Google's scanner with three pretend cameras. Goes away once that is known.
+# For now: tries the way through Google's scanner without a camera. Goes away once that is known.
 name: Look
 on:
   push:
@@ -15,9 +15,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { android: 36, camera: emulated }
-          - { android: 36, camera: none }
-          - { android: 36, camera: virtualscene }
+          - { android: 36, system: google_apis_playstore }
+          - { android: '37.2', system: google_apis_playstore_ps16k }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -31,12 +30,12 @@ jobs:
         with:
           api-level: 36
           system-image-api-level: ${{ matrix.android }}
-          target: google_apis_playstore
+          target: ${{ matrix.system }}
           arch: x86_64
           profile: pixel_6
           ram-size: 4096M
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back ${{ matrix.camera }}
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           script: python3 tool/smoke/android.py scanning
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: 'look-${{ matrix.camera }}', path: build/smoke, if-no-files-found: ignore }
+        with: { name: 'look-${{ matrix.android }}', path: build/smoke, if-no-files-found: ignore }

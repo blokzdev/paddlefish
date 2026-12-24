@@ -148,7 +148,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           ram-size: ${{ matrix.memory }}
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           script: tool/smoke/android.py
       - uses: actions/upload-artifact@v7
         if: always()

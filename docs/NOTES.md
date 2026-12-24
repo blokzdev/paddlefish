@@ -160,7 +160,8 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   ignores them as well, which looks as if a tap had missed. `adb emu event mouse X Y 0 1`, and then `0 0`, comes from the
   emulator's glass and counts as a finger everywhere.
 - Google's scanner can be tested without paper: its "Import from gallery" takes a photo and finds the page in it.
-  `tool/smoke/android.py` goes that way with `test/fixtures/paper.jpg`, a letter that lies askew on a table.
+  `tool/smoke/android.py` goes that way with `test/fixtures/paper.jpg`, a letter that lies askew on a table. The emulator
+  runs with `-camera-back none` for that: whatever its pretend cameras show, the scanner takes for a page after two seconds.
 - Google's scanner says `UNSUPPORTED` on devices with less than 1.7 GB of memory, and that is for good. Anything else may
   pass: it is fetched at the first call, which takes seconds to minutes.
 - Android 7's emulator stops for good while starting if it has 4 GB of memory, without a word: every `adb shell` just hangs,

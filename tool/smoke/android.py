@@ -330,11 +330,12 @@ def scanning():
         print(f'  {thing.app}: {thing.words}' if thing.words else '', end='\n' if thing.words else '')
     if seen == 'scanner':
         # Someone who thinks better of it, and then goes through with it.
-        for _ in range(30):
-            if not look_for('Downloading', GOOGLE, 0):
+        find(r'(Got it|Import from gallery)$', seconds=180)  # Google Play services may be updating itself first.
+        for _ in range(5):
+            if look_for('Make a PDF', APP, 2):
                 break
-            time.sleep(4)
-        back()
+            hint = look_for('Got it$', seconds=0)
+            hint.tap() if hint else back()
         tap('Make a PDF')
         tap('Scan paper')
         go_through_the_scanner()
@@ -353,20 +354,11 @@ def scanning():
 
 
 def go_through_the_scanner():
-    """With a photo of a letter that lies askew on a table, because the test device's camera sees no paper."""
-    photo = None
-    for _ in range(12):
-        # Google Play services may still be fetching parts of it.
-        way = find(r'(Got it|Import from gallery|Retake)$', seconds=120)
-        way.tap()
-        time.sleep(1)
-        if 'Retake' in way.words:
-            # The pretend camera shows a house, and the scanner took it for a page. "Manual" keeps it from doing so again.
-            shell('input tap 385 2072')
-        if photo := look_for('Photo taken on', seconds=6):
-            break
-    expect(photo, 'No way to choose a photo')
-    photo.tap()
+    """With a photo of a letter that lies askew on a table, because the test device has no camera."""
+    if hint := look_for('Got it$', seconds=4):
+        hint.tap()
+    tap('Import from gallery', GOOGLE, 60)
+    tap('Photo taken on')
     tap(r'(Done|Add)( \(1\))?$')
     for _ in range(8):
         time.sleep(3)

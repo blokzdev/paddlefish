@@ -73,8 +73,12 @@ void main() {
     await stage.shot('scan_edit_done');
     expect(find.text('Save'), findsOneWidget);
     expect(viewerOf(tester).session.undoLabel, 'Edit text');
-    final texts = viewerOf(tester).edit.partsOn(1)!.texts;
-    expect(texts.where((t) => t.text.contains('research')), hasLength(1));
+    // Until the page is read again, what was there before stays.
+    int found() => viewerOf(tester).edit.partsOn(1)!.texts.where((t) => t.text.contains('research')).length;
+    for (var i = 0; i < 60 && found() == 0; i++) {
+      await stage.settle(100);
+    }
+    expect(found(), 1);
 
     // One step back, and there is nothing to save any more.
     await stage.tapTip('Undo: edit text');
