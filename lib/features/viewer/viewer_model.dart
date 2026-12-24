@@ -904,7 +904,7 @@ class ViewerModel extends ChangeNotifier {
 
   Future<void> print(BuildContext context) async {
     if (!await _readyToSend(context) || !context.mounted) return;
-    final path = await attemptSlowly(context, 'Getting it ready', () => session.export(unlocked: true));
+    final path = await attemptSlowly(context, 'Getting it ready', session.printout);
     if (path != null && context.mounted) {
       await attempt(context, () => services.files.print(path, name: session.source.pdfName, page: page));
     }

@@ -235,6 +235,24 @@ void main() {
     await doc.dispose();
   });
 
+  test('cutting off empty margins leaves the fields of a form', () async {
+    const field = '/Type/Annot/Subtype/Widget/FT/Tx/P 3 0 R';
+    for (final turn in [0, 90]) {
+      final form = assembled([
+        '<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[4 0 R 5 0 R 6 0 R]>>>>',
+        '<</Type/Pages/Kids[3 0 R]/Count 1>>',
+        '<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]/Rotate $turn/Annots[4 0 R 5 0 R 6 0 R]>>',
+        '<<$field/T(a)/Rect[20 40 60 60]>>',
+        '<<$field/T(b)/Rect[100 100 180 160]>>',
+        '<<$field/T(hidden)/F 2/Rect[0 0 200 200]>>',
+      ]);
+      final part = await engine.printedPart(from: form, numbers: [1]);
+      final expected = turn == 0 ? const Rect.fromLTRB(0.1, 0.2, 0.9, 0.8) : const Rect.fromLTRB(0.2, 0.1, 0.8, 0.9);
+      expect((part!.topLeft - expected.topLeft).distance, lessThan(0.001));
+      expect((part.bottomRight - expected.bottomRight).distance, lessThan(0.001));
+    }
+  });
+
   test('prints watermarks and page numbers upright on turned pages', () async {
     final marked = tempPath('marked.pdf'), printed = tempPath('printed.pdf'), again = tempPath('printed-again.pdf');
     await engine.print(

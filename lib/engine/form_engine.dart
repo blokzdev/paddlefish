@@ -339,22 +339,34 @@ FPDF_ANNOTATION _locate(FPDF_FORMHANDLE form, FPDF_PAGE page, PdfField field) {
   });
 }
 
-/// Turns fields and marks into ordinary page content that can no longer be changed.
-void flattenDocument(FPDF_DOCUMENT doc) {
+/// Where fields that can be seen are on a page, in raw page coordinates.
+List<PdfRect> fieldBoxes(FPDF_PAGE page) => using((a) {
+  final r = a<FS_RECTF>();
+  return [
+    for (final (_, annot) in _widgets(page))
+      if (pdf.FPDFAnnot_GetFlags(annot) & (FPDF_ANNOT_FLAG_HIDDEN | FPDF_ANNOT_FLAG_NOVIEW) == 0 &&
+          pdf.FPDFAnnot_GetRect(annot, r) != 0)
+        PdfRect(r.ref.left, r.ref.top, r.ref.right, r.ref.bottom),
+  ];
+});
+
+/// Turns fields and marks into ordinary page content that can no longer be changed. [forPrinter] leaves out those that
+/// say they are only for the screen.
+void flattenDocument(FPDF_DOCUMENT doc, {bool forPrinter = false}) {
   final pages = [for (var n = 1; n <= pdf.FPDF_GetPageCount(doc); n++) n];
   for (final n in pages) {
     _stateSize(doc, n);
   }
-  flattenPages(doc, pages);
+  flattenPages(doc, pages, forPrinter: forPrinter);
 }
 
 /// Makes the fields and marks of [pages] part of what is printed on them, looking as they do in the app.
-void flattenPages(FPDF_DOCUMENT doc, Iterable<int> pages) {
+void flattenPages(FPDF_DOCUMENT doc, Iterable<int> pages, {bool forPrinter = false}) {
   _settleFields(doc, pages);
   for (final n in pages) {
     final done = withPage(doc, n, (page) {
       settleAppearances(page);
-      return pdf.FPDFPage_Flatten(page, 0);
+      return pdf.FPDFPage_Flatten(page, forPrinter ? FLAT_PRINT : FLAT_NORMALDISPLAY);
     });
     // They go in as a drawing at the end. A page cut off in the middle of an instruction swallows that.
     if (done == FLATTEN_FAIL || done == FLATTEN_SUCCESS && !withPage(doc, n, _endsInDrawing)) {

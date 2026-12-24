@@ -681,17 +681,34 @@ class DocumentSession extends ChangeNotifier {
 
   // Saving ------------------------------------------------------------------------------------------------------------
 
-  /// Writes the document to a private file, for sharing, printing and tools.
+  /// Writes the document to a private file, for sharing and tools.
   ///
-  /// [unlocked] leaves the password off, for a printer that couldn't ask for it. In a [fixed] copy answers and marks are
-  /// part of the page, so nobody can change them.
+  /// [unlocked] leaves the password off. In a [fixed] copy answers and marks are part of the page, so nobody can change
+  /// them.
   Future<String> export({bool unlocked = false, bool fixed = false}) => _serial(() async {
+    if (fixed) return _flat(unlocked: unlocked);
     final path = _folders.workFile();
-    await _write(path, unlocked: unlocked || fixed, packed: !fixed);
-    if (!fixed) return path;
-    final copy = await PdfDocument.openFile(path), flat = _folders.workFile();
+    await _write(path, unlocked: unlocked, packed: true);
+    return path;
+  });
+
+  /// Writes a copy for a printer. It can't ask for a password, and neither Windows nor Android would draw the fields of a
+  /// form, so they become part of the page.
+  Future<String> printout() async {
     try {
-      await engine.flatten(copy);
+      return await _serial(() => _flat(unlocked: true, forPrinter: true));
+    } on EngineException {
+      // A page that is too damaged for that can still be printed as it is.
+      return export(unlocked: true);
+    }
+  }
+
+  Future<String> _flat({required bool unlocked, bool forPrinter = false}) async {
+    final path = _folders.workFile(), flat = _folders.workFile();
+    await _write(path, unlocked: true);
+    final copy = await PdfDocument.openFile(path);
+    try {
+      await engine.flatten(copy, forPrinter: forPrinter);
       await engine.save(copy, flat);
     } finally {
       await copy.dispose();
@@ -699,7 +716,7 @@ class DocumentSession extends ChangeNotifier {
     }
     await finishPdf(flat, password: unlocked ? null : _currentPassword, tight: _isTight);
     return flat;
-  });
+  }
 
   /// Whether there are answers or marks on the pages that others could still change. Gives up on long documents after a
   /// moment, unless someone is [patient].

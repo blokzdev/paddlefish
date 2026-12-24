@@ -201,6 +201,34 @@ void main() {
     }
   });
 
+  test('what goes to a printer has every answer in the page, and no lock', () async {
+    final path = File('test/fixtures/claim.pdf').copySync('${folders.work}/claim.pdf').path;
+    await finishPdf(path, password: 'river');
+    final s = await open(path, password: 'river');
+    final field = (await s.engine.readFields(s.document)).firstWhere((f) => f.isFillable && f.type == FieldType.text);
+    await s.fill(field, const FieldChange.text('Maya Lindqvist'));
+    await s.changeMarks('Add', MarkupChange(add: [box('a')]));
+    final paper = await PdfDocument.openFile(await s.printout());
+    expect(paper.isEncrypted, isFalse);
+    // Neither Windows nor Android draws the fields themselves.
+    expect(await s.engine.readFields(paper), isEmpty);
+    expect((await paper.pages.first.loadStructuredText()).fullText, contains('Maya Lindqvist'));
+    expect(s.isDirty, isTrue);
+    expect(await ids(s), ['a']);
+    await paper.dispose();
+    s.dispose();
+  });
+
+  test('a page that is cut off is still printed, marks and all', () async {
+    final s = await open(File(written('0 g 9 9 9 9 re f [ /cut')).copySync('${folders.work}/cut.pdf').path);
+    await s.changeMarks('Add', MarkupChange(add: [box('a')]));
+    await expectLater(s.export(fixed: true), throwsA(isA<EngineException>()));
+    final paper = await PdfDocument.openFile(await s.printout());
+    expect(await s.engine.readMarkup(paper, 1), hasLength(1));
+    await paper.dispose();
+    s.dispose();
+  });
+
   test('nothing is kept of what was undone', () async {
     final s = await open(original.path);
     await s.changeMarks('Add', MarkupChange(add: [box('a')]));

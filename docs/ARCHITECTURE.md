@@ -173,6 +173,7 @@ new ones. The unseen text is then written anew for those lines.
 
 `app.paddlefish/files` handles files on both platforms, and `app.paddlefish/reader` reads the words in one gray picture. Android: system pickers, "Open with", share sheet, printing.
 Windows: file drop and the print dialog; pages are drawn to the printer by `engine/windows_print.dart`.
+Both print a copy in which answers and marks are part of the page (`DocumentSession.printout`), as neither draws fields.
 
 Android removes the internet permission in its manifest, including any a library adds.
 

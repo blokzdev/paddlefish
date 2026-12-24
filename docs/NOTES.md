@@ -226,6 +226,11 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   `hasSlipped` counts how many lie on bare paper: 19% or more there, at most 3% in every other file.
 - PDFium's flattening takes a page at its word: it ignores a page size stated once for all pages, honors a crop larger
   than the paper, and ticks a box whose state isn't stated. `_stateSize` and `flattenPages` settle all three first.
+- `FPDF_RenderPageBitmap` never draws the fields of a form, whatever flags it gets. That takes `FPDF_FFLDraw`, and Android's
+  print screen didn't call it either for years. So forms were printed empty. `DocumentSession.printout` makes the answers
+  part of the page first, and `fieldBoxes` says where fields are when looking for what is on a page.
+- "Microsoft Print to PDF" asks for a file name inside `StartDoc`. Backing out there looks like a failure, except that
+  `GetLastError` says 1223.
 - A page may end in the middle of an instruction, as in a download that was cut off. It looks fine, but swallows whatever is
   added after it, so a final copy lost its marks and signature without a word. `flattenPages` checks that they arrived.
 - In a final copy, marks lie over the fields they were put on, while the open form draws fields last. That isn't a loss.

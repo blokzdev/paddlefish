@@ -11,7 +11,7 @@ import 'package:image/image.dart' as img;
 import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfRect;
 
 import 'chapters.dart';
-import 'form_engine.dart' show flattenPages;
+import 'form_engine.dart' show fieldBoxes, flattenPages;
 import 'image_objects.dart';
 import 'native.dart';
 import 'page_look.dart';
@@ -234,12 +234,24 @@ void cropPages(FPDF_DOCUMENT doc, List<int> pages, PagePart part) {
   }
 }
 
-/// The part of the paper that has something on it on any of [pages], also where it was cropped off. Null if they are empty.
+/// The part of the paper that has something on it on any of [pages], also where it was cropped off. Fields count even
+/// when they are empty, as people may still want to fill them in. Null if there is nothing.
 PagePart? printedPart({required String from, String? password, required List<int> pages}) =>
     withFile(from, password: password, (doc) {
       PagePart? all;
+      void add(PagePart part) => all = (
+        left: min(part.left, all?.left ?? 1),
+        top: min(part.top, all?.top ?? 1),
+        right: max(part.right, all?.right ?? 0),
+        bottom: max(part.bottom, all?.bottom ?? 0),
+      );
       for (final n in pages) {
         final whole = _uncrop(doc, n), scale = 500 / max(whole.width, whole.height);
+        for (final field in withPage(doc, n, fieldBoxes)) {
+          final part = _partOf(whole, field);
+          // Unless it lies beside the paper.
+          if (part.left < part.right && part.top < part.bottom) add(part);
+        }
         final look = drawPage(doc, n, scale, marks: true), light = look.getBytes(order: img.ChannelOrder.rgb);
         var left = look.width, top = look.height, right = -1, bottom = -1;
         for (var y = 0, i = 0; y < look.height; y++) {
@@ -253,20 +265,16 @@ PagePart? printedPart({required String from, String? password, required List<int
         }
         if (right < 0) continue;
         final box = whole.box, across = box.width / look.width, down = box.height / look.height;
-        final part = _partOf(
-          whole,
-          PdfRect(
-            box.x + left * across,
-            box.y + box.height - top * down,
-            box.x + (right + 1) * across,
-            box.y + box.height - (bottom + 1) * down,
+        add(
+          _partOf(
+            whole,
+            PdfRect(
+              box.x + left * across,
+              box.y + box.height - top * down,
+              box.x + (right + 1) * across,
+              box.y + box.height - (bottom + 1) * down,
+            ),
           ),
-        );
-        all = (
-          left: min(part.left, all?.left ?? 1),
-          top: min(part.top, all?.top ?? 1),
-          right: max(part.right, all?.right ?? 0),
-          bottom: max(part.bottom, all?.bottom ?? 0),
         );
       }
       return all;

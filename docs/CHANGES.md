@@ -7,7 +7,7 @@
 
 - **Scanning paper** works, and scans can be searched. Both failed on Android in 1.0.1.
 - **Redacting** now also removes the copies a file can keep of form answers and comments. If you redacted any before, do it again.
-- **Forms** look the same in copies as in the app.
+- **Forms** are printed with their answers, and look the same in copies as in the app.
 - A PDF tapped in another app always opens.
 - Two windows on a PC keep each other's bookmarks.
 - What you share arrives under its own name.

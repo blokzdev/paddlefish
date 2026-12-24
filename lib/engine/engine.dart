@@ -146,9 +146,10 @@ class Engine {
   static void _clearPaint((String, String?, shades.FieldBoxes, String) m) =>
       shades.clearPaint(from: m.$1, password: m.$2, boxes: m.$3, to: m.$4);
 
-  /// Turns fields and marks into ordinary page content.
-  Future<void> flatten(PdfDocument doc) async => onEngine(_flatten, await doc.address);
-  static void _flatten(int address) => forms.flattenDocument(docAt(address));
+  /// Turns fields and marks into ordinary page content. See [forms.flattenDocument].
+  Future<void> flatten(PdfDocument doc, {bool forPrinter = false}) async =>
+      onEngine(_flatten, (await doc.address, forPrinter));
+  static void _flatten((int, bool) m) => forms.flattenDocument(docAt(m.$1), forPrinter: m.$2);
 
   /// Writes the document as it stands to [path].
   Future<void> save(PdfDocument doc, String path, {bool keepPassword = true}) async =>
