@@ -174,6 +174,7 @@ are gone through, and nothing is released until they work in the build that peop
 - [x] Scanned pages are kept until there is a PDF of them. The scanner's own pictures are taken along, not left behind
 - [x] What is shared, saved or renamed has a proper name, however long. No half a file is left when space runs out, neither
   with the user nor with us, and a document that could only be replaced halfway is put back as it was
+- [x] On Android 7 to 10, too, a document has its name, and the file picker shows all of the device's storage
 - [x] What goes wrong is said in words that help, also when nobody waited for the work, and never in those of the system
 - [ ] A test uses the shipped app on Android 7, 14, 16 with Google's scanner, and 17: scan, open, save, share, print, rename,
   read a scan in all three ways, passwords, links, and the app being closed meanwhile

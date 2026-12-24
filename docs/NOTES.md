@@ -149,6 +149,11 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   are copied under their own names first. A name can have 255 *bytes*, which in Hindi is 85 letters.
 - Java's words for a failure of our own code reach Dart as `PlatformException(error, …)`. They are for the log, not for
   people: `FileAccessException.from`.
+- Up to Android 9 the system's own list of files (`content://media/external/file/36`) has no `_display_name` for a PDF, only
+  `_data`, the place where it lies. Up to Android 10 the file picker leaves out the device's own storage, and what it calls
+  Downloads holds only what came from the internet. `EXTRA_SHOW_ADVANCED` changes that. It is hidden in the SDK, and was
+  called something else before Android 10, so both names are given. The picker's source says so (`Shared.java`).
+- On Android 7 `uiautomator` gives what a Flutter button does with an empty line before it.
 - Android 7's emulator stops for good while starting if it has 4 GB of memory, without a word: every `adb shell` just hangs,
   and the emulator action waits for it until the job's time is up. With 2 GB it starts in a minute. (Found by starting it
   in six ways at once in a workflow of its own, which takes two minutes. Do that sooner.)

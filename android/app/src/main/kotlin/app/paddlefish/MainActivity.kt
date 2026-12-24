@@ -188,6 +188,10 @@ class MainActivity : FlutterActivity() {
 
     private fun launch(intent: Intent, code: Int, next: Pending) {
         waitFor(next)
+        // Up to Android 10 the picker leaves out the device's own storage unless it is told not to. It has gone by two names.
+        for (name in listOf("android.content.extra.SHOW_ADVANCED", "android.provider.extra.SHOW_ADVANCED")) {
+            intent.putExtra(name, true)
+        }
         try {
             @Suppress("DEPRECATION")
             startActivityForResult(intent, code)

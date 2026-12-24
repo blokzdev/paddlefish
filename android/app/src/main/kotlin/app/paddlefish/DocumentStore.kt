@@ -32,7 +32,10 @@ class DocumentStore(private val context: Context) {
         runCatching {
             resolver.query(uri, null, null, null, null)?.use { c ->
                 if (c.moveToFirst()) {
-                    c.getColumnIndex(OpenableColumns.DISPLAY_NAME).takeIf { it >= 0 }?.let { name = c.getString(it) }
+                    fun words(column: String) =
+                        c.getColumnIndex(column).takeIf { it >= 0 }?.let(c::getString)?.ifBlank { null }
+                    // Up to Android 9 the system's own list of files knows only where a PDF lies, not what it is called.
+                    name = words(OpenableColumns.DISPLAY_NAME) ?: words("_data")
                     c.getColumnIndex(DocumentsContract.Document.COLUMN_FLAGS).takeIf { it >= 0 }?.let {
                         canWrite = c.getInt(it) and DocumentsContract.Document.FLAG_SUPPORTS_WRITE != 0
                     }
@@ -41,7 +44,8 @@ class DocumentStore(private val context: Context) {
         }
         return mapOf(
             "uri" to uri.toString(),
-            "name" to safeName(name ?: uri.lastPathSegment),
+            // A number is no name.
+            "name" to safeName(name ?: uri.lastPathSegment?.takeUnless { it.all(Char::isDigit) }),
             "write" to (writable && canWrite),
         )
     }
@@ -154,15 +158,20 @@ class DocumentStore(private val context: Context) {
     }
 
     fun explain(error: Throwable): String = when (error) {
-        is FileNotFoundException -> "That file has been moved or deleted."
+        is FileNotFoundException ->
+            // Old apps hand over only the place of a file, where Android doesn't let us look.
+            if (error.comesFrom(OsConstants.EACCES)) "Android doesn't let Paddlefish see that file. Choose it with Open PDF."
+            else "That file has been moved or deleted."
         is SecurityException -> "Paddlefish no longer has permission to open that file. Open it again to continue."
         is IOException -> when {
-            generateSequence<Throwable>(error) { it.cause }.any { it is ErrnoException && it.errno == OsConstants.ENOSPC } ->
-                "There is not enough space left on this device."
+            error.comesFrom(OsConstants.ENOSPC) -> "There is not enough space left on this device."
             else -> error.message?.takeIf { it.endsWith(".") } ?: "That file could not be read or written."
         }
         else -> "That file could not be reached."
     }
+
+    private fun Throwable.comesFrom(number: Int) =
+        generateSequence(this) { it.cause }.any { it is ErrnoException && it.errno == number }
 
     private fun String.toUri(): Uri = if (startsWith("/")) Uri.fromFile(File(this)) else Uri.parse(this)
 

@@ -42,7 +42,8 @@ class Thing:
 
     def __init__(self, node):
         of = node.attrib
-        self.words = [w for w in (of.get('text'), of.get('content-desc'), of.get('hint')) if w]
+        # On Android 7 what a button does stands on a second line, after an empty one.
+        self.words = [w.strip() for w in (of.get('text'), of.get('content-desc'), of.get('hint')) if w]
         self.app, self.enabled = of.get('package', ''), of.get('enabled') == 'true'
         self.is_button = of.get('clickable') == 'true'
         self.left, self.top, self.right, self.bottom = map(int, re.findall(r'-?\d+', of['bounds']))
@@ -209,14 +210,32 @@ def size_of(name):
     return int(shell(f"stat -c %s '/sdcard/Download/{name}'") or 0)
 
 
+def version():
+    return int(shell('getprop ro.build.version.sdk'))
+
+
+def go_to_downloads():
+    """Leads Android's own file picker to where the files lie."""
+    if version() >= 29:
+        tap('Show roots', FILES)
+        tap('Downloads', FILES)
+        return
+    # What an old Android calls Downloads holds only what came from the internet. The folder is in the device's storage,
+    # which is there only if the app asks for it.
+    if not look_for('Open from|Save to', FILES, 2):
+        tap('Show roots', FILES)
+    names = [shell('getprop ro.product.model'), shell('settings get global device_name'), 'Internal storage']
+    tap('|'.join(re.escape(n) for n in names if n), FILES)
+    tap('Download$', FILES)
+
+
 def find_file(name):
-    """A file in Android's own file picker, which may have to be led to Downloads, or down to where it is."""
+    """A file in Android's own file picker, which may have to be led to it, or down to where it is."""
     find_app(FILES)
     words = re.escape(name)
     if found := look_for(words, FILES, 5):
         return found
-    tap('Show roots', FILES)
-    tap('Downloads', FILES)
+    go_to_downloads()
     for _ in range(5):
         if found := look_for(words, FILES, 4):
             return found
@@ -235,9 +254,8 @@ def save_here():
     """Agrees to the name and the place in Android's own file picker."""
     find_app(FILES)
     button = find('(?i)save$', FILES)
-    if not button.enabled:
-        tap('Show roots', FILES)
-        tap('Downloads', FILES)
+    if not button.enabled or version() < 29:
+        go_to_downloads()
         button = find('(?i)save$', FILES)
     button.tap()
 
@@ -356,7 +374,7 @@ def sharing():
     tap('More$')
     tap('Share')
     # The share sheet names the file, which is what the other app gets to see.
-    if int(shell('getprop ro.build.version.sdk')) >= 29:
+    if version() >= 29:
         find(r'sharing\.pdf', '(?!app\\.paddlefish)')
     else:
         find_app('android')
@@ -388,7 +406,9 @@ def pictures():
     find_app(FILES)
     use = '(?i)(use this folder|select)$'
     here = look_for(use, FILES, 5)
-    if not here or not here.enabled:
+    if version() < 29:
+        go_to_downloads()
+    if version() < 29 or not here or not here.enabled:
         # Android keeps apps out of whole storages and of Downloads.
         tap('(?i)create new folder|new folder', FILES)
         write('Made')
@@ -586,7 +606,9 @@ def main():
     # In a release build Flutter reports its own errors as nothing but information.
     bad = re.compile(rf'FATAL EXCEPTION|ANR in {APP}| E (flutter|Paddlefish|MethodChannel)\b| I flutter *: #0 ')
     for i, line in enumerate(said):
-        if bad.search(line):
+        # That there is no scanner is no fault of the app, which says so.
+        before = next((l for l in reversed(said[:i]) if ' I flutter' in l), '') if bad.search(line) else ''
+        if bad.search(line) and NO_SCANNER not in before:
             wrong.append(line)
             print('\n'.join(said[max(0, i - 3):i + 25]))
     print('\n'.join(line for line in said if re.search(r' W Paddlefish| I flutter *: (?!#|\[IMPORTANT|PdfDocument )', line)))
