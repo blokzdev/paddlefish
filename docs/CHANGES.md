@@ -1,7 +1,7 @@
 # What's new
 
 <!-- For the people who use Paddlefish. A release and Google Play show the part with its version (500 characters at most),
-     and the website all of it. -->
+     and the website every version that is out. What's coming can be written down here as it is done. -->
 
 ## 1.0.1
 
