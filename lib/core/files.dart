@@ -174,7 +174,7 @@ class AndroidFiles extends Files {
     try {
       return await _channel.invokeMethod<T>(method, arguments);
     } on PlatformException catch (e) {
-      throw FileAccessException(e.message ?? 'That file could not be reached.');
+      throw FileAccessException(e.message ?? 'Something went wrong. Please try again.');
     }
   }
 

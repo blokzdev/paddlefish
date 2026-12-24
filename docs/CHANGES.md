@@ -3,6 +3,12 @@
 <!-- For the people who use Paddlefish. A release and Google Play show the part with its version (500 characters at most),
      and the website every version that is out. What's coming can be written down here as it is done. -->
 
+## 1.0.2
+
+- **Scanning paper** works. In 1.0.1 it stopped with a message on every phone, and "Open PDF" failed after it too.
+- **Searching a scan** reads its words. This failed on Android in 1.0.1.
+- The fish sits in the middle of its icon.
+
 ## 1.0.1
 
 The first Paddlefish, for Android and Windows.

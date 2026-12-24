@@ -2,7 +2,7 @@
 
 Everything Google Play asks for, in the order in which the Play Console asks for it. Each text has a button to copy it.
 
-**Fits version 1.0.1.** With every version, read the texts against what's new, change what no longer fits, take new
+**Fits version 1.0.2.** With every version, read the texts against what's new, change what no longer fits, take new
 pictures if a screen changed, and raise this number. The build stops if it differs from the app's version, or if a text is
 too long for Google.
 
@@ -121,7 +121,7 @@ wants it. Google allows 500 characters.
 | --- | --- |
 | Category | Productivity |
 | Tags | PDF, document editor, signature, scanner: pick the closest that Google offers |
-| Contact email | Everyone can see it, so better one for Paddlefish than a personal one |
+| Contact email | hello@paddlefish.app, the same as on the website. Everyone can see it |
 | Website | https://www.paddlefish.app |
 | Privacy policy | https://www.paddlefish.app/privacy |
 | Price | Free. No purchases inside the app, no ads. Say so only in these fields: [Google wants no such words](https://support.google.com/googleplay/android-developer/answer/13393723) in the texts and pictures |
@@ -139,7 +139,7 @@ wants it. Google allows 500 characters.
 
 ### Data safety
 
-Paddlefish itself collects and shares nothing. The scanner is Google's own (see `PRIVACY.md`), and Google asks apps to
+Paddlefish itself collects and shares nothing. The scanner is Google's own (see [`PRIVACY.md`](PRIVACY.md)), and Google asks apps to
 answer for it too, so the answers are:
 
 | Question | Answer |

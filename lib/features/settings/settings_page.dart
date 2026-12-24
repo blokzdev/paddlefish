@@ -110,7 +110,7 @@ class SettingsPage extends StatelessWidget {
                   contentPadding: inset,
                   leading: const PaddlefishMark(size: 40),
                   title: const Text('Paddlefish'),
-                  subtitle: const Text('Version 1.0.1. Open source licenses'),
+                  subtitle: const Text('Version 1.0.2. Open source licenses'),
                   onTap: () => showLicensePage(
                     context: context,
                     applicationName: 'Paddlefish',

@@ -1,8 +1,11 @@
 package app.paddlefish
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.os.Build
+import android.content.IntentSender
 import android.net.Uri
+import android.os.Build
+import android.util.Log
 import android.view.WindowManager
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
@@ -102,24 +105,45 @@ class MainActivity : FlutterActivity() {
 
     /** Only one can wait at a time. An earlier one counts as called off. */
     private fun waitFor(next: Pending) {
-        pending?.result?.success(emptyList<Any>())
+        val earlier = pending
         pending = next
+        earlier?.result?.success(emptyList<Any>())
+    }
+
+    /** Says why [one] could not be opened, unless it was called off by then. A result takes only one answer. */
+    private fun fail(one: Pending, code: String, message: String, cause: Exception) {
+        // What the device lacks is a warning. Anything else is our own mistake, and fails `tool/smoke/android.sh`.
+        val isOurs = cause is RuntimeException && cause !is ActivityNotFoundException
+        Log.println(if (isOurs) Log.ERROR else Log.WARN, "Paddlefish", "$message\n${Log.getStackTraceString(cause)}")
+        if (pending !== one) return
+        pending = null
+        one.result.error(code, message, null)
     }
 
     /** Opens the camera scanner of Google Play services, which runs on the device. Pages end up in `next.path`. */
     private fun scan(next: Pending) {
         waitFor(next)
-        val options = GmsDocumentScannerOptions.Builder()
-            .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
-            .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
-            .setGalleryImportAllowed(true)
-            .build()
-        GmsDocumentScanning.getClient(options).getStartScanIntent(this)
-            .addOnSuccessListener { startIntentSenderForResult(it, REQUEST_SCAN, null, 0, 0, 0) }
-            .addOnFailureListener {
-                if (pending === next) pending = null
-                next.result.error("scan", NO_SCANNER, null)
-            }
+        try {
+            val options = GmsDocumentScannerOptions.Builder()
+                .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
+                .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
+                .setGalleryImportAllowed(true)
+                .build()
+            GmsDocumentScanning.getClient(options).getStartScanIntent(this)
+                .addOnSuccessListener { if (pending === next) open(it, next) }
+                .addOnFailureListener { fail(next, "scan", NO_SCANNER, it) }
+        } catch (e: RuntimeException) {
+            fail(next, "scan", NO_SCANNER, e)
+        }
+    }
+
+    private fun open(scanner: IntentSender, next: Pending) {
+        try {
+            @Suppress("DEPRECATION")
+            startIntentSenderForResult(scanner, REQUEST_SCAN, null, 0, 0, 0)
+        } catch (e: IntentSender.SendIntentException) {
+            fail(next, "scan", NO_SCANNER, e)
+        }
     }
 
     private fun launch(intent: Intent, code: Int, next: Pending) {
@@ -127,9 +151,9 @@ class MainActivity : FlutterActivity() {
         try {
             @Suppress("DEPRECATION")
             startActivityForResult(intent, code)
-        } catch (e: android.content.ActivityNotFoundException) {
-            pending = null
-            next.result.error("no_picker", "This device has no file picker.", null)
+        } catch (e: RuntimeException) {
+            // No app for it, or one that may not be used.
+            fail(next, "no_picker", "This device has no file picker.", e)
         }
     }
 

@@ -1,5 +1,6 @@
 package app.paddlefish
 
+import android.util.Log
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
@@ -30,7 +31,13 @@ class TextReader(messenger: BinaryMessenger) {
             result.error("reader", "There is not enough memory to read this page.", null)
             return
         }
-        reader.value.process(picture)
+        val reading = try {
+            reader.value.process(picture)
+        } catch (e: RuntimeException) {
+            fail(result, e)
+            return
+        }
+        reading
             .addOnSuccessListener { seen ->
                 val words = ArrayList<String>()
                 val lines = ArrayList<Int>()
@@ -47,7 +54,12 @@ class TextReader(messenger: BinaryMessenger) {
                     mapOf("words" to words, "lines" to lines.toIntArray(), "corners" to corners.toDoubleArray()),
                 )
             }
-            .addOnFailureListener { result.error("reader", "The text on this page could not be read.", null) }
+            .addOnFailureListener { fail(result, it) }
+    }
+
+    private fun fail(result: MethodChannel.Result, cause: Exception) {
+        Log.e("Paddlefish", "The text reader failed", cause)
+        result.error("reader", "The text on this page could not be read.", null)
     }
 
     fun close() {
