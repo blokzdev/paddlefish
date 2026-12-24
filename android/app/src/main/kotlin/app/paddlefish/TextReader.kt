@@ -41,16 +41,34 @@ class TextReader(messenger: BinaryMessenger) {
                 val words = ArrayList<String>()
                 val lines = ArrayList<Int>()
                 val corners = ArrayList<Double>()
+                val letters = ArrayList<Double>()
+                val counts = ArrayList<Int>()
                 for ((number, line) in seen.textBlocks.flatMap { it.lines }.withIndex()) {
                     for (word in line.elements) {
                         val points = word.cornerPoints ?: continue
                         words += word.text
                         lines += number
                         points.forEach { corners += it.x.toDouble(); corners += it.y.toDouble() }
+                        val known = letters.size
+                        for (letter in word.symbols) {
+                            val around = letter.cornerPoints ?: continue
+                            // One place for each character, as Dart counts them.
+                            repeat(letter.text.length) {
+                                letters += around.sumOf { it.x } / around.size.toDouble()
+                                letters += around.sumOf { it.y } / around.size.toDouble()
+                            }
+                        }
+                        counts += (letters.size - known) / 2
                     }
                 }
                 result.success(
-                    mapOf("words" to words, "lines" to lines.toIntArray(), "corners" to corners.toDoubleArray()),
+                    mapOf(
+                        "words" to words,
+                        "lines" to lines.toIntArray(),
+                        "corners" to corners.toDoubleArray(),
+                        "letters" to letters.toDoubleArray(),
+                        "counts" to counts.toIntArray(),
+                    ),
                 )
             }
             .addOnFailureListener { fail(result, it) }

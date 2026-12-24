@@ -21,6 +21,13 @@ class TextReader {
     }
     final words = (seen!['words']! as List).cast<String>();
     final lines = seen['lines']! as List<int>, corners = seen['corners']! as List<double>;
-    return [for (final (i, w) in words.indexed) SeenWord(w, lines[i], corners.sublist(i * 8, i * 8 + 8))];
+    // Android's reader only: x and y of the letters, and how many of them belong to each word.
+    final letters = seen['letters'] as List<double>? ?? const [], counts = seen['counts'] as List<int>?;
+    var at = 0;
+    List<(double, double)> next(int count) => [for (var i = 0; i < count; i++, at += 2) (letters[at], letters[at + 1])];
+    return takeApart(picture, [
+      for (final (i, w) in words.indexed)
+        SeenWord(w, lines[i], corners.sublist(i * 8, i * 8 + 8), next(counts?[i] ?? 0)),
+    ]);
   }
 }

@@ -32,6 +32,8 @@
   threads of replies (PDFium can't link one mark to another, so a reply is added below the words it answers).
 - Redaction: labels on the boxes ("Private", a legal code), saving marked boxes for a colleague to check first, exact cuts in see-through pictures and LZW-packed pages, and
   finding names without being told them.
+- Photos of paper: our own camera screen that outlines the sheet while aiming and takes the photo by itself, for devices
+  without Google's scanner, which does this already. It needs the camera permission, which nothing in the app asks for now.
 - Scans: scripts other than Latin on Android (each adds a model to the app), a language choice on Windows, and finding
   words inside photos on pages that also have real text. Changing words in scans made of layers (a sharp black and white
   one over a soft background), as some office scanners and archives write them.

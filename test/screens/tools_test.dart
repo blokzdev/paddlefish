@@ -191,7 +191,8 @@ void main() {
         img.encodePng(img.fill(img.Image(width: 300, height: 200), color: img.ColorRgb8(40, 120, 130))),
       );
     stage.files.nextPick = [stage.fixture('form', as: 'Sign-up'), stage.fixture('locked', as: 'Payslip')];
-    await stage.tapText('Combine files into a PDF');
+    await stage.tapText('Make a PDF');
+    await stage.tapText('Combine files');
     await stage.waitFor(find.text('This PDF is locked'));
     await stage.type('river');
     await stage.tapText('Open');

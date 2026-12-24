@@ -176,6 +176,15 @@ highlighter is in hand. The session swaps the document quietly (`_quietly`): no 
 with words are checked in passing. `hasSlipped` finds pages where these lie beside the ink, and `settleScans` puts them
 under it. `redactFile` makes a picture of a page where that didn't work.
 
+`takeApart` (`word_gaps.dart`) splits words that the reader ran together, where the picture has a gap between two letters
+like the ones between the words around it.
+
+Paper comes in two ways. `scanPaper` opens Google's scanner. Where there is none (`NoScanner`), and for photos that exist
+already, `PaperPage` collects photos in a `PaperDraft`, which keeps each `Sheet` with its order, corners and turns: `findPaper` looks for four straight lines around something bright, `flatten` lays the
+sheet between them flat and makes its paper white, and `CornersPage` lets people move the corners. Both ways end in
+`makeScan`, which reads the pages, names the PDF after its title and opens it. Until then the pages lie in a folder of ours
+(`scans/`, and `photos/` with a folder for each draft), and the first screen offers what a closed app has left there.
+
 Words in a scan are changed in the picture itself. `scan_ink.dart` works out how a line looks and where the ink of each
 word is, `scan_layout.dart` where the words go, and `scan_sheet.dart` takes them off the paper, moves them and draws the
 new ones. The unseen text is then written anew for those lines.

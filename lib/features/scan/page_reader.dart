@@ -33,6 +33,12 @@ class PageReader extends ChangeNotifier {
   /// Whether [page] is a scan in which no words could be made out.
   bool isBlank(int page) => _blank.contains(page) && _arrangement == session.arrangement;
 
+  /// Remembers that no words could be made out on [pages], so that nobody is asked to read them again.
+  void leaveBlank(Iterable<int> pages) {
+    _notice();
+    _blank.addAll(pages);
+  }
+
   /// Makes sure that the words on [page] can be used if it is a scan. True if there are any that weren't there before.
   Future<bool> read(int page) async {
     _notice();

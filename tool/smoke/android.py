@@ -22,7 +22,9 @@ OUT = ROOT / 'build/smoke'
 APP = 'app.paddlefish'
 FILES = r'com\.(google\.)?android\.documentsui'
 GOOGLE = r'com\.google\.android\.gms'
-NO_SCANNER = 'The scanner comes with Google Play services'
+CAMERA = r'com\.(google\.)?android\.(camera2?|GoogleCamera)'
+NO_SCANNER = "Google's scanner isn't ready"
+NO_CAMERA = 'This device has no camera app'
 
 
 class Failed(Exception):
@@ -301,11 +303,12 @@ def starts():
 
 def scanning():
     """From paper to a PDF that can be searched. The scanner is part of Google Play services, which a test device may lack.
-    Then the app has to say so, and lead on to pictures."""
+    Then the camera app takes its place, and pictures do without one."""
     adb('push', str(ROOT / 'test/fixtures/paper.jpg'), '/sdcard/Pictures/paper.jpg')
+    shell('cp /sdcard/Pictures/paper.jpg /sdcard/Download/paper.jpg')
     shell('content call --uri content://media --method scan_volume --arg external_primary')
     start()
-    for _ in range(3):
+    for last in (False, False, True):
         tap('Make a PDF')
         tap('Scan paper')
         seen = None
@@ -313,16 +316,19 @@ def scanning():
             on_screen = screen()
             if any(re.match(GOOGLE, t.app) for t in on_screen):
                 seen = 'scanner'
-            elif any(w.startswith(NO_SCANNER) for t in on_screen for w in t.words):
-                seen = 'nothing'
+            elif any(re.fullmatch(CAMERA, t.app) for t in on_screen):
+                seen = 'camera'
+            elif any(w.startswith(NO_CAMERA) for t in on_screen for w in t.words):
+                seen = 'pictures'
             if seen:
                 break
             time.sleep(1)
-        expect(seen, 'Neither the scanner nor a word about it')
-        if seen == 'scanner':
+        expect(seen, 'Neither the scanner nor the camera, nor a word about it')
+        if seen == 'scanner' or last:
             break
         # The first call makes Google Play services fetch it.
-        print('  There is no scanner here yet')
+        print(f'  There is no scanner here yet, but: {seen}')
+        back_to_the_library()
         time.sleep(20)
     time.sleep(5)
     picture('scan')
@@ -342,14 +348,23 @@ def scanning():
             tap('Make a PDF')
             tap('Scan paper')
             time.sleep(5)
-        for _ in range(5):
-            if look_for('Make a PDF', APP, 2):
-                break
-            hint = look_for('Got it$', seconds=0)
-            hint.tap() if hint else back()
+        back_to_the_library()
         tap('Make a PDF')
         tap('Scan paper')
         go_through_the_scanner()
+    else:
+        go_through_photos(seen == 'camera')
+    find('Total due', APP, 120)
+    picture('paper')
+    tap('Save$', APP)
+    save_here()
+    find('Saved', APP)
+    kept = shell("ls /sdcard/Download | grep 'Riverside Boat Repair 20'")
+    print(f'  Saved as {kept}')
+    expect(kept.endswith('.pdf') and size_of(kept) > 10_000, 'What was scanned is not among the files')
+    tap('Search in document')
+    write('skiff')
+    find('1 of 1')
     # Whatever came of that, the file picker still opens. Google Play services may be updating itself by now, and then
     # Android 17 starts every app afresh that had one of its windows open.
     for last in (False, True):
@@ -362,6 +377,42 @@ def scanning():
     find_app(FILES)
     back()
     find('Make a PDF', APP)
+
+
+def back_to_the_library():
+    for _ in range(6):
+        if look_for('Make a PDF', APP, 2):
+            return
+        hint = look_for('Got it$', seconds=0)
+        hint.tap() if hint else back()
+
+
+def go_through_photos(has_camera):
+    """What the camera app sees here is a pattern. So the letter that lies askew on a table comes from the pictures."""
+    if has_camera:
+        for _ in range(8):
+            if look_for('Shutter', CAMERA, 3):
+                break
+            # What a camera asks when it is used for the first time.
+            hint = look_for(r'(?i)(next|allow|while using the app|ok|got it|no thanks)\b', seconds=0)
+            hint.tap() if hint else time.sleep(2)
+        tap('Shutter', CAMERA)
+        tap('(Done|OK)$', CAMERA, 40)
+        find('Page 1 of 1', APP, 60)
+        picture('photo')
+        tap('Add pictures', APP)
+    else:
+        tap('Choose pictures', APP)
+    choose('paper.jpg')
+    if has_camera:
+        find('Page 2 of 2', APP, 60)
+        tap('Page 1$', APP)
+        tap('Remove$', APP)
+        find('Page 1 was removed', APP)
+    find('Page 1 of 1', APP, 60)
+    time.sleep(10)
+    picture('photos')
+    tap('Make PDF$', APP)
 
 
 def go_through_the_scanner():
@@ -377,17 +428,6 @@ def go_through_the_scanner():
         if look_for(r'Making a PDF|Total due', APP, 1):
             break
         tap(r'(Apply|Next)$', GOOGLE, 40)
-    find('Total due', APP, 90)
-    picture('paper')
-    tap('Save$', APP)
-    save_here()
-    find('Saved', APP)
-    kept = shell("ls /sdcard/Download | grep 'Riverside Boat Repair 20'")
-    print(f'  Saved as {kept}')
-    expect(kept.endswith('.pdf') and size_of(kept) > 10_000, 'What was scanned is not among the files')
-    tap('Search in document')
-    write('skiff')
-    find('1 of 1')
 
 
 def saving():
@@ -685,9 +725,9 @@ def main():
     # In a release build Flutter reports its own errors as nothing but information.
     bad = re.compile(rf'FATAL EXCEPTION|ANR in {APP}| E (flutter|Paddlefish|MethodChannel)\b| I flutter *: #0 ')
     for i, line in enumerate(said):
-        # That there is no scanner is no fault of the app, which says so.
+        # That there is no scanner, or no camera, is no fault of the app, which says so.
         before = next((l for l in reversed(said[:i]) if ' I flutter' in l), '') if bad.search(line) else ''
-        if bad.search(line) and NO_SCANNER not in before:
+        if bad.search(line) and NO_SCANNER not in before and NO_CAMERA not in before:
             wrong.append(line)
             print('\n'.join(said[max(0, i - 3):i + 25]))
     print('\n'.join(line for line in said if re.search(r' W Paddlefish| I flutter *: (?!#|\[IMPORTANT|PdfDocument )', line)))

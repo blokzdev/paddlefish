@@ -1,13 +1,15 @@
 package app.paddlefish
 
+import android.content.ClipData
 import android.content.Intent
 import android.content.IntentSender
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
 import android.view.MotionEvent
 import android.view.WindowManager
-import com.google.mlkit.common.MlKitException
+import androidx.core.content.FileProvider
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
@@ -126,6 +128,7 @@ class MainActivity : FlutterActivity() {
                 launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQUEST_FOLDER, next)
             }
             "scan" -> scan(Pending(result, call.arguments as String))
+            "photo" -> takePhoto(Pending(result, call.arguments as String))
             "fetch" -> background(result) {
                 store.copyIn(call.argument<String>("uri")!!, call.argument<String>("path")!!)
                 null
@@ -178,10 +181,7 @@ class MainActivity : FlutterActivity() {
                 .build()
             GmsDocumentScanning.getClient(options).getStartScanIntent(this)
                 .addOnSuccessListener { if (pending === next) open(it, next) }
-                .addOnFailureListener {
-                    val isTooSmall = (it as? MlKitException)?.errorCode == MlKitException.UNSUPPORTED
-                    fail(next, "scan", if (isTooSmall) TOO_SMALL else NO_SCANNER, it)
-                }
+                .addOnFailureListener { fail(next, "scan", NO_SCANNER, it) }
         } catch (e: RuntimeException) {
             fail(next, "scan", NO_SCANNER, e)
         }
@@ -193,6 +193,23 @@ class MainActivity : FlutterActivity() {
             startIntentSenderForResult(scanner, REQUEST_SCAN, null, 0, 0, 0)
         } catch (e: IntentSender.SendIntentException) {
             fail(next, "scan", NO_SCANNER, e)
+        }
+    }
+
+    /** Lets the camera app take one photo, straight into the file `next.path`. That needs no permission. */
+    private fun takePhoto(next: Pending) {
+        waitFor(next)
+        try {
+            val place = FileProvider.getUriForFile(this, "$packageName.photos", File(next.path!!))
+            val take = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+                .putExtra(MediaStore.EXTRA_OUTPUT, place)
+                .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            // Android hands the right to write there on with this.
+            take.clipData = ClipData.newRawUri(null, place)
+            @Suppress("DEPRECATION")
+            startActivityForResult(take, REQUEST_PHOTO)
+        } catch (e: RuntimeException) {
+            fail(next, "camera", "This device has no camera app. Choose pictures you have instead.", e)
         }
     }
 
@@ -213,13 +230,21 @@ class MainActivity : FlutterActivity() {
 
     @Deprecated("FlutterActivity is not a ComponentActivity, so the newer API is not available.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        if (requestCode !in setOf(REQUEST_OPEN, REQUEST_CREATE, REQUEST_SCAN, REQUEST_FOLDER)) {
+        if (requestCode !in setOf(REQUEST_OPEN, REQUEST_CREATE, REQUEST_SCAN, REQUEST_FOLDER, REQUEST_PHOTO)) {
             @Suppress("DEPRECATION")
             super.onActivityResult(requestCode, resultCode, data)
             return
         }
         val waiting = pending ?: return
         pending = null
+        if (requestCode == REQUEST_PHOTO) {
+            // Some cameras say nothing about whether there is a photo. An empty file is none.
+            finish(waiting) {
+                val photo = File(waiting.path!!)
+                if (resultCode == RESULT_OK && photo.length() > 0) listOf(photo.path) else emptyList<Any>().also { photo.delete() }
+            }
+            return
+        }
         if (resultCode != RESULT_OK || data == null) {
             waiting.result?.success(emptyList<Any>())
             return
@@ -324,10 +349,10 @@ class MainActivity : FlutterActivity() {
         const val REQUEST_CREATE = 4102
         const val REQUEST_SCAN = 4103
         const val REQUEST_FOLDER = 4104
-        const val NO_SCANNER = "The scanner comes with Google Play services, which isn't ready on this device. " +
-            "Try again in a moment, or use pictures you have."
-        const val TOO_SMALL = "Google's scanner needs more memory than this device has. " +
-            "Take pictures of the pages with the camera, and make a PDF of those."
+        const val REQUEST_PHOTO = 4105
+
+        /** The app then does it with photos. */
+        const val NO_SCANNER = "Google's scanner isn't ready on this device."
         const val HANDLED = "app.paddlefish.handled"
         const val WAITING = "app.paddlefish.waiting"
     }
