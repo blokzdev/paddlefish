@@ -5,11 +5,11 @@ import Prose from '../../parts/Prose.astro';
 import { licenses, packages } from '../../licenses';
 const names = (part: string) => [...new Set(licenses[part].flatMap(([names]) => names))].sort((a, b) => a.localeCompare(b));
 ---
-<Base title="Parts made by others: Paddlefish" description="The open source software and fonts in Paddlefish, who they are for, and the license of each.">
-  <Head title="Parts made by others" lead="Paddlefish stands on the work of many people who gave theirs away. Thank you. Here is who, and every license in full." />
+<Base title="Licenses: Paddlefish" description="The open source software and fonts in Paddlefish, who they are for, and the license of each.">
+  <Head title="Licenses" lead="The software and fonts by others that are part of Paddlefish, with every license in full. Thank you to the people who made them." />
   <div class="wrap page"><Prose>
     <h2>PDFium</h2>
-    <p>Reads, draws and writes the PDFs. It is the one in Chrome, and brings these along: {names('pdfium').filter((n) => n !== 'PDFium').join(', ')}.</p>
+    <p>Reads, draws and writes the PDFs. Chrome uses it too. It includes {names('pdfium').filter((n) => n !== 'PDFium').join(', ')}.</p>
     <p><a href="/licenses/pdfium.txt">The licenses of PDFium and its parts</a></p>
     <h2>Flutter and Dart packages</h2>
     <p><a href="https://github.com/flutter/flutter/blob/master/LICENSE">Flutter</a> draws the app, with these packages and the ones they build on. Each link leads to a license: {packages.map((name, i) => <>{i > 0 && ', '}<a href={`https://pub.dev/packages/${name}/license`}>{name}</a></>)}.</p>

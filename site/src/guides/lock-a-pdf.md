@@ -3,7 +3,7 @@ order: 11
 name: Lock a PDF
 title: How to put a password on a PDF, or take it off
 description: Protect a PDF with a password and strong encryption, or remove the password from one you can open. It happens on your own device.
-lead: For tax papers in an email, or anything else that only one person should open.
+lead: Set a password, so that only people who have it can open the file.
 screens: []
 alt: []
 ---
@@ -12,16 +12,16 @@ alt: []
 
 1. Open the PDF, then the three dots at the top, then **Tools** and **Protect with a password**.
 2. Type the password twice.
-3. Choose **Save**. From now on, the file asks for it in every PDF app.
+3. Choose **Save**. From now on, every PDF app asks for it.
 
-Send the password another way than the file: by phone, for example, if the file goes by email.
+Don’t send the password along with the file. If the file goes by email, give the password by phone, for example.
 
-## Take it off again
+## Remove the password
 
 Open the file with its password, then choose **Tools** and **Change or remove password**. Save, and it opens without one.
 
 ## Good to know
 
-- Paddlefish encrypts the whole file with AES-256. What protects it is the password: four random words beat one clever one.
-- **Nobody can get you in if you forget it.** We can’t either. Keep a copy without a password somewhere safe.
+- **A forgotten password can’t be recovered**, not even by us. Keep a copy without a password somewhere safe.
+- Choose a long password. Four random words work well. The whole file is encrypted with AES-256.
 - Very old PDF apps may not open files locked this way. Current ones do.

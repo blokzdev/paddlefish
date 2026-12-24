@@ -29,9 +29,8 @@ quiet, smooth, streamlined, with the tool appearing exactly when it is needed.
 ## The website
 
 The app's own look, with more air. The first page is short: the phone, that we never see your files, one row of what else
-there is, the download. Whatever wants a section of its own has to say something the phone can't show. That it's free
-stands in the first lines, and nowhere is it argued. Guides use the exact words of the app, so when one changes, look for
-it in `site/src/guides`.
+there is, the download. Whatever wants a section of its own has to say something the phone can't show. Guides use the exact
+words of the app, so when one changes, look for it in `site/src/guides`.
 
 **The phone plays, until you take it.** Seven short scenes, one for each thing people come for, on the same document and
 with the same buttons a visitor gets. A finger shows what is done.
@@ -59,17 +58,18 @@ fish. Everything is flat cut paper, moved by scrolling or by hand.
   badge waits until the app is there, and the Windows logo needs a licence, so Windows gets a PC drawn by us.
 - It has to work by keyboard, stand still with "reduce motion", and read well without scripts.
 
-**How it talks.** Like someone who made a useful thing and tells a friend about it.
+**How it talks.** Calm, short and factual.
 
-- Start from what the reader is doing ("Open the form, fill it in, sign it"), then say what the app does there.
-- Lead with the hard jobs: text changed right on the page, even in a scan, and details blacked out for good, on phone and PC.
+- Say what it does, then stop. One idea per sentence, mostly under 15 words.
+- State facts. No persuading, no rhetorical questions, no asides, no drama. A plain fact ("the words below it stay in the
+  file") does more. The one joke is on the page for wrong addresses.
+- Say a thing once per page, where it matters most.
+- Headings name the topic. Buttons and links name what happens.
+- "You" is the reader. "We" is only for what we as makers do or promise. Contractions are fine.
+- Never shorten away a step, a limit or a warning.
 - "Free" goes where people decide: the titles search engines show, the download page, and one answer in the help. Never in a
   store listing. No lists of what the app doesn't have.
-- Privacy is a fact about today, in the present tense ("that's where it stays"), next to a way to check it.
-- Whole, ordinary sentences with "you" and "we". Contractions are fine.
-- Say it once and stop. No line that sums up the one before, no "It isn't X. It's Y.", no "No this, no that, no other".
-- No threats and no drama. A plain fact ("the words underneath can still be copied") does more.
-- Read it out loud. If you wouldn't say it to someone across a table, write it again.
+- Privacy is a fact about today, in the present tense ("Your files stay on your device"), next to a way to check it.
 
 ## Rules
 - One primary action per screen.

@@ -12,7 +12,7 @@ const dark = () => (chosen() === 'system' ? system.matches : chosen() === 'dark'
 function show() {
   for (const { part, night } of parts) part.media = night === dark() ? 'all' : 'not all';
   for (const one of menu.querySelectorAll('button')) one.ariaPressed = `${one.dataset.sky === chosen()}`;
-  if (sun) sun.ariaLabel = dark() ? 'Turn the moon into the sun' : 'Turn the sun into the moon';
+  if (sun) sun.ariaLabel = dark() ? 'Switch to light' : 'Switch to dark';
 }
 function choose(to: Sky) {
   if (to === 'system') delete root.dataset.sky;

@@ -8,7 +8,7 @@ import More from '../parts/More.astro';
 import Fold from '../parts/Fold.astro';
 import Get from '../parts/Get.astro';
 import { release } from '../release';
-const description = 'Fix text right on the page of a PDF, even in a scan. Black out details for good, sign, sort and scan, on Android and Windows, on your own device.';
+const description = 'Read, edit, sign, scan and redact PDFs on Android and Windows. Change text on the page, even in a scan. Your files stay on your device.';
 // The first tells Google what to call the site above its results.
 const data = { '@context': 'https://schema.org', '@graph': [{
   '@type': 'WebSite', name: 'Paddlefish', alternateName: ['Paddlefish PDF', 'paddlefish.app'], url: 'https://www.paddlefish.app/',
@@ -24,7 +24,7 @@ const data = { '@context': 'https://schema.org', '@graph': [{
     <div class="stage">
       <div class="words">
         <h1>Smooth sailing for every PDF</h1>
-        <p class="lead">Fix a typo, even in a scan. Black out details for good. Sign, sort and send. On your phone and your PC.</p>
+        <p class="lead">Read, edit, sign and redact PDFs on your phone and PC. Your files stay on your device.</p>
         <Get />
       </div>
       <Try />
@@ -34,7 +34,7 @@ const data = { '@context': 'https://schema.org', '@graph': [{
   <Private />
   <More />
   <section class="ready">
-    <div class="wrap"><Fold /><h2>Got a PDF to open?</h2><Get /></div>
+    <div class="wrap"><Fold /><h2>Get Paddlefish</h2><Get /></div>
   </section>
 </Base>
 <style>

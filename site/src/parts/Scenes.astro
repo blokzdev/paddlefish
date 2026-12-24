@@ -2,13 +2,13 @@
 // What the phone is playing: a scene to pick, one to pause, and what the app does there. src/play/show.ts
 // Without scripts nothing plays, and it is a list of what the app can do.
 const scenes = [
-  ['sign', 'Fill & sign', 'Type your answers, tick the boxes and sign with your finger or the mouse. If you like your signature on paper better, take a photo of it and use that.', 'sign-a-pdf', 'How to sign a PDF'],
-  ['edit', 'Edit', 'Fix a typo or an old phone number right on the page, and the rest of the paragraph moves along. You can swap pictures too, and even change words in a scan.', 'edit-a-pdf', 'How to edit a PDF'],
-  ['mark', 'Mark up', 'Highlight a paragraph, circle the total, leave a comment for whoever gets it next. It’s all saved in the PDF, so they’ll see it in their own app.', 'mark-up-a-pdf', 'How to mark up a PDF'],
-  ['redact', 'Redact', 'Black out your address or card number before you pass something on. The words are taken out of the file, so nobody can copy them from under the box.', 'redact-a-pdf', 'How to redact a PDF'],
-  ['scan', 'Scan', 'Point your Android phone at a sheet of paper and you get a clean PDF that you can search. It can also read the old scans you already have.', 'scan-to-pdf', 'How to scan paper'],
-  ['pages', 'Pages', 'Put pages in order, throw out the blank ones, make one file out of five.', 'combine-pdfs', 'How to arrange pages'],
-  ['read', 'Read', 'Scroll through it, search it, and bookmark the page you’ll need again. At night you can switch to dark paper, and if the print is too small, reader view turns it into one easy column.', 'read-a-pdf', 'How to read a PDF'],
+  ['sign', 'Fill & sign', 'Fill in the fields, tick the boxes and sign. Draw your signature, type it, or take it from a photo.', 'sign-a-pdf', 'How to sign a PDF'],
+  ['edit', 'Edit', 'Change text right on the page, even in a scan. The rest of the paragraph moves along.', 'edit-a-pdf', 'How to edit a PDF'],
+  ['mark', 'Mark up', 'Highlight, draw and comment. It’s saved in the PDF, and other PDF apps show it too.', 'mark-up-a-pdf', 'How to mark up a PDF'],
+  ['redact', 'Redact', 'Black out names, numbers and addresses. The words underneath are removed from the file.', 'redact-a-pdf', 'How to redact a PDF'],
+  ['scan', 'Scan', 'Scan paper with your Android phone into a PDF you can search. Paddlefish reads older scans too.', 'scan-to-pdf', 'How to scan paper'],
+  ['pages', 'Pages', 'Put pages in order, delete the ones you don’t need, and merge files.', 'combine-pdfs', 'How to arrange pages'],
+  ['read', 'Read', 'Search, bookmarks and dark paper. Reader view turns small print into one easy column.', 'read-a-pdf', 'How to read a PDF'],
 ] as const;
 ---
 <div class="scenes">
@@ -18,7 +18,7 @@ const scenes = [
   </div>
   <ul>
     {scenes.map(([id, , text, guide, how]) => <li data-about={id}>{text} <a href={`/guides/${guide}`}>{how}</a></li>)}
-    <li class="own" data-about="own">It’s yours now. Sign it, scribble on it, fix the typo. What you write stays in this window.</li>
+    <li class="own" data-about="own">The document is yours to try. What you write stays in this window.</li>
   </ul>
 </div>
 <script>import '../play/show';</script>
