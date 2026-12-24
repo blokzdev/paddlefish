@@ -5,12 +5,12 @@
 
 ## 1.0.2
 
-- **Scanning paper** works. In 1.0.1 it stopped with a message on every phone, and "Open PDF" failed after it too.
-- **Scans can be searched**, marked and copied from. This failed on Android in 1.0.1.
-- Pages you scanned are kept until there is a PDF of them.
+- **Scanning paper** works, and scans can be searched. Both failed on Android in 1.0.1.
+- **Redacting** now takes answers in forms, and comments, out of every place a file keeps them. If you redacted some in 1.0.1, do it again.
+- **Forms** look the same in copies as in the app.
+- A PDF tapped in another app always opens.
 - What you share arrives under its own name.
-- **Split by chapter** follows pages that you moved.
-- The fish sits in the middle of its icon.
+- Screen readers reach every document's menu.
 
 ## 1.0.1
 

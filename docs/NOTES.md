@@ -46,6 +46,16 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 - It redraws the copies of a form field only on pages that are open. Open every page that shows one while filling it in.
 - It won't fill a read-only field or let go of a chosen round button. Take the flag off, make the change, put it back.
 - It draws form fields after all other annotations, so a field with a background hides any mark on it.
+- A form's fields are drawn twice over: by the form filler from the answer, which is what the app shows, and from the look
+  stored in the file, which is what flattening uses. Programs that fill in forms often leave the stored one old or empty.
+  `flattenPages` has the form filler renew it first.
+- An answer may stand on a field above its boxes, so that one answer shows in several places. Taking a box off its page, or
+  the page out, leaves the answer in the file. The tags for screen readers keep what they said of a page too. `tidy.dart`
+  goes through both, in the finished file.
+- A comment made in Acrobat has a window of its own (`/Popup`) and replies (`/IRT`), which point back at it. Taken off the
+  page, it stayed in the file through them, words and all. `takeOff` is the one way to remove a mark.
+- Official forms often come twice in one file, the second time as `/XFA`, which only Acrobat reads and prefers. What was
+  filled in here didn't show there. `keepOneForm` takes the second copy out when saving.
 - `FPDFAnnot_SetAP` makes a new drawing whose corner is the page's, while a field's own drawing starts at the field's.
 
 ## Flutter
@@ -80,6 +90,8 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   another test in the same file.
 - Look at the pictures. `SHOTS=1 flutter test test/screens/x_test.dart` writes them to `build/shots`.
 
+- Never run `flutter test` twice at once in one folder. Both write `build/test_cache`, and from then on the compiler eats all
+  memory and "exited unexpectedly". Remove that folder to get well again.
 - The whole suite takes six minutes. Run it in a copy of the project (`rsync` without `build` and `.git`), and work on.
 - `find.text` on a changed scan finds nothing: its words are in the page. Ask `viewer.edit.partsOn(page)`.
 - `ViewerModel` has a method called `print`. To trace something in it, use `debugPrint`.
@@ -111,6 +123,12 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   clears that folder but us.
 - Android may close the app behind a picker, a camera or "Save a copy". The answer then reaches a new activity before Dart
   runs. `MainActivity` keeps in `onSaveInstanceState` what it was waiting for, and `launchedWith` hands over what came.
+- `onNewIntent` can come before Dart runs too: when Android closed the app in the background, a PDF tapped elsewhere arrives
+  that way at the new activity. Nobody listens yet, so it has to wait for `launchedWith`.
+- Flutter takes the address of an opened document for a page of the app and tries to go there. `flutter_deeplinking_enabled`
+  in the manifest switches that off. In a release build such an error is nothing but a line of information in the log.
+- `MergeSemantics` around a card swallows the buttons in it, for screen readers as for `uiautomator`. Describe the card with
+  one `Semantics`, and leave its buttons outside.
 - `share_plus` names a file for the other app after its path, on Android and Windows, whatever names it is given. So files
   are copied under their own names first. A name can have 255 *bytes*, which in Hindi is 85 letters.
 - Java's words for a failure of our own code reach Dart as `PlatformException(error, …)`. They are for the log, not for
@@ -201,7 +219,7 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   past the paper, and (an Epson, `indirect-rotation.pdf` of PyMuPDF) up to three quarters of the words beside their ink.
   `hasSlipped` counts how many lie on bare paper: 19% or more there, at most 3% in every other file.
 - PDFium's flattening takes a page at its word: it ignores a page size stated once for all pages, honors a crop larger
-  than the paper, and ticks a box whose state isn't stated. `_stateSize` and `flattenPage` settle all three first.
+  than the paper, and ticks a box whose state isn't stated. `_stateSize` and `flattenPages` settle all three first.
 - PDFium leaves half a pointer (`/N 00 R`) where a reference led nowhere. Other readers skip it, and so does `PlainPdf`.
 - `PdfPage.render` draws form fields and `FPDF_RenderPageBitmap` alone doesn't. Compare pages drawn the same way.
 - The passes over a collection take one core each. `PART=0 OF=3` and so on share the work between three.

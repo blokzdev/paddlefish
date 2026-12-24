@@ -341,9 +341,94 @@ FPDF_ANNOTATION _locate(FPDF_FORMHANDLE form, FPDF_PAGE page, PdfField field) {
 
 /// Turns fields and marks into ordinary page content that can no longer be changed.
 void flattenDocument(FPDF_DOCUMENT doc) {
-  for (var n = 1; n <= pdf.FPDF_GetPageCount(doc); n++) {
+  final pages = [for (var n = 1; n <= pdf.FPDF_GetPageCount(doc); n++) n];
+  for (final n in pages) {
     _stateSize(doc, n);
-    withPage(doc, n, flattenPage);
+  }
+  flattenPages(doc, pages);
+}
+
+/// Makes the fields and marks of [pages] part of what is printed on them, looking as they do in the app.
+void flattenPages(FPDF_DOCUMENT doc, Iterable<int> pages) {
+  _settleFields(doc, pages);
+  for (final n in pages) {
+    withPage(doc, n, (page) {
+      settleAppearances(page);
+      if (pdf.FPDFPage_Flatten(page, 0) == 0) throw const EngineException('A page could not be made final.');
+    });
+  }
+}
+
+/// Gives the fields on [pages] the look that the app shows. In a file they may still have that of an older answer, or none
+/// at all, if whoever filled them in left the drawing to others.
+void _settleFields(FPDF_DOCUMENT doc, Iterable<int> pages) {
+  // Boxes can be on a page without the document knowing of a form.
+  final hasForm = pdf.FPDF_GetFormType(doc) != 0;
+  // On paper a list to choose from is what was chosen, without the arrow that opens it.
+  final chosen = <int, Map<int, String>>{};
+  if (hasForm) {
+    _withForm(doc, (form) {
+      for (final n in pages) {
+        withPage(doc, n, (page) {
+          for (final (i, annot) in _widgets(page)) {
+            if (pdf.FPDFAnnot_GetFormFieldType(form, annot) != FPDF_FORMFIELD_COMBOBOX) continue;
+            final picked = [
+              for (var o = 0; o < pdf.FPDFAnnot_GetOptionCount(form, annot); o++)
+                if (pdf.FPDFAnnot_IsOptionSelected(form, annot, o) != 0) o,
+            ].firstOrNull;
+            (chosen[n] ??= {})[i] = readWide(
+              (b, size) => picked == null
+                  ? pdf.FPDFAnnot_GetFormFieldValue(form, annot, b, size)
+                  : pdf.FPDFAnnot_GetOptionLabel(form, annot, picked, b, size),
+            );
+          }
+        });
+      }
+    });
+  }
+  using((a) {
+    void set(FPDF_ANNOTATION annot, String key, String value) =>
+        pdf.FPDFAnnot_SetStringValue(annot, a.bytes(key).cast(), a.wide(value));
+    for (final n in pages) {
+      withPage(doc, n, (page) {
+        for (final (i, annot) in _widgets(page)) {
+          // A box that doesn't say whether it is ticked shows no tick, but would come out with one.
+          if (readWide((b, size) => pdf.FPDFAnnot_GetStringValue(annot, a.bytes('AS').cast(), b, size)).isEmpty) {
+            set(annot, 'AS', 'Off');
+          }
+          if (chosen[n]?[i] case final text?) {
+            set(annot, 'FT', 'Tx');
+            set(annot, 'V', text);
+          }
+        }
+      });
+    }
+  });
+  if (hasForm) {
+    _withForm(doc, (form) {
+      final bitmap = pdf.FPDFBitmap_Create(1, 1, 0);
+      try {
+        for (final n in pages) {
+          // The looks are written while drawing.
+          _withFormPage(doc, form, n, (page) => pdf.FPDF_FFLDraw(form, bitmap, page, 0, 0, 1, 1, 0, 0));
+        }
+      } finally {
+        pdf.FPDFBitmap_Destroy(bitmap);
+      }
+    });
+  }
+}
+
+/// The form fields on [page], with their places among its marks.
+Iterable<(int, FPDF_ANNOTATION)> _widgets(FPDF_PAGE page) sync* {
+  for (var i = 0; i < pdf.FPDFPage_GetAnnotCount(page); i++) {
+    final annot = pdf.FPDFPage_GetAnnot(page, i);
+    if (annot == nullptr) continue;
+    try {
+      if (pdf.FPDFAnnot_GetSubtype(annot) == FPDF_ANNOT_WIDGET) yield (i, annot);
+    } finally {
+      pdf.FPDFPage_CloseAnnot(annot);
+    }
   }
 }
 

@@ -447,11 +447,18 @@ class DocumentCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cover = context.services.library.cover(entry);
-    return MergeSemantics(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AspectRatio(
+    final line = [if (entry.page > 1) 'Page ${entry.page}', _when(entry.openedAt)].join(' · ');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // A screen reader hears of one thing to open, and of its menu next to it.
+        Semantics(
+          label: [entry.source.title, if (entry.starred) 'Starred', line].join('\n'),
+          button: true,
+          onTap: onOpen,
+          onLongPress: () => onMore(context.place),
+          excludeSemantics: true,
+          child: AspectRatio(
             aspectRatio: shape,
             child: Stack(
               fit: StackFit.expand,
@@ -498,7 +505,7 @@ class DocumentCard extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.all(5),
                         decoration: BoxDecoration(color: context.palette.raised, shape: BoxShape.circle),
-                        child: Icon(Icons.star_rounded, size: 18, color: context.palette.roe, semanticLabel: 'Starred'),
+                        child: Icon(Icons.star_rounded, size: 18, color: context.palette.roe),
                       ),
                     ),
                   ),
@@ -520,15 +527,16 @@ class DocumentCard extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: Gap.s),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                // The name opens the document as well as the cover does.
+        ),
+        const SizedBox(height: Gap.s),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              // The name opens the document as well as the cover does.
+              child: ExcludeSemantics(
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  excludeFromSemantics: true,
                   onTap: onOpen,
                   onLongPress: () => onMore(context.place),
                   onSecondaryTapUp: (at) => onMore(at.globalPosition & Size.zero),
@@ -537,7 +545,7 @@ class DocumentCard extends StatelessWidget {
                     children: [
                       _Name(entry.source.title),
                       Text(
-                        [if (entry.page > 1) 'Page ${entry.page}', _when(entry.openedAt)].join(' · '),
+                        line,
                         maxLines: _isRoomy(context) ? 2 : 1,
                         overflow: TextOverflow.ellipsis,
                         style: context.text.bodySmall,
@@ -546,17 +554,17 @@ class DocumentCard extends StatelessWidget {
                   ),
                 ),
               ),
-              Builder(
-                builder: (button) => IconButton(
-                  tooltip: 'More for ${entry.source.title}',
-                  onPressed: () => onMore(button.place),
-                  icon: const Icon(Icons.more_vert_rounded, size: 20),
-                ),
+            ),
+            Builder(
+              builder: (button) => IconButton(
+                tooltip: 'More for ${entry.source.title}',
+                onPressed: () => onMore(button.place),
+                icon: const Icon(Icons.more_vert_rounded, size: 20),
               ),
-            ],
-          ),
-        ],
-      ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 

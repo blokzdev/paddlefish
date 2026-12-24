@@ -227,7 +227,8 @@ class AndroidFiles extends Files {
   }
 
   static const _channel = MethodChannel('app.paddlefish/files');
-  final _incoming = StreamController<List<DocumentSource>>.broadcast();
+  // Holds on to what arrives before the app is ready to hear of it.
+  final _incoming = StreamController<List<DocumentSource>>();
 
   static List<DocumentSource> _sources(Object? raw) => [
     for (final m in (raw as List? ?? const [])) ?DocumentSource.fromJson((m as Map).cast<String, Object?>()),
@@ -299,7 +300,7 @@ class DesktopFiles extends Files {
 
   /// Command line arguments, set by `main`.
   static List<String> arguments = const [];
-  final _incoming = StreamController<List<DocumentSource>>.broadcast();
+  final _incoming = StreamController<List<DocumentSource>>();
 
   static List<DocumentSource> _fromPaths(Iterable<String> paths) => [
     for (final path in paths)

@@ -165,6 +165,44 @@ void main() {
     await after.dispose();
   });
 
+  for (final asks in [true, false]) {
+    for (final look in ['none', 'old']) {
+      // A file that doesn't ask for new looks means the ones it has.
+      final shown = asks || look == 'none' ? 'New' : 'Old';
+      test('answers come out as they show: looks $look, ${asks ? 'to be renewed' : 'to be trusted'}', () async {
+        const engine = Engine(testFonts);
+        const field = '/Type/Annot/Subtype/Widget/F 4/P 3 0 R/DA(/F1 12 Tf 0 g)';
+        final ap = look == 'none' ? '' : '/AP<</N 4 0 R>>';
+        const old = '/Tx BMC BT /F1 12 Tf 2 10 Td (Old answer) Tj ET EMC';
+        final form = assembled([
+          '<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[6 0 R 7 0 R 8 0 R]/DR<</Font<</F1 5 0 R>>>>/DA(/F1 12 Tf 0 g)'
+              '${asks ? '/NeedAppearances true' : ''}>>>>',
+          '<</Type/Pages/Kids[3 0 R]/Count 1>>',
+          '<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 300]/Annots[6 0 R 7 0 R 8 0 R]>>',
+          '<</Type/XObject/Subtype/Form/BBox[0 0 200 30]/Resources<</Font<</F1 5 0 R>>>>/Length ${old.length}>>stream\n'
+              '$old\nendstream',
+          '<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>',
+          '<<$field/T(text)/FT/Tx/V(New answer)/Rect[30 200 230 230]$ap>>',
+          '<<$field/T(choice)/FT/Ch/Ff 131072/Opt[[(a)(Old answer)][(b)(New answer)]]/V(b)/Rect[30 150 230 180]$ap>>',
+          '<<$field/T(list)/FT/Ch/Opt[(New answer)(Some other)]/V(New answer)/I[0]/Rect[30 90 230 130]$ap>>',
+        ]);
+        final doc = await PdfDocument.openFile(form), last = tempPath('last.pdf'), joined = tempPath('joined.pdf');
+        await engine.arrange(
+          from: 'test/fixtures/report.pdf',
+          plan: [PageSlot(1, file: form)],
+          to: joined,
+        );
+        await engine.flatten(doc);
+        await engine.save(doc, last);
+        for (final path in [last, joined]) {
+          final copy = await PdfDocument.openFile(path), text = (await copy.pages.first.loadStructuredText()).fullText;
+          expect('$shown answer'.allMatches(text), hasLength(3), reason: text);
+          expect(await engine.readFields(copy), isEmpty);
+        }
+      });
+    }
+  }
+
   test('a page made final keeps its size, wherever the file states it', () async {
     for (final (size, all) in [
       ('/MediaBox[0 0 400 900]', false),

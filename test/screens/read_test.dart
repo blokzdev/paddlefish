@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' show SemanticsAction;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -90,6 +91,13 @@ void main() {
     await stage.tapText('Starred');
     expect(find.text('Membership form'), findsNothing);
     expect(find.text('Old letter'), findsOneWidget);
+    // Whoever can't see the card has two things to reach: the document, and its menu.
+    final semantics = tester.ensureSemantics();
+    await tester.pump();
+    final reachable = find.semantics.byAction(SemanticsAction.tap).evaluate().map((node) => node.getSemanticsData());
+    expect(reachable.map((d) => d.label), contains(startsWith('Old letter\nStarred')));
+    expect(reachable.map((d) => d.tooltip), contains('More for Old letter'));
+    semantics.dispose();
     await stage.tapTip('Settings');
     await stage.shot('settings');
     expect(find.textContaining('Version ${versionOf(File('pubspec.yaml'))}.'), findsOneWidget);

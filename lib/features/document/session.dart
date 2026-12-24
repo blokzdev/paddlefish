@@ -497,12 +497,12 @@ class DocumentSession extends ChangeNotifier {
     pagesStay: true,
   );
 
-  /// Puts text behind scanned pages. Returns how many words that were not there before. See [Engine.addReadings].
-  Future<int> addReadings(List<PageReading> readings) => _remake(
+  /// Puts text behind scanned pages. Returns how much of it was not there before. See [Engine.addReadings].
+  Future<Added> addReadings(List<PageReading> readings) => _remake(
     'Make searchable',
     (from, to) => engine.addReadings(from: from, password: _password, readings: readings, to: to),
     pagesStay: readings.every((r) => r.turns == _document.pages[r.page - 1].rotation.index),
-    changed: (words) => words > 0,
+    changed: (added) => added.words > 0,
   );
 
   /// Like [addReadings], but not as a step of its own: nothing looks any different, so there is nothing to undo, nor
@@ -510,7 +510,13 @@ class DocumentSession extends ChangeNotifier {
   /// gone for good reason, and must not come back.
   Future<int?> learn(PageReading reading, {required int at}) => _quietly(
     at,
-    (from, to) => engine.addReadings(from: from, password: _password, readings: [reading], turnsPages: false, to: to),
+    (from, to) async => (await engine.addReadings(
+      from: from,
+      password: _password,
+      readings: [reading],
+      turnsPages: false,
+      to: to,
+    )).words,
   );
 
   /// Puts the unseen text of scanned [pages] under the words it stands for, just as quietly. See [Engine.settleScans].
@@ -681,11 +687,8 @@ class DocumentSession extends ChangeNotifier {
   /// part of the page, so nobody can change them.
   Future<String> export({bool unlocked = false, bool fixed = false}) => _serial(() async {
     final path = _folders.workFile();
-    await _write(path, unlocked: unlocked || fixed);
-    if (!fixed) {
-      if (_isTight && _newLock?.password == null) await finishPdf(path, tight: true);
-      return path;
-    }
+    await _write(path, unlocked: unlocked || fixed, packed: !fixed);
+    if (!fixed) return path;
     final copy = await PdfDocument.openFile(path), flat = _folders.workFile();
     try {
       await engine.flatten(copy);
@@ -709,10 +712,21 @@ class DocumentSession extends ChangeNotifier {
     return false;
   }
 
-  Future<void> _write(String path, {bool unlocked = false}) async {
-    await engine.save(_document, path, keepPassword: !unlocked && _newLock == null);
-    final password = _newLock?.password;
-    if (password != null && !unlocked) await finishPdf(path, password: password, tight: _isTight);
+  /// Whether the document came with a second form, once it was written and we know. See [finishPdf].
+  bool? _hasTwoForms;
+
+  Future<void> _write(String path, {bool unlocked = false, bool packed = false}) async {
+    var keepsLock = !unlocked && _newLock == null;
+    await engine.save(_document, path, keepPassword: keepsLock);
+    final oneForm = _hasTwoForms ??= await hasSecondForm(path);
+    if (oneForm && keepsLock && isLocked) {
+      // Only PDFium can take that lock off, and only we can put one on.
+      keepsLock = false;
+      await engine.save(_document, path, keepPassword: false);
+    }
+    final password = unlocked || keepsLock ? null : _currentPassword;
+    final tight = _isTight && (packed || password != null);
+    await finishPdf(path, password: password, tight: tight, oneForm: oneForm);
   }
 
   String? get _currentPassword => _newLock == null ? _password : _newLock!.password;

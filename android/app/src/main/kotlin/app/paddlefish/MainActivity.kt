@@ -27,6 +27,9 @@ class MainActivity : FlutterActivity() {
     /** The picker we are waiting on. Only one can be open at a time. */
     private var pending: Pending? = null
 
+    /** Whether the app has asked what it was started for. It can't hear of anything before that. */
+    private var hasAsked = false
+
     /** What came of a picker after its asker was gone. Only [worker] touches it. */
     private var late = emptyList<Map<String, Any?>>()
 
@@ -82,6 +85,7 @@ class MainActivity : FlutterActivity() {
     private fun handle(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "launchedWith" -> {
+                hasAsked = true
                 val uris = if (intent.getBooleanExtra(HANDLED, false)) emptyList() else documentsIn(intent)
                 intent.putExtra(HANDLED, true)
                 val writable = intent.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION != 0
@@ -249,6 +253,8 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        // Android may have closed the app in the background, and only starts it again for this. It asks when it is ready.
+        if (!hasAsked) return
         val uris = documentsIn(intent)
         intent.putExtra(HANDLED, true)
         if (uris.isEmpty()) return

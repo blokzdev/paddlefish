@@ -176,6 +176,31 @@ void main() {
     s.dispose();
   });
 
+  test('a form that comes twice is saved once, with its lock', () async {
+    for (final password in [null, 'river']) {
+      final path = File(formWithParents(twice: true)).copySync('${folders.work}/twice.pdf').path;
+      await finishPdf(path, password: password);
+      final s = await open(path, password: password);
+      final fields = await s.engine.readFields(s.document);
+      final name = fields.firstWhere((f) => f.value == 'Private Person');
+      await s.fill(name, const FieldChange.text('Maya Lindqvist'));
+      final plain = await s.export(unlocked: true), copy = await s.export();
+      expect(
+        everythingIn(plain),
+        allOf(
+          contains('Maya Lindqvist'),
+          contains('Shared Secret'),
+          isNot(matches('Second copy|Permit|Private Person')),
+        ),
+        reason: '$password',
+      );
+      final opened = await PdfDocument.openFile(copy, passwordProvider: () => password);
+      expect(opened.isEncrypted, password != null);
+      await opened.dispose();
+      s.dispose();
+    }
+  });
+
   test('nothing is kept of what was undone', () async {
     final s = await open(original.path);
     await s.changeMarks('Add', MarkupChange(add: [box('a')]));

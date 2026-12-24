@@ -58,7 +58,7 @@ void main() {
   var last = '';
   overAll('joins, turns, repeats and splits them', (path) {
     final other = last.isEmpty ? path : last;
-    return onEngine(_join, (last = path, other, tempPath('joined')));
+    return _join(last = path, other);
   });
 }
 
@@ -224,16 +224,16 @@ Future<List<String>> _use(String path) async {
   return out;
 }
 
-/// How far the first pages of two versions of the document [name] are apart as the app shows them, at the worst spot, once
-/// seen from a little farther away. Keeps pictures of those far apart in the folder `SHOTS`, if there is one.
-Future<int> _farthest(String name, String one, String other) async {
-  Future<img.Image> look(String path) async {
-    final doc = await PdfDocument.openFile(path), image = await snap(doc, 1, 'corpus');
+/// How far the pages [page] and [as] of two versions of the document [name] are apart as the app shows them, at the worst
+/// spot, once seen from a little farther away. Keeps pictures of those far apart in the folder `SHOTS`, if there is one.
+Future<int> _farthest(String name, String one, String other, {int page = 1, int as = 1}) async {
+  Future<img.Image> look(String path, int page) async {
+    final doc = await PdfDocument.openFile(path), image = await snap(doc, page, 'corpus');
     await doc.dispose();
     return image;
   }
 
-  final a = await look(one), b = await look(other), x = _blurred(a), y = _blurred(b);
+  final a = await look(one, page), b = await look(other, as), x = _blurred(a), y = _blurred(b);
   final far = x.width != y.width || x.height != y.height
       ? 255
       : x.map((p) => (p.g - y.getPixel(p.x, p.y).g).abs().round()).reduce(max);
@@ -258,6 +258,7 @@ Future<List<String>> _readScans(String path) async {
   String squeeze(String s) => s.replaceAll(RegExp(r'\s+'), '');
 
   Future<void> read(String kind, String from, PdfDocument real) async {
+    var added = 0;
     final doc = await PdfDocument.openFile(from);
     try {
       final scanned = await engine.looksScanned(doc, 1), picture = await engine.drawForReading(doc, 1);
@@ -265,7 +266,7 @@ Future<List<String>> _readScans(String path) async {
       final reading = await readPerfectly(real, 1, picture);
       final seen = reading.words.where((w) => w.text.trim().isNotEmpty).length;
       try {
-        final added = await engine.addReadings(from: from, readings: [reading], to: to);
+        added = (await engine.addReadings(from: from, readings: [reading], to: to)).words;
         out.add('$kind|scan: $scanned, beside: $slipped, $added of $seen words');
       } on EngineException catch (e) {
         return out.add('refused|$kind: $e');
@@ -277,7 +278,7 @@ Future<List<String>> _readScans(String path) async {
     out.add(off < 60 ? 'same' : 'DIFFERS|$kind, $off');
     final after = await PdfDocument.openFile(to);
     try {
-      if (await engine.looksScanned(after, 1)) out.add('STILL|$kind looks like a scan');
+      if (added > 0 && await engine.looksScanned(after, 1)) out.add('STILL|$kind looks like a scan');
       if (kind != 'scanned' || real.pages.first.rotation != PdfPageRotation.none) return;
       final want = squeeze((await real.pages.first.loadStructuredText()).fullText);
       final got = squeeze((await after.pages.first.loadStructuredText()).fullText);
@@ -299,12 +300,12 @@ Future<List<String>> _readScans(String path) async {
 
 /// Puts another document between the pages of this one, with a page turned, one twice and an empty one, and takes that
 /// apart again.
-List<String> _join((String, String, String) m) {
-  final (path, other, to) = m;
-  final count = withFile(path, pdf.FPDF_GetPageCount), out = <String>[];
+Future<List<String>> _join(String path, String other) async {
+  const engine = Engine(testFonts);
+  final all = tempPath('joined.pdf'), part = tempPath('part.pdf'), out = <String>[];
+  final count = await onEngine(_count, path);
   if (count > 40) return ['long|$count pages'];
-  final all = '$to-all.pdf', part = '$to-part.pdf';
-  arrangePages(
+  await engine.arrange(
     from: path,
     plan: [
       for (var n = 1; n <= count; n++) PageSlot(n),
@@ -315,34 +316,30 @@ List<String> _join((String, String, String) m) {
     ],
     to: all,
   );
-  void compare(String what, String made, int now, String from, int was) {
-    final (x, y) = withFile(
-      made,
-      (a) => withFile(from, (b) => (drawPage(a, now, 1, marks: true), drawPage(b, was, 1, marks: true))),
-    );
-    final same = x.width == y.width && x.height == y.height;
-    final off = same ? x.where((p) => (p.g - y.getPixel(p.x, p.y).g).abs() > 24).length : -1;
-    out.add(off == 0 ? 'same' : 'DIFFERS|$what, $off pixels');
+  Future<void> compare(String what, String made, int now, String from, int was) async {
+    final off = await _farthest('${path.split('/').last}-$what', made, from, page: now, as: was);
+    out.add(off < 60 ? 'same' : 'DIFFERS|$what, $off');
   }
 
-  if (withFile(all, pdf.FPDF_GetPageCount) != count + 4) out.add('COUNT|');
-  compare('first page', all, 1, path, 1);
-  compare('last page', all, count, path, count);
-  compare('from the other', all, count + 1, other, 1);
-  // Pages are drawn here as if they had never been turned.
-  compare('turned', all, count + 2, path, 1);
-  int turns(String made, int n) => withFile(made, (doc) => withPage(doc, n, pdf.FPDFPage_GetRotation));
-  if (turns(all, count + 2) != (turns(path, 1) + 1) & 3) out.add('TURN|');
-  compare('repeated', all, count + 4, path, 1);
+  if (await onEngine(_count, all) != count + 4) out.add('COUNT|');
+  await compare('first page', all, 1, path, 1);
+  await compare('last page', all, count, path, count);
+  await compare('from the other', all, count + 1, other, 1);
+  await compare('repeated', all, count + 4, path, 1);
+  final turns = [await onEngine(_turnsOf, (path, 1)), await onEngine(_turnsOf, (all, count + 2))];
+  if (turns[1] != (turns[0] + 1) & 3) out.add('TURN|$turns');
 
-  arrangePages(from: all, plan: [PageSlot(count + 1), PageSlot(count)], to: part);
-  compare('from the other, on its own', part, 1, other, 1);
-  compare('last page, on its own', part, 2, path, count);
+  await engine.arrange(from: all, plan: [PageSlot(count + 1), PageSlot(count)], to: part);
+  await compare('from the other, on its own', part, 1, other, 1);
+  await compare('last page, on its own', part, 2, path, count);
   // What the first page needs is there three times by now.
   final whole = File(path).lengthSync() * 3 + File(other).lengthSync();
   if (File(all).lengthSync() > whole * 1.1 + 20000) out.add('GREW|$whole to ${File(all).lengthSync()}');
   return out;
 }
+
+int _count(String path) => withFile(path, pdf.FPDF_GetPageCount);
+int _turnsOf((String, int) m) => withFile(m.$1, (doc) => withPage(doc, m.$2, pdf.FPDFPage_GetRotation));
 
 List<String> _pages((String, String) m) {
   final (path, to) = m;

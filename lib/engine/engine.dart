@@ -32,7 +32,7 @@ export 'edit_engine.dart'
         RemoveText,
         Several,
         SwapPicture;
-export 'finish.dart' show finishPdf, isTight;
+export 'finish.dart' show finishPdf, hasSecondForm, isTight;
 export 'fonts.dart' show FontPaths, Typeface, textBoxHeight, textBoxPadding;
 export 'form_engine.dart' show FieldChange, FieldFill, FieldType, PdfField;
 export 'form_rules.dart' show FieldHint, numberIn;
@@ -41,7 +41,7 @@ export 'native.dart' show EngineException;
 export 'page_engine.dart' show PageSlot;
 export 'page_parts.dart' show PagePicture, PageParts, TextBlock, TextLook;
 export 'print_engine.dart' show PrintKind, PrintPlace, PrintedWords, capHeight, layWords;
-export 'read_engine.dart' show PageReading, ScanPicture, SeenWord;
+export 'read_engine.dart' show Added, PageReading, ScanPicture, SeenWord;
 export 'redact_engine.dart' show Redaction, RedactionReport;
 
 /// One reversible step: marks that go and marks that arrive. An id in both lists is an update.
@@ -262,14 +262,14 @@ class Engine {
   static scans.ScanPicture _drawForReading((int, int, int) m) => scans.drawForReading(docAt(m.$1), m.$2, turns: m.$3);
 
   /// Writes a copy to [to] in which the words of [readings] can be searched. See [scans.addReadings].
-  Future<int> addReadings({
+  Future<scans.Added> addReadings({
     required String from,
     String? password,
     required List<scans.PageReading> readings,
     bool turnsPages = true,
     required String to,
   }) => onEngine(_addReadings, (from, password, readings, turnsPages, to));
-  static int _addReadings((String, String?, List<scans.PageReading>, bool, String) m) =>
+  static scans.Added _addReadings((String, String?, List<scans.PageReading>, bool, String) m) =>
       scans.addReadings(from: m.$1, password: m.$2, readings: m.$3, turnsPages: m.$4, to: m.$5);
 
   /// What the file says about itself, by plain-language label. Leaves out anything blank.

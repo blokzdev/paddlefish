@@ -19,6 +19,7 @@ import 'package:pointycastle/export.dart'
 
 import 'native.dart';
 import 'plain_pdf.dart';
+import 'tidy.dart';
 
 /// Files larger than this are mostly pictures. Packing the rest wouldn't be worth the wait, nor the memory.
 const _tooLarge = 100 << 20;
@@ -39,17 +40,38 @@ bool isTight(String path) {
   }
 }
 
-/// Makes the PDF at [path], which PDFium saved without a password, ready to leave: [tight] packs it, and [password] locks
-/// it. A file that can't be packed stays as it is. One that can't be locked is an error.
-Future<void> finishPdf(String path, {String? password, bool tight = false}) async {
+/// Whether the PDF at [path], which PDFium saved, may hold more than its own form. See [keepOneForm].
+Future<bool> hasSecondForm(String path) => Isolate.run(() {
+  final file = File(path).openSync();
+  try {
+    if (file.lengthSync() > _tooLarge) return false;
+    var last = '';
+    while (true) {
+      final next = latin1.decode(file.readSync(1 << 20)), here = last + next;
+      if (next.isEmpty) return false;
+      if (here.contains('/XFA') || here.contains('/UR3')) return true;
+      last = next.substring(max(0, next.length - 4));
+    }
+  } finally {
+    file.closeSync();
+  }
+});
+
+/// Makes the PDF at [path], which PDFium saved without a password, ready to leave: [tight] packs it, [oneForm] takes out a
+/// second one, and [password] locks it. A file that can't be packed stays as it is. One that can't be locked is an error.
+Future<void> finishPdf(String path, {String? password, bool tight = false, bool oneForm = false}) async {
   final file = File(path), mayPack = tight && await file.length() <= _tooLarge;
-  if (password == null && !mayPack) return;
+  if (password == null && !mayPack && !oneForm) return;
   final made = '$path.part';
   try {
     await Isolate.run(() {
       final pdf = PlainPdf.parse(File(path).readAsBytesSync());
       if (pdf.trailer.containsKey('/Encrypt')) throw const EngineException('This document is locked already.');
-      final bytes = password == null ? pdf.write(tight: true) : _lock(pdf, password, tight: mayPack);
+      if (oneForm) {
+        keepOneForm(pdf);
+        pdf.dropUnused();
+      }
+      final bytes = password == null ? pdf.write(tight: mayPack) : _lock(pdf, password, tight: mayPack);
       File(made).writeAsBytesSync(bytes, flush: true);
     });
     await onEngine(_compare, (path, made, password));
@@ -57,7 +79,7 @@ Future<void> finishPdf(String path, {String? password, bool tight = false}) asyn
   } catch (e) {
     if (File(made).existsSync()) await File(made).delete();
     if (password != null) rethrow;
-    debugPrint('Not packed: $e');
+    debugPrint('Left as it was: $e');
   }
 }
 

@@ -376,6 +376,41 @@ void main() {
     await after.dispose();
   });
 
+  test('what was filled in on pages that are gone is gone', () async {
+    final to = tempPath('second-page.pdf');
+    await engine.arrange(from: formWithParents(), plan: const [PageSlot(2)], to: to);
+    expect(everythingIn(to), allOf(isNot(contains('Private')), contains('Shared Secret')));
+  });
+
+  test('what a document says of its pages goes with them, and stays when they do', () async {
+    String page(int contents) =>
+        '<</Type/Page/Parent 2 0 R/Contents $contents 0 R/Resources<</Font<</F1 5 0 R>>>>/Annots[8 0 R]>>';
+    String words(String words) =>
+        '<</Length ${words.length + 33}>>stream\nBT /F1 12 Tf 20 200 Td ($words) Tj ET \nendstream';
+    final from = assembled([
+      '<</Type/Catalog/Pages 2 0 R/OpenAction[3 0 R/Fit]/PageLabels<</Nums[0<</S/r>>]>>/MarkInfo<</Marked true>>'
+          '/StructTreeRoot 9 0 R>>',
+      '<</Type/Pages/Kids[3 0 R 4 0 R]/Count 2/MediaBox[0 0 300 300]>>',
+      page(6),
+      page(7),
+      '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>',
+      words('Private words'),
+      words('Shared words'),
+      '<</Type/Annot/Subtype/Link/Rect[0 0 50 50]/Border[0 0 0]/Dest[3 0 R/Fit]>>',
+      '<</Type/StructTreeRoot/K[10 0 R 11 0 R]>>',
+      '<</S/P/P 9 0 R/Pg 3 0 R/K 0/Alt(Private drawing)>>',
+      '<</S/P/P 9 0 R/Pg 4 0 R/K 0/Alt(Shared drawing)>>',
+    ]);
+    bool isNumbered(String path) => PlainPdf.parse(File(path).readAsBytesSync()).root.containsKey('/PageLabels');
+    final one = tempPath('one-left.pdf'), turned = tempPath('turned.pdf'), swapped = tempPath('swapped.pdf');
+    await engine.arrange(from: from, plan: const [PageSlot(2)], to: one);
+    expect(everythingIn(one), allOf(isNot(contains('Private')), contains('Shared words'), contains('Shared drawing')));
+    await engine.arrange(from: from, plan: const [PageSlot(1, turns: 1), PageSlot(2)], to: turned);
+    await engine.arrange(from: from, plan: const [PageSlot(2), PageSlot(1)], to: swapped);
+    expect([one, turned, swapped].map(isNumbered), [false, true, false]);
+    expect(everythingIn(swapped), allOf(contains('Private drawing'), contains('Shared drawing')));
+  });
+
   test('prints words and flattens without touching the page beneath', () async {
     final before = await open('rich'), was = await snap(before, 1, 'rich-before');
     final numbered = tempPath('rich-numbered.pdf');

@@ -4,6 +4,7 @@ library;
 import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfOutlineNode;
 
 import 'plain_pdf.dart';
+import 'tidy.dart';
 
 /// Takes out the author, dates, thumbnails, attached files, scripts and editing leftovers.
 ///
@@ -38,8 +39,9 @@ void scrub(
   file.dictOf(root['/Names'])
     ?..remove('/EmbeddedFiles')
     ..remove('/JavaScript');
-  // A second copy of the form, answers included, that only old Acrobat versions read.
+  // The second copy of a form has the answers as well.
   file.dictOf(root['/AcroForm'])?.remove('/XFA');
+  keepOneForm(file);
 
   final numbers = {for (final (i, n) in file.pageNumbers.indexed) n: i + 1}, blanker = _Blanker(words);
   final onPages = {

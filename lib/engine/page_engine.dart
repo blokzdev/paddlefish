@@ -11,10 +11,12 @@ import 'package:image/image.dart' as img;
 import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfRect;
 
 import 'chapters.dart';
+import 'form_engine.dart' show flattenPages;
 import 'image_objects.dart';
 import 'native.dart';
 import 'page_look.dart';
 import 'plain_pdf.dart';
+import 'tidy.dart';
 
 /// One place in a new running order.
 class PageSlot {
@@ -79,7 +81,6 @@ void arrangePages({required String from, String? password, required List<PageSlo
           if (!used.contains(i)) i,
       ];
       for (final i in gone.reversed) {
-        withPage(doc, i + 1, _emptyFields);
         pdf.FPDFPage_Delete(doc, i);
       }
       using((a) {
@@ -97,13 +98,24 @@ void arrangePages({required String from, String? password, required List<PageSlo
           pdf.FPDFPage_SetRotation(page, (pdf.FPDFPage_GetRotation(page) + slot.turns) & 3);
         });
       }
+      final hasMoved = plan.length != count || order.indexed.any((o) => o.$1 != o.$2);
+      final isNamed = hasMoved && pdf.FPDF_GetPageLabel(doc, 0, nullptr, 0) != 0;
       saveDocument(doc, to, subsetFonts: false);
-      if (gone.isEmpty || chapters.isEmpty) return;
-      final now = <int, int>{};
-      for (final (i, slot) in plan.indexed) {
-        if (slot.file == null && slot.page != null) now.putIfAbsent(slot.page!, () => i + 1);
+      if (gone.isEmpty && !isNamed) return;
+      // The document speaks of its pages in more places than PDFium looks after.
+      final file = PlainPdf.parse(File(to).readAsBytesSync());
+      if (hasMoved) file.root.remove('/PageLabels');
+      if (gone.isNotEmpty) {
+        final now = <int, int>{};
+        for (final (i, slot) in plan.indexed) {
+          if (slot.file == null && slot.page != null) now.putIfAbsent(slot.page!, () => i + 1);
+        }
+        mendChapters(file, chapters, count, now);
+        tidyFields(file);
+        tidyTags(file);
       }
-      mendChapters(to, chapters, count, now);
+      file.dropUnused();
+      File(to).writeAsBytesSync(file.write(), flush: true);
     }
 
     // Each source stays open until everything is saved.
@@ -113,7 +125,10 @@ void arrangePages({required String from, String? password, required List<PageSlo
       withFile(file, password: file == from ? password : null, (source) {
         final pages = [for (final i in places) plan[i].page!];
         // A copied form field would belong to no form, so its answer becomes part of the page instead.
-        pages.toSet().forEach((n) => withPage(source, n, _settleFields));
+        flattenPages(source, {
+          for (final n in pages)
+            if (withPage(source, n, (page) => _widgets(page).isNotEmpty)) n,
+        });
         _import(doc, source, pages, end);
         for (final i in places) {
           order[i] = end++;
@@ -137,19 +152,6 @@ Iterable<FPDF_ANNOTATION> _widgets(FPDF_PAGE page) sync* {
     }
   }
 }
-
-void _settleFields(FPDF_PAGE page) {
-  if (_widgets(page).isNotEmpty) flattenPage(page);
-}
-
-/// Clears what was typed on a page about to be deleted. The form keeps its own list of fields, which would keep it.
-void _emptyFields(FPDF_PAGE page) => using((a) {
-  for (final annot in _widgets(page)) {
-    pdf
-      ..FPDFAnnot_SetStringValue(annot, a.bytes('V').cast(), a.wide(''))
-      ..FPDFAnnot_SetAP(annot, FPDF_ANNOT_APPEARANCEMODE_NORMAL, nullptr);
-  }
-});
 
 /// Writes a document with one picture to a page. Pages are A4 on their long side, and otherwise the picture's shape.
 void picturesToPdf(List<({Uint8List bytes, int width, int height})> pictures, String path) => withNewDocument((out) {

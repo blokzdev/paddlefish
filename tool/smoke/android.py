@@ -46,8 +46,15 @@ class Thing:
         self.app, self.enabled = of.get('package', ''), of.get('enabled') == 'true'
         self.left, self.top, self.right, self.bottom = map(int, re.findall(r'-?\d+', of['bounds']))
 
+    @property
+    def middle(self):
+        return f'{(self.left + self.right) // 2} {(self.top + self.bottom) // 2}'
+
     def tap(self):
-        shell(f'input tap {(self.left + self.right) // 2} {(self.top + self.bottom) // 2}')
+        shell(f'input tap {self.middle}')
+
+    def hold(self):
+        shell(f'input swipe {self.middle} {self.middle} 1200')
 
 
 def screen():
@@ -153,11 +160,15 @@ def put(fixture, name):
     raise Failed(f'Android does not know {name}')
 
 
-def open_pdf(fixture, name):
-    """Opens a fixture as a file manager would."""
+def open_pdf(fixture, name, over_changes=False):
+    """Opens a fixture as a file manager would. If the one before has changes, the app has to ask about them."""
     address = put(fixture, name)
     shell(f'am start -W -a android.intent.action.VIEW -t application/pdf --grant-read-uri-permission -d {address} '
           f'-n {APP}/.MainActivity')
+    if over_changes:
+        tap("Don't save")
+    # What it is called stands at the top.
+    find(re.escape(name.removesuffix('.pdf')), APP, 40)
     find('More$', APP)
 
 
@@ -185,8 +196,8 @@ def save_here():
     button.tap()
 
 
-def close_behind_the_picker():
-    """What Android does to apps in the background when it needs their memory."""
+def close_in_the_background():
+    """What Android does to apps that aren't in front when it needs their memory."""
     time.sleep(4)
     before = process()
     for command in (f'am kill {APP}', f'su 0 kill -9 {before}'):
@@ -317,7 +328,7 @@ def printing():
 
 def pictures():
     """Several files, into a folder."""
-    open_pdf('form', 'pictures.pdf')
+    open_pdf('report', 'pictures.pdf')
     tap('More$')
     tap('Tools')
     tap('Save as pictures')
@@ -350,7 +361,7 @@ def reading():
     picture('searched')
     expect(not look_for('Read them', seconds=0), 'It still offers to read what it has just read')
 
-    open_pdf('scan', 'tools.pdf')
+    open_pdf('scan', 'tools.pdf', over_changes=True)
     tap('More$')
     tap('Tools')
     tap('Make scans searchable')
@@ -359,7 +370,7 @@ def reading():
     write('Riverside')
     find('1 of 1')
 
-    open_pdf('scan', 'holding.pdf')
+    open_pdf('scan', 'holding.pdf', over_changes=True)
     time.sleep(2)
     bar, wide = find('More$', APP), max(t.right for t in screen())
     x, y = int(wide * 0.2), int(bar.bottom + wide * 0.17)
@@ -391,12 +402,44 @@ def refused():
     find('Paddlefish no longer has permission')
 
 
+def combining():
+    """Two files picked at once, which Android hands over in another way than one."""
+    put('report', 'first.pdf')
+    put('letter', 'second.pdf')
+    start()
+    tap('Make a PDF')
+    tap('Combine files')
+    find_app(FILES)
+    if not look_for(r'first\.pdf', FILES, 5):
+        tap('Show roots', FILES)
+        tap('Downloads', FILES)
+    find(r'first\.pdf', FILES).hold()
+    time.sleep(1)
+    tap(r'second\.pdf', FILES)
+    tap('(?i)(select|open)$', FILES)
+    find('first', APP)
+    find('second', APP)
+    picture('combining')
+    tap(r'Make a PDF with \d+ pages', APP)
+    find('More$', APP, 40)
+
+
+def closed_in_the_background():
+    """A document is tapped in another app after Android has closed this one."""
+    open_pdf('report', 'before.pdf')
+    shell('input keyevent HOME')
+    close_in_the_background()
+    open_pdf('letter', 'after.pdf')
+    picture('reopened')
+
+
 def closed_while_opening():
+    put('report', 'waiting.pdf')
     start()
     tap('Open PDF')
     find_app(FILES)
-    close_behind_the_picker()
-    choose('Renamed.pdf')
+    close_in_the_background()
+    choose('waiting.pdf')
     find('More$', APP, 40)
 
 
@@ -405,7 +448,7 @@ def closed_while_saving():
     tap('More$')
     tap('Save a copy')
     find_app(FILES)
-    close_behind_the_picker()
+    close_in_the_background()
     save_here()
     find('More$', APP, 40)
     size = size_of('closed (copy).pdf')
@@ -416,6 +459,7 @@ def links():
     start()
     tap('Settings')
     tap('Help and new versions')
+    tap('Open$', APP)
     for _ in range(20):
         # The browser may have questions of its own first.
         if any(t.app and t.app not in (APP, 'com.android.systemui') for t in screen()):
@@ -442,8 +486,8 @@ def turning():
 
 
 JOURNEYS = [
-    starts, scanning, saving, opening, sharing, printing, pictures, reading, locked, refused, closed_while_opening,
-    closed_while_saving, links, turning,
+    starts, scanning, saving, opening, sharing, printing, pictures, reading, locked, combining, refused,
+    closed_in_the_background, closed_while_opening, closed_while_saving, links, turning,
 ]
 
 
@@ -478,12 +522,13 @@ def main():
         time.sleep(2)
         listener.terminate()
     said = (OUT / 'android.log').read_text(errors='replace').split('\n')
-    bad = re.compile(rf'FATAL EXCEPTION|ANR in {APP}| E (flutter|Paddlefish|MethodChannel)\b')
+    # In a release build Flutter reports its own errors as nothing but information.
+    bad = re.compile(rf'FATAL EXCEPTION|ANR in {APP}| E (flutter|Paddlefish|MethodChannel)\b| I flutter *: #0 ')
     for i, line in enumerate(said):
         if bad.search(line):
             wrong.append(line)
-            print('\n'.join(said[i:i + 25]))
-    print('\n'.join(line for line in said if ' W Paddlefish' in line))
+            print('\n'.join(said[max(0, i - 3):i + 25]))
+    print('\n'.join(line for line in said if re.search(r' W Paddlefish| I flutter *: (?!#|\[IMPORTANT|PdfDocument )', line)))
     sys.exit('\n'.join(['', 'What went wrong:', *wrong]) if wrong else 0)
 
 

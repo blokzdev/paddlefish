@@ -86,7 +86,8 @@ from until the result is saved, so every source stays open until then. The sessi
 fonts on such a save; PDFium trims letters that copied pages still need.
 
 Pages keep their identity where they can, so links survive. `chapters.dart` then mends the outline: a chapter whose first
-page went leads to the next one it still has. Form fields on *copied* pages become plain content.
+page went leads to the next one it still has, and `tidy.dart` takes out the answers and descriptions that belonged to pages
+that are gone. Form fields on *copied* pages become plain content, looking as they did in the app (`flattenPages`).
 
 A crop is only a smaller window on the page. `cropPages` counts from the whole page every time, so it can be widened again.
 
@@ -97,7 +98,8 @@ Everything that makes new files ends in `_handOver` (`exports.dart`): save them,
 share them. PDFs saved this way join the library.
 
 PDFium writes every object out in full and can't lock a file, so `finish.dart` goes over what it saved: it packs small
-objects together if the file came that way (`isTight`) or is ours, and encrypts it if asked to (AES-256, revision 6). The
+objects together if the file came that way (`isTight`) or is ours, takes out a second copy of a form that would show other
+answers (`keepOneForm`), and encrypts it if asked to (AES-256, revision 6). The
 live document keeps the lock it was opened with; a new password is applied to everything the session writes.
 
 ## Redacting
@@ -105,7 +107,8 @@ live document keeps the lock it was opened with; a new password is applied to ev
 `redactFile` works file to file and refuses to finish unless the result is clean:
 
 1. Marks, links and form fields under a box are removed whole (PDFium). A box that only grazes a link or a field leaves it
-   alone, and where a field goes, all of it turns black. Comments that name someone can go without what is below them.
+   alone, and where a field goes, all of it turns black, and its answer goes from everywhere else it shows (`tidyFields`).
+   Comments that name someone can go without what is below them.
 2. `cutter.dart` takes covered letters, outlines and image pixels out of the page's own instructions, including drawings
    nested in it. PDFium says where every letter is; it never writes the page. Holes are bridged with a pen movement, so
    every other letter stays where it was. Letters hidden beneath others turn up on the next pass, so it repeats until

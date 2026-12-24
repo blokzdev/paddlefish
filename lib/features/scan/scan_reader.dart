@@ -91,8 +91,7 @@ Future<bool> makeSearchable(BuildContext context, ViewerModel viewer) async {
     if (seen == null) return null;
     if (seen.readings.isEmpty) return (scans: seen.scans, pages: 0);
     progress.value = 'Adding what was found';
-    final words = await session.addReadings(seen.readings);
-    return (scans: seen.scans, pages: words == 0 ? 0 : seen.readings.length);
+    return (scans: seen.scans, pages: (await session.addReadings(seen.readings)).pages);
   });
   if (outcome == null || !context.mounted) return false;
   final (:scans, :pages) = outcome;

@@ -128,9 +128,10 @@ class PlainPdf {
   /// The bytes of [data] as they were before packing, or null if that takes something we don't read.
   Uint8List? unpack(PdfData data) {
     final named = resolve(data.dict['/Filter']);
-    if (resolve(data.dict['/DecodeParms']) case final how? when how is! List || how.any((h) => resolve(h) is Map)) {
-      return null;
-    }
+    // Some say that the bytes are as they are, which is what they are when nothing is said.
+    bool isPlain(Object? how) => how is! Map<String, Object> || '${resolve(how['/Predictor']) ?? 1}' == '1';
+    final how = resolve(data.dict['/DecodeParms']);
+    if (how is List<Object> ? !how.map(resolve).every(isPlain) : !isPlain(how)) return null;
     try {
       List<int> bytes = data.bytes;
       for (final f in named is List<Object> ? named.map(resolve) : [?named]) {

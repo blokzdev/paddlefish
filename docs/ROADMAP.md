@@ -177,7 +177,8 @@ are gone through, and nothing is released until they work in the build that peop
 - [ ] A test uses the shipped app on Android 7, 14, 16 with Google's scanner, and 17: scan, open, save, share, print, rename,
   read a scan in all three ways, passwords, links, and the app being closed meanwhile
 - [ ] Hundreds of real documents are read, split, merged and signed without a slip
-- [ ] What testers found that loses work or shows the wrong thing is mended
+- [x] What testers found that loses work or shows the wrong thing is mended
+- [x] What was redacted, or was filled in on a page that went, is gone from the file wherever a form keeps it
 
 ## Phase 27 – Every screen
 Tablets, foldables, Chromebooks and small windows, as well cared for as phones and PCs.
