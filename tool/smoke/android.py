@@ -330,16 +330,18 @@ def scanning():
         print(f'  {thing.app}: {thing.words}' if thing.words else '', end='\n' if thing.words else '')
     if seen == 'scanner':
         # Someone who thinks better of it, and then goes through with it.
-        for _ in range(4):
-            # Google Play services may be updating itself first.
-            there = find(r'(Got it|Import from gallery|Something went wrong)$', seconds=180)
-            if 'Something went wrong' not in there.words:
+        for _ in range(6):
+            # Google Play services may be updating itself first. That can close the scanner before anything is in it.
+            there = find(r'(Got it|Import from gallery|Something went wrong|Make a PDF)$', seconds=180)
+            if 'Something went wrong' in there.words:
+                tap('Cancel$', GOOGLE)
+            elif there.app != APP:
                 break
             print('  Google is still putting its scanner together')
-            tap('Cancel$', GOOGLE)
             time.sleep(20)
             tap('Make a PDF')
             tap('Scan paper')
+            time.sleep(5)
         for _ in range(5):
             if look_for('Make a PDF', APP, 2):
                 break

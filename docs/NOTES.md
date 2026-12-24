@@ -141,6 +141,8 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   lies over everything, and nothing on the screen says what the test looks for. The script closes such messages.
 - `uiautomator` finds the heading of a dialog before the button of the same name. Prefer what is `clickable`, and look at
   `enabled`: a button that can't be pressed is on the screen as well.
+- The Play Store may update Google Play services while its scanner is open. Android then closes the scanner, which looks like
+  someone backing out (`stop com.google.android.gms due to installPackageLI` in the log). Trying again is all there is to do.
 - When Google Play services updates itself, Android 17 starts every app afresh that had one of its windows open, such as
   the scanner. In the log that is `PackageUpdateActivity`.
 - What Google Play sends is not an APK of ours but parts of the bundle. CI cuts it up in the same way, and Android 16 gets
