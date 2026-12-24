@@ -76,7 +76,7 @@ async function look(path, { width, colorScheme, moves = false, scripts = true, o
   if (path === '/' && !facts['@graph']?.some((f) => f['@type'] === 'WebSite' && f.name === 'Paddlefish')) say("doesn't tell the site's name");
   if (found.description < 25 || found.description > 165) say(`has a description of ${found.description} letters`);
   anchors.set(path, found.ids);
-  for (const link of found.links) if (!/^https?:/.test(link)) links.set(link, path);
+  for (const link of found.links) if (!/^(https?|mailto):/.test(link)) links.set(link, path);
   const audit = async (when = '') => {
     const { violations } = await new AxeBuilder({ page }).analyze();
     for (const v of violations) say(`${when}${v.help}: ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`);

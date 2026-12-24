@@ -16,5 +16,5 @@ export const collections = {
     }),
   }),
   // The same words as in the app and in the releases.
-  docs: defineCollection({ loader: glob({ base: '../docs', pattern: ['PRIVACY.md', 'CHANGES.md'] }) }),
+  docs: defineCollection({ loader: glob({ base: '../docs', pattern: ['PRIVACY.md', 'TERMS.md', 'CHANGES.md'] }) }),
 };

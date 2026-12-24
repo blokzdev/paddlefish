@@ -19,7 +19,7 @@ class _PrivacyPageState extends State<PrivacyPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Privacy')),
+    appBar: AppBar(title: const Text('Privacy policy')),
     body: FutureBuilder(
       future: _text,
       builder: (context, loaded) => SelectionArea(

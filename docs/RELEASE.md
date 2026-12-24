@@ -16,7 +16,8 @@ Every change goes to `main` through a pull request with green checks. What else 
 | The store's texts | `docs/STORE.md` **and** every language in `store/translations.txt` | Google Play, by hand; no release needed |
 | The icon | `node tool/brand/render.js` makes every size, for the app, the installer and the store | a release, and Google Play by hand |
 | The website | a look at it on a phone and a wide screen, light and dark | the merge itself |
-| Permissions, or anything that touches the network or what is kept | the website's privacy page, and **Data safety** in `docs/STORE.md` | a release, and Google Play by hand |
+| Permissions, or anything that touches the network or what is kept | `docs/PRIVACY.md` with its date, which is the page in the app and on the website, and **Data safety** in `docs/STORE.md` | a release, and Google Play by hand |
+| What people may rely on, or who provides what | `docs/TERMS.md` with its date | the merge itself for the website, a release for the app |
 | Flutter or a package | the whole test run, and the app used by hand (`tool/try/try.sh`) | a release |
 
 When something is broken in a published version, it is fixed the same way, with a version of its own. A release is never
