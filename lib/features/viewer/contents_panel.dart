@@ -17,9 +17,12 @@ Future<void> showContentsSheet(BuildContext context, {Rect? from}) {
     width: 360,
     builder: (context) => ViewerScope(
       viewer: viewer,
-      child: FractionallySizedBox(
-        heightFactor: context.isRoomy ? 1 : 0.86,
-        child: ContentsPanel(onPicked: () => Navigator.pop(context)),
+      child: UntilWide(
+        onWide: () => viewer.panel ? null : viewer.togglePanel(),
+        child: FractionallySizedBox(
+          heightFactor: context.isRoomy ? 1 : 0.86,
+          child: ContentsPanel(onPicked: () => Navigator.pop(context)),
+        ),
       ),
     ),
   );

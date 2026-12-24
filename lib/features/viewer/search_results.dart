@@ -16,7 +16,10 @@ void showMatches(BuildContext context, {required Rect from}) {
     from: from,
     builder: (context) => ViewerScope(
       viewer: viewer,
-      child: FractionallySizedBox(heightFactor: 0.7, child: SearchResults(onPicked: () => Navigator.pop(context))),
+      child: UntilWide(
+        onWide: () => viewer.search.listed ? null : viewer.toggleMatches(),
+        child: FractionallySizedBox(heightFactor: 0.7, child: SearchResults(onPicked: () => Navigator.pop(context))),
+      ),
     ),
   );
 }

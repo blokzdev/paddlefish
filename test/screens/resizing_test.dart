@@ -64,7 +64,12 @@ void main() {
       await stage.shot('resizing/typing $what');
       expect(form.current?.name, name.name, reason: what);
       expect(form.isTyping, isTrue, reason: what);
-      expectInside(placeOf(tester, name.page, name.rect), clear(tester), what);
+      final free = clear(tester), bar = tester.getRect(Stage.tip('Next field'));
+      expectInside(
+        placeOf(tester, name.page, name.rect),
+        Rect.fromLTRB(free.left, free.top, free.right, bar.top),
+        what,
+      );
       await stage.type('Zoë, $what');
     }
     await resize(stage, folded);
@@ -122,6 +127,21 @@ void main() {
     viewer.moves.show(3, rect);
     await stage.settle();
     await through('mark', 3, () => rect);
+  }, variant: android);
+
+  testWidgets('lists move beside the pages once there is room', (tester) async {
+    final stage = await Stage.open(tester, size: folded);
+    await stage.openDocument(stage.fixture('report', as: 'Riverside survey report'));
+    final viewer = viewerOf(tester);
+    await stage.tapText('Contents');
+    expect(viewer.panel, isFalse);
+    await stage.resize(const Size(900, 864));
+    await stage.shot('resizing/contents beside the pages');
+    expect(viewer.panel, isTrue);
+    expect(find.text('Chapters').hitTestable(), findsOne);
+    expect(find.text('Mark up').hitTestable(), findsOne);
+    await stage.resize(folded);
+    expect(find.text('Chapters').hitTestable(), findsNothing);
   }, variant: android);
 
   testWidgets('a small dialog keeps its field and what went wrong above the keyboard', (tester) async {

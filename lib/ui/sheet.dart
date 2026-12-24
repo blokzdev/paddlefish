@@ -402,3 +402,31 @@ class Segments<T> extends StatelessWidget {
     ),
   );
 }
+
+/// Around what a sheet shows only because there is no room beside the pages. Once there is, the sheet closes and [onWide]
+/// shows it there.
+class UntilWide extends StatefulWidget {
+  const UntilWide({super.key, required this.onWide, required this.child});
+  final VoidCallback onWide;
+  final Widget child;
+
+  @override
+  State<UntilWide> createState() => _UntilWideState();
+}
+
+class _UntilWideState extends State<UntilWide> {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Not while a question lies over the sheet.
+    if (!context.isWide || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !context.isWide || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
+      Navigator.pop(context);
+      widget.onWide();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
