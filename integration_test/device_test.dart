@@ -114,7 +114,7 @@ void main() {
       final scan = await PdfDocument.openFile(path);
       final seen = await readScans(services, scan, Progress());
       await scan.dispose();
-      expect(seen!.scans, shots.length);
+      expect(seen!.scans, hasLength(shots.length));
       await services.engine.addReadings(from: path, readings: seen.readings, to: read);
 
       final document = await PdfDocument.openFile(read);
