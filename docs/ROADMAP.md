@@ -175,3 +175,19 @@ Tablets, foldables, Chromebooks and small windows, as well cared for as phones a
 - [ ] Keyboard, mouse and pen work on Android as they do on Windows
 - [ ] The fish sits in the middle of its icon, as it does in the store
 - [ ] A test takes every main screen at every size, so that it stays this way
+
+## Phase 28 – Every language
+The app speaks the ten languages of its store listing: Spanish (Latin America and Spain), Portuguese (Brazil), French, German,
+Italian, Dutch, Polish, Indonesian and Turkish. After "Every screen", because longer words need the room.
+- [ ] All words live in one place per language. The app follows the system's language, and can be set to another
+- [ ] Dates, numbers, sums in forms and paper sizes as people there write them
+- [ ] Redacting finds each country's addresses, dates of birth, ID and tax numbers
+- [ ] Every signature style has all the letters. Two of them lack Polish and Turkish ones
+- [ ] Each language is read in the app, on its screens, by a tester who hasn't seen the English
+- [ ] A test finds missing words and words that don't fit
+- [ ] The website, the installer and the store's pictures follow
+
+## Phase 29 – Every script
+Japanese, Korean, Chinese, Hindi and Arabic.
+- [ ] Scans are recognized in these scripts, without making the app much bigger for everyone else
+- [ ] Typing on a page works in them, and Arabic runs from right to left, in the app as on the page
