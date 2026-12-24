@@ -160,6 +160,7 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
           }
           final keyboard = MediaQuery.viewInsetsOf(context).bottom;
           viewer.moves
+            ..resize(box.biggest)
             ..paged = paged
             ..covered = paged
                 ? EdgeInsets.only(bottom: max(0, keyboard - MediaQuery.paddingOf(context).bottom))

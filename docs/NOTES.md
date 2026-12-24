@@ -100,6 +100,14 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 
 ## The release builds in CI
 
+- Release builds are shrunk (R8), and tests and debug builds aren't. Since version 9, Android's build tool removes the
+  empty constructor of a class even if a library's rule keeps that class. Google's scanner and text reader make their parts
+  by name, so both failed on every phone in 1.0.1 while every check was green. `android/app/proguard-rules.pro` keeps them.
+  To see what is gone: `build/app/outputs/mapping/release/usage.txt`, and `dexdump -d` on the `classes.dex` of the APK.
+- An exception in a channel's handler reaches Dart as an error, without a message if it had none. Whatever that call had
+  put aside stays there: a picker that failed to open was answered a second time by the next one, "Reply already submitted".
+- `uiautomator dump` works on Flutter: asking for it switches on the descriptions for screen readers, which are then in
+  `content-desc`. That is how `tool/smoke/android.sh` presses buttons in a release build.
 - `tool/smoke/` prints its figures in the logs of `on-android` and `windows`. In December 2026: Android starts in 1.0 to
   1.6 s and uses 73 MB, 86 with a document; Windows starts in 0.7 s and uses about 190 MB.
 - Look at the pictures too (`pictures-android`, `pictures-windows`). The Windows machine has a screen of 1024 × 768, and

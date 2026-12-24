@@ -91,7 +91,10 @@ class _PhoneState extends State<_Phone> {
 
   @override
   Widget build(BuildContext context) {
-    final media = MediaQuery.of(context), height = _keyboard ? 290.0 : 0.0;
+    final media = MediaQuery.of(context), isLow = media.size.height < 480;
+    final height = _keyboard ? (isLow ? 190.0 : 290.0) : 0.0;
+    // Turned on its side, a phone has its camera on the left, and a thinner bar on top.
+    final bars = _isTouch ? EdgeInsets.fromLTRB(isLow ? 36 : 0, isLow ? 24 : 28, 0, 24) : null;
     return Directionality(
       textDirection: TextDirection.ltr,
       child: Stack(
@@ -99,8 +102,8 @@ class _PhoneState extends State<_Phone> {
           MediaQuery(
             data: media.copyWith(
               textScaler: TextScaler.linear(_textScale),
-              viewPadding: _isTouch ? const EdgeInsets.only(top: 28, bottom: 24) : null,
-              padding: _isTouch ? EdgeInsets.only(top: 28, bottom: _keyboard ? 0 : 24) : null,
+              viewPadding: bars,
+              padding: _keyboard ? bars?.copyWith(bottom: 0) : bars,
               viewInsets: EdgeInsets.only(bottom: height),
             ),
             child: widget.child,

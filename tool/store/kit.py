@@ -54,6 +54,23 @@ for language, words in re.findall(r'^=== ([^\n]+) ===\n(.*?)(?=^=== |\Z)', trans
         sys.exit(f"{language}: the full description doesn't have the same points as the English one.")
     print(f'{language}: fine')
 
+# Google Play has seven kinds of English, and a Spanish of its own for the United States.
+for name, code in {
+    'United Kingdom': 'GB',
+    'Australia': 'AU',
+    'Canada': 'CA',
+    'India': 'IN',
+    'Singapore': 'SG',
+    'South Africa': 'ZA',
+}.items():
+    app, short, full = (words if code == 'CA' else words.replace('recognized', 'recognised') for _, words, _ in texts[:3])
+    translations += (
+        f'\n=== English ({name}), en-{code} ===\n'
+        f'\nApp name:\n{app}\n\nShort description:\n{short}\n\nFull description:\n{full}\n'
+    )
+latin = re.search(r'^=== Español \(Latinoamérica\), es-419 ===\n.*?(?=^=== )', translations, re.M | re.S)[0]
+translations += '\n' + latin.replace('Latinoamérica), es-419', 'Estados Unidos), es-US').rstrip() + '\n'
+
 out = root / 'build/google-play'
 shutil.rmtree(out, ignore_errors=True)
 # As the Play Console calls them. Its desktops are Chromebooks, which show the app as a wide tablet does.
@@ -66,7 +83,8 @@ for name, source in {
     'Desktop': 'tablet-10',
 }.items():
     shutil.copytree(root / 'store' / source, out / name)
-(out / 'translations.txt').rename(out / '5 Translations.txt')
+(out / 'translations.txt').unlink()
+(out / '5 Translations.txt').write_text(translations)
 for name, words, _ in texts:
     # The Play Console takes what's new with its language around it.
     words = f'<en-US>\n{words}\n</en-US>' if name.startswith('4') else words

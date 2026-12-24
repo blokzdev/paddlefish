@@ -1,5 +1,6 @@
 // Renders the app icon at every size, in light and dark. Run: node tool/brand/render.js
 const { chromium } = require('playwright'); const fs = require('fs'); const path = require('path');
+const { execFileSync } = require('child_process');
 const root = path.join(__dirname, '..', '..');
 const dark = fs.readFileSync(path.join(__dirname, 'mark.svg'), 'utf8').replace(/<\/?svg[^>]*>/g, '');
 const light = dark.replace('fill="#FFFFFF" stroke="#FFFFFF"', 'fill="#0F6674" stroke="#0F6674"');
@@ -7,8 +8,9 @@ const light = dark.replace('fill="#FFFFFF" stroke="#FFFFFF"', 'fill="#0F6674" st
 const mono = dark.replace('fill="url(#belly)" stroke="url(#belly)"', 'fill="#fff" stroke="#fff" opacity="0.55"');
 const paint = (a, b) => `<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
 const night = paint('#147686', '#0A4650'), day = paint('#FFFFFF', '#E3EDEE');
-const svg = (mark, scale, bg = '', [x, y] = [0, 0]) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">${bg}
-<g transform="translate(${256 + x} ${256 + y}) scale(${scale}) translate(-256 -256)">${mark}</g></svg>`;
+// The fish sits where its weight is in the middle, not its outline: the long snout and tail weigh little.
+const svg = (mark, scale, bg = '') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">${bg}
+<g transform="translate(256 256) scale(${scale}) translate(-238 -276)">${mark}</g></svg>`;
 const square = '<rect width="512" height="512" fill="url(#bg)"/>', circle = '<circle cx="256" cy="256" r="248" fill="url(#bg)"/>';
 const rounded = '<rect x="16" y="16" width="480" height="480" rx="112" fill="url(#bg)"/>';
 
@@ -25,12 +27,12 @@ const rounded = '<rect x="16" y="16" width="480" height="480" rx="112" fill="url
     for (const [q, mark, bg] of [['', light, day], ['-night', dark, night]]) {
       await shot(svg(mark, 0.84, bg + rounded), 48 * k, `${res}/mipmap${q}-${d}/ic_launcher.png`);
       await shot(svg(mark, 0.76, bg + circle), 48 * k, `${res}/mipmap${q}-${d}/ic_launcher_round.png`);
-      await shot(svg(mark, 0.6), 108 * k, `${res}/mipmap${q}-${d}/ic_launcher_foreground.png`);
+      await shot(svg(mark, 0.55), 108 * k, `${res}/mipmap${q}-${d}/ic_launcher_foreground.png`);
     }
-    await shot(svg(mono, 0.6), 108 * k, `${res}/mipmap-${d}/ic_launcher_mono.png`);
+    await shot(svg(mono, 0.55), 108 * k, `${res}/mipmap-${d}/ic_launcher_mono.png`);
   }
-  // Google rounds the corners and adds the shadow by itself. The fish sits where its weight is in the middle.
-  await shot(svg(dark, 0.88, night + square, [16, -18]), 512, 'store/icon.png');
+  // Google rounds the corners and adds the shadow by itself.
+  await shot(svg(dark, 0.88, night + square), 512, 'store/icon.png');
   // Behind the pages of the installer, which are 596 × 432 at normal size. The words stand below the water.
   const wave = (y, high, long, shift) => `M0 432V${y}${Array.from({ length: Math.ceil(596 / long) + 2 }, (_, i) => {
     const x = (i - shift) * long; return `${i ? '' : `L${x} ${y}`}q${long / 4} ${-high} ${long / 2} 0t${long / 2} 0`; }).join('')}V432Z`;
@@ -43,6 +45,8 @@ const rounded = '<rect x="16" y="16" width="480" height="480" rx="112" fill="url
       <g transform="translate(298 92) scale(.29) translate(-256 -256)">${dark}</g></svg>`);
     await p.screenshot({ path: path.join(root, `tool/windows/${name}.png`) });
   }
-  for (const s of [16, 24, 32, 48, 64, 128, 256]) await shot(svg(dark, 0.88, night + rounded), s, `build/icon/${s}.png`);
+  const sizes = [16, 24, 32, 48, 64, 128, 256];
+  for (const s of sizes) await shot(svg(dark, 0.88, night + rounded), s, `build/icon/${s}.png`);
+  execFileSync('convert', [...sizes.map((s) => `build/icon/${s}.png`), 'windows/runner/resources/app_icon.ico'], { cwd: root });
   await b.close();
 })();

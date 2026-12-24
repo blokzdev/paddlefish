@@ -1,12 +1,16 @@
-# Privacy
+# Privacy policy
 
-Paddlefish opens, changes and saves your documents on your own device. There is no account, there are no ads, and we
-collect nothing about you or your documents. We don't even have a server to collect it with.
+Paddlefish opens, changes and saves your documents on your own device. There is no account, there are no ads, and the app
+sends us nothing: not your documents, nothing about you, and nothing about how you use it. We don't even have a server to
+collect it with.
+
+This is the privacy policy for the Paddlefish app on Android and Windows and for the website paddlefish.app. Blokz
+Development Co. ("we") makes both.
 
 ## What never leaves your device
 
 - Your documents, and everything you type, sign, mark, scan or search for.
-- What you do in the app. There are no statistics and no crash reports.
+- What you do in the app. It has no statistics and sends no crash reports.
 
 The Android app has no permission to use the internet, which your phone enforces. Google Play and your phone's settings
 show the permissions it does have.
@@ -50,18 +54,49 @@ What happens there is up to them.
 A PDF can carry more than you see: who wrote it, when, attached files, the name on your comments. "Remove hidden details"
 in Tools takes that out before you share it.
 
+## If you get the app from Google Play
+
+Google Play counts how often an app is installed. If you let your phone share usage and diagnostics with Google, Google
+also learns when an app crashes and why. It shows us these numbers and crash reports, but not whose they are. The switch
+for it is in your phone's settings, not in Paddlefish.
+
 ## Our website and the downloads
 
-Our website sets no cookies, doesn't count visits and loads nothing from other companies. Still, somebody has to deliver it:
-Vercel does, and GitHub delivers the downloads. As with any website, they see the internet address that asks, and may log
-it. The app itself never asks them for anything.
+Our website sets no cookies, doesn't count visits and loads nothing from other companies, so there is no banner to click
+away. If you choose light or dark there, your browser remembers it on your device. We never get to know.
 
-If you choose light or dark there, your browser remembers it on your device. We never get to know.
+Still, somebody has to deliver it: Vercel does, and GitHub delivers the downloads. As with any website, they see the
+internet address that asks, when, and with what kind of browser, and may log it to keep their service running and safe.
+GitHub also counts the downloads, a number that anyone can see. Both companies are in the United States and take part in
+the EU-US Data Privacy Framework. This is what they say about it:
 
-## Questions, and changes to this page
+https://vercel.com/legal/privacy-notice
 
-Ask at the address below. If any of this changes, this page will say so before the change reaches you.
+https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement
 
-https://github.com/blokzdev/paddlefish/issues
+## If you write to us
 
-Last changed on December 23, 2026.
+Then we have your address and what you wrote. We use it to answer you and for nothing else, and delete it when it is no
+longer needed, or when you ask. Cloudflare and Google deliver and store our email. Please don't send private documents. On
+GitHub, everyone can read what you write.
+
+## Your rights
+
+You can ask us what we have about you, and to correct it, delete it, hand it over or stop using it. The GDPR in Europe, laws
+such as the CCPA in California and others give you such rights. We don't ask where you live, and answer within a month. For
+nearly everything you don't need us, though: it is on your device, and you can delete it there.
+
+In the words of the GDPR, we are the controller for our website and for emails to us. We process this data because of our
+legitimate interest in delivering the website safely and in answering you, under Article 6(1)(f). If you think we do
+something wrong with it, you can complain to the data protection authority where you live.
+
+We never sell personal information or share it for advertising, and nothing about you is decided by a machine. Paddlefish
+isn't made for children, and we don't knowingly collect anything about them.
+
+## Questions, and changes to this policy
+
+If any of this changes, this page will say so before the change reaches you. Write to Blokz Development Co. at:
+
+hello@paddlefish.app
+
+Last changed on December 24, 2026.

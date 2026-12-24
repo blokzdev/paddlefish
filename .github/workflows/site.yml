@@ -2,7 +2,7 @@ name: Website
 # Vercel builds and serves the website. This opens every page of it first, before and after a release.
 on:
   push:
-    paths: ['site/**', 'docs/PRIVACY.md', 'docs/CHANGES.md', '.github/workflows/site.yml']
+    paths: ['site/**', 'docs/PRIVACY.md', 'docs/TERMS.md', 'docs/CHANGES.md', '.github/workflows/site.yml']
 concurrency:
   group: site-${{ github.ref }}
   cancel-in-progress: true

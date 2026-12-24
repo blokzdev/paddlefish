@@ -173,10 +173,34 @@ Tablets, foldables, Chromebooks and small windows, as well cared for as phones a
 - [ ] Folding, turning and resizing in the middle of anything keeps the place, the words typed and the marks
 - [ ] Room is used well at every width: dialogs, bars, two pages, organizing pages, the list of documents
 - [ ] Keyboard, mouse and pen work on Android as they do on Windows
-- [ ] The fish sits in the middle of its icon, as it does in the store
+- [x] The fish sits in the middle of its icon, as it does in the store
 - [ ] A test takes every main screen at every size, so that it stays this way
 
-## Phase 28 – Every language
+## Phase 28 – Privacy and terms
+Who makes Paddlefish, what it keeps and what we answer for, in words that anyone understands. In the app as on the website.
+- [x] The website has a full privacy policy and terms of use, linked at the foot of every page
+- [ ] The app shows both under Settings, from the same files, with an address to write to. Nobody has to accept anything to
+  open a PDF
+- [ ] Where someone relies on it, the app says what they need to know: signing, redacting, changing a signed document
+- [ ] Every part made by others is listed with its license, on the website too
+- [ ] The app, the installer and the website name the same maker
+- [ ] The help page and the way to report something offer an address that isn't public
+- [ ] Google Play's questions about data, and its fields for the policy and the contact, match all of this
+
+## Phase 29 – Paper to PDF
+Scanning failed on every phone in 1.0.1, and took "Open PDF" down with it. 1.0.2 repairs both. This phase makes sure of the
+rest of the way, from the camera to a PDF that can be searched, kept and sent.
+- [x] A picker or scanner that fails says why, and never gets in the way of the next one
+- [x] The check on Android uses the shrunk release build: it scans, picks a file and searches a scan
+- [ ] Every state of Google's scanner has its own words and a way on: loading, too old, missing, too little memory. Without
+  it, a photo from the camera app or pictures do the job
+- [ ] Nothing that was scanned is lost when Android closes the app behind the scanner, or when reading is stopped
+- [ ] Pages can be added to a scan, taken again, put in order and turned, without starting over
+- [ ] Making the PDF counts its pages in whole words on every screen, and its name makes sense later
+- [ ] Words are found on tilted, creased, dim and closely printed pages, receipts and columns. A set of photos tests it
+- [ ] Testers go the whole way with a stack of paper, and what they stumble over is mended
+
+## Phase 30 – Every language
 The app speaks the ten languages of its store listing: Spanish (Latin America and Spain), Portuguese (Brazil), French, German,
 Italian, Dutch, Polish, Indonesian and Turkish. After "Every screen", because longer words need the room.
 - [ ] All words live in one place per language. The app follows the system's language, and can be set to another
@@ -187,7 +211,7 @@ Italian, Dutch, Polish, Indonesian and Turkish. After "Every screen", because lo
 - [ ] A test finds missing words and words that don't fit
 - [ ] The website, the installer and the store's pictures follow
 
-## Phase 29 – Every script
+## Phase 31 – Every script
 Japanese, Korean, Chinese, Hindi and Arabic.
 - [ ] Scans are recognized in these scripts, without making the app much bigger for everyone else
 - [ ] Typing on a page works in them, and Arabic runs from right to left, in the app as on the page

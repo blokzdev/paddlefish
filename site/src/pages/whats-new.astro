@@ -4,7 +4,13 @@ import Head from '../parts/Head.astro';
 import Prose from '../parts/Prose.astro';
 import { day, release } from '../release';
 import { doc } from '../doc';
-const html = await doc('changes');
+let html = await doc('changes');
+// Work on the next version is written down as it is done. The page starts with the one that is out.
+if (release) {
+  const start = html.search(new RegExp(`<h2[^>]*>${release.version.replaceAll('.', '\\.')}</h2>`));
+  if (start < 0) throw new Error(`docs/CHANGES.md doesn't say what's new in ${release.version}.`);
+  html = html.slice(start);
+}
 ---
 <Base title="What’s new in Paddlefish" description="Every version of Paddlefish and what it brought.">
   <Head title="What’s new" lead={release ? `The newest version is ${release.version}, from ${day(release.date)}.` : 'The first version is nearly ready. This is what it brings.'} />

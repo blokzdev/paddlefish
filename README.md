@@ -21,7 +21,7 @@ doesn't even ask for internet access.
 - **Organize**, combine, split, lock, shrink and print.
 
 **[www.paddlefish.app](https://www.paddlefish.app)** has the download, guides and help. What the app keeps and what it
-doesn't is in [Privacy](docs/PRIVACY.md).
+doesn't is in the [privacy policy](docs/PRIVACY.md), the rest in the [terms of use](docs/TERMS.md).
 
 ## Build
 

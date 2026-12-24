@@ -101,6 +101,8 @@ jobs:
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
+          # With Google Play services, which the scanner belongs to.
+          target: google_apis
           arch: x86_64
           script: |
             tool/smoke/android.sh

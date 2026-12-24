@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -116,12 +117,8 @@ class Stage {
   }) async {
     await loadFonts();
     await startEngine();
-    await tester.binding.setSurfaceSize(size);
+    await _setSize(tester, size);
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    // The room a phone's status bar and gesture bar take.
-    final ratio = tester.view.devicePixelRatio;
-    tester.view.physicalSize = size * ratio;
-    if (size.width < 600) tester.view.padding = FakeViewPadding(top: 28 * ratio, bottom: 24 * ratio);
     addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues({});
     final root = Directory.systemTemp.createTempSync('stage');
@@ -140,6 +137,21 @@ class Stage {
     await tester.pumpWidget(RepaintBoundary(child: PaddlefishApp(services: services)));
     await stage.settle();
     return stage;
+  }
+
+  static Future<void> _setSize(WidgetTester tester, Size size) async {
+    await tester.binding.setSurfaceSize(size);
+    final ratio = tester.view.devicePixelRatio;
+    tester.view.physicalSize = size * ratio;
+    // The room Android's status bar and gesture bar take. Without a word on the platform, a large size is a window on Windows.
+    final bars = size.shortestSide < 600 || debugDefaultTargetPlatformOverride == TargetPlatform.android;
+    tester.view.padding = bars ? FakeViewPadding(top: 28 * ratio, bottom: 24 * ratio) : FakeViewPadding.zero;
+  }
+
+  /// Folds, turns or resizes the device in the middle of whatever is going on.
+  Future<void> resize(Size size) async {
+    await _setSize(tester, size);
+    await settle();
   }
 
   String fixture(String name, {String? as}) =>

@@ -21,6 +21,20 @@ class Place {
   final double? zoom;
 }
 
+enum _Fit { none, wide, tall, whole }
+
+/// What a reader has in front of them, in terms that hold for a view of any size.
+class _Look {
+  const _Look(this.page, this.at, this.zoom, this.fit, {required this.isClose});
+  final int page;
+
+  /// The spot on the page, as a fraction of it, that is in the middle if they look [isClose], and else at the top.
+  final Offset at;
+  final double zoom;
+  final _Fit fit;
+  final bool isClose;
+}
+
 /// Gets around the pages: where the reader is, how to go somewhere else, and the way back.
 class PageMoves extends ChangeNotifier {
   PageMoves(this.pdf, {required Place start, required this.pageCount}) : _here = start, _page = start.page {
@@ -129,7 +143,10 @@ class PageMoves extends ChangeNotifier {
   double _run = 0;
 
   void _moved() {
-    if (!_hasStarted || !pdf.isLaidOut) return;
+    if (!_hasStarted || !pdf.isLaidOut || _isResizing) return;
+    if (_held case (_, final rest) when (pdf.visibleRect.topLeft - rest.topLeft).distance * pdf.currentZoom > 2) {
+      _held = null;
+    }
     final seen = pdf.visibleRect, zoom = pdf.currentZoom, before = _before;
     _before = seen;
     final sheets = pdf.layout.pageLayouts;
@@ -164,6 +181,87 @@ class PageMoves extends ChangeNotifier {
     if ((left - seen.left).abs() * zoom < 0.01 && (top - seen.top).abs() * zoom < 0.01) return to;
     return to.clone()..translateByDouble(seen.left - left, seen.top - top, 0, 1);
   }
+
+  // Another size --------------------------------------------------------------------------------------------------------
+
+  Size? _size;
+  bool _isResizing = false;
+
+  /// What the reader had in front of them before the size changed, and where the view came to rest since. It is kept until
+  /// they move on, so that folding a phone and unfolding it again leads back to the very same spot.
+  (_Look, Rect)? _held;
+
+  /// Told by the canvas before pages are laid out in a view of another [size], as when a phone unfolds or turns. By itself
+  /// the viewer would keep the middle of the old view, which takes away the lines that were being read. [paged] and
+  /// [covered] must still be those of the old size.
+  void resize(Size size) {
+    if (size == _size) return;
+    final old = _size;
+    _size = size;
+    if (old == null || !_hasStarted || !pdf.isLaidOut || _isResizing || size.isEmpty) return;
+    final look = _held?.$1 ?? _look();
+    _isResizing = true;
+    // The viewer puts its own idea of the new place into a microtask while it lays out. This comes right after it.
+    WidgetsBinding.instance.addPostFrameCallback((_) => scheduleMicrotask(() => _lookAgain(look)));
+  }
+
+  _Look _look() {
+    final seen = pdf.visibleRect, zoom = pdf.currentZoom, sheet = pdf.layout.pageLayouts[_page - 1];
+    final fit = _isWhole
+        ? _Fit.whole
+        : (zoom / _widest - 1).abs() < 0.01
+        ? _Fit.wide
+        : !paged && (zoom / _tall(sheet) - 1).abs() < 0.01
+        ? _Fit.tall
+        : _Fit.none;
+    // Zoomed in, they look at what is in the middle. Otherwise they read on from the top.
+    final isClose = fit == _Fit.none && zoom > _widest;
+    final clear = covered.deflateRect(Offset.zero & pdf.viewSize);
+    final at = seen.topLeft + (isClose ? clear.center : clear.topCenter) / zoom - sheet.topLeft;
+    return _Look(_page, Offset(at.dx / sheet.width, at.dy / sheet.height), zoom, fit, isClose: isClose);
+  }
+
+  /// The zoom at which the widest page fills the view. Together the pages are as wide as that one.
+  double get _widest => paged
+      ? _wide(pdf.layout.pageLayouts[_page - 1])
+      : min(pdf.viewSize.width / pdf.layout.documentSize.width, widestFit);
+
+  void _lookAgain(_Look look) {
+    _isResizing = false;
+    if (_disposed || !pdf.isLaidOut || look.page > pdf.layout.pageLayouts.length) return;
+    final sheet = pdf.layout.pageLayouts[look.page - 1], view = pdf.viewSize;
+    _isResizing = true;
+    _trip++;
+    _target = look.page;
+    _landed = null;
+    pageChanged(look.page);
+    if (look.fit == _Fit.whole) {
+      pdf.value = _whole(look.page);
+    } else {
+      final zoom = switch (look.fit) {
+        _Fit.wide => _widest,
+        _Fit.tall => _tall(sheet),
+        _ => look.isClose ? max(look.zoom, _widest) : min(look.zoom, _widest),
+      };
+      final clear = covered.deflateRect(Offset.zero & view);
+      final spot = sheet.topLeft + Offset(look.at.dx * sheet.width, look.at.dy * sheet.height);
+      final corner = spot - (look.isClose ? clear.center : clear.topCenter) / zoom;
+      final left = sheet.width * zoom <= view.width ? sheet.center.dx - view.width / 2 / zoom : corner.dx;
+      pdf.value = pdf.makeMatrixInSafeRange(_matrix(Offset(left, corner.dy), zoom), forceClamp: true);
+    }
+    _isResizing = false;
+    final rest = _landed = pdf.visibleRect;
+    _held = (look, rest);
+    if (_jumpedTo != null) _jumpedTo = rest.center;
+    // Nobody scrolled, so the bars stay as they are.
+    _before = null;
+    _run = 0;
+    _moved();
+    onResized?.call();
+  }
+
+  /// Told when the pages have found their place in a view of another size.
+  VoidCallback? onResized;
 
   double _along(Offset at) => _sideways ? at.dx : at.dy;
   bool get _sideways => paged && pdf.layout.effectivePrimaryAxis == Axis.horizontal;
@@ -219,6 +317,7 @@ class PageMoves extends ChangeNotifier {
   Future<void> _travel(Matrix4 to, int page, Duration duration) async {
     final trip = ++_trip;
     _hasStarted = true;
+    _held = null;
     _target = page;
     _landed = null;
     _run = 0;

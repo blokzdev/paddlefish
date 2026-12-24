@@ -178,10 +178,10 @@ its answer over through a window message, because channels may only be answered 
 
 ## The website
 
-`site/` is www.paddlefish.app: Astro makes plain files of it and Vercel serves them. It shares
-instead of copying: the privacy text and the list of changes come from `docs/`, the version and its files from the newest
-release on GitHub, the pictures from the real app (`tool/site/pictures.sh`, and then `tool/site/card.js` for the picture
-that shows with links). Its colors, letters and icons are the app's.
+`site/` is www.paddlefish.app: Astro makes plain files of it and Vercel serves them. It shares instead of copying: the
+privacy policy, the terms and the list of changes come from `docs/`, the version and its files from the newest release
+on GitHub, the pictures from the real app (`tool/site/pictures.sh`, and then `tool/site/card.js` for the picture that
+shows with links). Its colors, letters and icons are the app's.
 
 The first page has things to use, and `src/play` has a small script for each, under 30 KB in all and without a library.
 `try.ts` is the document: pages of words, a list of earlier states to undo, and tools that change them. Redacting replaces

@@ -5,29 +5,63 @@ GitHub Actions builds both apps on every push. The files are under **Actions →
 - `paddlefish-android`: install `app-arm64-v8a-release.apk` on almost any phone.
 - `paddlefish-windows`: `Paddlefish-Setup.exe`, the installer.
 
+## What a change needs
+
+Every change goes to `main` through a pull request with green checks. What else it needs depends on what it touches:
+
+| Changed | Goes along, in the same pull request | Reaches people with |
+| --- | --- | --- |
+| The app: a fix or a feature | tests; a line in `docs/CHANGES.md` for the next version; the website's guide, if it describes this | a release |
+| How a screen looks | new pictures for the website (`tool/site/pictures.sh`) and the store (the top of `tool/store/render.js` says how), if it is on one | a release |
+| The store's texts | `docs/STORE.md` **and** every language in `store/translations.txt` | Google Play, by hand; no release needed |
+| The icon | `node tool/brand/render.js` makes every size, for the app, the installer and the store | a release, and Google Play by hand |
+| The website | a look at it on a phone and a wide screen, light and dark | the merge itself |
+| Permissions, or anything that touches the network or what is kept | `docs/PRIVACY.md` with its date, which is the page in the app and on the website, and **Data safety** in `docs/STORE.md` | a release, and Google Play by hand |
+| What people may rely on, or who provides what | `docs/TERMS.md` with its date | the merge itself for the website, a release for the app |
+| Flutter or a package | the whole test run, and the app used by hand (`tool/try/try.sh`) | a release |
+
+When something is broken in a published version, it is fixed the same way, with a version of its own. A release is never
+changed or taken back afterwards: people have it, and its number is used up.
+
 ## Publishing a version
 
-1. Raise `version:` in `pubspec.yaml`, and say what's new in `docs/CHANGES.md`, in 500 characters. Then read the store's
-   texts against it (`docs/STORE.md`, and `store/translations.txt` for the other languages) and raise the version there too;
-   the build stops without that. Merge into `main`.
-2. On GitHub: [**Actions → Build**](https://github.com/blokzdev/paddlefish/actions/workflows/build.yml) → **Run
-   workflow** → **Run workflow**.
-3. Look at what came out: every file downloads, its SHA-256 is the one in `release.json`, and `apksigner verify
-   --print-certs` names `CN=Paddlefish` for both Android files.
-4. Have the website built again (below), and follow its download buttons to the new files.
+**Before**
 
-Claude does all of this by default, and says so: which version goes out with the link to its run, then that it is out and
-the buttons work. It also sends the link to the download for Google Play and says which texts or pictures changed there. A
-failed check, a file that isn't right, or any doubt about what the version contains is a reason to stop
-and ask.
+1. Raise `version:` in `pubspec.yaml`, both parts, such as `1.0.2+3`, and the version in `settings_page.dart` (a test
+   compares them).
+2. Say what's new in `docs/CHANGES.md`, in 500 characters, in words of the people who use it.
+3. Read `docs/STORE.md` and `store/translations.txt` against what's new, and raise the version in `STORE.md`. The build
+   stops without that.
+4. Merge into `main`, and wait until its own run is green.
 
-It runs every check first, then makes the tag and publishes the release. A version that is out already is refused. The names
-of the files never change, so `https://github.com/blokzdev/paddlefish/releases/latest/download/Paddlefish-Setup.exe` is
-always the newest. The Android app is among them once there is a key (below).
+**Publish**
+
+5. On GitHub: [**Actions → Build**](https://github.com/blokzdev/paddlefish/actions/workflows/build.yml) → **Run
+   workflow** → **Run workflow**. Say which version goes out, with the link to this run.
+6. Have the website built again (below).
+
+**After**
+
+7. `python3 tool/check_release.py` takes every file as people get it, and checks that it is whole, signed with our key
+   and of this version, and that the website names the version and leads to the files. All of it has to be right.
+8. `python3 tool/store/changed.py v1.0.1`, with the version before, says which texts and pictures for Google Play
+   changed. Those, and only those, are replaced in the owner's `Google Play/Store listing` folder and in the Play
+   Console.
+9. Hand over the bundle (`.aab`), which `check_release.py` left in `build/published/google-play`. It belongs in the
+   owner's `Google Play/App bundles` folder, named after its version, and in the Play Console.
+10. Say that it is out, that the buttons work, and what to upload to Google Play.
+
+Claude does all of this by default, except what happens in the Play Console, which is the owner's. A failed check, a
+file that isn't right, or any doubt about what the version contains is a reason to stop and ask.
+
+The run repeats every check first, then makes the tag and publishes the release. A version that is out already is
+refused. The names of the files never change, so
+`https://github.com/blokzdev/paddlefish/releases/latest/download/Paddlefish-Setup.exe` is always the newest. The Android
+app is among them once there is a key (below).
 
 The website shows the version it finds when it is built. To have it built after every release, make a deploy hook for
-`main` in Vercel (**Settings → Git → Deploy Hooks**) and add its address on GitHub as the secret `SITE_HOOK`. Without that,
-choose **Redeploy** in Vercel after a release.
+`main` in Vercel (**Settings → Git → Deploy Hooks**) and add its address on GitHub as the secret `SITE_HOOK`. Without
+that, choose **Redeploy** in Vercel after a release.
 
 ## Windows says it doesn't know the publisher
 
@@ -90,6 +124,6 @@ Google is starting to ask for a verified developer behind every app, also outsid
 concerns a few stores in a few countries, not downloads from a website; the rest of the world is announced for 2027. Add the
 package name and the key to the verified account by then ([details](https://developer.android.com/developer-verification)).
 
-Raise both parts of `version:` in `pubspec.yaml` for every upload, such as `1.0.2+3`. The number after the `+` is the one
+Every upload needs a higher number after the `+` of `version:` in `pubspec.yaml`. That is the one
 Android compares. It's the same in our APKs and in the bundle, so that people can change over to Play. Everything to fill
 in is in [the store listing](STORE.md).
