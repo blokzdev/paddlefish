@@ -2,10 +2,12 @@
 library;
 
 import 'dart:convert';
+import 'dart:ffi' hide Size;
 import 'dart:io';
 import 'dart:math';
 import 'dart:ui' as ui;
 
+import 'package:ffi/ffi.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:integration_test/integration_test.dart';
@@ -18,10 +20,13 @@ import 'package:paddlefish/core/services.dart';
 import 'package:paddlefish/core/settings.dart';
 import 'package:paddlefish/engine/engine.dart';
 import 'package:paddlefish/engine/pictures.dart';
+import 'package:paddlefish/engine/windows_print.dart';
 import 'package:paddlefish/features/scan/scan_reader.dart';
 import 'package:paddlefish/ui/feedback.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../test/engine/support.dart' show assembled, tempPath;
 
 const _size = Size(1240, 1754);
 const _letter = '''
@@ -146,6 +151,61 @@ void main() {
     expect(light.r + light.g + light.b, greaterThan(540));
   });
 
+  testWidgets('prints on Windows, pages lying on their side too', (tester) async {
+    if (!Platform.isWindows) return;
+    const code = '0 g 72 684 144 36 re f';
+    final from = assembled([
+      '<</Type/Catalog/Pages 2 0 R>>',
+      '<</Type/Pages/Kids[3 0 R 4 0 R]/Count 2>>',
+      '<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 5 0 R>>',
+      '<</Type/Page/Parent 2 0 R/MediaBox[0 0 792 612]/Contents 6 0 R>>',
+      '<</Length ${code.length}>>stream\n$code\nendstream',
+      '<</Length 22>>stream\n0 g 72 504 144 36 re f\nendstream',
+    ]);
+    final (:dc, :read) = _printer('Microsoft Print to PDF');
+    expect(dc, isNot(0), reason: 'This Windows has no such printer.');
+    final out = tempPath('printed.pdf'), doc = await PdfDocument.openFile(from);
+    final width = read(8), height = read(10);
+    await printOnWindows(
+      doc,
+      PrintJob(
+        dc: dc,
+        name: 'Print test',
+        width: width,
+        height: height,
+        dpiX: read(88),
+        dpiY: read(90),
+        from: 1,
+        to: 2,
+        output: out,
+      ),
+    );
+    await doc.dispose();
+    // The printer writes it in its own time.
+    PdfDocument? printed;
+    for (var i = 0; i < 100 && printed == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      try {
+        printed = await PdfDocument.openFile(out);
+      } on Exception {
+        // Not there yet, or only half of it.
+      }
+    }
+    expect(printed?.pages, hasLength(2));
+    for (final page in printed!.pages) {
+      expect(page.width, lessThan(page.height));
+      final drawn = await page.render(fullWidth: page.width, fullHeight: page.height, backgroundColor: 0xFFFFFFFF);
+      bool isDark(double x, double y) => drawn!.pixels[(y.round() * drawn.width + x.round()) * 4] < 100;
+      // An inch from the top and the left at its actual size, in the middle of whatever paper there is.
+      final left = (page.width - 612) / 2, top = (page.height - 792) / 2;
+      final (x, y) = page.pageNumber == 1 ? (left + 144, top + 90) : (left + 612 - 90, top + 144);
+      expect(isDark(x, y), isTrue, reason: 'page ${page.pageNumber}');
+      expect(isDark(left + 306, top + 396), isFalse);
+      drawn!.dispose();
+    }
+    await printed.dispose();
+  });
+
   testWidgets('reads and searches a scan in the app', (tester) async {
     // Where Android keeps documents that other apps sent. It opens nothing else from the app's own files.
     final file = File('${services.folders.data}/received/test/Letter.pdf');
@@ -188,6 +248,19 @@ void main() {
     await file.parent.delete(recursive: true);
   });
 }
+
+/// A printer to draw on, and a way to ask it for its size (8 and 10) and how fine it is (88 and 90).
+({int dc, int Function(int what) read}) _printer(String name) => using((a) {
+  final gdi = DynamicLibrary.open('gdi32.dll');
+  final create = gdi
+      .lookupFunction<
+        IntPtr Function(Pointer<Utf16>, Pointer<Utf16>, Pointer<Utf16>, Pointer<Void>),
+        int Function(Pointer<Utf16>, Pointer<Utf16>, Pointer<Utf16>, Pointer<Void>)
+      >('CreateDCW');
+  final caps = gdi.lookupFunction<Int32 Function(IntPtr, Int32), int Function(int, int)>('GetDeviceCaps');
+  final dc = create('WINSPOOL'.toNativeUtf16(allocator: a), name.toNativeUtf16(allocator: a), nullptr, nullptr);
+  return (dc: dc, read: (what) => caps(dc, what));
+});
 
 /// `test/fixtures/pictures/photo.heic`, as there are no files of ours on the device.
 const _heic =

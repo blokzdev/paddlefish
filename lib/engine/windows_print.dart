@@ -19,10 +19,14 @@ class PrintJob {
     required this.dpiY,
     required this.from,
     required this.to,
+    this.output,
   });
   final int dc;
   final String name;
   final int width, height, dpiX, dpiY, from, to;
+
+  /// Where a printer that makes files puts its file. Without this, it asks.
+  final String? output;
 }
 
 Future<void> printOnWindows(PdfDocument doc, PrintJob job) async => onEngine(_print, (await doc.address, job));
@@ -108,7 +112,8 @@ void _print((int, PrintJob) message) {
       final info = a<_DocInfo>();
       info.ref
         ..cbSize = sizeOf<_DocInfo>()
-        ..docName = a.wide(job.name);
+        ..docName = a.wide(job.name)
+        ..output = job.output == null ? nullptr : a.wide(job.output!);
       if (startDoc(dc, info) <= 0) {
         // "Microsoft Print to PDF" asks here for a name, and people may think better of it.
         if (lastError() == cancelled) return;
