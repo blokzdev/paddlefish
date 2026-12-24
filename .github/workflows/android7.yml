@@ -1,0 +1,44 @@
+# For now: finds out why Android 7 doesn't start in the tests. Goes away once that is known.
+name: Android 7
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/android7.yml']
+permissions:
+  contents: read
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: as it is, system: google_apis, ram: 4096M, profile: pixel_6, gpu: swiftshader_indirect }
+          - { name: less memory, system: google_apis, ram: 2048M, profile: pixel_6, gpu: swiftshader_indirect }
+          - { name: plain system, system: default, ram: 2048M, profile: pixel_6, gpu: swiftshader_indirect }
+          - { name: older phone, system: google_apis, ram: 2048M, profile: pixel, gpu: swiftshader_indirect }
+          - { name: other drawing, system: google_apis, ram: 2048M, profile: pixel_6, gpu: 'guest' }
+          - { name: older emulator, system: google_apis, ram: 2048M, profile: pixel_6, gpu: swiftshader_indirect, build: '13823996' }
+    name: ${{ matrix.name }}
+    steps:
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - run: |
+          nohup sh -c "while sleep 10; do pkill --older 30 -f 'emulator-5554[ ]shell'; done" > /dev/null 2>&1 &
+          nohup sh -c 'while sleep 3; do $ANDROID_HOME/platform-tools/adb -s emulator-5554 logcat -v time >> log.txt 2>&1; echo "--- the log broke off" >> log.txt; done' > /dev/null 2>&1 &
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          system-image-api-level: 24
+          target: ${{ matrix.system }}
+          arch: x86_64
+          profile: ${{ matrix.profile }}
+          ram-size: ${{ matrix.ram }}
+          emulator-build: ${{ matrix.build }}
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim -show-kernel
+          script: adb shell getprop ro.build.version.release
+      - if: always()
+        run: wc log.txt; grep -n "broke off" log.txt | head; grep -nE "FATAL|WATCHDOG|died|DEBUG   |Watchdog|lowmemory" log.txt | head -60; tail -80 log.txt
