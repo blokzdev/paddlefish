@@ -246,7 +246,7 @@ class _TryFiles extends DesktopFiles {
     if (to == null) return null;
     final folder = Directory(p.join(_folder.path, to))..createSync(recursive: true);
     for (final file in files) {
-      await store(DocumentSource.file(DesktopFiles.freePath(folder.path, file.name)), file.path);
+      await store(DocumentSource.file(Files.freePath(folder.path, file.name)), file.path);
     }
     return to;
   }

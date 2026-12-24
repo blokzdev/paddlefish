@@ -47,6 +47,22 @@ List<_Line> _linesOf(PdfPageText page) {
   return lines;
 }
 
+/// Puts lines that are written into the page after what is below them back where they are read, as with a note beside a
+/// list or a title that was added last. Columns stay one after the other: neither is below the other.
+List<_Line> _inOrder(List<_Line> lines) {
+  bool isUnder(PdfRect low, PdfRect high) {
+    final shared = min(low.right, high.right) - max(low.left, high.left);
+    return low.top <= high.bottom && shared > min(low.width, high.width) / 2;
+  }
+
+  final ordered = <_Line>[];
+  for (final line in lines) {
+    final at = ordered.indexWhere((l) => isUnder(l.box, line.box));
+    at < 0 ? ordered.add(line) : ordered.insert(at, line);
+  }
+  return ordered;
+}
+
 /// The lines set apart at the very top and bottom of a page, where running titles and page numbers live. Numbers are left
 /// out, so that "Page 12" and "Page 13" come out the same.
 Set<String> edgesOf(PdfPageText page) => {for (final l in _edges(_linesOf(page))) _plain(l.text)};
@@ -91,7 +107,7 @@ final _title = RegExp(r'^["“(]?[\p{Lu}\d]', unicode: true);
 /// PDFs don't say where paragraphs are, so we look for the same clues a reader does: a gap, a short last line, an
 /// indent, or a change in size. [running] are lines to leave out at the edges of the page: see [edgesOf].
 List<TextBlock> reflow(PdfPageText page, {Set<String> running = const {}}) {
-  final lines = _linesOf(page);
+  final lines = _inOrder(_linesOf(page));
   if (running.isNotEmpty) {
     final edges = _edges(lines);
     lines.removeWhere((l) => edges.contains(l) && running.contains(_plain(l.text)));

@@ -24,15 +24,31 @@ class Place {
 enum _Fit { none, wide, tall, whole }
 
 /// What a reader has in front of them, in terms that hold for a view of any size.
-class _Look {
-  const _Look(this.page, this.at, this.zoom, this.fit, {required this.isClose});
+@immutable
+class Look {
+  const Look._(this.page, this._at, this._zoom, this._fit, {required this._isClose});
   final int page;
 
-  /// The spot on the page, as a fraction of it, that is in the middle if they look [isClose], and else at the top.
-  final Offset at;
-  final double zoom;
-  final _Fit fit;
-  final bool isClose;
+  /// The spot on the page, as a fraction of it, that is in the middle if they look closely, and else at the top.
+  final Offset _at;
+  final double _zoom;
+  final _Fit _fit;
+  final bool _isClose;
+}
+
+/// Something on a page that someone is busy with. With a [fontSize] they are typing there.
+@immutable
+class InHand {
+  const InHand(this.page, this.area, {this.fontSize = 0, this.toLeft = false, this.of});
+  final int page;
+  final PdfRect area;
+  final double fontSize;
+
+  /// Whether it belongs at the left edge of the screen, to leave room for lines to grow.
+  final bool toLeft;
+
+  /// What larger thing [area] is a line of. That is shown from its top as long as the line stays in reach.
+  final PdfRect? of;
 }
 
 /// Gets around the pages: where the reader is, how to go somewhere else, and the way back.
@@ -55,8 +71,14 @@ class PageMoves extends ChangeNotifier {
   /// One page, or pair of pages, at a time.
   bool paged = false;
 
-  /// What bars and the keyboard cover, on the screen.
+  /// What the bars cover, on the screen.
+  EdgeInsets bars = EdgeInsets.zero;
+
+  /// What the bars and the keyboard cover.
   EdgeInsets covered = EdgeInsets.zero;
+
+  /// What someone is busy with, to be kept in sight when the size changes. Set by the owner.
+  InHand? Function()? inHand;
 
   // Where we are --------------------------------------------------------------------------------------------------------
 
@@ -69,8 +91,13 @@ class PageMoves extends ChangeNotifier {
   /// The page we were asked to show, and where the view came to rest on it. It counts as the page being read until the
   /// reader moves on, however many other pages are in sight.
   int? _target;
+  double? _targetDown;
   Rect? _landed;
   int _trip = 0;
+
+  /// How far down the page we were asked to show, for as long as that counts. The view can't always go there: the end of
+  /// the document may be in sight already, or the whole page.
+  double? get aim => _target == _page ? _targetDown : null;
 
   /// For [PdfViewerParams.calculateCurrentPageNumber].
   int pageIn(Rect seen, List<Rect> pages) {
@@ -189,23 +216,25 @@ class PageMoves extends ChangeNotifier {
 
   /// What the reader had in front of them before the size changed, and where the view came to rest since. It is kept until
   /// they move on, so that folding a phone and unfolding it again leads back to the very same spot.
-  (_Look, Rect)? _held;
+  (Look, Rect)? _held;
 
   /// Told by the canvas before pages are laid out in a view of another [size], as when a phone unfolds or turns. By itself
   /// the viewer would keep the middle of the old view, which takes away the lines that were being read. [paged] and
-  /// [covered] must still be those of the old size.
+  /// [bars] must still be those of the old size.
   void resize(Size size) {
     if (size == _size) return;
     final old = _size;
     _size = size;
     if (old == null || !_hasStarted || !pdf.isLaidOut || _isResizing || size.isEmpty) return;
-    final look = _held?.$1 ?? _look();
+    final look = _held?.$1 ?? this.look(), hand = inHand?.call();
+    final keeps = hand != null && (hand.fontSize > 0 || sees(hand.page, hand.area));
     _isResizing = true;
     // The viewer puts its own idea of the new place into a microtask while it lays out. This comes right after it.
-    WidgetsBinding.instance.addPostFrameCallback((_) => scheduleMicrotask(() => _lookAgain(look)));
+    WidgetsBinding.instance.addPostFrameCallback((_) => scheduleMicrotask(() => _lookAgain(look, keeps: keeps)));
   }
 
-  _Look _look() {
+  /// What is before the reader now. The keyboard is left out of it, for that comes and goes.
+  Look look() {
     final seen = pdf.visibleRect, zoom = pdf.currentZoom, sheet = pdf.layout.pageLayouts[_page - 1];
     final fit = _isWhole
         ? _Fit.whole
@@ -216,9 +245,31 @@ class PageMoves extends ChangeNotifier {
         : _Fit.none;
     // Zoomed in, they look at what is in the middle. Otherwise they read on from the top.
     final isClose = fit == _Fit.none && zoom > _widest;
-    final clear = covered.deflateRect(Offset.zero & pdf.viewSize);
+    final clear = bars.deflateRect(Offset.zero & pdf.viewSize);
     final at = seen.topLeft + (isClose ? clear.center : clear.topCenter) / zoom - sheet.topLeft;
-    return _Look(_page, Offset(at.dx / sheet.width, at.dy / sheet.height), zoom, fit, isClose: isClose);
+    return Look._(_page, Offset(at.dx / sheet.width, at.dy / sheet.height), zoom, fit, isClose: isClose);
+  }
+
+  /// How to have the same before them again, whatever size the view has by now.
+  Matrix4 _seeing(Look look) {
+    if (look._fit == _Fit.whole && paged) return _whole(look.page);
+    final sheet = pdf.layout.pageLayouts[look.page - 1], view = pdf.viewSize;
+    final zoom = switch (look._fit) {
+      _Fit.wide || _Fit.whole => _widest,
+      _Fit.tall => _tall(sheet),
+      _Fit.none => look._isClose ? max(look._zoom, _widest) : min(look._zoom, _widest),
+    };
+    final clear = bars.deflateRect(Offset.zero & view);
+    final spot = sheet.topLeft + Offset(look._at.dx * sheet.width, look._at.dy * sheet.height);
+    final corner = spot - (look._isClose ? clear.center : clear.topCenter) / zoom;
+    final left = sheet.width * zoom <= view.width ? sheet.center.dx - view.width / 2 / zoom : corner.dx;
+    return _matrix(Offset(left, corner.dy), zoom);
+  }
+
+  /// Goes back to an earlier look at the pages.
+  void lookBack(Look look) {
+    if (!pdf.isLaidOut || look.page > pdf.layout.pageLayouts.length) return;
+    unawaited(_travel(_seeing(look), look.page, Motion.morph));
   }
 
   /// The zoom at which the widest page fills the view. Together the pages are as wide as that one.
@@ -226,28 +277,23 @@ class PageMoves extends ChangeNotifier {
       ? _wide(pdf.layout.pageLayouts[_page - 1])
       : min(pdf.viewSize.width / pdf.layout.documentSize.width, widestFit);
 
-  void _lookAgain(_Look look) {
+  void _lookAgain(Look look, {required bool keeps}) {
     _isResizing = false;
     if (_disposed || !pdf.isLaidOut || look.page > pdf.layout.pageLayouts.length) return;
-    final sheet = pdf.layout.pageLayouts[look.page - 1], view = pdf.viewSize;
     _isResizing = true;
     _trip++;
     _target = look.page;
     _landed = null;
     pageChanged(look.page);
-    if (look.fit == _Fit.whole) {
-      pdf.value = _whole(look.page);
-    } else {
-      final zoom = switch (look.fit) {
-        _Fit.wide => _widest,
-        _Fit.tall => _tall(sheet),
-        _ => look.isClose ? max(look.zoom, _widest) : min(look.zoom, _widest),
-      };
-      final clear = covered.deflateRect(Offset.zero & view);
-      final spot = sheet.topLeft + Offset(look.at.dx * sheet.width, look.at.dy * sheet.height);
-      final corner = spot - (look.isClose ? clear.center : clear.topCenter) / zoom;
-      final left = sheet.width * zoom <= view.width ? sheet.center.dx - view.width / 2 / zoom : corner.dx;
-      pdf.value = pdf.makeMatrixInSafeRange(_matrix(Offset(left, corner.dy), zoom), forceClamp: true);
+    void put(Matrix4 to) => pdf.value = pdf.makeMatrixInSafeRange(to, forceClamp: true);
+    look._fit == _Fit.whole && paged ? pdf.value = _whole(look.page) : put(_seeing(look));
+    // What someone is busy with matters more than the lines around it.
+    if (inHand?.call() case final hand? when keeps && hand.page <= pdf.layout.pageLayouts.length) {
+      final to = hand.fontSize > 0 ? _toType(hand) : _toShow(hand.page, hand.area);
+      if (to != null) {
+        put(to);
+        pageChanged(_target = hand.page);
+      }
     }
     _isResizing = false;
     final rest = _landed = pdf.visibleRect;
@@ -257,11 +303,7 @@ class PageMoves extends ChangeNotifier {
     _before = null;
     _run = 0;
     _moved();
-    onResized?.call();
   }
-
-  /// Told when the pages have found their place in a view of another size.
-  VoidCallback? onResized;
 
   double _along(Offset at) => _sideways ? at.dx : at.dy;
   bool get _sideways => paged && pdf.layout.effectivePrimaryAxis == Axis.horizontal;
@@ -290,12 +332,12 @@ class PageMoves extends ChangeNotifier {
   void goTo(int page, {double down = 0, bool fit = false, Duration duration = Motion.morph}) {
     if (!pdf.isLaidOut) return;
     final number = page.clamp(1, pageCount());
-    if (paged && (fit || _isWhole)) return unawaited(_travel(_whole(number), number, duration));
+    if (paged && (fit || _isWhole)) return unawaited(_travel(_whole(number), number, duration, down: down));
     final sheet = pdf.layout.pageLayouts[number - 1];
     // Together the pages are as wide as the widest, so opening one doesn't make the others stick out.
     final zoom = fit ? min(pdf.viewSize.width / pdf.layout.documentSize.width, widestFit) : pdf.currentZoom;
     final corner = Offset(_left(sheet, zoom), sheet.top + down * sheet.height - (covered.top + Gap.s) / zoom);
-    unawaited(_travel(_matrix(corner, zoom), number, duration));
+    unawaited(_travel(_matrix(corner, zoom), number, duration, down: down));
   }
 
   /// In the middle if the page fits, else as far along the page as the reader is on this one.
@@ -314,21 +356,22 @@ class PageMoves extends ChangeNotifier {
   Matrix4 _matrix(Offset corner, double zoom) =>
       pdf.calcMatrixFor(corner + pdf.viewSize.center(Offset.zero) / zoom, zoom: zoom);
 
-  Future<void> _travel(Matrix4 to, int page, Duration duration) async {
+  Future<void> _travel(Matrix4 to, int page, Duration duration, {double? down}) async {
     final trip = ++_trip;
     _hasStarted = true;
     _held = null;
     _target = page;
+    _targetDown = down;
     _landed = null;
     _run = 0;
     _bound = to.calcPosition(pdf.viewSize);
     pageChanged(page);
     await pdf.goTo(pdf.makeMatrixInSafeRange(to, forceClamp: true), duration: duration);
     if (trip != _trip || _disposed || !pdf.isLaidOut) return;
-    _landed = pdf.visibleRect;
-    if (_jumpedTo == null) return;
-    _jumpedTo = _landed!.center;
-    notifyListeners();
+    final rest = _landed = pdf.visibleRect, jumped = _jumpedTo != null;
+    if (jumped) _jumpedTo = rest.center;
+    _moved(); // It may be another page without the view having moved, as with the right one of two.
+    if (jumped) notifyListeners();
   }
 
   /// On to the next page, or pair of pages, or [by] of them.
@@ -372,13 +415,27 @@ class PageMoves extends ChangeNotifier {
     pdf.goTo(pdf.makeMatrixInSafeRange(to, forceClamp: true), duration: duration);
   }
 
-  /// Brings part of a page to where it can be read and typed into above a keyboard, zooming in if the text is tiny and
-  /// out if it is too large to fit. With [toLeft] the area goes to the left edge of the screen, to leave room for lines
-  /// to grow. If the area is a line [of] something larger, that is shown from its top as long as the line stays in reach.
-  void reveal(int page, PdfRect area, {double fontSize = 0, bool toLeft = false, PdfRect? of}) {
+  /// Brings part of a page to where it can be read. With a [fontSize], to where it can be typed into: above a keyboard,
+  /// zooming in if the text is tiny and out if it is too large to fit.
+  void reveal(int page, PdfRect area, {double fontSize = 0}) => bring(InHand(page, area, fontSize: fontSize));
+
+  /// Like [reveal], for what someone starts to be busy with.
+  void bring(InHand hand) => _goIfAny(hand.page, () => _toType(hand));
+
+  /// Brings words into the clear part of the screen, moving no more than that takes and zooming in only if they are too
+  /// small to read. [area] is one line of them, or part of one.
+  void show(int page, PdfRect area) => _goIfAny(page, () => _toShow(page, area));
+
+  void _goIfAny(int page, Matrix4? Function() where) {
     if (!pdf.isLaidOut || page > pdf.layout.pageLayouts.length) return;
+    if (where() case final to?) unawaited(_travel(to, page, Motion.morph));
+  }
+
+  /// Where the pages have to go for [bring], if they aren't there already.
+  Matrix4? _toType(InHand hand) {
+    final InHand(:page, :area, :fontSize, :toLeft, :of) = hand;
     // With a real keyboard nothing will cover the page. Then whatever can be read is best left where it is.
-    if (fontSize > 0 && hasKeyboard) return show(page, area);
+    if (fontSize > 0 && hasKeyboard) return _toShow(page, area);
     final sheet = pdf.layout.pageLayouts[page - 1], view = pdf.viewSize;
     final box = area.toRectInDocument(page: pdf.pages[page - 1], pageRect: sheet);
     var zoom = pdf.currentZoom;
@@ -386,7 +443,7 @@ class PageMoves extends ChangeNotifier {
       // Big enough to read and clear of the keyboard already? Then leave the page be.
       final clear = Rect.fromLTRB(0, covered.top, view.width, view.height * 0.5);
       final most = max(18 / fontSize, view.width * 0.9 / max(box.width, 1));
-      if (fontSize * zoom >= 12 && zoom <= most && _shows(clear, box)) return;
+      if (fontSize * zoom >= 12 && zoom <= most && _shows(clear, box)) return null;
       zoom = min(zoom, most);
       // Leave room for what is printed beside it, but not at the price of text too small to read.
       final easy = min(15 / fontSize, view.width * 0.62 / max(box.width, 1));
@@ -400,21 +457,19 @@ class PageMoves extends ChangeNotifier {
         : min(box.left - Gap.l / zoom, max(sheet.left - Gap.s / zoom, box.right - (view.width - Gap.xl) / zoom));
     final start = of?.toRectInDocument(page: pdf.pages[page - 1], pageRect: sheet).top ?? box.top;
     final top = (box.bottom - start) * zoom < view.height * 0.5 - covered.top - 56 ? start : box.top;
-    unawaited(_travel(_matrix(Offset(left, top - (covered.top + 56) / zoom), zoom), page, Motion.morph));
+    return _matrix(Offset(left, top - (covered.top + 56) / zoom), zoom);
   }
 
-  /// Brings words into the clear part of the screen, moving no more than that takes and zooming in only if they are too
-  /// small to read. [area] is one line of them, or part of one.
-  void show(int page, PdfRect area) {
-    if (!pdf.isLaidOut || page > pdf.layout.pageLayouts.length) return;
+  /// Where the pages have to go for [show], if they aren't there already.
+  Matrix4? _toShow(int page, PdfRect area) {
     final sheet = pdf.layout.pageLayouts[page - 1], view = pdf.viewSize;
     final box = area.toRectInDocument(page: pdf.pages[page - 1], pageRect: sheet);
     final now = pdf.currentZoom;
     final needed = min(11 / max(box.height, 0.1), view.width * 0.8 / max(box.width, 1));
     final zoom = box.height * now >= 5.5 ? now : max(now, min(needed, 4)).toDouble();
     final clear = covered.deflateRect(Offset.zero & view).deflate(Gap.l);
-    if (zoom == now && _shows(clear, box)) return;
-    if (zoom == now && _isWhole) return goTo(page);
+    if (zoom == now && _shows(clear, box)) return null;
+    if (zoom == now && _isWhole) return _whole(page);
     final left = sheet.width * zoom <= view.width
         ? sheet.center.dx - view.width / 2 / zoom
         : (box.center.dx - view.width / 2 / zoom).clamp(
@@ -422,7 +477,7 @@ class PageMoves extends ChangeNotifier {
             sheet.right - (view.width - Gap.s) / zoom,
           );
     final top = box.center.dy - (clear.top + clear.height / 3) / zoom;
-    unawaited(_travel(_matrix(Offset(left, top), zoom), page, Motion.morph));
+    return _matrix(Offset(left, top), zoom);
   }
 
   /// Follows a cursor that runs off the screen while someone types. [caret] is where it is in the viewer.
@@ -521,7 +576,7 @@ class PageMoves extends ChangeNotifier {
 
   // The way back --------------------------------------------------------------------------------------------------------
 
-  final _trail = <Place>[];
+  final _trail = <Look>[];
 
   /// The middle of the view after the last jump, in the document, for as long as the reader stays near it.
   Offset? _jumpedTo;
@@ -532,12 +587,12 @@ class PageMoves extends ChangeNotifier {
   bool get canGoBack => _trail.isNotEmpty;
 
   /// Where the reader jumped from, for as long as they are still looking at where they landed.
-  Place? get cameFrom => _jumpedTo == null ? null : _trail.lastOrNull;
+  Look? get cameFrom => _jumpedTo == null ? null : _trail.lastOrNull;
 
   /// Goes somewhere and remembers how to get back. False if that turned out to be about where they were.
   bool jump(VoidCallback go) {
     if (!pdf.isLaidOut) return false;
-    final from = _here, trip = _trip, start = pdf.visibleRect.center;
+    final from = look(), trip = _trip, start = pdf.visibleRect.center;
     go();
     if (trip == _trip || (_bound - start).distance * pdf.currentZoom < pdf.viewSize.height / 2) return false;
     _leave(from, _bound);
@@ -545,13 +600,13 @@ class PageMoves extends ChangeNotifier {
   }
 
   /// Remembers [from] after a trip that wasn't one jump, such as dragging the page number.
-  void leftFrom(Place from) {
+  void leftFrom(Look from) {
     if (!pdf.isLaidOut || from.page == _page) return;
     _leave(from, pdf.visibleRect.center);
     notifyListeners();
   }
 
-  void _leave(Place from, Offset landing) {
+  void _leave(Look from, Offset landing) {
     _jumpedTo = landing;
     _trail.add(from);
     if (_trail.length > 50) _trail.removeAt(0);
@@ -568,14 +623,11 @@ class PageMoves extends ChangeNotifier {
 
   void goBack() {
     if (_trail.isEmpty || !pdf.isLaidOut) return;
-    final to = _trail.removeLast(), sheet = pdf.layout.pageLayouts[to.page - 1];
+    final to = _trail.removeLast();
     _jumpedTo = null;
     // Back to what they were doing, for which they need the bars.
     onRead?.call(onward: false);
-    if (_isWhole || (paged && to.zoom == null)) return goTo(to.page);
-    final zoom = to.zoom ?? pdf.currentZoom;
-    final corner = sheet.topLeft + Offset(to.at.dx * sheet.width, to.at.dy * sheet.height - covered.top / zoom);
-    unawaited(_travel(_matrix(corner, zoom), to.page, Motion.morph));
+    _isWhole ? goTo(to.page) : lookBack(to);
     notifyListeners();
   }
 

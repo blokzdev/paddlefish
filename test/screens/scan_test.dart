@@ -98,6 +98,47 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('pages that were scanned are kept until there is a PDF of them', (tester) async {
+    await startEngine();
+    final real = await PdfDocument.openFile('test/fixtures/report.pdf');
+    await scanOf(real, 2);
+    // Android closed the app behind the camera, and started it again with what came of it.
+    final stage = await Stage.open(
+      tester,
+      reader: StageReader(real),
+      nextScan: ['test/fixtures/report.pdf'],
+      before: (folders) {
+        for (final n in [1, 2]) {
+          File('build/shots/engine/read-source-$n.png').copySync('${folders.scans}/1766000000000-000$n.jpg');
+        }
+      },
+    );
+    await stage.shot('scan_kept');
+    await tester.tap(find.text('Continue'));
+    await stage.waitFor(find.byTooltip('Back'));
+    await stage.settle(900);
+    final kept = RecoveredDocument.all(stage.services.folders).single;
+    expect(await textOf(kept.file.path), contains('Maya Lindqvist'));
+    expect(await textOf(kept.file.path, 2), isNotEmpty);
+    await stage.tapTip('Back');
+    await stage.tapText('Throw it away');
+    await stage.settle();
+    expect(find.textContaining('you scanned'), findsNothing);
+
+    // Something that no PDF can be made of isn't lost either, and can be thrown away.
+    await stage.tapText('Make a PDF');
+    await stage.tapText('Scan paper');
+    await stage.waitFor(find.textContaining('could not be read'));
+    await stage.waitFor(find.text('The page you scanned was kept'));
+    await tester.tap(find.text('Throw away'));
+    await stage.waitFor(find.text('Throw this page away?'));
+    await tester.tap(find.text('Throw away').last);
+    await stage.settle();
+    expect(find.textContaining('you scanned'), findsNothing);
+    expect(Directory(stage.services.folders.scans).listSync(), isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('reader view offers to read a scan', (tester) async {
     await startEngine();
     final real = await PdfDocument.openFile('test/fixtures/report.pdf');

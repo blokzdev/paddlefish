@@ -9,7 +9,7 @@ import '../engine/fonts.dart';
 /// The app's private folders.
 class Folders {
   Folders(this.data, this.temp) {
-    for (final d in [data, covers, recovery, signatures, work]) {
+    for (final d in [data, covers, recovery, signatures, scans, work]) {
       Directory(d).createSync(recursive: true);
     }
     _claim = File(p.join(work, _claimed)).openSync(mode: FileMode.write)..lockSync();
@@ -25,6 +25,9 @@ class Folders {
   String get covers => p.join(data, 'covers');
   String get recovery => p.join(data, 'recovery');
   String get signatures => p.join(data, 'signatures');
+
+  /// Pages from the scanner, until there is a PDF of them.
+  String get scans => p.join(data, 'scans');
 
   /// Working copies and undo snapshots. Every run of the app has a folder of its own, as there may be several windows.
   late final work = p.join(temp, 'work', '${DateTime.now().microsecondsSinceEpoch}');

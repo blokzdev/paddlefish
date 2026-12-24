@@ -269,7 +269,12 @@ class _ChaptersState extends State<_Chapters> {
           child: Material(
             color: current ? context.colors.primaryContainer : Colors.transparent,
             child: InkWell(
-              onTap: page == null ? null : () => widget.go(() => _viewer!.moves.follow(node.dest)),
+              onTap: page == null
+                  ? null
+                  : () => widget.go(() {
+                      _viewer!.moves.follow(node.dest);
+                      _scrolled(); // It may have been in sight.
+                    }),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 48),
                 child: Padding(

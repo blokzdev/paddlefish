@@ -71,7 +71,7 @@ class StageFiles extends DesktopFiles {
   Future<String?> saveAll(List<NewFile> files, {required FileKind kind}) async {
     final folder = Directory(nextFolder!)..createSync();
     for (final file in files) {
-      File(file.path).copySync(DesktopFiles.freePath(folder.path, file.name));
+      File(file.path).copySync(Files.freePath(folder.path, file.name));
     }
     return p.basename(folder.path);
   }

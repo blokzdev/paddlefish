@@ -6,7 +6,10 @@
 ## 1.0.2
 
 - **Scanning paper** works. In 1.0.1 it stopped with a message on every phone, and "Open PDF" failed after it too.
-- **Searching a scan** reads its words. This failed on Android in 1.0.1.
+- **Scans can be searched**, marked and copied from. This failed on Android in 1.0.1.
+- Pages you scanned are kept until there is a PDF of them.
+- What you share arrives under its own name.
+- **Split by chapter** follows pages that you moved.
 - The fish sits in the middle of its icon.
 
 ## 1.0.1

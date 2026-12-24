@@ -1,0 +1,480 @@
+#!/usr/bin/env python3
+"""Uses the release build on the connected Android device the way someone would.
+
+Only this build is shrunk, so only here does it show when that took something out. Every way out of the app is walked: the
+scanner, the file pickers, the share sheet, printing, the browser, the text reader. Android also closes the app behind a
+picker, as it does when memory is short. Fails if one of these goes wrong, or if the app ended or reported an error, after
+walking them all. Pictures, and what the device had to say: build/smoke/.
+
+    flutter build apk --release --split-per-abi && tool/smoke/android.py [journey ...]
+"""
+
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT = ROOT / 'build/smoke'
+APP = 'app.paddlefish'
+FILES = r'com\.(google\.)?android\.documentsui'
+GOOGLE = r'com\.google\.android\.gms'
+NO_SCANNER = 'The scanner comes with Google Play services'
+
+
+class Failed(Exception):
+    pass
+
+
+def adb(*command, binary=False):
+    done = subprocess.run(['adb', *command], capture_output=True, timeout=120)
+    return done.stdout if binary else done.stdout.decode(errors='replace')
+
+
+def shell(command):
+    return adb('shell', command).strip()
+
+
+class Thing:
+    """Something on the screen, in any app."""
+
+    def __init__(self, node):
+        of = node.attrib
+        self.words = [w for w in (of.get('text'), of.get('content-desc'), of.get('hint')) if w]
+        self.app, self.enabled = of.get('package', ''), of.get('enabled') == 'true'
+        self.left, self.top, self.right, self.bottom = map(int, re.findall(r'-?\d+', of['bounds']))
+
+    def tap(self):
+        shell(f'input tap {(self.left + self.right) // 2} {(self.top + self.bottom) // 2}')
+
+
+def screen():
+    """What can be seen. Asking for it is what makes Flutter describe its screens."""
+    raw = adb('exec-out', 'uiautomator', 'dump', '/dev/tty')
+    found = re.search(r'<\?xml.*</hierarchy>', raw, re.S)
+    if not found:
+        return []  # Something is still moving.
+    return [Thing(node) for node in ET.fromstring(found[0]).iter('node') if 'bounds' in node.attrib]
+
+
+def look_for(words, app='', seconds=20):
+    """The first thing whose words start with [words], or None."""
+    until = time.time() + seconds
+    while True:
+        for thing in screen():
+            if re.match(app or '', thing.app) and any(re.match(words, w) for w in thing.words):
+                return thing
+        if time.time() > until:
+            return None
+        time.sleep(0.5)
+
+
+def find(words, app='', seconds=20):
+    thing = look_for(words, app, seconds)
+    if not thing:
+        raise Failed(f'Nothing on the screen says: {words}')
+    return thing
+
+
+def find_app(app, seconds=20):
+    until = time.time() + seconds
+    while time.time() < until:
+        if any(re.fullmatch(app, t.app) for t in screen()):
+            return
+        time.sleep(0.5)
+    raise Failed(f'{app} did not open')
+
+
+def tap(words, app='', seconds=20):
+    find(words, app, seconds).tap()
+    time.sleep(0.7)
+
+
+def write(text):
+    time.sleep(1)
+    shell(f"input text '{text.replace(' ', '%s')}'")
+    time.sleep(0.7)
+
+
+def back():
+    shell('input keyevent BACK')
+    time.sleep(1)
+
+
+def picture(name):
+    (OUT / f'android-{name}.png').write_bytes(adb('exec-out', 'screencap', '-p', binary=True))
+
+
+def expect(true, otherwise):
+    if not true:
+        raise Failed(otherwise)
+
+
+def process():
+    return shell(f'pidof {APP}')
+
+
+def start():
+    """The library, in a fresh start."""
+    shell('input keyevent HOME')
+    shell(f'am force-stop {APP}')
+    said = shell(f'am start -W -n {APP}/.MainActivity')
+    return int(re.search(r'TotalTime: (\d+)', said)[1])
+
+
+def memory():
+    said = re.search(r'TOTAL(?: PSS)?:?\s+(\d+)', shell(f'dumpsys meminfo {APP}'))
+    return f'{int(said[1]) // 1024} MB' if said else 'an unknown amount'
+
+
+def put(fixture, name):
+    """Puts a fixture among the device's own files, and returns the address other apps know it by."""
+    path = f'/sdcard/Download/{name}'
+    adb('push', str(ROOT / f'test/fixtures/{fixture}.pdf'), path)
+    shell('content call --uri content://media --method scan_volume --arg external_primary')
+    shell(f'am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://{path}')
+    for _ in range(20):
+        said = shell(f'''content query --uri content://media/external/file --projection _id --where "_data LIKE '%/{name}'"''')
+        if known := re.search(r'_id=(\d+)', said):
+            return f'content://media/external/file/{known[1]}'
+        time.sleep(1)
+    raise Failed(f'Android does not know {name}')
+
+
+def open_pdf(fixture, name):
+    """Opens a fixture as a file manager would."""
+    address = put(fixture, name)
+    shell(f'am start -W -a android.intent.action.VIEW -t application/pdf --grant-read-uri-permission -d {address} '
+          f'-n {APP}/.MainActivity')
+    find('More$', APP)
+
+
+def size_of(name):
+    return int(shell(f"stat -c %s '/sdcard/Download/{name}'") or 0)
+
+
+def choose(name):
+    """Picks a file in Android's own file picker."""
+    find_app(FILES)
+    if not look_for(re.escape(name), FILES, 5):
+        tap('Show roots', FILES)
+        tap('Downloads', FILES)
+    tap(re.escape(name), FILES)
+
+
+def save_here():
+    """Agrees to the name and the place in Android's own file picker."""
+    find_app(FILES)
+    button = find('(?i)save$', FILES)
+    if not button.enabled:
+        tap('Show roots', FILES)
+        tap('Downloads', FILES)
+        button = find('(?i)save$', FILES)
+    button.tap()
+
+
+def close_behind_the_picker():
+    """What Android does to apps in the background when it needs their memory."""
+    time.sleep(4)
+    before = process()
+    for command in (f'am kill {APP}', f'su 0 kill -9 {before}'):
+        shell(command)
+        time.sleep(2)
+        if process() != before:
+            return
+    raise Failed('Android kept the app, so there is nothing to see here')
+
+
+# Journeys -----------------------------------------------------------------------------------------------------------
+
+
+def starts():
+    for run in ('first', 'second', 'third'):
+        print(f'  The {run} start took {start()} ms')
+    find('Open your first PDF')
+    picture('library')
+    print(f'  The library uses {memory()}')
+    open_pdf('report', 'report.pdf')
+    time.sleep(3)
+    picture('document')
+    print(f'  With a document it uses {memory()}')
+
+
+def scanning():
+    """The scanner is part of Google Play services, which a test device may lack. Then the app has to say so."""
+    start()
+    for _ in range(3):
+        tap('Make a PDF')
+        tap('Scan paper')
+        seen = None
+        for _ in range(20):
+            on_screen = screen()
+            if any(re.match(GOOGLE, t.app) for t in on_screen):
+                seen = 'scanner'
+            elif any(w.startswith(NO_SCANNER) for t in on_screen for w in t.words):
+                seen = 'nothing'
+            if seen:
+                break
+            time.sleep(1)
+        expect(seen, 'Neither the scanner nor a word about it')
+        if seen == 'scanner':
+            break
+        # The first call makes Google Play services fetch it.
+        print('  There is no scanner here yet')
+        time.sleep(20)
+    time.sleep(5)
+    picture('scan')
+    for thing in screen():
+        print(f'  {thing.app}: {thing.words}' if thing.words else '', end='\n' if thing.words else '')
+    if seen == 'scanner':
+        back()
+        time.sleep(2)
+    # Whatever came of that, the file picker still opens.
+    start()
+    tap('Make a PDF')
+    tap('Combine files')
+    find_app(FILES)
+    back()
+    find('Make a PDF', APP)
+
+
+def saving():
+    """A copy in a place of its own, and then changes to that copy, straight back to where it is."""
+    open_pdf('report', 'saving.pdf')
+    tap('More$')
+    tap('Save a copy')
+    save_here()
+    find('Saved. You are now working in')
+    picture('saved')
+    before = size_of('saving (copy).pdf')
+    expect(before > 10_000, f'The copy has {before} bytes')
+    tap('More$')
+    tap('Tools')
+    tap('Page numbers')
+    tap('Add page numbers')
+    tap('Save$')
+    find('Saved')
+    after = size_of('saving (copy).pdf')
+    expect(after > 10_000 and after != before, f'The copy went from {before} to {after} bytes')
+
+
+def opening():
+    """From the picker, under a new name, and again from the list."""
+    start()
+    tap('Open PDF')
+    choose('saving (copy).pdf')
+    find('More$', APP)
+    back()
+    tap(r'More for saving \(copy\)')
+    tap('Rename')
+    shell('input keyevent --longpress DEL')  # All of the old name is selected.
+    write('Renamed')
+    tap('Rename$')
+    find('Renamed')
+    time.sleep(2)
+    expect(size_of('Renamed.pdf') > 0, 'The file kept its old name')
+    tap('Renamed')
+    find('More$', APP)
+
+
+def sharing():
+    open_pdf('report', 'sharing.pdf')
+    tap('More$')
+    tap('Share')
+    # The share sheet names the file, which is what the other app gets to see.
+    if int(shell('getprop ro.build.version.sdk')) >= 29:
+        find(r'sharing\.pdf', '(?!app\\.paddlefish)')
+    else:
+        find_app('android')
+    picture('share')
+    back()
+    find('More$', APP)
+
+
+def printing():
+    open_pdf('report', 'printing.pdf')
+    tap('More$')
+    tap('Print')
+    find_app(r'com\.android\.printspooler', 30)
+    time.sleep(5)
+    picture('print')
+    expect(not look_for('.*could not be', seconds=0), 'Android could not read the document')
+    back()
+    find('More$', APP, 30)
+
+
+def pictures():
+    """Several files, into a folder."""
+    open_pdf('form', 'pictures.pdf')
+    tap('More$')
+    tap('Tools')
+    tap('Save as pictures')
+    tap('Every page')
+    tap('Save', APP, 60)
+    find_app(FILES)
+    if not look_for('(?i)(use this folder|select)$', FILES, 5):
+        # Android keeps apps out of whole storages and of Downloads.
+        tap('(?i)create new folder|new folder', FILES)
+        write('Made')
+        tap('(?i)ok$', FILES)
+    tap('(?i)(use this folder|select)$', FILES)
+    if allow := look_for('(?i)allow$', FILES, 5):
+        allow.tap()
+    find(r'\d+ files saved in "')
+    picture('pictures')
+    made = shell('ls /sdcard/Download/Made').split('\n')
+    print(f'  {len(made)} files in the new folder')
+    expect(any('.jpg' in name for name in made), 'There are no pictures in the new folder')
+
+
+def reading():
+    """Reading a scan, by each way there is to it."""
+    open_pdf('scan', 'searching.pdf')
+    tap('Search in document')
+    write('Riverside')
+    tap('Read them')
+    find('1 of 1')
+    time.sleep(2)
+    picture('searched')
+    expect(not look_for('Read them', seconds=0), 'It still offers to read what it has just read')
+
+    open_pdf('scan', 'tools.pdf')
+    tap('More$')
+    tap('Tools')
+    tap('Make scans searchable')
+    find('One page can now be searched')
+    tap('Search in document')
+    write('Riverside')
+    find('1 of 1')
+
+    open_pdf('scan', 'holding.pdf')
+    time.sleep(2)
+    bar, wide = find('More$', APP), max(t.right for t in screen())
+    x, y = int(wide * 0.2), int(bar.bottom + wide * 0.17)
+    shell(f'input swipe {x} {y} {x} {y} 1200')
+    tap('Copy$')
+    find('Copied')
+    picture('held')
+
+
+def locked():
+    open_pdf_soon = put('locked', 'locked.pdf')
+    shell(f'am start -W -a android.intent.action.VIEW -t application/pdf --grant-read-uri-permission -d {open_pdf_soon} '
+          f'-n {APP}/.MainActivity')
+    find('This PDF is locked')
+    write('lake')
+    tap('Open$')
+    find("That password didn't work")
+    write('river')
+    tap('Open$')
+    find('More$', APP)
+
+
+def refused():
+    """Another app that hands over a document, but not the permission to read it."""
+    start()
+    address = put('report', 'refused.pdf')
+    shell(f'am start -W -a android.intent.action.SEND -t application/pdf --eu android.intent.extra.STREAM {address} '
+          f'-n {APP}/.MainActivity')
+    find('Paddlefish no longer has permission')
+
+
+def closed_while_opening():
+    start()
+    tap('Open PDF')
+    find_app(FILES)
+    close_behind_the_picker()
+    choose('Renamed.pdf')
+    find('More$', APP, 40)
+
+
+def closed_while_saving():
+    open_pdf('report', 'closed.pdf')
+    tap('More$')
+    tap('Save a copy')
+    find_app(FILES)
+    close_behind_the_picker()
+    save_here()
+    find('More$', APP, 40)
+    size = size_of('closed (copy).pdf')
+    expect(size > 10_000, f'The copy has {size} bytes')
+
+
+def links():
+    start()
+    tap('Settings')
+    tap('Help and new versions')
+    for _ in range(20):
+        # The browser may have questions of its own first.
+        if any(t.app and t.app not in (APP, 'com.android.systemui') for t in screen()):
+            break
+        time.sleep(1)
+    else:
+        raise Failed('No browser opened')
+    picture('link')
+
+
+def turning():
+    """On its side and back, in the dark."""
+    open_pdf('report', 'turning.pdf')
+    shell('settings put system accelerometer_rotation 0')
+    shell('settings put system user_rotation 1')
+    shell('cmd uimode night yes')
+    time.sleep(3)
+    picture('sideways')
+    find('More$', APP)
+    shell('settings put system user_rotation 0')
+    shell('cmd uimode night no')
+    time.sleep(3)
+    find('More$', APP)
+
+
+JOURNEYS = [
+    starts, scanning, saving, opening, sharing, printing, pictures, reading, locked, refused, closed_while_opening,
+    closed_while_saving, links, turning,
+]
+
+
+def main():
+    OUT.mkdir(parents=True, exist_ok=True)
+    wanted = sys.argv[1:]
+    adb('uninstall', APP)
+    print(adb('install', str(ROOT / 'build/app/outputs/flutter-apk/app-x86_64-release.apk')).strip())
+    adb('logcat', '-c')
+    with (OUT / 'android.log').open('wb') as log:
+        listener = subprocess.Popen(['adb', 'logcat'], stdout=log)
+        wrong = []
+        for journey in JOURNEYS:
+            name = journey.__name__
+            if wanted and name not in wanted:
+                continue
+            print(f'{name}', flush=True)
+            began = time.time()
+            try:
+                journey()
+                expect(process(), 'The app ended')
+                print(f'  good, after {time.time() - began:.0f} s')
+            except (Failed, subprocess.TimeoutExpired, ET.ParseError) as e:
+                wrong.append(f'{name}: {e}')
+                print(f'  WRONG: {e}')
+                picture(f'wrong-{name}')
+                for thing in screen():
+                    if thing.words:
+                        print(f'    {thing.app}: {thing.words}')
+            sys.stdout.flush()
+        time.sleep(2)
+        listener.terminate()
+    said = (OUT / 'android.log').read_text(errors='replace').split('\n')
+    bad = re.compile(rf'FATAL EXCEPTION|ANR in {APP}| E (flutter|Paddlefish|MethodChannel)\b')
+    for i, line in enumerate(said):
+        if bad.search(line):
+            wrong.append(line)
+            print('\n'.join(said[i:i + 25]))
+    print('\n'.join(line for line in said if ' W Paddlefish' in line))
+    sys.exit('\n'.join(['', 'What went wrong:', *wrong]) if wrong else 0)
+
+
+if __name__ == '__main__':
+    main()

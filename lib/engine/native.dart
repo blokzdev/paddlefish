@@ -164,6 +164,7 @@ void saveDocument(FPDF_DOCUMENT doc, String path, {bool keepSecurity = true, boo
   final partial = File('$path.part');
   final sink = partial.openSync(mode: FileMode.write);
   Object? failure;
+  var isWhole = false;
   final callback = NativeCallable<_WriteBlock>.isolateLocal((Pointer<FPDF_FILEWRITE> _, Pointer<Void> data, int size) {
     try {
       sink.writeFromSync(data.cast<Uint8>().asTypedList(size));
@@ -188,11 +189,14 @@ void saveDocument(FPDF_DOCUMENT doc, String path, {bool keepSecurity = true, boo
             : 'This document could not be saved.',
       );
     }
+    if (sink.lengthSync() == 0) throw const EngineException('This document could not be saved.');
+    isWhole = true;
   } finally {
     callback.close();
     sink.closeSync();
+    // Above all where there was no space for it.
+    if (!isWhole) partial.deleteSync();
   }
-  if (partial.lengthSync() == 0) throw const EngineException('This document could not be saved.');
   partial.renameSync(path);
 });
 

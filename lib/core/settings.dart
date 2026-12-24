@@ -46,6 +46,13 @@ class Settings extends ChangeNotifier {
   PageLayout get layout => _enum('layout', PageLayout.values);
   set layout(PageLayout v) => _set('layout', v.name);
 
+  /// Two pages side by side need room, or neither can be read. An unfolded phone has it, and a folded one doesn't.
+  static bool hasRoomForTwo(double width) => width >= 560;
+
+  /// How pages lie in a view this wide.
+  PageLayout layoutIn(double width) =>
+      layout == PageLayout.spread && !hasRoomForTwo(width) ? PageLayout.single : layout;
+
   PageTone get tone => _enum('tone', PageTone.values);
   set tone(PageTone v) => _set('tone', v.name);
 

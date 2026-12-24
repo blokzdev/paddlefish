@@ -55,6 +55,17 @@ void main() {
     File(to).copySync('build/shots/engine/read.pdf');
   });
 
+  test('a scan that says little is read once', () async {
+    final doc = await PdfDocument.openFile('test/fixtures/scan.pdf'), to = tempPath('short.pdf');
+    expect(await engine.looksScanned(doc, 1), isTrue);
+    final picture = await engine.drawForReading(doc, 1);
+    final reading = PageReading(picture, const [
+      SeenWord('Invoice', 0, [400, 300, 700, 300, 700, 360, 400, 360]),
+    ]);
+    expect(await engine.addReadings(from: 'test/fixtures/scan.pdf', readings: [reading], to: to), 1);
+    expect(await engine.looksScanned(await PdfDocument.openFile(to), 1), isFalse);
+  });
+
   test('words that a scanner left beside where they are seen are put right', () async {
     final real = await PdfDocument.openFile('test/fixtures/letter.pdf');
     final from = await scanOf(real, 1), picture = await engine.drawForReading(await PdfDocument.openFile(from), 1);

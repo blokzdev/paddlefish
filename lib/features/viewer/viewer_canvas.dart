@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 
 import '../../core/settings.dart';
+import '../../engine/engine.dart' show MarkupType;
 import '../../ui/feedback.dart';
 import '../../ui/keys.dart';
 import '../../ui/link.dart';
@@ -102,7 +103,15 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
           when (_byMouse || tap.type == PdfViewerGeneralTapType.longPress) &&
               tap.tapOn == PdfViewerPart.background &&
               viewer.isAtRest:
-        unawaited(viewer.selectOnScan(context, tap.localPosition));
+        // What someone put on the page comes before the words of a scan behind it.
+        if (viewer.markup.markAt(tap.localPosition) case final mark?) {
+          HapticFeedback.selectionClick();
+          _byMouse && mark.type == MarkupType.text
+              ? viewer.markup.startText(mark, existing: true)
+              : viewer.markup.select(mark);
+        } else {
+          unawaited(viewer.selectOnScan(context, tap.localPosition));
+        }
         return true;
       case PdfViewerGeneralTapType.doubleTap:
         unawaited(
@@ -152,7 +161,7 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
           final widest = ColumnLayout.widthOf(session.document.pages) + 2 * _margin;
           final fit = min(box.maxWidth / widest, PageMoves.widestFit);
           final tallest = session.document.pages.fold(1.0, (most, page) => max(most, page.height));
-          final paged = settings.layout != PageLayout.scroll;
+          final layout = settings.layoutIn(box.maxWidth), paged = layout != PageLayout.scroll;
           final night = settings.tone == PageTone.night, scan = night && (viewer.isPaperPictured ?? false);
           // Better to wait a moment than to open with a flash of white.
           if (night && viewer.isPaperPictured == null && !viewer.pdf.isReady) {
@@ -162,6 +171,7 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
           viewer.moves
             ..resize(box.biggest)
             ..paged = paged
+            ..bars = paged ? EdgeInsets.zero : padding
             ..covered = paged
                 ? EdgeInsets.only(bottom: max(0, keyboard - MediaQuery.paddingOf(context).bottom))
                 : padding.copyWith(bottom: max(padding.bottom, keyboard));
@@ -175,7 +185,7 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
             initialPageNumber: viewer.page,
             params: PdfViewerParams(
               backgroundColor: night ? _nightDesk : context.palette.desk,
-              layoutStrategy: switch (settings.layout) {
+              layoutStrategy: switch (layout) {
                 PageLayout.scroll => const ColumnLayout(margin: _margin),
                 PageLayout.single => SequentialPagesLayout(
                   scrollDirection: _sideways ? Axis.horizontal : Axis.vertical,

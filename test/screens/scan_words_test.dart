@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paddlefish/engine/engine.dart' show Engine, MarkupType;
+import 'package:paddlefish/features/markup/tools.dart';
 import 'package:paddlefish/features/viewer/page_spot.dart';
 import 'package:paddlefish/features/viewer/viewer_model.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfPoint;
@@ -175,6 +176,24 @@ void main() {
     await stage.shot('scan_redact_blind_report');
     expect(find.text('Checked'), findsNothing);
     expect(find.text('Take a look at page 1'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('holding words that were added to a scan picks those up', (tester) async {
+    final stage = await openScan(tester);
+    final viewer = viewerOf(tester), spot = PageSpot.of(viewer.pdf, 1)!;
+    final box = PdfRect(200, 300, 340, 280);
+    await viewer.markup.add(
+      viewer.markup.newMark(MarkTool.text, spot).copyWith(rect: box, text: 'Looks good'),
+      label: 'Text',
+    );
+    await stage.settle();
+    await tester.longPressAt(spot.box(box).center);
+    await stage.settle();
+    await stage.shot('scan_added_text_held');
+    expect(viewer.markup.selected?.text, 'Looks good');
+    expect(find.text('Duplicate'), findsOneWidget);
+    expect(find.textContaining('Reading the words'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

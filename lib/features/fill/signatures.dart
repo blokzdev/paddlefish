@@ -13,6 +13,26 @@ import '../../core/folders.dart';
 import '../../engine/engine.dart';
 import '../viewer/page_spot.dart';
 
+/// What is being drawn with a finger, stroke by stroke, on a pad whose width may change along the way.
+class SignaturePad {
+  final strokes = <List<Offset>>[];
+
+  /// Of the widest pad that was drawn on.
+  double _width = 0;
+
+  /// How much smaller everything has to be shown on a pad [width] wide, so that nothing drawn is cut off.
+  double scaleFor(double width) => strokes.isEmpty || width >= _width ? 1 : width / _width;
+
+  /// Puts the pen down at [at] on a pad [width] wide.
+  void begin(Offset at, double width) {
+    final scale = scaleFor(width);
+    _width = width / scale;
+    strokes.add([at / scale]);
+  }
+
+  void clear() => strokes.clear();
+}
+
 /// A signature kept on this device: pen strokes, or a picture with a see-through background.
 class Signature {
   const Signature({

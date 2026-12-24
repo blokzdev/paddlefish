@@ -106,8 +106,17 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   To see what is gone: `build/app/outputs/mapping/release/usage.txt`, and `dexdump -d` on the `classes.dex` of the APK.
 - An exception in a channel's handler reaches Dart as an error, without a message if it had none. Whatever that call had
   put aside stays there: a picker that failed to open was answered a second time by the next one, "Reply already submitted".
+- Google's scanner puts its pictures into *our* private cache (`mlkit_docscan_ui_client`) and gives back `file://` addresses.
+  A check that refuses our own private files, which is right for what other apps hand over, refuses those too. Nobody
+  clears that folder but us.
+- Android may close the app behind a picker, a camera or "Save a copy". The answer then reaches a new activity before Dart
+  runs. `MainActivity` keeps in `onSaveInstanceState` what it was waiting for, and `launchedWith` hands over what came.
+- `share_plus` names a file for the other app after its path, on Android and Windows, whatever names it is given. So files
+  are copied under their own names first. A name can have 255 *bytes*, which in Hindi is 85 letters.
+- Java's words for a failure of our own code reach Dart as `PlatformException(error, …)`. They are for the log, not for
+  people: `FileAccessException.from`.
 - `uiautomator dump` works on Flutter: asking for it switches on the descriptions for screen readers, which are then in
-  `content-desc`. That is how `tool/smoke/android.sh` presses buttons in a release build.
+  `content-desc`. That is how `tool/smoke/android.py` presses buttons in a release build.
 - `tool/smoke/` prints its figures in the logs of `on-android` and `windows`. In December 2026: Android starts in 1.0 to
   1.6 s and uses 73 MB, 86 with a document; Windows starts in 0.7 s and uses about 190 MB.
 - Look at the pictures too (`pictures-android`, `pictures-windows`). The Windows machine has a screen of 1024 × 768, and

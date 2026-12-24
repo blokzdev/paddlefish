@@ -167,6 +167,18 @@ river. Everything stays readable without scripts, still without movement when th
 - [x] One download with all that Google Play asks for: the app, the logo, the banner, pictures for every kind of screen, and
   texts that the build checks
 
+## Before 1.0.2 – Every way in and out
+Two failures that no test had seen, on the first day out, both where the app hands over to Android. So all of those places
+are gone through, and nothing is released until they work in the build that people get.
+- [x] Results aren't lost when Android closes the app behind a file picker, the scanner or "Save a copy"
+- [x] Scanned pages are kept until there is a PDF of them. The scanner's own pictures are taken along, not left behind
+- [x] What is shared, saved or renamed has a proper name, however long. No half a file is left when space runs out
+- [x] What goes wrong is said in words that help, also when nobody waited for the work, and never in those of the system
+- [ ] A test uses the shipped app on Android 7, 14, 16 with Google's scanner, and 17: scan, open, save, share, print, rename,
+  read a scan in all three ways, passwords, links, and the app being closed meanwhile
+- [ ] Hundreds of real documents are read, split, merged and signed without a slip
+- [ ] What testers found that loses work or shows the wrong thing is mended
+
 ## Phase 27 – Every screen
 Tablets, foldables, Chromebooks and small windows, as well cared for as phones and PCs.
 - [ ] Testers use the app at each size: small phone, phone on its side, folded and unfolded, both tablets, half a screen

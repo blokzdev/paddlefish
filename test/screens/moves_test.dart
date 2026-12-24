@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show ScrollPosition, Scrollable, ScrollableState;
 import 'package:pdfrx/pdfrx.dart' show PdfRectExt;
 import 'package:paddlefish/core/settings.dart';
 import 'package:paddlefish/engine/engine.dart';
@@ -64,6 +65,71 @@ void main() {
     expect(find.text('3 / 8'), findsOneWidget);
     await press(stage, LogicalKeyboardKey.pageUp, [ctrl]);
     expect(find.text('2 / 8'), findsOneWidget);
+  }, variant: windows);
+
+  testWidgets('reader view leads back to the page that was read', (tester) async {
+    final stage = await Stage.open(tester, size: desktop);
+    await stage.openDocument(stage.fixture('report', as: 'Riverside survey report'));
+    Future<void> read(LogicalKeyboardKey by, bool Function(ScrollPosition at) isThere) async {
+      await stage.tapText('View');
+      await stage.tapText('Reader view');
+      final at = tester.state<ScrollableState>(find.byType(Scrollable).last).position;
+      for (var i = 0; i < 40 && !isThere(at); i++) {
+        await press(stage, by);
+      }
+      await stage.tapTip('Back');
+    }
+
+    // The end of the page before is still above it.
+    final third = find.text('Page 3').hitTestable();
+    await read(LogicalKeyboardKey.arrowDown, (_) => third.evaluate().isNotEmpty && tester.getCenter(third).dy < 250);
+    expect(find.text('3 / 8'), findsOneWidget);
+    await read(LogicalKeyboardKey.pageDown, (_) => true);
+    expect(find.text('3 / 8'), findsOneWidget);
+    await read(LogicalKeyboardKey.pageDown, (at) => at.pixels == at.maxScrollExtent);
+    expect(find.text('8 / 8'), findsOneWidget);
+  }, variant: windows);
+
+  testWidgets('Tab leads into a form, and Escape back to the pages', (tester) async {
+    final stage = await Stage.open(tester, size: desktop);
+    await stage.openDocument(stage.fixture('claim', as: 'Claim'));
+    final viewer = model(tester);
+    await press(stage, LogicalKeyboardKey.tab);
+    expect(viewer.form.current, isNotNull);
+    await press(stage, LogicalKeyboardKey.escape);
+    expect(viewer.form.current, isNull);
+    expect(viewer.mode, ViewerMode.read);
+    // Backwards it goes to the buttons, where the page keys belong to someone else.
+    await press(stage, LogicalKeyboardKey.tab, [shift]);
+    expect(viewer.form.current, isNull);
+    final top = viewer.pdf.visibleRect.top;
+    await press(stage, LogicalKeyboardKey.pageDown);
+    expect(viewer.pdf.visibleRect.top, top);
+    await press(stage, LogicalKeyboardKey.escape);
+    await press(stage, LogicalKeyboardKey.pageDown);
+    expect(viewer.pdf.visibleRect.top, greaterThan(top + 100));
+  }, variant: windows);
+
+  testWidgets('the chapter that was chosen is the one marked', (tester) async {
+    final stage = await Stage.open(tester, size: desktop);
+    stage.services.settings.layout = PageLayout.spread;
+    await stage.openDocument(stage.fixture('report', as: 'Riverside survey report'));
+    await stage.tapText('Contents');
+    final semantics = tester.ensureSemantics();
+    Future<void> choose(String chapter) async {
+      await stage.tapText(chapter);
+      expect(tester.getSemantics(find.text(chapter).last), isSemantics(isSelected: true), reason: chapter);
+    }
+
+    // Two pages next to each other, and then the end, where the last pages can't go to the top.
+    await choose('Chapter 4');
+    await choose('Chapter 5');
+    await choose('Chapter 4');
+    stage.services.settings.layout = PageLayout.scroll;
+    await stage.settle();
+    await choose('Chapter 8');
+    await choose('Chapter 7');
+    semantics.dispose();
   }, variant: windows);
 
   testWidgets('searches with the mouse and the keys together', (tester) async {

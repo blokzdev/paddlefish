@@ -31,7 +31,22 @@ class LibraryPage extends StatefulWidget {
 class _LibraryPageState extends State<LibraryPage> {
   final _query = TextEditingController();
   bool _searching = false, _starredOnly = false;
-  late List<RecoveredDocument> _recovered = RecoveredDocument.all(context.services.folders);
+
+  // What the app was closed on before it was finished.
+  late List<RecoveredDocument> _recovered;
+  late List<String> _scans;
+
+  @override
+  void initState() {
+    super.initState();
+    _lookForLeftovers();
+  }
+
+  void _lookForLeftovers() {
+    final folders = context.services.folders;
+    _recovered = RecoveredDocument.all(folders);
+    _scans = leftScans(folders);
+  }
 
   @override
   void dispose() {
@@ -80,15 +95,18 @@ class _LibraryPageState extends State<LibraryPage> {
     await _show(CombinePage.route(files));
   }
 
-  Future<void> _scan() async {
-    final scan = await scanPaper(context);
-    if (scan != null && mounted) await _show(DocumentPage.fresh(scan.name, scan.path));
+  /// Makes a PDF of what comes from the scanner, or of [shots] it took before.
+  Future<void> _scan([List<String>? shots]) async {
+    final scan = await (shots == null ? scanPaper(context) : makeScan(context, shots));
+    if (!mounted) return;
+    if (scan != null) return _show(DocumentPage.fresh(scan.name, scan.path));
+    setState(_lookForLeftovers);
   }
 
   Future<void> _show(Route<void> route) async {
     await Navigator.push(context, route);
     // Whatever went wrong there, the work isn't lost.
-    if (mounted) setState(() => _recovered = RecoveredDocument.all(context.services.folders));
+    if (mounted) setState(_lookForLeftovers);
   }
 
   void _endSearch() => setState(() {
@@ -152,7 +170,8 @@ class _LibraryPageState extends State<LibraryPage> {
                   child: CustomScrollView(
                     slivers: [
                       SliverToBoxAdapter(child: _searching ? _searchBar(context) : _header(context, all.isNotEmpty)),
-                      for (final r in _recovered) SliverToBoxAdapter(child: _recoveredCard(context, r)),
+                      if (_scans.isNotEmpty) SliverToBoxAdapter(child: _scansCard()),
+                      for (final r in _recovered) SliverToBoxAdapter(child: _recoveredCard(r)),
                       if (all.isEmpty)
                         SliverFillRemaining(
                           hasScrollBody: false,
@@ -291,40 +310,53 @@ class _LibraryPageState extends State<LibraryPage> {
     ),
   );
 
-  Widget _recoveredCard(BuildContext context, RecoveredDocument r) => Container(
+  Widget _recoveredCard(RecoveredDocument r) => _keptCard(
+    r.source.isNew ? '"${r.source.title}" was not saved yet' : 'Unsaved changes to "${r.source.title}" were kept',
+    question: r.source.isNew ? 'Throw this PDF away?' : 'Throw these changes away?',
+    loss: r.source.isNew ? "It isn't kept anywhere else." : 'The original document stays as it was last saved.',
+    onDiscard: r.discard,
+    onContinue: () => _open(r.source, recovered: r),
+  );
+
+  Widget _scansCard() => _keptCard(
+    _scans.length == 1 ? 'The page you scanned was kept' : 'The ${_scans.length} pages you scanned were kept',
+    question: _scans.length == 1 ? 'Throw this page away?' : 'Throw these pages away?',
+    loss: _scans.length == 1 ? "It isn't kept anywhere else." : "They aren't kept anywhere else.",
+    onDiscard: () {
+      for (final path in _scans) {
+        File(path).deleteSync();
+      }
+    },
+    onContinue: () => _scan(_scans),
+  );
+
+  /// Offers to go on with something the app was closed on, or to throw it away.
+  Widget _keptCard(
+    String what, {
+    required String question,
+    required String loss,
+    required VoidCallback onDiscard,
+    required VoidCallback onContinue,
+  }) => Container(
     margin: const EdgeInsets.fromLTRB(Gap.l, Gap.s, Gap.l, Gap.s),
     padding: const EdgeInsets.fromLTRB(Gap.l, Gap.m, Gap.s, Gap.s),
     decoration: BoxDecoration(color: context.colors.secondaryContainer, borderRadius: BorderRadius.circular(Corner.m)),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          r.source.isNew ? '"${r.source.title}" was not saved yet' : 'Unsaved changes to "${r.source.title}" were kept',
-          style: context.text.titleMedium!.copyWith(color: context.colors.onSecondaryContainer),
-        ),
+        Text(what, style: context.text.titleMedium!.copyWith(color: context.colors.onSecondaryContainer)),
         Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
             TextButton(
               onPressed: () async {
-                final sure = await confirm(
-                  context,
-                  title: r.source.isNew ? 'Throw this PDF away?' : 'Throw these changes away?',
-                  body: r.source.isNew
-                      ? "It isn't kept anywhere else."
-                      : 'The original document stays as it was last saved.',
-                  action: 'Throw away',
-                );
-                if (!sure || !mounted) return;
-                r.discard();
-                setState(() => _recovered.remove(r));
+                if (!await confirm(context, title: question, body: loss, action: 'Throw away') || !mounted) return;
+                onDiscard();
+                setState(_lookForLeftovers);
               },
               child: const Text('Throw away'),
             ),
-            TextButton(
-              onPressed: () => _open(r.source, recovered: r),
-              child: const Text('Continue'),
-            ),
+            TextButton(onPressed: onContinue, child: const Text('Continue')),
           ],
         ),
       ],
@@ -373,7 +405,7 @@ class _LibraryPageState extends State<LibraryPage> {
         await attempt(context, () async {
           final path = context.services.folders.workFile();
           await context.services.files.fetch(e.source, path);
-          if (mounted) await context.services.files.share([(name: e.source.name, path: path)]);
+          if (mounted) await context.services.files.share([(name: e.source.pdfName, path: path)]);
         });
       case 'rename':
         await _rename(e);

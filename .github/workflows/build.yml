@@ -80,8 +80,7 @@ jobs:
           path: build/google-play
           if-no-files-found: error
 
-  # The text readers belong to the system or are native code, so only a real Android can show that they work. Nor does
-  # anything else here start the app the way it is shipped, with all unused code taken out.
+  # The text readers belong to the system or are native code, so only a real Android can show that they work.
   on-android:
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -97,19 +96,45 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - run: flutter build apk --debug --target-platform android-x64
-      - run: flutter build apk --release --target-platform android-x64
+      - uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: 34, arch: x86_64, script: flutter test integration_test }
+
+  # Uses what is shipped, with all unused code taken out, the way someone would. On the oldest Android it runs on, on one
+  # many people have, on one with Google's scanner, and on the newest, which has larger memory pages.
+  androids:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { android: 24, system: google_apis }
+          - { android: 34, system: google_apis }
+          - { android: 36, system: google_apis_playstore }
+          - { android: '37.2', system: google_apis_playstore_ps16k }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: paddlefish-android, path: build/app/outputs/flutter-apk }
+      - name: Let the emulator use the machine's own processor
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
-          # With Google Play services, which the scanner belongs to.
-          target: google_apis
+          api-level: 36
+          system-image-api-level: ${{ matrix.android }}
+          target: ${{ matrix.system }}
           arch: x86_64
-          script: |
-            tool/smoke/android.sh
-            flutter test integration_test
+          profile: pixel_6
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated
+          script: tool/smoke/android.py
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: pictures-android, path: build/smoke, if-no-files-found: ignore }
+        with: { name: 'pictures-android-${{ matrix.android }}', path: build/smoke, if-no-files-found: ignore }
 
   windows:
     runs-on: windows-latest
@@ -139,7 +164,7 @@ jobs:
   # "Run workflow" on main publishes the version in pubspec.yaml, once everything above has passed. See docs/RELEASE.md.
   release:
     if: inputs.publish && github.ref == 'refs/heads/main'
-    needs: [check, android, on-android, windows]
+    needs: [check, android, on-android, androids, windows]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

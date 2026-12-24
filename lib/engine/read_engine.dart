@@ -46,14 +46,15 @@ class PageReading {
   final List<SeenWord> words;
 }
 
-/// Whether [page] shows words that aren't there as text: a picture of a page, or letters drawn as shapes.
+/// Whether [page] shows words that aren't there as text: a picture of a page, or letters drawn as shapes. Once read, by us
+/// or by a scanner, it isn't one any more, however little it says.
 bool looksScanned(FPDF_PAGE page) {
   final objects = objectsOn(page);
   if (objects.isEmpty) return false;
-  final letters = withTextPage(page, lettersOf).where((l) => !l.isBlank && l.object != 0).length;
-  if (letters == 0) return true;
+  final letters = withTextPage(page, lettersOf).where((l) => !l.isBlank && l.object != 0).toList();
+  if (letters.isEmpty) return true;
   // A scan may have a page number or a stamp added as real text.
-  if (letters > 100) return false;
+  if (letters.length > 100 || letters.map((l) => l.object).toSet().any(_isUnseen)) return false;
   final origin = PageOrigin.of(page), all = origin.width * origin.height;
   final whole = PdfRect(origin.x, origin.y + origin.height, origin.x + origin.width, origin.y);
   return using((a) {
@@ -69,15 +70,15 @@ bool looksScanned(FPDF_PAGE page) {
   });
 }
 
+/// Whether the text object at address [object] is there to be found but not to be seen.
+bool _isUnseen(int object) => pdf.FPDFTextObj_GetTextRenderMode(Pointer.fromAddress(object)).value == 3;
+
 /// Whether the unseen text on [page] lies beside the words its picture shows. Some scanners only say roughly where a word
 /// is, and in the widths of another font, so that a line runs on over bare paper.
 bool hasSlipped(FPDF_PAGE page) {
   if (picturesOn(objectsOn(page)).nonNulls.isEmpty) return false;
-  final modes = <int, int>{};
-  bool isUnseen(Letter l) =>
-      !l.isBlank &&
-      l.object != 0 &&
-      (modes[l.object] ??= pdf.FPDFTextObj_GetTextRenderMode(Pointer.fromAddress(l.object)).value) == 3;
+  final known = <int, bool>{};
+  bool isUnseen(Letter l) => !l.isBlank && l.object != 0 && (known[l.object] ??= _isUnseen(l.object));
   final words = [
     for (final w in withTextPage(
       page,

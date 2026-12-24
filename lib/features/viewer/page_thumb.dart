@@ -17,7 +17,7 @@ class PageThumb extends StatefulWidget {
 class _PageThumbState extends State<PageThumb> {
   static const _height = 48.0;
   double? _drag;
-  Place? _from;
+  Look? _from;
 
   void _drop() {
     if (_from case final from?) context.viewer.moves.leftFrom(from);
@@ -56,7 +56,7 @@ class _PageThumbState extends State<PageThumb> {
                   onTap: () => askPage(context, viewer),
                   onVerticalDragStart: (_) => setState(() {
                     _drag = at;
-                    _from = viewer.moves.here;
+                    _from = viewer.moves.look();
                   }),
                   onVerticalDragUpdate: (d) {
                     setState(() => _drag = (_drag! + d.delta.dy / travel).clamp(0.0, 1.0));

@@ -79,6 +79,23 @@ void main() {
     ]);
   });
 
+  test('reads from the top, whatever was written into the page first', () {
+    final blocks = reflow(
+      page([
+        ('See you at the river, and thank you.', 50, 600, 10),
+        ('Bring a boat. Bring a paddle as well.', 50, 660, 10),
+        ('Beside all this there is a note.', 300, 660, 10),
+        ('What to bring', 50, 700, 18),
+      ]),
+    );
+    expect(blocks.map((b) => b.text), [
+      'What to bring',
+      'Bring a boat. Bring a paddle as well.',
+      'See you at the river, and thank you.',
+      'Beside all this there is a note.',
+    ]);
+  });
+
   test('leaves out running titles and page numbers', () {
     PdfPageText numbered(int n) => page([
       ('River survey $n', 50, 760, 8),

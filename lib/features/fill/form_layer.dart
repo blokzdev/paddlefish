@@ -31,7 +31,9 @@ class FormLayer extends StatelessWidget {
       for (final f in viewer.session.fields.where((f) => f.isFillable)) {
         final spot = spots.putIfAbsent(f.page, () => PageSpot.of(pdf, f.page));
         final box = spot?.box(f.rect);
-        if (box != null && box.overlaps(screen)) shown.add((f, box, spot!.zoom));
+        // A field that is being typed in stays, even out of sight, or the keyboard would go and with it the next words.
+        final isTyped = form.isTyping && identical(f, form.current);
+        if (box != null && (isTyped || box.overlaps(screen))) shown.add((f, box, spot!.zoom));
       }
       final current = form.current;
       return Stack(

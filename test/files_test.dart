@@ -1,0 +1,88 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:paddlefish/core/files.dart';
+import 'package:paddlefish/core/text_reader.dart';
+import 'package:paddlefish/engine/engine.dart' show ScanPicture;
+import 'package:paddlefish/ui/feedback.dart';
+import 'package:path/path.dart' as p;
+
+/// What the app makes of answers from the system's side, which no other test hears from.
+void main() {
+  final messenger = TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
+  const files = MethodChannel('app.paddlefish/files'), reader = MethodChannel('app.paddlefish/reader');
+  const java =
+      "Attempt to invoke virtual method 'java.lang.Class java.lang.Object.getClass()' on a null object reference";
+
+  void answer(MethodChannel channel, Future<Object?> Function() reply) {
+    messenger.setMockMethodCallHandler(channel, (_) => reply());
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+  }
+
+  Future<String> said(Future<Object?> Function() work) => work().then((_) => 'nothing', onError: explain);
+
+  Future<Object?> read() => const TextReader().read(ScanPicture(1, Uint8List(4), 2, 2, 0));
+
+  test('what our own code says reaches the reader', () async {
+    answer(files, () => throw PlatformException(code: 'file', message: 'That file has been moved or deleted.'));
+    answer(reader, () => throw PlatformException(code: 'reader', message: 'There is not enough memory.'));
+    expect(await said(() => AndroidFiles().pick(FileKind.pdf)), 'That file has been moved or deleted.');
+    expect(await said(read), 'There is not enough memory.');
+  });
+
+  test('what a programming language says does not', () async {
+    // Flutter answers like this when our code on Android breaks.
+    answer(files, () => throw PlatformException(code: 'error', message: java));
+    answer(reader, () => throw PlatformException(code: 'error', message: java));
+    expect(await said(() => AndroidFiles().scan('/tmp')), 'Something went wrong. Please try again.');
+    expect(await said(read), 'The text on this page could not be read.');
+  });
+
+  test('what is shared arrives under its own name', () async {
+    const sheet = MethodChannel('dev.fluttercommunity.plus/share');
+    late List<String> paths;
+    messenger.setMockMethodCallHandler(sheet, (call) async {
+      paths = ((call.arguments as Map)['paths'] as List).cast();
+      return 'some.app';
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(sheet, null));
+    final folder = Directory.systemTemp.createTempSync('share');
+    NewFile file(String name) =>
+        (name: name, path: (File('${folder.path}/${name.hashCode}-1.pdf')..writeAsStringSync(name)).path);
+
+    // As Hindi: 3 bytes a letter, and far more than a file name can have.
+    final long = 'किराया ' * 30;
+    await AndroidFiles().share([file('Lease.pdf'), file('A/B: 2.pdf'), file('$long.pdf')]);
+    expect(paths.map(p.basename).take(2), ['Lease.pdf', 'A B 2.pdf']);
+    expect(p.basename(paths.last), allOf(startsWith('किराया किराया'), endsWith('.pdf')));
+    expect(utf8.encode(p.basename(paths.last)).length, lessThan(220));
+    expect(File(paths.first).readAsStringSync(), 'Lease.pdf');
+
+    // Two of the same name stay two.
+    await AndroidFiles().share([file('Page.pdf'), file('Page.pdf')]);
+    expect(paths.map(p.basename), ['Page.pdf', 'Page (2).pdf']);
+  });
+
+  test('a document that another app may not hand over is reported', () async {
+    final android = AndroidFiles();
+    final heard = expectLater(
+      android.incoming,
+      emitsInOrder([
+        [const DocumentSource(uri: 'content://a/1', name: 'Bill.pdf')],
+        emitsError(isA<FileAccessException>().having((e) => e.message, 'message', 'No permission.')),
+      ]),
+    );
+    Future<void> call(String method, Object arguments) => messenger.handlePlatformMessage(
+      files.name,
+      files.codec.encodeMethodCall(MethodCall(method, arguments)),
+      (_) {},
+    );
+    await call('incoming', [
+      {'uri': 'content://a/1', 'name': 'Bill.pdf', 'write': false},
+    ]);
+    await call('refused', 'No permission.');
+    await heard;
+  });
+}
