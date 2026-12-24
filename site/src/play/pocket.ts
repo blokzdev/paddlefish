@@ -45,7 +45,7 @@ function go() {
 function home() {
   out = false;
   bubbles(pocket, pocket.offsetWidth / 2, phone.offsetTop, 9);
-  words.textContent = 'And it’s back in. Your files stay on your device.';
+  words.textContent = 'The file stays on the phone.';
 }
 
 paper.addEventListener('pointerdown', (e) => {

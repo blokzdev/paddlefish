@@ -9,75 +9,75 @@ import { day, link, megabytes, release } from '../release';
 const windows = release?.files.windows, android = release?.files.android, older = release?.files['android-old'];
 const files = release ? Object.values(release.files) : [];
 const lead = !release
-  ? 'The first version is nearly ready. This page will have it the moment it’s out.'
-  : `Version ${release.version}, from ${day(release.date)}. It’s free.`;
+  ? 'The first version isn’t out yet. It will be on this page.'
+  : `Version ${release.version}, from ${day(release.date)}. Free.`;
 ---
-<Base title="Download Paddlefish for Windows and Android" description="Get Paddlefish, the free PDF editor for Windows 10, Windows 11 and Android. It installs in seconds and works without the internet.">
+<Base title="Download Paddlefish for Windows and Android" description="Get Paddlefish, the free PDF editor for Windows 10, Windows 11 and Android. It works without the internet.">
   <Head title="Get Paddlefish" {lead} />
   <div class="wrap cards">
     <section class="windows" id="windows" aria-labelledby="for-windows">
       <div class="look"><Frame kind="window"><Screen name="desktop-read" alt="Paddlefish on Windows with a field guide open" widths={[480, 960, 1440]} sizes="(min-width: 800px) 480px, 80vw" first /></Frame></div>
       <h2 id="for-windows">Windows</h2>
-      <p>For Windows 10 and 11. Installs in a few seconds and needs no administrator.</p>
+      <p>Windows 10 and 11. No administrator needed.</p>
       {windows ? (
         <Fragment>
           <Get only="windows" href={link(windows)} />
-          <p class="small">{megabytes(windows)}. <a href="#windows-warning">Windows may warn you first</a></p>
+          <p class="small">{megabytes(windows)}. <a href="#windows-warning">Windows may show a warning</a></p>
         </Fragment>
       ) : <Get only="windows" />}
     </section>
     <section class="android" id="android" aria-labelledby="for-android">
       <div class="look"><Frame kind="phone"><Screen name="phone-read" alt="Paddlefish on a phone with the same guide" widths={[288, 576]} sizes="230px" first /></Frame></div>
       <h2 id="for-android">Android</h2>
-      <p>For phones and tablets with Android 7 or newer.</p>
+      <p>Phones and tablets with Android 7 or newer.</p>
       {android ? (
         <Fragment>
           <Get only="android" href={link(android)} />
-          <p class="small">An APK file straight from us, {megabytes(android)}. {older && <Fragment>Doesn’t install? <a href={link(older)}>Get the one for older phones</a></Fragment>}</p>
+          <p class="small">APK file, {megabytes(android)}. {older && <Fragment>If it doesn’t install, <a href={link(older)}>get the one for older phones</a>.</Fragment>}</p>
         </Fragment>
       ) : <Get only="android" />}
     </section>
   </div>
-  <p class="wrap other">Not for iPhone, iPad or Mac yet. Android and Windows come first.</p>
+  <p class="wrap other">There is no version for iPhone, iPad or Mac yet.</p>
   {release && (
     <div class="wrap more">
       <Prose>
         {windows && (
           <Fragment>
-            <h2 id="windows-warning">When Windows warns you</h2>
-            <p>Your browser or Windows may say that it doesn’t know this app, or that it “protected your PC”. Windows says this about every app that is new and that doesn’t carry a paid certificate with its maker’s name. It doesn’t mean that anything was found.</p>
+            <h2 id="windows-warning">If Windows shows a warning</h2>
+            <p>Your browser or Windows may say that it doesn’t know this app, or that it “protected your PC”. That is the usual message for new apps without a paid certificate. It doesn’t mean that anything was found.</p>
             <ol>
               <li>If your browser holds the file back, open its list of downloads and choose to <strong>keep</strong> it.</li>
               <li>Open the file. If a blue window appears, choose <strong>More info</strong>, then <strong>Run anyway</strong>.</li>
-              <li>Paddlefish installs and offers to become your app for PDFs.</li>
+              <li>Paddlefish installs, and offers to become your app for PDFs.</li>
             </ol>
-            <p>Is there no <strong>Run anyway</strong>? Then your PC probably has Smart App Control switched on, as some newer ones do. It blocks apps it doesn’t know and makes no exception for a single one, so Paddlefish can’t be installed there yet. On a work PC, it may be your company’s decision.</p>
-            <p>Only install a file that comes from this page. The next part shows how to make sure of it.</p>
+            <p>If there is no <strong>Run anyway</strong>, your PC probably has Smart App Control switched on. It blocks apps it doesn’t know, without exceptions, so Paddlefish can’t be installed there yet. On a work PC, your company may have blocked it.</p>
+            <p>Only install a file that comes from this page. <a href="#check">How to check the file</a></p>
           </Fragment>
         )}
         {android && (
           <Fragment>
-            <h2>On Android</h2>
+            <h2>Installing on Android</h2>
             <ol>
               <li>Open the downloaded file. Your phone asks whether your browser may install apps. Allow it.</li>
               <li>Choose <strong>Install</strong>.</li>
-              <li>You can take the permission back afterwards, in your phone’s settings for the browser.</li>
+              <li>Afterwards, you can take the permission back in your phone’s settings for the browser.</li>
             </ol>
           </Fragment>
         )}
-        <h2>Is this really our file?</h2>
-        <p>Every file has a fingerprint. If yours has the same one, it’s exactly what we built. In PowerShell on Windows, type <code>Get-FileHash</code>, a space and the name of the file.</p>
+        <h2 id="check">Check the file</h2>
+        <p>Every file has a fingerprint. If yours matches the one below, it’s the file we built. To see it on Windows, open PowerShell and type <code>Get-FileHash</code>, a space and the name of the file.</p>
         <ul>{files.map((f) => <li><strong>{f.name}</strong><br /><code>{f.sha256}</code></li>)}</ul>
         <p>The files are built and published by GitHub from <a href="https://github.com/blokzdev/paddlefish">the code that anyone can read</a>. <a href="https://github.com/blokzdev/paddlefish/releases">All versions</a> are there too.</p>
-        <h2>Getting a new version</h2>
-        <p>Paddlefish doesn’t go online, so it can’t tell you that there is a new one. Look here now and then. Install it over the old one: your documents, signatures and settings stay. <a href="/whats-new">What’s new</a></p>
+        <h2>Updates</h2>
+        <p>Paddlefish doesn’t go online, so it can’t tell you about new versions. They are on this page. Install one over the old one. Your documents, signatures and settings stay. <a href="/whats-new">What’s new</a></p>
       </Prose>
     </div>
   )}
   {!release && (
     <div class="wrap more"><Prose>
       <h2>Until then</h2>
-      <p>See <a href="/guides">what it can do</a>, or follow the work <a href="https://github.com/blokzdev/paddlefish">where it happens</a>. On GitHub, <strong>Watch</strong> and then <strong>Releases</strong> sends you a message when it’s out.</p>
+      <p>See <a href="/guides">what it can do</a>, or follow the work <a href="https://github.com/blokzdev/paddlefish">on GitHub</a>. There, <strong>Watch</strong> and then <strong>Releases</strong> sends you a message when it’s out.</p>
     </Prose></div>
   )}
 </Base>

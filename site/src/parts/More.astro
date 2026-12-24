@@ -1,11 +1,11 @@
 ---
 // The rest of it, one line of links. The big things are in the scenes above: Scenes.astro
-const more = [['combine-pdfs', 'Merge files'], ['make-a-pdf-smaller', 'Shrink one for email'], ['pictures-to-pdf', 'Turn photos into a PDF'], ['number-pdf-pages', 'Number the pages'], ['lock-a-pdf', 'Lock it']] as const;
+const more = [['combine-pdfs', 'Merge files'], ['make-a-pdf-smaller', 'Make a PDF smaller'], ['pictures-to-pdf', 'Turn photos into a PDF'], ['number-pdf-pages', 'Number the pages'], ['lock-a-pdf', 'Lock with a password']] as const;
 ---
 <section class="wrap more" aria-labelledby="more">
-  <h2 id="more">What else it can do</h2>
+  <h2 id="more">More tools</h2>
   <ul>{more.map(([guide, what]) => <li><a href={`/guides/${guide}`}>{what}</a></li>)}</ul>
-  <p><a href="/guides">All guides</a> <a href="/acrobat-alternative">How it compares with Acrobat</a></p>
+  <p><a href="/guides">All guides</a> <a href="/acrobat-alternative">Compare with Acrobat</a></p>
 </section>
 <style>
   .more { display: grid; gap: 1.1rem; padding-block: clamp(3rem, 6vw, 5rem) clamp(4rem, 8vw, 6.5rem) }

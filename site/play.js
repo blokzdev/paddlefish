@@ -26,7 +26,7 @@ export async function play(page, say, { touch, moves, audit }) {
   const box = await device.locator('.dock').getByText('Redact', { exact: true }).evaluate((e) => (({ x, y, width, height }) => [x + width / 2, y + height / 2])(e.getBoundingClientRect()));
   await (touch ? page.touchscreen.tap(...box) : page.mouse.click(...box));
   need((await device.getAttribute('data-tool')) === 'redact' && !(await device.getAttribute('class')).includes('camera'), "doesn't do what the tap that took it asked for");
-  await press(device.getByRole('button', { name: 'Back to the show' }));
+  await press(device.getByRole('button', { name: 'Back to the demo' }));
   need(await device.locator('.desk').evaluate((d) => d.inert), "doesn't go back to the show");
   await take.focus();
   await page.keyboard.press('Enter');
@@ -87,13 +87,13 @@ export async function play(page, say, { touch, moves, audit }) {
   await audit?.('under water: ');
 
   // The document in the phone can be pulled out, and goes back in.
-  const file = page.getByRole('button', { name: 'Pull me out of the phone' }), told = page.locator('.pocket [role=status]');
+  const file = page.getByRole('button', { name: 'Pull it out of the phone' }), told = page.locator('.pocket [role=status]');
   await drag(file, ([x, y]) => [x + 40, y - 160]);
-  await told.getByText('it’s back in').waitFor();
+  await told.getByText('stays on the phone').waitFor();
   await told.evaluate((t) => (t.textContent = ''));
   await file.focus();
   await page.keyboard.press('Enter');
-  await told.getByText('it’s back in').waitFor();
+  await told.getByText('stays on the phone').waitFor();
 
   // Light and dark: like the system, or as chosen, and then on the next page too.
   const system = await page.evaluate(() => (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')), other = system === 'dark' ? 'light' : 'dark';
@@ -144,11 +144,11 @@ export async function play(page, say, { touch, moves, audit }) {
 
 const scenes = {
   'Fill & sign': ['tick the boxes', "doesn't fill in and sign", (d) => d.querySelectorAll('.line path').length === 2 && d.querySelector('.name').value === 'Robin Vale'],
-  Edit: ['Fix a typo', "doesn't fix the typo", (d) => /dry socks, a sun hat and/.test(d.innerText)],
-  'Mark up': ['Highlight a paragraph', "doesn't highlight", (d) => d.querySelectorAll('.yellow.word').length === 3 && d.querySelectorAll('.green.word').length === 3 && d.querySelectorAll('.pink.word').length === 2],
+  Edit: ['Change text right on the page', "doesn't fix the typo", (d) => /dry socks, a sun hat and/.test(d.innerText)],
+  'Mark up': ['Highlight, draw and comment', "doesn't highlight", (d) => d.querySelectorAll('.yellow.word').length === 3 && d.querySelectorAll('.green.word').length === 3 && d.querySelectorAll('.pink.word').length === 2],
   Redact: ['Black out', "doesn't redact", (d) => d.querySelectorAll('.word.box').length === 3 && !/555-0132|example\.com/.test(d.innerHTML)],
-  Scan: ['sheet of paper', "doesn't end with a flat page", (d) => !d.querySelector('.seen') && getComputedStyle(d.querySelector('.sheet')).transform === 'none'],
-  Pages: ['blank ones', "doesn't put the pages in order", (d) => d.querySelector('.list i').textContent === '2' && d.querySelectorAll('.gone').length === 1],
+  Scan: ['Scan paper', "doesn't end with a flat page", (d) => !d.querySelector('.seen') && getComputedStyle(d.querySelector('.sheet')).transform === 'none'],
+  Pages: ['Put pages in order', "doesn't put the pages in order", (d) => d.querySelector('.list i').textContent === '2' && d.querySelectorAll('.gone').length === 1],
   Read: ['dark paper', "doesn't end on dark paper", (d) => d.querySelector('.sheet').dataset.paper === 'night'],
 };
 export const names = Object.keys(scenes);
@@ -188,7 +188,7 @@ export async function show(page, say, { touch, moves, audit, only = names }) {
 
 /** Without scripts it is all there to read, and nothing asks for a click it can't answer. */
 export async function read(page, say) {
-  for (const text of ['Smooth sailing for every PDF', 'maya.lindqvist@example.com', 'Type your answers', 'The words are taken out of the file', 'Scroll through it', 'Shrink one for email']) {
+  for (const text of ['Smooth sailing for every PDF', 'maya.lindqvist@example.com', 'Fill in the fields', 'The words underneath are removed from the file', 'Reader view turns small print', 'Make a PDF smaller']) {
     if (!(await page.getByText(text).first().isVisible())) say(`doesn't show "${text}"`);
   }
   for (const useless of ['.device button', '.pick', '.own', '.sky', '.pocket .flag', 'main button:enabled']) {

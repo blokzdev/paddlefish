@@ -9,7 +9,7 @@ const tools: [string, IconName, string][] = [['mark', 'mark', 'Mark up'], ['sign
 <div class="place" id="try">
   <div class="device" data-tool="mark" role="group" aria-label="A document to try">
     <div class="bar">
-      <button class="back" type="button" aria-label="Back to the show"><Icon name="back" /></button>
+      <button class="back" type="button" aria-label="Back to the demo"><Icon name="back" /></button>
       <span class="title">River trip</span>
       <button class="undo" type="button" aria-label="Undo" disabled><Icon name="undo" /></button>
       <button class="redo" type="button" aria-label="Redo" disabled><Icon name="redo" /></button>
@@ -41,8 +41,8 @@ const tools: [string, IconName, string][] = [['mark', 'mark', 'Mark up'], ['sign
       </div>
       <div class="tool" data-for="sign" hidden><p>Sign on the line</p><button class="text type" type="button">Type it</button></div>
       <div class="tool" data-for="edit" hidden><p>Click the text and fix the typo</p></div>
-      <div class="tool" data-for="redact" hidden><p>Drag over what is private, or let it look</p><span class="places"></span><button class="text find" type="button">Find</button><button class="button cut" type="button">Redact</button></div>
-      <div class="tool" data-for="view" hidden><p>Paper for your eyes</p>
+      <div class="tool" data-for="redact" hidden><p>Drag over what is private, or choose Find</p><span class="places"></span><button class="text find" type="button">Find</button><button class="button cut" type="button">Redact</button></div>
+      <div class="tool" data-for="view" hidden><p>Page color</p>
         <div class="dots">{['white', 'warm', 'night'].map((c, i) => <button type="button" data-paper-is={c} aria-label={`${c[0].toUpperCase()}${c.slice(1)} paper`} aria-pressed={i === 0 ? 'true' : 'false'}></button>)}</div>
       </div>
       <div class="dock" role="group" aria-label="Tools">
