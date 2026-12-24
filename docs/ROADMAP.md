@@ -173,7 +173,7 @@ Tablets, foldables, Chromebooks and small windows, as well cared for as phones a
 - [ ] Folding, turning and resizing in the middle of anything keeps the place, the words typed and the marks
 - [ ] Room is used well at every width: dialogs, bars, two pages, organizing pages, the list of documents
 - [ ] Keyboard, mouse and pen work on Android as they do on Windows
-- [ ] The fish sits in the middle of its icon, as it does in the store
+- [x] The fish sits in the middle of its icon, as it does in the store
 - [ ] A test takes every main screen at every size, so that it stays this way
 
 ## Phase 28 – Every language
