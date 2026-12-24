@@ -150,17 +150,53 @@ Future<PageReading> readPerfectly(PdfDocument real, int n, ScanPicture picture, 
     final box = text.charRects.sublist(m.start, m.end).reduce((a, b) => a.merge(b));
     final (cx, cy) = (picture.width / 2, picture.height / 2);
     words.add(
-      SeenWord(m[0]!, line, [
-        for (final (x, y) in [
-          (box.left, box.top),
-          (box.right, box.top),
-          (box.right, box.bottom),
-          (box.left, box.bottom),
-        ]) ...[
-          cx + (x * scale - cx) * cos(tilt) - ((page.height - y) * scale - cy) * sin(tilt),
-          cy + (x * scale - cx) * sin(tilt) + ((page.height - y) * scale - cy) * cos(tilt),
+      SeenWord(
+        m[0]!,
+        line,
+        [
+          for (final (x, y) in [
+            (box.left, box.top),
+            (box.right, box.top),
+            (box.right, box.bottom),
+            (box.left, box.bottom),
+          ]) ...[
+            cx + (x * scale - cx) * cos(tilt) - ((page.height - y) * scale - cy) * sin(tilt),
+            cy + (x * scale - cx) * sin(tilt) + ((page.height - y) * scale - cy) * cos(tilt),
+          ],
         ],
-      ]),
+        [
+          for (final box in text.charRects.sublist(m.start, m.end))
+            (
+              cx +
+                  ((box.left + box.right) / 2 * scale - cx) * cos(tilt) -
+                  ((page.height - (box.top + box.bottom) / 2) * scale - cy) * sin(tilt),
+              cy +
+                  ((box.left + box.right) / 2 * scale - cx) * sin(tilt) +
+                  ((page.height - (box.top + box.bottom) / 2) * scale - cy) * cos(tilt),
+            ),
+        ],
+      ),
+    );
+  }
+  return PageReading(picture, words);
+}
+
+/// [reading] by a reader that takes every second space for none.
+PageReading runTogether(ScanPicture picture, PageReading reading) {
+  final words = <SeenWord>[];
+  for (final (i, w) in reading.words.indexed) {
+    final before = words.lastOrNull;
+    if (i.isEven || before == null || before.line != w.line) {
+      words.add(w);
+      continue;
+    }
+    final [ax, ay, _, _, _, _, dx, dy] = before.corners;
+    final [_, _, bx, by, cx, cy, _, _] = w.corners;
+    words.last = SeenWord(
+      before.text + w.text,
+      w.line,
+      [ax, ay, bx, by, cx, cy, dx, dy],
+      [...before.letters, ...w.letters],
     );
   }
   return PageReading(picture, words);

@@ -93,6 +93,29 @@ void main() {
     );
   });
 
+  test('words that a reader ran together are taken apart, and only those', () async {
+    for (final (name, tilt) in const [
+      ('letter', 0.0),
+      ('letter', 0.02),
+      ('report', 0.0),
+      ('news', 0.0),
+      ('claim', 0.0),
+    ]) {
+      final real = await PdfDocument.openFile('test/fixtures/$name.pdf');
+      final from = await scanOf(real, 1, tilt: tilt), scan = await PdfDocument.openFile(from);
+      final picture = await engine.drawForReading(scan, 1);
+      final good = await readPerfectly(real, 1, picture, tilt: tilt), glued = runTogether(picture, good);
+      List<String> texts(List<SeenWord> of) => [for (final w in of) w.text];
+      expect(texts(takeApart(picture, good.words)), texts(good.words), reason: name);
+      expect(glued.words.length, lessThan(good.words.length * 0.7), reason: name);
+      final apart = takeApart(picture, glued.words), all = texts(good.words).toSet();
+      // An f may reach so far over the space behind it that hardly any of it is left.
+      final stuck = texts(apart).where((w) => !all.contains(w)).toList();
+      expect(stuck.length, lessThan(good.words.length * 0.02), reason: '$name: $stuck');
+      expect(apart.length, good.words.length - stuck.length, reason: name);
+    }
+  });
+
   test('words that a scanner left beside where they are seen are put right', () async {
     final real = await PdfDocument.openFile('test/fixtures/letter.pdf');
     final from = await scanOf(real, 1), picture = await engine.drawForReading(await PdfDocument.openFile(from), 1);

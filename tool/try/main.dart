@@ -165,6 +165,30 @@ class _TryFiles extends DesktopFiles {
   }
 
   @override
+  bool get canTakePhotos => _isTouch;
+  int _taken = 0;
+
+  /// What the camera sees is what lies in `$TRY_DIR/paper`, one after the other.
+  @override
+  Future<bool> takePhoto(String path) async {
+    final paper = Directory('$_place/paper').listSync().whereType<File>().toList()
+      ..sort((a, b) => a.path.compareTo(b.path));
+    final seen = paper[_taken++ % paper.length];
+    final go = await _dialog<bool>(
+      (context) => AlertDialog(
+        title: const Text('[System] Camera'),
+        content: Image.file(seen, height: 300),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('[Back out]')),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('[Take the photo]')),
+        ],
+      ),
+    );
+    if (go == true) seen.copySync(path);
+    return go == true;
+  }
+
+  @override
   Future<List<DocumentSource>> pick(FileKind kind, {bool many = false}) async {
     final all = [
       for (final f in _folder.listSync().whereType<File>())

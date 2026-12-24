@@ -119,11 +119,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Android 7 stops for good while starting if it has 4 GB.
-          - { android: 24, system: google_apis, memory: 2048M }
-          - { android: 34, system: google_apis, memory: 4096M }
-          - { android: 36, system: google_apis_playstore, memory: 4096M }
-          - { android: '37.2', system: google_apis_playstore_ps16k, memory: 4096M }
+          # Android 7 stops for good while starting if it has 4 GB. Those without the Play Store have no scanner of
+          # Google's: there the camera app takes its place.
+          - { android: 24, system: google_apis, memory: 2048M, camera: emulated }
+          - { android: 34, system: google_apis, memory: 4096M, camera: emulated }
+          - { android: 36, system: google_apis_playstore, memory: 4096M, camera: none }
+          - { android: '37.2', system: google_apis_playstore_ps16k, memory: 4096M, camera: none }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -152,7 +153,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           ram-size: ${{ matrix.memory }}
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back ${{ matrix.camera }}
           script: tool/smoke/android.py
       - name: Say if the check itself went wrong
         if: steps.first.outcome == 'failure' && hashFiles('build/smoke/android.log') != ''
