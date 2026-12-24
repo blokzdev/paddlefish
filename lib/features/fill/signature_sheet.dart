@@ -11,6 +11,7 @@ import '../../core/files.dart';
 import '../../core/services.dart';
 import '../../engine/engine.dart';
 import '../../ui/feedback.dart';
+import '../../ui/prose.dart';
 import '../../ui/sheet.dart';
 import '../../ui/takes_focus.dart';
 import '../../ui/tokens.dart';
@@ -177,11 +178,37 @@ class _SignatureSheetState extends State<_SignatureSheet> {
   @override
   Widget build(BuildContext context) => SheetBody(
     title: _making ? 'Your signature' : 'Sign',
-    trailing: _making && _shelf.all.isNotEmpty
-        ? TextButton(onPressed: () => setState(() => _making = false), child: const Text('Saved ones'))
-        : null,
+    trailing: !_making
+        ? null
+        : Row(
+            mainAxisSize: .min,
+            children: [
+              if (_shelf.all.isNotEmpty)
+                TextButton(onPressed: () => setState(() => _making = false), child: const Text('Saved ones')),
+              IconButton(
+                tooltip: 'What it counts for',
+                onPressed: () => _explain(context),
+                icon: const Icon(Icons.info_outline_rounded),
+              ),
+            ],
+          ),
     footer: _making ? FilledButton(onPressed: _ready ? _use : null, child: const Text('Use signature')) : null,
     children: _making ? _maker(context) : _saved(context),
+  );
+
+  static Future<void> _explain(BuildContext context) => showSheet<void>(
+    context,
+    builder: (context) => const SheetBody(
+      title: 'What it counts for',
+      children: [
+        Prose(
+          'Paddlefish puts a picture of your signature on the page. For many papers that is enough.\n\n'
+          "It isn't a certified digital signature, which proves who signed and that nothing has changed since. Some papers "
+          'need one of those, or ink, or a witness.\n\n'
+          "If you aren't sure, ask whoever wants your signature.",
+        ),
+      ],
+    ),
   );
 
   List<Widget> _saved(BuildContext context) => [

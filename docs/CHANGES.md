@@ -11,6 +11,7 @@
 - **Every button by keyboard**, with a ring that shows where you are.
 - **Screen readers** read whole paragraphs, jump between headings, and name links.
 - Right-click a link to copy it.
+- Paddlefish says so before a change breaks somebody's **digital signature**.
 
 ## 1.0.2
 

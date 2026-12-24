@@ -89,11 +89,12 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
+            // Names the folder in %APPDATA% that has people's lists and signatures. Another name would lose them all.
             VALUE "CompanyName", "Paddlefish" "\0"
             VALUE "FileDescription", "Paddlefish" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "paddlefish" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 The Paddlefish authors" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 Blokz Development Co." "\0"
             VALUE "OriginalFilename", "paddlefish.exe" "\0"
             VALUE "ProductName", "Paddlefish" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"

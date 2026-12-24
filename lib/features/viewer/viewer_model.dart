@@ -740,6 +740,24 @@ class ViewerModel extends ChangeNotifier {
       if (copy == null || !context.mounted) return false;
       if (copy) return _saveCopy(context, leaving: leaving);
     }
+    if (session.isSigned && !session.isRedacted && !replacing) {
+      final copy = await showChoices<bool>(
+        context,
+        title: 'This document has a digital signature',
+        note: 'Whoever signed it did so for the file as it was. A changed one no longer counts as signed.',
+        choices: [
+          SheetChoice(
+            true,
+            Icons.save_as_outlined,
+            'Save a copy',
+            detail: '"${session.source.name}" stays as it was signed',
+          ),
+          const SheetChoice(false, Icons.save_outlined, 'Replace it', detail: 'The signature no longer holds'),
+        ],
+      );
+      if (copy == null || !context.mounted) return false;
+      if (copy) return _saveCopy(context, leaving: leaving);
+    }
     if (session.isRedacted && !replacing) {
       final copy = await showChoices<bool>(
         context,

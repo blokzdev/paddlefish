@@ -205,13 +205,13 @@ Tablets, foldables, Chromebooks and small windows, as well cared for as phones a
 ## Phase 28 – Privacy and terms
 Who makes Paddlefish, what it keeps and what we answer for, in words that anyone understands. In the app as on the website.
 - [x] The website has a full privacy policy and terms of use, linked at the foot of every page
-- [ ] The app shows both under Settings, from the same files, with an address to write to. Nobody has to accept anything to
+- [x] The app shows both under Settings, from the same files, with an address to write to. Nobody has to accept anything to
   open a PDF
-- [ ] Where someone relies on it, the app says what they need to know: signing, redacting, changing a signed document
-- [ ] Every part made by others is listed with its license, on the website too
-- [ ] The app, the installer and the website name the same maker
-- [ ] The help page and the way to report something offer an address that isn't public
-- [ ] Google Play's questions about data, and its fields for the policy and the contact, match all of this
+- [x] Where someone relies on it, the app says what they need to know: signing, redacting, changing a signed document
+- [x] Every part made by others is listed with its license, on the website too
+- [x] The app, the installer and the website name the same maker
+- [x] The help page and the way to report something offer an address that isn't public
+- [x] Google Play's questions about data, and its fields for the policy and the contact, match all of this
 
 ## Phase 29 – Paper to PDF
 Scanning failed on every phone in 1.0.1, and took "Open PDF" down with it. 1.0.2 repairs both. This phase makes sure of the

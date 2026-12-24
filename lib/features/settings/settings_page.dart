@@ -1,7 +1,5 @@
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/services.dart';
@@ -11,13 +9,15 @@ import '../../ui/link.dart';
 import '../../ui/mark.dart';
 import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
-import 'privacy_page.dart';
+import 'policy_page.dart';
 import 'shortcuts_sheet.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
 
   static Route<void> route() => MaterialPageRoute(builder: (_) => const SettingsPage());
+
+  static const _address = 'hello@paddlefish.app';
 
   @override
   Widget build(BuildContext context) {
@@ -85,7 +85,7 @@ class SettingsPage extends StatelessWidget {
                   contentPadding: inset,
                   title: const Text('Your documents stay on this device'),
                   subtitle: const Text('What Paddlefish keeps, and what it never sees'),
-                  onTap: () => Navigator.push(context, PrivacyPage.route()),
+                  onTap: () => Navigator.push(context, PolicyPage.privacy()),
                 ),
                 ListTile(
                   contentPadding: inset,
@@ -111,9 +111,21 @@ class SettingsPage extends StatelessWidget {
                 ),
                 ListTile(
                   contentPadding: inset,
+                  title: const Text('Write to us'),
+                  subtitle: const Text(_address),
+                  onTap: () => openLink(context, Uri(scheme: 'mailto', path: _address)),
+                ),
+                ListTile(
+                  contentPadding: inset,
+                  title: const Text('Terms of use'),
+                  subtitle: const Text('What you may do, and what we answer for'),
+                  onTap: () => Navigator.push(context, PolicyPage.terms()),
+                ),
+                ListTile(
+                  contentPadding: inset,
                   leading: const PaddlefishMark(size: 40),
-                  title: const Text('Paddlefish'),
-                  subtitle: const Text('Version 1.0.2. Open source licenses'),
+                  title: const Text('Paddlefish by Blokz Development Co.'),
+                  subtitle: const Text('Version 1.0.2. With the licenses of parts made by others'),
                   onTap: () => showLicensePage(
                     context: context,
                     applicationName: 'Paddlefish',
@@ -127,23 +139,4 @@ class SettingsPage extends StatelessWidget {
       ),
     );
   }
-
-  /// Fonts are bundled as assets, so their licenses need adding by hand.
-  static void registerLicenses() => LicenseRegistry.addLicense(() async* {
-    yield LicenseEntryWithLineBreaks(const [
-      'Bricolage Grotesque',
-      'Instrument Sans',
-      'Caveat',
-      'Dancing Script',
-      'Mrs Saint Delafield',
-      'Arimo',
-      'Tinos',
-      'Cousine',
-      'Noto Sans',
-      'Noto Serif',
-    ], await rootBundle.loadString('assets/fonts/OFL.txt'));
-    yield LicenseEntryWithLineBreaks(const [
-      'Homemade Apple',
-    ], await rootBundle.loadString('assets/fonts/HomemadeApple-LICENSE.txt'));
-  });
 }

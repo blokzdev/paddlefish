@@ -226,6 +226,44 @@ void main() {
     expect((await saved(stage, stage.files.nextSave!)).$1.map((f) => f.value), contains('82'));
   });
 
+  testWidgets('a digital signature is not broken without a word', (tester) async {
+    final stage = await Stage.open(tester);
+    final path = '${stage.root.path}/Contract.pdf';
+    void write({required bool signed}) => File(path).writeAsStringSync('''
+%PDF-1.7
+1 0 obj<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[4 0 R]/SigFlags 3>>>>endobj
+2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj
+3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Annots[4 0 R]>>endobj
+4 0 obj<</Type/Annot/Subtype/Widget/FT/Sig/T(Signature)/Rect[0 0 0 0]/P 3 0 R${signed ? '/V 5 0 R' : ''}>>endobj
+5 0 obj<</Type/Sig/Filter/Adobe.PPKLite/SubFilter/adbe.pkcs7.detached/ByteRange[0 10 20 30]/Contents<00>>>endobj
+trailer<</Root 1 0 R>>
+%%EOF
+''');
+    const mark = Markup(id: 'm', type: MarkupType.rectangle, page: 1, rect: PdfRect(100, 700, 200, 600));
+
+    write(signed: true);
+    final before = File(path).readAsBytesSync();
+    await stage.openDocument(path);
+    await viewerOf(tester).markup.add(mark);
+    await stage.waitFor(find.text('Save'));
+    await stage.tapText('Save');
+    await stage.waitFor(find.text('This document has a digital signature'));
+    await stage.shot('digital_signature');
+    stage.files.nextSave = '${stage.root.path}/changed.pdf';
+    await stage.tapText('Save a copy');
+    await stage.waitFor(find.textContaining('You are now working in "changed.pdf"'));
+    expect(File(path).readAsBytesSync(), before);
+    await stage.tapTip('Back');
+
+    // A field that is still waiting for one is nothing to ask about.
+    write(signed: false);
+    await stage.openDocument(path);
+    await viewerOf(tester).markup.add(mark);
+    await stage.waitFor(find.text('Save'));
+    await stage.tapText('Save');
+    await stage.waitFor(find.text('Saved over the original'));
+  });
+
   testWidgets('the original can still be kept after closing the document', (tester) async {
     final stage = await Stage.open(tester);
     final path = stage.fixture('claim', as: 'Claim');

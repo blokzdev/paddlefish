@@ -117,6 +117,17 @@ void main() {
     await stage.tapText('Your documents stay on this device');
     await stage.waitFor(find.text('What never leaves your device'));
     await stage.shot('privacy');
+    await stage.tapTip('Back');
+    await stage.tapText('Terms of use');
+    await stage.waitFor(find.text('Your documents are yours'));
+    await stage.shot('terms');
+    // What is bold in the file is bold here, without its stars.
+    expect(find.textContaining('**', findRichText: true), findsNothing);
+    await tester.scrollUntilVisible(find.text('hello@paddlefish.app'), 600, scrollable: find.byType(Scrollable).last);
+    await stage.tapText('hello@paddlefish.app');
+    await stage.waitFor(find.text('Write an email?'));
+    await stage.tapText('Cancel');
+    await stage.tapTip('Back');
   });
 
   testWidgets('locked and broken documents explain themselves', (tester) async {

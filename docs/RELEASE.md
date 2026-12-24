@@ -18,7 +18,7 @@ Every change goes to `main` through a pull request with green checks. What else 
 | The website | a look at it on a phone and a wide screen, light and dark | the merge itself |
 | Permissions, or anything that touches the network or what is kept | `docs/PRIVACY.md` with its date, which is the page in the app and on the website, and **Data safety** in `docs/STORE.md` | a release, and Google Play by hand |
 | What people may rely on, or who provides what | `docs/TERMS.md` with its date | the merge itself for the website, a release for the app |
-| Flutter or a package | the whole test run, and the app used by hand (`tool/try/try.sh`) | a release |
+| Flutter or a package | the whole test run, the app used by hand (`tool/try/try.sh`), and `tool/licenses.py` if PDFium or an Android library has a new version (a test notices) | a release |
 
 When something is broken in a published version, it is fixed the same way, with a version of its own. A release is never
 changed or taken back afterwards: people have it, and its number is used up.

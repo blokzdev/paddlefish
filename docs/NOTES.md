@@ -287,6 +287,7 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 - `PdfPage.render` draws form fields and `FPDF_RenderPageBitmap` alone doesn't. Compare pages drawn the same way.
 - The passes over a collection take one core each. `PART=0 OF=3` and so on share the work between three.
 - A line may start with a star, a raised number or a blank of another size. Never take its size from its first letter.
+- PDFium counts an empty signature field as a signature. Only one with a byte range has been signed.
 
 ## Pictures
 
@@ -299,6 +300,14 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   It only works outside of an isolate, and knows no TIFF.
 - What is see-through in a picture is black in its colors. Mind `a` when looking for ink or light.
 - Make test pictures with `convert`, but check them with Pillow: `convert` wrote a color page with one bit per color.
+
+## Names and licenses
+
+- On Windows, `CompanyName` in `Runner.rc` is part of the path of people's lists and signatures (`path_provider`). It says
+  Paddlefish, not Blokz Development Co., and has to stay that way.
+- Flutter's list of licenses only knows Dart packages. PDFium, what is in it, and Android's libraries are missing from it
+  without a word. `tool/licenses.py` gathers them: PDFium's from the archive that the build downloads, Google's from the
+  `third_party_licenses` files inside its libraries.
 
 ## Git and GitHub
 

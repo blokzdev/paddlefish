@@ -10,14 +10,14 @@ import 'core/library.dart';
 import 'core/services.dart';
 import 'core/settings.dart';
 import 'engine/engine.dart';
-import 'features/settings/settings_page.dart';
+import 'features/settings/licenses.dart';
 import 'ui/feedback.dart';
 
 Future<void> main(List<String> arguments) async {
   WidgetsFlutterBinding.ensureInitialized();
   DesktopFiles.arguments = arguments;
   if (kReleaseMode) ErrorWidget.builder = (_) => const Broken();
-  SettingsPage.registerLicenses();
+  registerLicenses();
   pdfrxFlutterInitialize();
   final folders = await Folders.locate();
   final services = Services(
