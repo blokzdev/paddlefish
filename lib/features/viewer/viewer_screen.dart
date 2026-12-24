@@ -226,7 +226,11 @@ class _TopBar extends StatelessWidget {
                       // Larger letters would leave room for hardly any of them.
                       child: MediaQuery.withClampedTextScaling(
                         maxScaleFactor: 1.15,
-                        child: FileName(session.source.title, style: context.text.titleMedium!),
+                        child: Semantics(
+                          container: true,
+                          header: true,
+                          child: FileName(session.source.title, style: context.text.titleMedium!),
+                        ),
                       ),
                     ),
                     // Before undo and redo, so those stay where they are when it goes. A second click may land there.

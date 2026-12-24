@@ -152,7 +152,8 @@ def memory():
 def put(fixture, name):
     """Puts a fixture among the device's own files, and returns the address other apps know it by."""
     path = f'/sdcard/Download/{name}'
-    adb('push', str(ROOT / f'test/fixtures/{fixture}.pdf'), path)
+    adb('push', str(ROOT / f'test/fixtures/{fixture}.pdf'), '/data/local/tmp/fixture.pdf')
+    shell(f"cp /data/local/tmp/fixture.pdf '{path}'")  # Made now, so that file pickers show it first.
     shell('content call --uri content://media --method scan_volume --arg external_primary')
     shell(f'am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://{path}')
     for _ in range(20):
@@ -179,13 +180,26 @@ def size_of(name):
     return int(shell(f"stat -c %s '/sdcard/Download/{name}'") or 0)
 
 
+def find_file(name):
+    """A file in Android's own file picker, which may have to be led to Downloads, or down to where it is."""
+    find_app(FILES)
+    words = re.escape(name)
+    if found := look_for(words, FILES, 5):
+        return found
+    tap('Show roots', FILES)
+    tap('Downloads', FILES)
+    for _ in range(5):
+        if found := look_for(words, FILES, 4):
+            return found
+        wide, tall = max(t.right for t in screen()), max(t.bottom for t in screen())
+        shell(f'input swipe {wide // 2} {tall * 3 // 4} {wide // 2} {tall // 3} 400')
+    raise Failed(f'The file picker does not show {name}')
+
+
 def choose(name):
     """Picks a file in Android's own file picker."""
-    find_app(FILES)
-    if not look_for(re.escape(name), FILES, 5):
-        tap('Show roots', FILES)
-        tap('Downloads', FILES)
-    tap(re.escape(name), FILES)
+    find_file(name).tap()
+    time.sleep(0.7)
 
 
 def save_here():
@@ -255,9 +269,14 @@ def scanning():
     if seen == 'scanner':
         back()
         time.sleep(2)
-    # Whatever came of that, the file picker still opens.
-    start()
-    tap('Make a PDF')
+    # Whatever came of that, the file picker still opens. Google Play services may be updating itself by now, and then
+    # Android 17 starts every app afresh that had one of its windows open.
+    for last in (False, True):
+        start()
+        tap('Make a PDF')
+        if last or look_for('Combine files'):
+            break
+        time.sleep(30)
     tap('Combine files')
     find_app(FILES)
     back()
@@ -359,7 +378,7 @@ def reading():
     tap('Search in document')
     write('Riverside')
     tap('Read them')
-    find('1 of 1')
+    find('1 of 1', seconds=90)
     time.sleep(2)
     picture('searched')
     expect(not look_for('Read them', seconds=0), 'It still offers to read what it has just read')
@@ -368,7 +387,9 @@ def reading():
     tap('More$')
     tap('Tools')
     tap('Make scans searchable')
-    find('One page can now be searched')
+    find('One page can now be searched', seconds=90)
+    if not look_for('Search in document', APP, 2):
+        tap('More$')  # A phone's bar has no room for it next to Save.
     tap('Search in document')
     write('Riverside')
     find('1 of 1')
@@ -412,11 +433,7 @@ def combining():
     start()
     tap('Make a PDF')
     tap('Combine files')
-    find_app(FILES)
-    if not look_for(r'first\.pdf', FILES, 5):
-        tap('Show roots', FILES)
-        tap('Downloads', FILES)
-    find(r'first\.pdf', FILES).hold()
+    find_file('first.pdf').hold()
     time.sleep(1)
     tap(r'second\.pdf', FILES)
     tap('(?i)(select|open)$', FILES)
@@ -494,11 +511,20 @@ JOURNEYS = [
 ]
 
 
+def install():
+    """The app as Google Play would send it if its parts are here (see build.yml), or else the APK people download."""
+    parts = [str(p) for p in sorted((ROOT / 'build/parts').glob('*.apk'))]
+    if parts:
+        print('In parts:', ', '.join(Path(p).stem for p in parts))
+        return adb('install-multiple', *parts).strip()
+    return adb('install', str(ROOT / 'build/app/outputs/flutter-apk/app-x86_64-release.apk')).strip()
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     wanted = sys.argv[1:]
     adb('uninstall', APP)
-    print(adb('install', str(ROOT / 'build/app/outputs/flutter-apk/app-x86_64-release.apk')).strip())
+    print(install())
     calm_down()
     adb('logcat', '-c')
     with (OUT / 'android.log').open('wb') as log:
@@ -521,6 +547,7 @@ def main():
                 for thing in screen():
                     if thing.words:
                         print(f'    {thing.app}: {thing.words}')
+                shell(f'pm clear {APP}')  # So that the next one starts with nothing in its way.
             sys.stdout.flush()
         time.sleep(2)
         listener.terminate()

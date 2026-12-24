@@ -43,6 +43,7 @@ class _PageThumbState extends State<PageThumb> {
               top: widget.top + travel * at,
               height: _height,
               child: Semantics(
+                container: true,
                 slider: true,
                 label: 'Page',
                 value: '$shown of $count',
@@ -50,6 +51,8 @@ class _PageThumbState extends State<PageThumb> {
                 decreasedValue: shown > 1 ? '${shown - 1} of $count' : null,
                 onIncrease: shown < count ? () => viewer.moves.step(1) : null,
                 onDecrease: shown > 1 ? () => viewer.moves.step(-1) : null,
+                onTap: () => askPage(context, viewer),
+                onTapHint: 'go to a page',
                 excludeSemantics: true,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,

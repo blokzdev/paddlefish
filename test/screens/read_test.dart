@@ -64,6 +64,15 @@ void main() {
     await stage.shot('reader');
     await stage.tapTip('Back');
 
+    // Whoever can't see the screen hears what is open, and apart from that where they are in it.
+    var semantics = tester.ensureSemantics();
+    await tester.pump();
+    expect(find.semantics.byLabel('Riverside survey report'), findsOne);
+    final page = find.semantics.byLabel('Page').evaluate().single.getSemanticsData();
+    expect(page.value, matches(r'^\d+ of \d+$'));
+    expect(page.hasAction(SemanticsAction.tap), isTrue);
+    semantics.dispose();
+
     await stage.tapTip('Search in document');
     await stage.type('river');
     await stage.settle(1500);
@@ -92,7 +101,7 @@ void main() {
     expect(find.text('Membership form'), findsNothing);
     expect(find.text('Old letter'), findsOneWidget);
     // Whoever can't see the card has two things to reach: the document, and its menu.
-    final semantics = tester.ensureSemantics();
+    semantics = tester.ensureSemantics();
     await tester.pump();
     final reachable = find.semantics.byAction(SemanticsAction.tap).evaluate().map((node) => node.getSemanticsData());
     expect(reachable.map((d) => d.label), contains(startsWith('Old letter\nStarred')));

@@ -130,6 +130,12 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   in the manifest switches that off. In a release build such an error is nothing but a line of information in the log.
 - `MergeSemantics` around a card swallows the buttons in it, for screen readers as for `uiautomator`. Describe the card with
   one `Semantics`, and leave its buttons outside.
+- The other way round, two things in a `Stack` or `Row` without any borders of their own are read out as one: the page
+  counter and the document's name were "1 of 8, Page, report". `Semantics(container: true)` keeps a thing to itself.
+- When Google Play services updates itself, Android 17 starts every app afresh that had one of its windows open, such as
+  the scanner. In the log that is `PackageUpdateActivity`.
+- What Google Play sends is not an APK of ours but parts of the bundle. CI cuts it up in the same way, and Android 16 gets
+  those. Gradle can only do it right after `flutter build appbundle`: `flutter test` leaves its own list of plugins behind.
 - `share_plus` names a file for the other app after its path, on Android and Windows, whatever names it is given. So files
   are copied under their own names first. A name can have 255 *bytes*, which in Hindi is 85 letters.
 - Java's words for a failure of our own code reach Dart as `PlatformException(error, …)`. They are for the log, not for

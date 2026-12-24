@@ -63,11 +63,20 @@ jobs:
             about=$("$tools/aapt2" dump badging "$apk")
             [[ $about == *"versionCode='$code'"* ]] || { echo "$apk isn't $code: ${about%%$'\n'*}"; exit 1; }
           done
+      - run: flutter build appbundle --release
+      # Google Play sends each device parts of it. The last set is for newer Androids, and these are for the emulator.
+      - name: Cut the bundle up, as Google Play does
+        run: |
+          (cd android && ./gradlew -q :app:makeApkFromBundleForRelease)
+          every=$(find build/app -name bundle.apks)
+          set=$(unzip -Z1 "$every" | sed -n 's/.*base-master\(.*\)\.apk/\1/p' | sort | tail -1)
+          for part in master x86_64 en xxhdpi; do unzip -joq "$every" "splits/base-$part$set.apk" -d build/parts; done
       - run: |
-          flutter build appbundle --release
           version=$(sed -n 's/^version: \(.*\)+.*/\1/p' pubspec.yaml)
           cp build/app/outputs/bundle/release/app-release.aab "build/google-play/Paddlefish-$version.aab"
         if: steps.key.outputs.found
+      - uses: actions/upload-artifact@v7
+        with: { name: parts-android, path: build/parts, if-no-files-found: error }
       - uses: actions/upload-artifact@v7
         with:
           name: paddlefish-android
@@ -100,7 +109,8 @@ jobs:
         with: { api-level: 34, arch: x86_64, script: flutter test integration_test }
 
   # Uses what is shipped, with all unused code taken out, the way someone would. On the oldest Android it runs on, on one
-  # many people have, on one with Google's scanner, and on the newest, which has larger memory pages.
+  # many people have, on one with Google's scanner, which gets the app in parts as Google Play sends it, and on the newest,
+  # which has larger memory pages.
   androids:
     needs: android
     runs-on: ubuntu-latest
@@ -117,6 +127,9 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with: { name: paddlefish-android, path: build/app/outputs/flutter-apk }
+      - uses: actions/download-artifact@v8
+        if: matrix.system == 'google_apis_playstore'
+        with: { name: parts-android, path: build/parts }
       - name: Let the emulator use the machine's own processor
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
