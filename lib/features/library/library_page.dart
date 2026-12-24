@@ -90,6 +90,10 @@ class _LibraryPageState extends State<LibraryPage> {
       if (scan == null || !mounted) return;
       if (scan) return _scan();
     }
+    return _combine();
+  }
+
+  Future<void> _combine() async {
     final files = await attempt(context, () => Incoming.pick(context));
     if (files == null || files.isEmpty || !mounted) return;
     await _show(CombinePage.route(files));
@@ -97,7 +101,7 @@ class _LibraryPageState extends State<LibraryPage> {
 
   /// Makes a PDF of what comes from the scanner, or of [shots] it took before.
   Future<void> _scan([List<String>? shots]) async {
-    final scan = await (shots == null ? scanPaper(context) : makeScan(context, shots));
+    final scan = await (shots == null ? scanPaper(context, usePictures: _combine) : makeScan(context, shots));
     if (!mounted) return;
     if (scan != null) return _show(DocumentPage.fresh(scan.name, scan.path));
     setState(_lookForLeftovers);

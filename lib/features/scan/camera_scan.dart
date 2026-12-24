@@ -12,10 +12,17 @@ import '../../ui/feedback.dart';
 import 'scan_reader.dart';
 
 /// Scans paper with the camera into a searchable PDF in our own folder. Null if the user backs out or it fails, which
-/// they have then been told.
-Future<NewFile?> scanPaper(BuildContext context) async {
+/// they have then been told. Without a scanner they are offered to [usePictures] instead.
+Future<NewFile?> scanPaper(BuildContext context, {required VoidCallback usePictures}) async {
   final services = context.services;
-  final shots = await attempt(context, () => services.files.scan(services.folders.scans));
+  final shots = await attempt(context, () async {
+    try {
+      return await services.files.scan(services.folders.scans);
+    } on NoScanner catch (e) {
+      if (context.mounted) say(context, e.message, action: 'Choose pictures', onAction: usePictures);
+      return null;
+    }
+  });
   return shots == null || shots.isEmpty || !context.mounted ? null : makeScan(context, shots);
 }
 

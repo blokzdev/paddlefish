@@ -86,6 +86,13 @@ class PageMoves extends ChangeNotifier {
   Place _here;
 
   int get page => _page;
+
+  /// [page] and the one beside it, if there is one.
+  List<int> pair(int page) {
+    if (!pdf.isLaidOut || page > pdf.layout.pageLayouts.length) return [page];
+    return pdf.layout.spreads[pdf.layout.spreadIndexOf(page)].pageNumbers.toList();
+  }
+
   Place get here => _here;
 
   /// The page we were asked to show, and where the view came to rest on it. It counts as the page being read until the

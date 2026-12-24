@@ -112,6 +112,11 @@ class FileAccessException implements Exception {
   String toString() => message;
 }
 
+/// Paper can't be scanned on this device, or not now.
+class NoScanner extends FileAccessException {
+  const NoScanner(super.message);
+}
+
 extension Fullness on FileSystemException {
   /// Whether there was no space left, as Android puts it or as Windows does.
   bool get isFull => const [28, 112].contains(osError?.errorCode);
@@ -136,6 +141,7 @@ abstract class Files {
   bool get canScan => false;
 
   /// Lets the user scan paper. The pages arrive as pictures in [folder], named in their order. Empty if they back out.
+  /// Throws [NoScanner] if there is nothing to scan with.
   /// Android may close the app to make room for the camera. Then they are there when it starts again.
   Future<List<String>> scan(String folder) async => const [];
 
@@ -242,7 +248,7 @@ class AndroidFiles extends Files {
     try {
       return await _channel.invokeMethod<T>(method, arguments);
     } on PlatformException catch (e) {
-      throw FileAccessException.from(e);
+      throw e.code == 'scan' ? NoScanner(e.message!) : FileAccessException.from(e);
     }
   }
 

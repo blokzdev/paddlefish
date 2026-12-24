@@ -187,7 +187,7 @@ void main() {
     stage.services.settings.layout = PageLayout.spread;
     await stage.settle();
     await press(stage, LogicalKeyboardKey.space);
-    expect(find.text('4 / 8'), findsOneWidget);
+    expect(find.text('4–5 / 8'), findsOneWidget);
     await stage.shot('wide_spread');
   }, variant: windows);
 

@@ -14,6 +14,7 @@ import subprocess
 import sys
 import time
 import xml.etree.ElementTree as ET
+from functools import cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -37,6 +38,11 @@ def shell(command):
     return adb('shell', command).strip()
 
 
+@cache
+def version():
+    return int(shell('getprop ro.build.version.sdk'))
+
+
 class Thing:
     """Something on the screen, in any app."""
 
@@ -53,10 +59,20 @@ class Thing:
         return f'{(self.left + self.right) // 2} {(self.top + self.bottom) // 2}'
 
     def tap(self):
-        shell(f'input tap {self.middle}')
+        self._touch(f'tap {self.middle}', 0.06)
 
     def hold(self):
-        shell(f'input swipe {self.middle} {self.middle} 1200')
+        self._touch(f'swipe {self.middle} {self.middle} 1200', 1.2)
+
+    def _touch(self, command, seconds):
+        if version() >= 29 or not re.match(FILES, self.app):
+            shell(f'input {command}')
+            return
+        # Android 7 doesn't say that its own touches are a finger's, and its file picker ignores them then. These come from
+        # the glass. Our app has to do with the others, because that is how Voice Access and the like touch it.
+        for down in (1, 0):
+            adb('emu', 'event', 'mouse', *self.middle.split(), '0', str(down))
+            time.sleep(seconds)
 
 
 def screen():
@@ -210,10 +226,6 @@ def size_of(name):
     return int(shell(f"stat -c %s '/sdcard/Download/{name}'") or 0)
 
 
-def version():
-    return int(shell('getprop ro.build.version.sdk'))
-
-
 def go_to_downloads():
     """Leads Android's own file picker to where the files lie."""
     if version() >= 29:
@@ -288,7 +300,10 @@ def starts():
 
 
 def scanning():
-    """The scanner is part of Google Play services, which a test device may lack. Then the app has to say so."""
+    """From paper to a PDF that can be searched. The scanner is part of Google Play services, which a test device may lack.
+    Then the app has to say so, and lead on to pictures."""
+    adb('push', str(ROOT / 'test/fixtures/paper.jpg'), '/sdcard/Pictures/paper.jpg')
+    shell('content call --uri content://media --method scan_volume --arg external_primary')
     start()
     for _ in range(3):
         tap('Make a PDF')
@@ -314,8 +329,15 @@ def scanning():
     for thing in screen():
         print(f'  {thing.app}: {thing.words}' if thing.words else '', end='\n' if thing.words else '')
     if seen == 'scanner':
+        # Someone who thinks better of it, and then goes through with it.
+        for _ in range(30):
+            if not look_for('Downloading', GOOGLE, 0):
+                break
+            time.sleep(4)
         back()
-        time.sleep(2)
+        tap('Make a PDF')
+        tap('Scan paper')
+        go_through_the_scanner()
     # Whatever came of that, the file picker still opens. Google Play services may be updating itself by now, and then
     # Android 17 starts every app afresh that had one of its windows open.
     for last in (False, True):
@@ -328,6 +350,41 @@ def scanning():
     find_app(FILES)
     back()
     find('Make a PDF', APP)
+
+
+def go_through_the_scanner():
+    """With a photo of a letter that lies askew on a table, because the test device's camera sees no paper."""
+    photo = None
+    for _ in range(12):
+        # Google Play services may still be fetching parts of it.
+        way = find(r'(Got it|Import from gallery|Retake)$', seconds=120)
+        way.tap()
+        time.sleep(1)
+        if 'Retake' in way.words:
+            # The pretend camera shows a house, and the scanner took it for a page. "Manual" keeps it from doing so again.
+            shell('input tap 385 2072')
+        if photo := look_for('Photo taken on', seconds=6):
+            break
+    expect(photo, 'No way to choose a photo')
+    photo.tap()
+    tap(r'(Done|Add)( \(1\))?$')
+    for _ in range(8):
+        time.sleep(3)
+        picture('scanned')
+        if look_for(r'Making a PDF|Total due', APP, 1):
+            break
+        tap(r'(Apply|Next)$', GOOGLE, 40)
+    find('Total due', APP, 90)
+    picture('paper')
+    tap('Save$', APP)
+    save_here()
+    find('Saved', APP)
+    kept = shell("ls /sdcard/Download | grep 'Riverside Boat Repair 20'")
+    print(f'  Saved as {kept}')
+    expect(kept.endswith('.pdf') and size_of(kept) > 10_000, 'What was scanned is not among the files')
+    tap('Search in document')
+    write('skiff')
+    find('1 of 1')
 
 
 def saving():
@@ -410,6 +467,8 @@ def pictures():
         go_to_downloads()
     if version() < 29 or not here or not here.enabled:
         # Android keeps apps out of whole storages and of Downloads.
+        if version() < 29:
+            tap('More options', FILES)
         tap('(?i)create new folder|new folder', FILES)
         write('Made')
         tap('(?i)ok$', FILES)

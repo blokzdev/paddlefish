@@ -221,7 +221,11 @@ class _OrganizePageState extends State<OrganizePage> {
       note: last < 0 ? 'At the end. Pick a page first to add them after it.' : 'After page $at',
       choices: [
         if (context.services.files.canScan)
-          SheetChoice(() async => [?await Incoming.scan(context)], Icons.document_scanner_outlined, 'Scan paper'),
+          SheetChoice(
+            () async => [?await Incoming.scan(context, usePictures: () => _addFrom(() => Incoming.pick(context), at))],
+            Icons.document_scanner_outlined,
+            'Scan paper',
+          ),
         SheetChoice(
           () => Incoming.pick(context),
           Icons.library_add_outlined,
@@ -231,7 +235,11 @@ class _OrganizePageState extends State<OrganizePage> {
         const SheetChoice(_noFiles, Icons.note_add_outlined, 'Empty page'),
       ],
     );
-    if (choice == null || !mounted) return;
+    if (choice != null && mounted) await _addFrom(choice, at);
+  }
+
+  /// Adds what [choice] brings after page [at].
+  Future<void> _addFrom(Future<List<Incoming>> Function() choice, int at) async {
     final List<_Leaf> added;
     if (choice == _noFiles) {
       final like = _leaves[at - 1].size;

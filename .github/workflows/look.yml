@@ -1,9 +1,9 @@
-# For now: finds out how Android 7 takes touches and how to get through Google's scanner. Goes away once that is known.
+# For now: tries the way through Google's scanner with three pretend cameras. Goes away once that is known.
 name: Look
 on:
   push:
     branches: ['claude/**']
-    paths: ['.github/workflows/look.yml', 'tool/try7/**']
+    paths: ['.github/workflows/look.yml', 'tool/smoke/**']
 permissions:
   contents: read
   actions: read
@@ -15,9 +15,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { android: 24, system: google_apis, memory: 2048M, what: seven }
-          - { android: 36, system: google_apis_playstore, memory: 4096M, what: scan }
-          - { android: '37.2', system: google_apis_playstore_ps16k, memory: 4096M, what: scan }
+          - { android: 36, camera: emulated }
+          - { android: 36, camera: none }
+          - { android: 36, camera: virtualscene }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -31,12 +31,12 @@ jobs:
         with:
           api-level: 36
           system-image-api-level: ${{ matrix.android }}
-          target: ${{ matrix.system }}
+          target: google_apis_playstore
           arch: x86_64
           profile: pixel_6
-          ram-size: ${{ matrix.memory }}
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated
-          script: python3 tool/try7/look.py ${{ matrix.what }}
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back ${{ matrix.camera }}
+          script: python3 tool/smoke/android.py scanning
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: 'look-${{ matrix.android }}', path: build/smoke, if-no-files-found: ignore }
+        with: { name: 'look-${{ matrix.camera }}', path: build/smoke, if-no-files-found: ignore }

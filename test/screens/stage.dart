@@ -40,6 +40,9 @@ class StageFiles extends DesktopFiles {
 
   /// Pictures the camera will come back with. Null on a device without one.
   List<String>? nextScan;
+
+  /// Why there is no scanner, if there is none.
+  String? noScanner;
   final shared = <String>[];
 
   @override
@@ -55,6 +58,7 @@ class StageFiles extends DesktopFiles {
 
   @override
   Future<List<String>> scan(String folder) async => [
+    if (noScanner case final why?) throw NoScanner(why),
     for (final (i, path) in nextScan!.indexed) File(path).copySync('$folder/scan-$i.jpg').path,
   ];
 

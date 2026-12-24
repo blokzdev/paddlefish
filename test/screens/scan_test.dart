@@ -139,6 +139,40 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('without a scanner, pictures do', (tester) async {
+    await startEngine();
+    final real = await PdfDocument.openFile('test/fixtures/report.pdf');
+    await scanOf(real, 2);
+    final stage = await Stage.open(tester, reader: StageReader(real), nextScan: const []);
+    stage.files
+      ..noScanner =
+          "The scanner comes with Google Play services, which isn't ready on this device. Try again in a moment, or use "
+          'pictures you have.'
+      ..nextPick = ['build/shots/engine/read-source-1.png'];
+    await stage.tapText('Make a PDF');
+    await stage.tapText('Scan paper');
+    await stage.waitFor(find.textContaining("isn't ready on this device"));
+    await stage.settle();
+    await stage.shot('scan_none');
+    await tester.tap(find.text('Choose pictures'));
+    await stage.waitFor(find.text('read-source-1'));
+    await stage.tapTip('Back');
+
+    // Among the pages of a document they go where the scanned ones would have gone.
+    await stage.openDocument(stage.fixture('letter', as: 'A letter'));
+    await stage.tapTip('More');
+    await stage.tapText('Organize pages');
+    await stage.settle();
+    await stage.tapText('Add pages');
+    await stage.tapText('Scan paper');
+    await stage.waitFor(find.textContaining("isn't ready on this device"));
+    await stage.settle();
+    await tester.tap(find.text('Choose pictures'));
+    await stage.waitFor(find.textContaining('1 selected'));
+    await stage.shot('scan_none_added');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('reader view offers to read a scan', (tester) async {
     await startEngine();
     final real = await PdfDocument.openFile('test/fixtures/report.pdf');

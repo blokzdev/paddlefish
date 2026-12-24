@@ -5,7 +5,9 @@ import android.content.IntentSender
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.MotionEvent
 import android.view.WindowManager
+import com.google.mlkit.common.MlKitException
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
@@ -74,6 +76,11 @@ class MainActivity : FlutterActivity() {
         channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.paddlefish/files")
         channel.setMethodCallHandler(::handle)
         reader = TextReader(flutterEngine.dartExecutor.binaryMessenger)
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        val touch = event.byFinger() ?: return super.dispatchTouchEvent(event)
+        return super.dispatchTouchEvent(touch).also { touch.recycle() }
     }
 
     override fun onDestroy() {
@@ -171,7 +178,10 @@ class MainActivity : FlutterActivity() {
                 .build()
             GmsDocumentScanning.getClient(options).getStartScanIntent(this)
                 .addOnSuccessListener { if (pending === next) open(it, next) }
-                .addOnFailureListener { fail(next, "scan", NO_SCANNER, it) }
+                .addOnFailureListener {
+                    val isTooSmall = (it as? MlKitException)?.errorCode == MlKitException.UNSUPPORTED
+                    fail(next, "scan", if (isTooSmall) TOO_SMALL else NO_SCANNER, it)
+                }
         } catch (e: RuntimeException) {
             fail(next, "scan", NO_SCANNER, e)
         }
@@ -315,7 +325,9 @@ class MainActivity : FlutterActivity() {
         const val REQUEST_SCAN = 4103
         const val REQUEST_FOLDER = 4104
         const val NO_SCANNER = "The scanner comes with Google Play services, which isn't ready on this device. " +
-            "Try again in a moment, or make a PDF from pictures instead."
+            "Try again in a moment, or use pictures you have."
+        const val TOO_SMALL = "Google's scanner needs more memory than this device has. " +
+            "Take pictures of the pages with the camera, and make a PDF of those."
         const val HANDLED = "app.paddlefish.handled"
         const val WAITING = "app.paddlefish.waiting"
     }

@@ -154,6 +154,15 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   Downloads holds only what came from the internet. `EXTRA_SHOW_ADVANCED` changes that. It is hidden in the SDK, and was
   called something else before Android 10, so both names are given. The picker's source says so (`Shared.java`).
 - On Android 7 `uiautomator` gives what a Flutter button does with an empty line before it.
+- Not every touch says that it is a finger's. Those of Voice Access, Switch Access and the like come as `TOOL_TYPE_UNKNOWN`,
+  on Android 15 too, and so do those of `adb shell input` up to Android 11. Flutter's `supportedDevices` leaves them out,
+  so holding a word did nothing. `Touch.kt` makes them a finger's before Flutter gets them. The file picker of Android 7
+  ignores them as well, which looks as if a tap had missed. `adb emu event mouse X Y 0 1`, and then `0 0`, comes from the
+  emulator's glass and counts as a finger everywhere.
+- Google's scanner can be tested without paper: its "Import from gallery" takes a photo and finds the page in it.
+  `tool/smoke/android.py` goes that way with `test/fixtures/paper.jpg`, a letter that lies askew on a table.
+- Google's scanner says `UNSUPPORTED` on devices with less than 1.7 GB of memory, and that is for good. Anything else may
+  pass: it is fetched at the first call, which takes seconds to minutes.
 - Android 7's emulator stops for good while starting if it has 4 GB of memory, without a word: every `adb shell` just hangs,
   and the emulator action waits for it until the job's time is up. With 2 GB it starts in a minute. (Found by starting it
   in six ways at once in a workflow of its own, which takes two minutes. Do that sooner.)

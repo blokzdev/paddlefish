@@ -176,8 +176,11 @@ are gone through, and nothing is released until they work in the build that peop
   with the user nor with us, and a document that could only be replaced halfway is put back as it was
 - [x] On Android 7 to 10, too, a document has its name, and the file picker shows all of the device's storage
 - [x] What goes wrong is said in words that help, also when nobody waited for the work, and never in those of the system
-- [ ] A test uses the shipped app on Android 7, 14, 16 with Google's scanner, and 17: scan, open, save, share, print, rename,
-  read a scan in all three ways, passwords, links, and the app being closed meanwhile
+- [x] A test uses the shipped app on Android 7, 14, 16 and 17: open, save, share, print, rename, read a scan in all three ways,
+  passwords, links, and the app being closed meanwhile
+- [x] On 16 and 17 it goes all the way from a photo of a letter through Google's scanner to a saved PDF that can be searched
+- [x] Without a scanner the app says why, and leads on to pictures
+- [x] Voice Access and other aids that touch the screen for someone can hold and drag, too
 - [x] Hundreds of real documents are read, split, merged and signed without a slip
 - [x] What a screen reader says is right on every main screen
 - [x] Very large scans take no more memory than they must: a new version is written bit by bit, not put together first
@@ -215,12 +218,13 @@ Scanning failed on every phone in 1.0.1, and took "Open PDF" down with it. 1.0.2
 rest of the way, from the camera to a PDF that can be searched, kept and sent.
 - [x] A picker or scanner that fails says why, and never gets in the way of the next one
 - [x] The check on Android uses the shrunk release build: it scans, picks a file and searches a scan
-- [ ] Every state of Google's scanner has its own words and a way on: loading, too old, missing, too little memory. Without
-  it, a photo from the camera app or pictures do the job
+- [x] Google's scanner has its own words and a way on when it isn't ready, and when the device has too little memory for it
+- [ ] Without it, the camera app takes the photos, and the page is found in them
 - [ ] Nothing that was scanned is lost when Android closes the app behind the scanner, or when reading is stopped
 - [ ] Pages can be added to a scan, taken again, put in order and turned, without starting over
 - [ ] Making the PDF counts its pages in whole words on every screen, and its name makes sense later
 - [ ] Words are found on tilted, creased, dim and closely printed pages, receipts and columns. A set of photos tests it
+- [ ] Words that stand close are kept apart: "pump and" was read as "pumpand", and "hose, replaced" lost its space
 - [ ] Testers go the whole way with a stack of paper, and what they stumble over is mended
 
 ## Phase 30 – Every language
