@@ -44,6 +44,7 @@ class Thing:
         of = node.attrib
         self.words = [w for w in (of.get('text'), of.get('content-desc'), of.get('hint')) if w]
         self.app, self.enabled = of.get('package', ''), of.get('enabled') == 'true'
+        self.is_button = of.get('clickable') == 'true'
         self.left, self.top, self.right, self.bottom = map(int, re.findall(r'-?\d+', of['bounds']))
 
     @property
@@ -66,13 +67,27 @@ def screen():
     return [Thing(node) for node in ET.fromstring(found[0]).iter('node') if 'bounds' in node.attrib]
 
 
+def clear_the_way(things):
+    """Closes what the device says about another app that hangs. If ours does, that is what we are here for."""
+    for thing in things:
+        for words in thing.words if thing.app == 'android' else []:
+            if re.search(r"isn.t responding|keeps stopping|has stopped", words):
+                if 'Paddlefish' in words:
+                    raise Failed(words)
+                print(f'  In the way: {words}', flush=True)
+                next((t for t in things if 'Close app' in t.words), thing).tap()
+                return
+
+
 def look_for(words, app='', seconds=20):
-    """The first thing whose words start with [words], or None."""
+    """The first thing whose words start with [words], above all one that can be tapped, or None."""
     until = time.time() + seconds
     while True:
-        for thing in screen():
-            if re.match(app or '', thing.app) and any(re.match(words, w) for w in thing.words):
-                return thing
+        things = screen()
+        found = [t for t in things if re.match(app or '', t.app) and any(re.match(words, w) for w in t.words)]
+        if found:
+            return next((t for t in found if t.is_button), found[0])
+        clear_the_way(things)
         if time.time() > until:
             return None
         time.sleep(0.5)
@@ -114,6 +129,20 @@ def picture(name):
     (OUT / f'android-{name}.png').write_bytes(adb('exec-out', 'screencap', '-p', binary=True))
 
 
+def first_letters():
+    """Where the first dark letters below the app's bar are."""
+    top = find('More$', APP).bottom + 10
+    raw = adb('exec-out', 'screencap', binary=True)
+    wide, tall = (int.from_bytes(raw[i:i + 4], 'little') for i in (0, 4))
+    colors = raw[-wide * tall * 4:]  # What comes before is longer on newer versions.
+    for y in range(top, tall):
+        row = colors[y * wide * 4:(y + 1) * wide * 4]
+        for x in range(wide // 10, wide * 9 // 10):
+            if max(row[x * 4:x * 4 + 3]) < 90:
+                return x + wide // 120, y + wide // 80
+    raise Failed('There are no letters on the page')
+
+
 def expect(true, otherwise):
     if not true:
         raise Failed(otherwise)
@@ -121,7 +150,7 @@ def expect(true, otherwise):
 
 def calm_down():
     """Waits until a device that has just started is done with itself, or everything takes ten times as long."""
-    for _ in range(18):
+    for _ in range(36):
         busy = float((shell('cat /proc/loadavg').split() or ['0'])[0])
         print(f'  The device is this busy: {busy}', flush=True)
         if busy < 3:
@@ -357,18 +386,21 @@ def pictures():
     tap('Every page')
     tap('Save', APP, 60)
     find_app(FILES)
-    if not look_for('(?i)(use this folder|select)$', FILES, 5):
+    use = '(?i)(use this folder|select)$'
+    here = look_for(use, FILES, 5)
+    if not here or not here.enabled:
         # Android keeps apps out of whole storages and of Downloads.
         tap('(?i)create new folder|new folder', FILES)
         write('Made')
         tap('(?i)ok$', FILES)
-    tap('(?i)(use this folder|select)$', FILES)
+        time.sleep(3)
+    tap(use, FILES)
     if allow := look_for('(?i)allow$', FILES, 5):
         allow.tap()
     find(r'\d+ files saved in "')
     picture('pictures')
-    made = shell('ls /sdcard/Download/Made').split('\n')
-    print(f'  {len(made)} files in the new folder')
+    made = shell('ls /sdcard/Made /sdcard/Download/Made 2>/dev/null').split('\n')
+    print(f'  In the new folder: {made}')
     expect(any('.jpg' in name for name in made), 'There are no pictures in the new folder')
 
 
@@ -396,8 +428,7 @@ def reading():
 
     open_pdf('scan', 'holding.pdf', over_changes=True)
     time.sleep(2)
-    bar, wide = find('More$', APP), max(t.right for t in screen())
-    x, y = int(wide * 0.2), int(bar.bottom + wide * 0.17)
+    x, y = first_letters()
     shell(f'input swipe {x} {y} {x} {y} 1200')
     tap('Copy$')
     find('Copied')
