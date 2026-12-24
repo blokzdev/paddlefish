@@ -68,9 +68,9 @@ class Incoming {
     }
   }
 
-  /// Scans paper with the camera. Null if the user backs out, or wants to [usePictures] because there is no scanner.
-  static Future<Incoming?> scan(BuildContext context, {required VoidCallback usePictures}) async {
-    final scan = await scanPaper(context, usePictures: usePictures);
+  /// Scans paper with the camera, or makes a scan of photos where there is none. Null if the user backs out.
+  static Future<Incoming?> scan(BuildContext context) async {
+    final scan = await (context.services.files.canScan ? scanPaper(context) : scanPhotos(context));
     return scan == null ? null : Incoming(scan.name, scan.path, await PdfDocument.openFile(scan.path));
   }
 

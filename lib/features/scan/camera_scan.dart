@@ -9,35 +9,44 @@ import '../../core/services.dart';
 import '../../engine/engine.dart';
 import '../../engine/pictures.dart';
 import '../../ui/feedback.dart';
+import 'paper_page.dart';
 import 'scan_reader.dart';
 
 /// Scans paper with the camera into a searchable PDF in our own folder. Null if the user backs out or it fails, which
-/// they have then been told. Without a scanner they are offered to [usePictures] instead.
-Future<NewFile?> scanPaper(BuildContext context, {required VoidCallback usePictures}) async {
+/// they have then been told. Without Google's scanner, the camera app and [PaperPage] do.
+Future<NewFile?> scanPaper(BuildContext context) async {
   final services = context.services;
+  var hasScanner = true;
   final shots = await attempt(context, () async {
     try {
       return await services.files.scan(services.folders.scans);
     } on NoScanner catch (e) {
-      if (context.mounted) say(context, e.message, action: 'Choose pictures', onAction: usePictures);
-      return null;
+      debugPrint('$e');
+      hasScanner = false;
+      return const <String>[];
     }
   });
-  return shots == null || shots.isEmpty || !context.mounted ? null : makeScan(context, shots);
+  if (!context.mounted) return null;
+  if (!hasScanner) return Navigator.push(context, PaperPage.route(startsWith: PhotoSource.camera));
+  return shots == null || shots.isEmpty ? null : makeScan(context, Future.value(shots), kept: shots);
 }
+
+/// Makes a scan of photos of paper that the user has. Null if they back out.
+Future<NewFile?> scanPhotos(BuildContext context) =>
+    Navigator.push(context, PaperPage.route(startsWith: PhotoSource.files));
 
 /// Pages that were scanned, but that there is no PDF of yet: the app was closed in between, or it failed.
 List<String> leftScans(Folders folders) =>
     [for (final file in Directory(folders.scans).listSync().whereType<File>()) file.path]..sort();
 
-/// Makes a searchable PDF of the pages in [shots], which are kept until it is there. Null if that fails, which the user
-/// has then been told.
-Future<NewFile?> makeScan(BuildContext context, List<String> shots) async {
+/// Makes a searchable PDF of [pages], which are pictures. Those that are [kept] go once it is there. Null if that fails,
+/// which the user has then been told.
+Future<NewFile?> makeScan(BuildContext context, Future<List<String>> pages, {required List<String> kept}) async {
   final services = context.services;
   final now = DateTime.now().toString(), day = now.substring(0, 10);
   return attemptInSteps(context, 'Making a PDF', stop: 'Skip', (progress) async {
     final pictures = <Picture>[];
-    for (final path in shots) {
+    for (final path in await pages) {
       final picture = await preparePicture(await File(path).readAsBytes());
       if (picture == null) throw const EngineException('The scanned pages could not be read. Please scan them again.');
       pictures.add(picture);
@@ -45,9 +54,7 @@ Future<NewFile?> makeScan(BuildContext context, List<String> shots) async {
     final path = services.folders.workFile();
     await services.engine.fromPictures(pictures, path);
     final (path: searchable, :title) = await readPictures(services, path, progress);
-    for (final path in shots) {
-      await File(path).delete();
-    }
+    kept.forEach(dropFile);
     return (
       name: title == null ? 'Scan $day ${now.substring(11, 16).replaceAll(':', '.')}' : '$title $day',
       path: searchable,

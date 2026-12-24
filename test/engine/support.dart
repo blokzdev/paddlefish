@@ -179,3 +179,43 @@ PageReading slipped(ScanPicture picture, PageReading reading) => PageReading(pic
               : v - (w.corners[7] - w.corners[1]) * 0.3,
       ]),
 ]);
+
+/// A photo of the page that is the picture at [page], lying on a table with its corners at [on], which are shares of the
+/// photo. The light falls in from the left.
+File photoOfPaper(
+  String page,
+  String to, {
+  List<(double, double)> on = const [(0.2, 0.12), (0.74, 0.16), (0.82, 0.9), (0.12, 0.84)],
+  int width = 1500,
+  int height = 1800,
+}) {
+  final sheet = img.decodeImage(File(page).readAsBytesSync())!.convert(format: img.Format.uint8, numChannels: 3);
+  final photo = img.Image(width: width, height: height), chance = Random(7);
+  final [p, q, r, s] = [for (final (x, y) in on) (x * width, y * height)];
+  // From the sheet to the photo: (a x + b y + c, d x + e y + f) / (g x + h y + 1), with x and y from 0 to 1.
+  final ex = p.$1 - q.$1 + r.$1 - s.$1, ey = p.$2 - q.$2 + r.$2 - s.$2;
+  final ax = q.$1 - r.$1, ay = q.$2 - r.$2, bx = s.$1 - r.$1, by = s.$2 - r.$2, size = ax * by - bx * ay;
+  final g = (ex * by - bx * ey) / size, h = (ax * ey - ex * ay) / size;
+  final a = q.$1 - p.$1 + g * q.$1, b = s.$1 - p.$1 + h * s.$1, c = p.$1;
+  final d = q.$2 - p.$2 + g * q.$2, e = s.$2 - p.$2 + h * s.$2, f = p.$2;
+  for (final dot in photo) {
+    final x = dot.x.toDouble(), y = dot.y.toDouble();
+    final z = (d * h - e * g) * x + (b * g - a * h) * y + a * e - b * d;
+    final u = ((e - f * h) * x + (c * h - b) * y + b * f - c * e) / z;
+    final v = ((f * g - d) * x + (a - c * g) * y + c * d - a * f) / z;
+    final light = 1.0 - 0.35 * x / width, grain = chance.nextInt(8);
+    if (u >= 0 && u < 1 && v >= 0 && v < 1) {
+      final seen = sheet.getPixelInterpolate(
+        u * (sheet.width - 1),
+        v * (sheet.height - 1),
+        interpolation: img.Interpolation.linear,
+      );
+      dot.setRgb(seen.r * 0.9 * light, seen.g * 0.88 * light, seen.b * 0.84 * light);
+    } else {
+      dot.setRgb((112 + grain) * light, (78 + grain) * light, (52 + grain) * light);
+    }
+  }
+  return File(to)
+    ..createSync(recursive: true)
+    ..writeAsBytesSync(img.encodeJpg(photo, quality: 92));
+}

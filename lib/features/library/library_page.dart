@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import '../../core/files.dart';
 import '../../core/library.dart';
 import '../../core/services.dart';
+import '../../engine/native.dart' show dropFile;
 import '../../ui/feedback.dart';
 import '../../ui/file_name.dart';
 import '../../ui/mark.dart';
@@ -16,6 +17,7 @@ import '../../ui/tokens.dart';
 import '../document/document_page.dart';
 import '../document/session.dart';
 import '../scan/camera_scan.dart';
+import '../scan/paper_page.dart';
 import '../settings/settings_page.dart';
 import '../tools/combine_page.dart';
 import '../tools/incoming.dart';
@@ -34,7 +36,7 @@ class _LibraryPageState extends State<LibraryPage> {
 
   // What the app was closed on before it was finished.
   late List<RecoveredDocument> _recovered;
-  late List<String> _scans;
+  late List<String> _scans, _photos;
 
   @override
   void initState() {
@@ -46,6 +48,7 @@ class _LibraryPageState extends State<LibraryPage> {
     final folders = context.services.folders;
     _recovered = RecoveredDocument.all(folders);
     _scans = leftScans(folders);
+    _photos = leftPhotos(folders);
   }
 
   @override
@@ -63,34 +66,36 @@ class _LibraryPageState extends State<LibraryPage> {
     if (mounted) await _show(DocumentPage.route(source, recovered: recovered));
   }
 
-  String get _makes => context.services.files.canScan ? 'Make a PDF' : 'Combine files into a PDF';
-
   /// Starts a new document from files the user picks.
   Future<void> _make({Rect? from}) async {
-    if (context.services.files.canScan) {
-      final scan = await showChoices<bool>(
-        context,
-        from: from,
-        title: 'Make a PDF',
-        choices: const [
-          SheetChoice(
-            true,
-            Icons.document_scanner_outlined,
-            'Scan paper',
-            detail: "With the camera, in Google's scanner",
-          ),
-          SheetChoice(
-            false,
-            Icons.library_add_outlined,
-            'Combine files',
-            detail: 'Join PDFs and pictures into one PDF',
-          ),
-        ],
-      );
-      if (scan == null || !mounted) return;
-      if (scan) return _scan();
-    }
-    return _combine();
+    final canScan = context.services.files.canScan;
+    final start = await showChoices<VoidCallback>(
+      context,
+      from: from,
+      title: 'Make a PDF',
+      choices: [
+        canScan
+            ? SheetChoice(
+                () => _scan(scanPaper(context)),
+                Icons.document_scanner_outlined,
+                'Scan paper',
+                detail: 'With the camera',
+              )
+            : SheetChoice(
+                () => _scan(scanPhotos(context)),
+                Icons.document_scanner_outlined,
+                'Photos of paper',
+                detail: 'Pages laid flat and made white',
+              ),
+        SheetChoice(
+          _combine,
+          Icons.library_add_outlined,
+          'Combine files',
+          detail: 'Join PDFs and pictures into one PDF',
+        ),
+      ],
+    );
+    if (mounted) start?.call();
   }
 
   Future<void> _combine() async {
@@ -99,9 +104,9 @@ class _LibraryPageState extends State<LibraryPage> {
     await _show(CombinePage.route(files));
   }
 
-  /// Makes a PDF of what comes from the scanner, or of [shots] it took before.
-  Future<void> _scan([List<String>? shots]) async {
-    final scan = await (shots == null ? scanPaper(context, usePictures: _combine) : makeScan(context, shots));
+  /// Opens the PDF that comes of paper.
+  Future<void> _scan(Future<NewFile?> coming) async {
+    final scan = await coming;
     if (!mounted) return;
     if (scan != null) return _show(DocumentPage.fresh(scan.name, scan.path));
     setState(_lookForLeftovers);
@@ -153,7 +158,7 @@ class _LibraryPageState extends State<LibraryPage> {
                           Builder(
                             builder: (button) => FloatingActionButton(
                               heroTag: 'make',
-                              tooltip: _makes,
+                              tooltip: 'Make a PDF',
                               backgroundColor: context.palette.raised,
                               foregroundColor: context.colors.primary,
                               onPressed: () => _make(from: button.place),
@@ -175,6 +180,7 @@ class _LibraryPageState extends State<LibraryPage> {
                     slivers: [
                       SliverToBoxAdapter(child: _searching ? _searchBar(context) : _header(context, all.isNotEmpty)),
                       if (_scans.isNotEmpty) SliverToBoxAdapter(child: _scansCard()),
+                      if (_photos.isNotEmpty) SliverToBoxAdapter(child: _photosCard()),
                       for (final r in _recovered) SliverToBoxAdapter(child: _recoveredCard(r)),
                       if (all.isEmpty)
                         SliverFillRemaining(
@@ -192,7 +198,7 @@ class _LibraryPageState extends State<LibraryPage> {
                               Builder(
                                 builder: (button) => TextButton(
                                   onPressed: () => _make(from: button.place),
-                                  child: Text(_makes),
+                                  child: const Text('Make a PDF'),
                                 ),
                               ),
                             ],
@@ -334,7 +340,15 @@ class _LibraryPageState extends State<LibraryPage> {
         File(path).deleteSync();
       }
     },
-    onContinue: () => _scan(_scans),
+    onContinue: () => _scan(makeScan(context, Future.value(_scans), kept: _scans)),
+  );
+
+  Widget _photosCard() => _keptCard(
+    _photos.length == 1 ? 'The photo of your page was kept' : 'The ${_photos.length} photos of your pages were kept',
+    question: _photos.length == 1 ? 'Throw this photo away?' : 'Throw these photos away?',
+    loss: 'There is no PDF of ${_photos.length == 1 ? 'it' : 'them'} yet.',
+    onDiscard: () => _photos.forEach(dropFile),
+    onContinue: () => _scan(Navigator.push(context, PaperPage.route(photos: _photos))),
   );
 
   /// Offers to go on with something the app was closed on, or to throw it away.

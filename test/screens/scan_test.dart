@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paddlefish/features/document/session.dart';
@@ -17,6 +18,9 @@ void main() {
     await doc.dispose();
     return text;
   }
+
+  Finder called(String label) =>
+      find.byWidgetPredicate((w) => w is Semantics && w.properties.label == label, description: label);
 
   testWidgets('a scan is read when a search comes up empty, and can then be redacted', (tester) async {
     await startEngine();
@@ -139,24 +143,83 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('without a scanner, pictures do', (tester) async {
+  testWidgets('without a scanner, the camera app and photos do', (tester) async {
     await startEngine();
     final real = await PdfDocument.openFile('test/fixtures/report.pdf');
     await scanOf(real, 2);
     final stage = await Stage.open(tester, reader: StageReader(real), nextScan: const []);
-    stage.files
-      ..noScanner =
-          "The scanner comes with Google Play services, which isn't ready on this device. Try again in a moment, or use "
-          'pictures you have.'
-      ..nextPick = ['build/shots/engine/read-source-1.png'];
+    final photos = [
+      for (final n in [1, 2]) photoOfPaper('build/shots/engine/read-source-$n.png', '${stage.root.path}/IMG_$n.jpg'),
+    ];
+    final folder = Directory(stage.services.folders.photos);
+    // Backing out of the camera leaves a page that says what it is for.
+    stage.files.noScanner = "Google's scanner isn't ready on this device.";
     await stage.tapText('Make a PDF');
     await stage.tapText('Scan paper');
-    await stage.waitFor(find.textContaining("isn't ready on this device"));
+    await stage.waitFor(find.text('One photo for each page'));
+    await stage.shot('paper_none');
+    stage.files.nextPhoto = photos.first.path;
+    await stage.tapText('Take a photo');
+    await stage.waitFor(called('Page 1 of 1'));
+    await stage.settle(2500);
+    await stage.shot('paper_one');
+    expect(find.textContaining('No paper found'), findsNothing);
+
+    // More of them, from the camera or from files.
+    stage.files.nextPick = [photos.last.path];
+    await stage.tapTip('Add pictures');
+    await stage.waitFor(called('Page 2 of 2'));
+    await stage.settle(2500);
+    await stage.shot('paper_two');
+
+    // The corners can be pulled to where they belong.
+    await stage.tapText('Corners');
+    await stage.waitFor(find.text('As found'));
     await stage.settle();
-    await stage.shot('scan_none');
-    await tester.tap(find.text('Choose pictures'));
-    await stage.waitFor(find.text('read-source-1'));
+    await stage.shot('paper_corners');
+    final photo = tester.getRect(called('The photo, with a frame around the paper'));
+    final finger = await tester.startGesture(photo.topLeft + Offset(photo.width * 0.2, photo.height * 0.12));
+    await finger.moveBy(const Offset(-20, 30));
+    await stage.settle(200);
+    await stage.shot('paper_glass');
+    await finger.up();
+    await stage.tapText('As found');
+    await stage.tapText('Done');
+
+    // A page can be turned, left as it was photographed, taken again and removed, and that can be taken back.
+    await stage.tapText('Turn');
+    await stage.tapText('Clean');
+    await stage.settle(2500);
+    await stage.shot('paper_turned');
+    for (var i = 0; i < 3; i++) {
+      await stage.tapText('Turn');
+    }
+    await stage.tapText('Clean');
+    await stage.settle(2500);
+    await stage.tapText('Retake');
+    await stage.settle(2500);
+    expect(called('Page 2 of 2'), findsOneWidget);
+    await stage.tapText('Remove');
+    expect(called('Page 1 of 1'), findsOneWidget);
+    await stage.tapText('Undo');
+    expect(called('Page 2 of 2'), findsOneWidget);
+    expect(folder.listSync(), hasLength(3));
+
+    // Leaving asks first.
     await stage.tapTip('Back');
+    await stage.waitFor(find.text('Throw these photos away?'));
+    await stage.tapText('Cancel');
+    await stage.tapText('Make PDF');
+    await stage.waitFor(find.textContaining('Chapter 1'));
+    await stage.settle(1500);
+    await stage.shot('paper_made');
+    expect(folder.listSync(), isEmpty);
+    final kept = RecoveredDocument.all(stage.services.folders).single;
+    expect(await textOf(kept.file.path), contains('Maya Lindqvist'));
+    expect(await textOf(kept.file.path, 2), isNotEmpty);
+    await stage.tapTip('Back');
+    await stage.tapText('Throw it away');
+    await stage.settle();
 
     // Among the pages of a document they go where the scanned ones would have gone.
     await stage.openDocument(stage.fixture('letter', as: 'A letter'));
@@ -165,11 +228,52 @@ void main() {
     await stage.settle();
     await stage.tapText('Add pages');
     await stage.tapText('Scan paper');
-    await stage.waitFor(find.textContaining("isn't ready on this device"));
-    await stage.settle();
-    await tester.tap(find.text('Choose pictures'));
+    await stage.waitFor(called('Page 1 of 1'));
+    await stage.tapText('Make PDF');
     await stage.waitFor(find.textContaining('1 selected'));
-    await stage.shot('scan_none_added');
+    await stage.shot('paper_added');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('photos of paper become a PDF at a computer, and are kept if the app is closed', (tester) async {
+    await startEngine();
+    final real = await PdfDocument.openFile('test/fixtures/report.pdf');
+    await scanOf(real, 2);
+    final photo = photoOfPaper('build/shots/engine/read-source-1.png', 'build/shots/engine/IMG_1.jpg');
+    final stage = await Stage.open(
+      tester,
+      size: const Size(1280, 800),
+      reader: StageReader(real),
+      before: (folders) => photo.copySync('${folders.photos}/1766000000000000-0000.jpg'),
+    );
+    await stage.waitFor(find.text('The photo of your page was kept'));
+    await stage.shot('paper_kept');
+    await tester.tap(find.text('Continue'));
+    await stage.waitFor(called('Page 1 of 1'));
+    stage.files.nextPick = [photo.path, photo.path, stage.fixture('report', as: 'Not a picture')];
+    await stage.tapTip('Add pictures');
+    await stage.waitFor(find.textContaining("can't be read"));
+    await stage.settle(3000);
+    expect(called('Page 2 of 3'), findsOneWidget);
+    await stage.shot('paper_wide');
+    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+    await stage.settle();
+    expect(called('Page 2 of 2'), findsOneWidget);
+    await stage.tapTip('Back');
+    await stage.waitFor(find.text('Throw these photos away?'));
+    await stage.tapText('Throw away');
+    expect(find.textContaining('kept'), findsNothing);
+    expect(Directory(stage.services.folders.photos).listSync(), isEmpty);
+
+    stage.files.nextPick = [photo.path];
+    await stage.tapText('Make a PDF');
+    await stage.shot('paper_make');
+    await stage.tapText('Photos of paper');
+    await stage.waitFor(called('Page 1 of 1'));
+    await stage.tapText('Make PDF');
+    await stage.waitFor(find.byTooltip('Back'));
+    await stage.settle(1500);
+    expect(await textOf(RecoveredDocument.all(stage.services.folders).single.file.path), contains('Maya Lindqvist'));
     expect(tester.takeException(), isNull);
   });
 
