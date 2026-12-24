@@ -122,6 +122,10 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      # A question to a device that is just starting may never be answered. The next one is. (The brackets keep this from
+      # finding itself.)
+      - name: Give up on questions that hang
+        run: nohup sh -c "while sleep 10; do pkill --older 30 -f 'emulator-5554[ ]shell'; done" > /dev/null 2>&1 &
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 36

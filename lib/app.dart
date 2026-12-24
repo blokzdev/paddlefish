@@ -30,6 +30,7 @@ class _PaddlefishAppState extends State<PaddlefishApp> {
     super.initState();
     _lifecycle = AppLifecycleListener(
       onExitRequested: () async => await widget.services.mayLeave() ? AppExitResponse.exit : AppExitResponse.cancel,
+      onResume: widget.services.library.refresh,
     );
     _incoming = widget.services.files.incoming.listen(_open, onError: _refuse);
     // Work that nobody waits for, such as keeping changes safe, can fail as well. What is only of use to us is logged.

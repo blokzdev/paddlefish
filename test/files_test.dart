@@ -65,6 +65,17 @@ void main() {
     expect(paths.map(p.basename), ['Page.pdf', 'Page (2).pdf']);
   });
 
+  test('a saved file says of what kind it is, whatever name was typed, and replaces nothing unasked', () {
+    final folder = Directory.systemTemp.createTempSync('names').path;
+    String named(String name, [FileKind kind = FileKind.pdf]) =>
+        p.basename(DesktopFiles.withExtension(p.join(folder, name), kind));
+    expect(['Report', 'Report v1.2', 'Report.PDF'].map(named), ['Report.pdf', 'Report v1.2.pdf', 'Report.PDF']);
+    expect([named('a.jpeg', FileKind.jpeg), named('a', FileKind.jpeg)], ['a.jpeg', 'a.jpg']);
+    File(p.join(folder, 'Report v1.2.pdf')).createSync();
+    // Asked about by the system in one case, and not in the other.
+    expect(['Report v1.2.pdf', 'Report v1.2'].map(named), ['Report v1.2.pdf', 'Report v1.2 (2).pdf']);
+  });
+
   test('a document that another app may not hand over is reported', () async {
     final android = AndroidFiles();
     final heard = expectLater(

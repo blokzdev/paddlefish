@@ -133,6 +133,8 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   are copied under their own names first. A name can have 255 *bytes*, which in Hindi is 85 letters.
 - Java's words for a failure of our own code reach Dart as `PlatformException(error, …)`. They are for the log, not for
   people: `FileAccessException.from`.
+- `adb shell` may hang for good while an old Android starts, and the emulator action waits for it until the job's time is up.
+  A loop in the workflow ends such calls, and the action asks again.
 - `uiautomator dump` works on Flutter: asking for it switches on the descriptions for screen readers, which are then in
   `content-desc`. That is how `tool/smoke/android.py` presses buttons in a release build.
 - `tool/smoke/` prints its figures in the logs of `on-android` and `windows`. In December 2026: Android starts in 1.0 to
@@ -145,6 +147,10 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 - A new Windows lacks the Visual C++ runtime, and then a Flutter app doesn't even start. CI's machine has it, so nothing
   showed. `windows/CMakeLists.txt` now ships it, and `tool/smoke/windows.ps1` looks at which copy is in use.
 
+- Every double click opens a window that is a run of its own. All of them share the app's folder, so whatever is kept in
+  memory and written whole undoes what another window wrote. `Library` reads its list again before each change, under a
+  lock, and unsaved work is only offered once its window is gone (`Folders.isOpen`).
+- The box for saving doesn't add ".pdf" to a name such as "Report v1.2", and hasn't asked about the file we then write.
 - `msvcp_win.dll` looks like the runtime but belongs to Windows.
 - The installer runs on Linux under Wine, which shows a change in seconds. `apt-get install wine wine32:i386`, then Inno
   Setup, which is inside its Chocolatey package. Start Wine with `env -i` and only `HOME`, `PATH`, `DISPLAY` and

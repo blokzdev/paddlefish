@@ -2,7 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paddlefish/core/files.dart';
 import 'package:paddlefish/core/folders.dart';
+import 'package:paddlefish/features/document/session.dart';
 
 void main() {
   test('what an earlier run left behind goes, and what another window is using stays', () async {
@@ -24,6 +26,13 @@ void main() {
     final (claim, open) = run('open', const Duration(hours: 30));
     final loose = File('${all.path}/from-an-older-version.pdf')..writeAsStringSync('old');
 
+    // Unsaved work of both.
+    for (final name in ['ended', 'open']) {
+      File('${folders.recovery}/$name-1.pdf').writeAsStringSync('');
+      File('${folders.recovery}/$name-1.json').writeAsStringSync(jsonEncode(DocumentSource.file(name).toJson()));
+    }
+    List<String> offered() => [for (final r in RecoveredDocument.all(folders)) r.source.uri]..sort();
+
     // A lock only keeps other programs out, so it takes another program to hold one.
     final other = await Process.start('python3', [
       '-c',
@@ -31,6 +40,7 @@ void main() {
       claim.path,
     ]);
     expect(await other.stdout.transform(utf8.decoder).first, contains('held'));
+    expect(offered(), ['ended']);
     await folders.sweep();
     expect(mine.existsSync(), isTrue);
     expect(open.existsSync(), isTrue);
@@ -40,6 +50,7 @@ void main() {
 
     other.stdin.writeln();
     await other.exitCode;
+    expect(offered(), ['ended', 'open']);
     await folders.sweep();
     expect(open.parent.existsSync(), isFalse);
     expect(mine.existsSync(), isTrue);

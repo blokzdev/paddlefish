@@ -37,6 +37,26 @@ class Folders {
   late final RandomAccessFile _claim;
   static const _claimed = 'claimed';
 
+  /// What this run is known by to others.
+  String get run => p.basename(work);
+
+  /// Whether another window, known as [run], is still open.
+  bool isOpen(String run) {
+    // Opening our own claim would let go of it.
+    if (run == this.run) return false;
+    final claim = File(p.join(p.dirname(work), run, _claimed));
+    if (!claim.existsSync()) return false;
+    final file = claim.openSync(mode: FileMode.append);
+    try {
+      file.lockSync();
+      return false;
+    } on FileSystemException {
+      return true;
+    } finally {
+      file.closeSync();
+    }
+  }
+
   var _count = 0;
   String workFile([String extension = 'pdf']) =>
       p.join(work, '${DateTime.now().microsecondsSinceEpoch}-${_count++}.$extension');
@@ -45,27 +65,19 @@ class Folders {
   Future<void> sweep() async {
     await for (final left in Directory(p.dirname(work)).list()) {
       try {
-        if (p.basename(left.path) != p.basename(work) && !await _isInUse(left)) await left.delete(recursive: true);
+        if (p.basename(left.path) != run && !_isInUse(left)) await left.delete(recursive: true);
       } on FileSystemException {
         // In use after all. It will go next time.
       }
     }
   }
 
-  static Future<bool> _isInUse(FileSystemEntity left) async {
+  bool _isInUse(FileSystemEntity left) {
     final claim = File(p.join(left.path, _claimed));
     if (!claim.existsSync()) return false;
     // Another window may be about to claim it.
-    if (DateTime.now().difference((await claim.stat()).modified) < const Duration(minutes: 1)) return true;
-    final file = await claim.open(mode: FileMode.append);
-    try {
-      await file.lock();
-      return false;
-    } on FileSystemException {
-      return true;
-    } finally {
-      await file.close();
-    }
+    return DateTime.now().difference(claim.lastModifiedSync()) < const Duration(minutes: 1) ||
+        isOpen(p.basename(left.path));
   }
 
   /// Unpacks the fonts used inside documents, which PDFium needs as files.

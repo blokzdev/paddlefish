@@ -45,7 +45,7 @@ class DocumentSession extends ChangeNotifier {
     required AskPassword askPassword,
     String? recovered,
   }) async {
-    final path = folders.workFile();
+    final path = folders.workFile(), stamp = files.stampOf(source);
     if (recovered != null) {
       await File(recovered).copy(path);
     } else {
@@ -54,7 +54,7 @@ class DocumentSession extends ChangeNotifier {
     final (document, password) = await openPdf(path, askPassword);
     // What we made ourselves is ours to pack. Anything else stays the kind of file it was.
     final tight = source.isNew || recovered != null || isTight(path);
-    final session = DocumentSession._(files, folders, engine, source, document, password, path, tight);
+    final session = DocumentSession._(files, folders, engine, source, document, password, path, tight).._stamp = stamp;
     if (recovered != null) session._savedAt = -1;
     session._listen();
     // A document that was just made is nowhere else yet.
@@ -751,6 +751,13 @@ class DocumentSession extends ChangeNotifier {
     }
   }
 
+  /// Whether another window or app has saved the file since we read or wrote it.
+  bool get isChangedElsewhere => switch (_files.stampOf(source)) {
+    final now? => _stamp != null && now != _stamp,
+    null => false,
+  };
+  String? _stamp;
+
   /// Where the file is kept as it was before it was first saved over. Goes when the document is closed.
   String? get original => _original;
   String? _original;
@@ -769,6 +776,7 @@ class DocumentSession extends ChangeNotifier {
       }
     }
     await _files.store(source, path);
+    _stamp = _files.stampOf(source);
     return true;
   });
 
@@ -787,6 +795,7 @@ class DocumentSession extends ChangeNotifier {
     final target = await _files.saveAs(path, name: name ?? '${source.title}.pdf');
     if (target == null) return false;
     source = target;
+    _stamp = _files.stampOf(source);
     _dropOriginal();
     return true;
   });
@@ -827,7 +836,8 @@ class DocumentSession extends ChangeNotifier {
   // Recovery ----------------------------------------------------------------------------------------------------------
 
   Timer? _recoveryTimer;
-  late final _recoveryId = p.basenameWithoutExtension(_folders.workFile());
+  // Says which window the work belongs to, for the others to leave it alone.
+  late final _recoveryId = '${_folders.run}-${p.basenameWithoutExtension(_folders.workFile())}';
   File get _recoveryFile => File(p.join(_folders.recovery, '$_recoveryId.pdf'));
   File get _recoveryNote => File(p.join(_folders.recovery, '$_recoveryId.json'));
   int _recoveredRevision = -1;
@@ -900,8 +910,8 @@ class RecoveredDocument {
   final DateTime keptAt;
 
   static List<RecoveredDocument> all(Folders folders) => [
-    for (final note in Directory(folders.recovery).listSync().whereType<File>().where((f) => f.path.endsWith('.json')))
-      ?_read(note),
+    for (final note in Directory(folders.recovery).listSync().whereType<File>())
+      if (note.path.endsWith('.json') && !folders.isOpen(p.basename(note.path).split('-').first)) ?_read(note),
   ];
 
   static RecoveredDocument? _read(File note) {

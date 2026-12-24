@@ -160,6 +160,9 @@ abstract class Files {
       ? 'A name can\'t have any of these: \\ / : * ? " < > |'
       : null;
 
+  /// Differs from before once another window or app has changed [source]. Null if we can't tell.
+  String? stampOf(DocumentSource source) => null;
+
   /// Asks where to save, then writes the file at [path] there. Null if the user backs out.
   Future<DocumentSource?> saveAs(String path, {required String name, FileKind kind = FileKind.pdf});
 
@@ -368,11 +371,23 @@ class DesktopFiles extends Files {
   Future<DocumentSource?> saveAs(String path, {required String name, FileKind kind = FileKind.pdf}) async {
     final place = await getSaveLocation(suggestedName: name, acceptedTypeGroups: [_group(kind)]);
     if (place == null) return null;
-    var target = place.path;
-    if (p.extension(target).isEmpty) target = '$target.${kind.extensions.first}';
-    final source = DocumentSource.file(target);
+    final source = DocumentSource.file(withExtension(place.path, kind));
     await store(source, path);
     return source;
+  }
+
+  /// [path] as a name for a file of this [kind], as people may type "Report" or "Report v1.2". Windows hasn't asked then
+  /// whether to replace what has that name already.
+  static String withExtension(String path, FileKind kind) {
+    final extension = p.extension(path).toLowerCase().replaceFirst('.', '');
+    if (kind.extensions.contains(extension) || kind.mime.endsWith('/$extension')) return path;
+    return Files.freePath(p.dirname(path), '${p.basename(path)}.${kind.extensions.first}');
+  }
+
+  @override
+  String? stampOf(DocumentSource source) {
+    final now = File(source.uri).statSync();
+    return now.type == FileSystemEntityType.file ? '${now.size}, ${now.modified}' : null;
   }
 
   @override

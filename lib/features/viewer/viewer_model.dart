@@ -727,6 +727,19 @@ class ViewerModel extends ChangeNotifier {
       final name = session.isRedacted && !session.source.isNew ? _redactedName : null;
       return _saveElsewhere(context, name: name, leaving: leaving);
     }
+    if (session.isChangedElsewhere) {
+      final copy = await showChoices<bool>(
+        context,
+        title: 'This file was changed elsewhere',
+        note: '"${session.source.name}" was saved in another window or app after you opened it here.',
+        choices: const [
+          SheetChoice(true, Icons.save_as_outlined, 'Save a copy', detail: 'Keeps both'),
+          SheetChoice(false, Icons.save_outlined, 'Replace it', detail: 'What was changed there is lost'),
+        ],
+      );
+      if (copy == null || !context.mounted) return false;
+      if (copy) return _saveCopy(context, leaving: leaving);
+    }
     if (session.isRedacted && !replacing) {
       final copy = await showChoices<bool>(
         context,
@@ -819,17 +832,17 @@ class ViewerModel extends ChangeNotifier {
   }
 
   Future<bool> saveCopy(BuildContext context, {bool leaving = false}) async =>
-      await _readyToSend(context) &&
-      context.mounted &&
-      await _saveElsewhere(
-        context,
-        name: session.source.isNew
-            ? null
-            : session.isRedacted
-            ? _redactedName
-            : '${copyName(session.source.title, as: 'copy')}.pdf',
-        leaving: leaving,
-      );
+      await _readyToSend(context) && context.mounted && await _saveCopy(context, leaving: leaving);
+
+  Future<bool> _saveCopy(BuildContext context, {required bool leaving}) => _saveElsewhere(
+    context,
+    name: session.source.isNew
+        ? null
+        : session.isRedacted
+        ? _redactedName
+        : '${copyName(session.source.title, as: 'copy')}.pdf',
+    leaving: leaving,
+  );
 
   String get _redactedName => '${copyName(session.source.title, as: 'redacted')}.pdf';
 

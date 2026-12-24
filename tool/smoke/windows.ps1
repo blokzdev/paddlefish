@@ -118,6 +118,22 @@ foreach ($run in 'first', 'second', 'third') {
     if (-not $app.WaitForExit(10000)) { throw 'It did not close.' }
 }
 
+# Two at once, as after two double clicks. Neither may forget what the other knows, whichever closes last.
+$second = (Resolve-Path test/fixtures/claim.pdf).Path
+$both = foreach ($file in $document, $second) {
+    Start-Process "$folder\paddlefish.exe" -ArgumentList "`"$file`"" -PassThru
+    Start-Sleep 5
+}
+Picture 'windows-both'
+foreach ($app in $both[1], $both[0]) {
+    $app.Refresh()
+    if ($app.HasExited) { throw 'One of two windows ended by itself.' }
+    $app.CloseMainWindow() | Out-Null
+    if (-not $app.WaitForExit(10000)) { throw 'One of two windows did not close.' }
+}
+$list = Get-ChildItem "$env:APPDATA\Paddlefish" -Recurse -Filter library.json | Get-Content -Raw | ConvertFrom-Json
+foreach ($file in $document, $second) { if ($list.source.uri -notcontains $file) { throw "The list of documents lost $file." } }
+
 Run "$folder\unins000.exe"
 # It goes on in a copy of itself, as a program can't delete its own file.
 for ($i = 0; $i -lt 50 -and (Test-Path $folder); $i++) { Start-Sleep -Milliseconds 200 }

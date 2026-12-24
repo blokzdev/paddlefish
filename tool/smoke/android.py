@@ -135,10 +135,13 @@ def process():
 
 def start():
     """The library, in a fresh start."""
-    said = shell(f'am start -S -W -n {APP}/.MainActivity')
-    took = re.search(r'TotalTime: (\d+)', said)
-    expect(took, f'Android did not say how long the start took: {said}')
-    return int(took[1])
+    for _ in range(3):
+        said = shell(f'am start -S -W -n {APP}/.MainActivity')
+        # Android gives no time if the one before wasn't quite gone yet.
+        if took := re.search(r'TotalTime: (\d+)', said):
+            return int(took[1])
+        time.sleep(3)
+    raise Failed(f'Android did not say how long the start took: {said}')
 
 
 def memory():
