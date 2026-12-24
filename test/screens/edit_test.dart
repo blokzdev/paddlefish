@@ -42,6 +42,24 @@ void main() {
     await stage.settle(1200);
   }
 
+  testWidgets('a picture at the lower edge comes into view, with the page going on below it', (tester) async {
+    final stage = await Stage.open(tester, size: const Size(900, 700));
+    await stage.openDocument(stage.fixture('letter'));
+    await stage.tapText('Edit');
+    await settled(stage);
+    final v = viewerOf(tester);
+    // Until only the top of the picture is in sight, clear of the dock.
+    v.moves.rise(partBox(tester, (p) => p.picture != null).top - 640);
+    await stage.settle();
+    final before = partBox(tester, (p) => p.picture != null);
+    expect(before.bottom, greaterThan(700));
+    await tester.tapAt(before.topLeft + const Offset(20, 20));
+    await settled(stage);
+    expect(partBox(tester, (p) => p.picture != null).bottom, lessThan(620));
+    expect(v.lift.value, 0);
+    await stage.shot('edit_low_picture');
+  });
+
   testWidgets('changes text and pictures on a phone, and undoes it all', (tester) async {
     final stage = await Stage.open(tester);
     await stage.openDocument(stage.fixture('letter', as: 'Boat quote'));

@@ -25,6 +25,7 @@ import 'night.dart';
 import 'page_menu.dart';
 import 'page_moves.dart';
 import 'spread_layout.dart';
+import 'spoken_layer.dart';
 import 'viewer_model.dart';
 
 /// The pages themselves.
@@ -62,8 +63,6 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
   }
 
   /// The viewer reports every annotation as a link. Only these really go somewhere.
-  static bool _isLink(PdfLink link) => link.url != null || link.dest != null;
-
   /// Picks the mark or form field at [at], or lets go of the one in hand. False if the tap was on neither.
   bool _pick(ViewerModel viewer, Offset at) {
     if (viewer.mode == ViewerMode.edit) {
@@ -238,11 +237,11 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
               linkHandlerParams: PdfLinkHandlerParams(
                 customPainter: (canvas, pageRect, page, links) {
                   final paint = Paint()..color = river.withValues(alpha: 0.10);
-                  for (final r in links.where(_isLink).expand((l) => l.rects)) {
+                  for (final r in links.where(SpokenLayer.leads).expand((l) => l.rects)) {
                     canvas.drawRect(r.toRectInDocument(page: page, pageRect: pageRect), paint);
                   }
                 },
-                onLinkTap: (link) => _isLink(link) && viewer.mode != ViewerMode.edit
+                onLinkTap: (link) => SpokenLayer.leads(link) && viewer.mode != ViewerMode.edit
                     ? _followLink(context, viewer, link)
                     : _pick(viewer, _lastTouch),
               ),
@@ -272,14 +271,20 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
                             // By the time a tap is known not to be a double tap, the key may be up again.
                             _adds = addsToPicks;
                           },
-                          child: RepaintBoundary(key: _pages, child: view),
+                          // What it says of its pages is only lines, and links without a name. See [SpokenLayer].
+                          child: ExcludeSemantics(
+                            child: RepaintBoundary(key: _pages, child: view),
+                          ),
                         ),
                         // What is written on a page has the page's size, whatever size the phone writes in.
                         MediaQuery.withNoTextScaling(
                           child: Stack(
                             fit: StackFit.expand,
                             children: [
-                              if (viewer.mode != ViewerMode.edit) FormLayer(viewer: viewer),
+                              if (viewer.mode != ViewerMode.edit) ...[
+                                SpokenLayer(viewer: viewer, onLink: (link) => _followLink(context, viewer, link)),
+                                FormLayer(viewer: viewer),
+                              ],
                               RedactLayer(viewer: viewer),
                               MarkupLayer(viewer: viewer),
                               EditLayer(viewer: viewer),

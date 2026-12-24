@@ -271,4 +271,21 @@ void main() {
     expect(find.text('Recent'), findsOneWidget);
     expect(tester.takeException(), isNull);
   }, variant: windows);
+
+  testWidgets('a screen reader gets the words, headings and links of the pages', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final stage = await Stage.open(tester, size: const Size(900, 1000));
+    await stage.openDocument(stage.fixture('report'));
+    await stage.settle();
+    expect(find.semantics.byLabel('Chapter 1: Survey notes').evaluate().single, isSemantics(isHeader: true));
+    expect(find.semantics.byLabel(RegExp(r'^The river was low that autumn, .* on the tablet[.]$')), findsExactly(3));
+    expect(find.semantics.byLabel('Read more online').evaluate().single, isSemantics(isLink: true, hasTapAction: true));
+    expect(find.semantics.byLabel('Page 1'), findsOne);
+    // The pages that come into sight, and no longer those that are gone.
+    viewerOf(tester).moves.goTo(5);
+    await stage.settle();
+    expect(find.semantics.byLabel(RegExp('^Chapter 5')), findsAny);
+    expect(find.semantics.byLabel('Chapter 1: Survey notes'), findsNothing);
+    semantics.dispose();
+  });
 }

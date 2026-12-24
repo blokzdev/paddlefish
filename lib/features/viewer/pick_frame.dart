@@ -223,6 +223,9 @@ mixin AboveDock<T extends StatefulWidget> on State<T>, WidgetsBindingObserver {
     final floor = dock.localToGlobal(Offset.zero).dy - Gap.m;
     // What is too large to be seen as a whole is best left where it is, unless hardly any of it shows.
     final bottom = box.height > floor - ceiling ? box.top + 96 : box.bottom;
-    viewer.lift.hold(this, min(bottom - floor, box.top - ceiling));
+    final up = min(bottom - floor, box.top - ceiling);
+    // Lifting the pages leaves nothing below them. That is all right behind a keyboard. Beyond it they scroll instead.
+    final hidden = MediaQuery.viewInsetsOf(context).bottom;
+    viewer.lift.hold(this, up > hidden + 1 ? up - viewer.moves.rise(up - hidden) : up);
   }
 }

@@ -4,8 +4,11 @@ import 'package:pdfrx_engine/pdfrx_engine.dart';
 
 /// A run of text in reading order, rebuilt from where its characters sit on the page.
 class TextBlock {
-  const TextBlock(this.text, {this.heading = false});
+  const TextBlock(this.text, this.box, {this.heading = false});
   final String text;
+
+  /// Where it is on the page.
+  final PdfRect box;
   final bool heading;
 
   @override
@@ -179,10 +182,10 @@ List<TextBlock> reflow(PdfPageText page, {Set<String> running = const {}}) {
 
   final blocks = <TextBlock>[];
   final words = StringBuffer();
-  var heading = false;
+  var heading = false, box = lines.first.box;
 
   void close() {
-    if (words.isNotEmpty) blocks.add(TextBlock('$words', heading: heading));
+    if (words.isNotEmpty) blocks.add(TextBlock('$words', box, heading: heading));
     words.clear();
   }
 
@@ -209,6 +212,7 @@ List<TextBlock> reflow(PdfPageText page, {Set<String> running = const {}}) {
       if (breaks) close();
     }
     heading = big;
+    box = words.isEmpty ? line.box : box.merge(line.box);
     if (words.isNotEmpty) {
       final soFar = '$words';
       if (_split.hasMatch(soFar) && _lower.hasMatch(line.text)) {

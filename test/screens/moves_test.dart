@@ -100,15 +100,18 @@ void main() {
     await press(stage, LogicalKeyboardKey.escape);
     expect(viewer.form.current, isNull);
     expect(viewer.mode, ViewerMode.read);
-    // Backwards it goes to the buttons, where the page keys belong to someone else.
+    // Backwards it goes to the buttons. The arrows are theirs then, but the pages still turn.
     await press(stage, LogicalKeyboardKey.tab, [shift]);
     expect(viewer.form.current, isNull);
     final top = viewer.pdf.visibleRect.top;
-    await press(stage, LogicalKeyboardKey.pageDown);
+    await press(stage, LogicalKeyboardKey.arrowDown);
     expect(viewer.pdf.visibleRect.top, top);
-    await press(stage, LogicalKeyboardKey.escape);
     await press(stage, LogicalKeyboardKey.pageDown);
     expect(viewer.pdf.visibleRect.top, greaterThan(top + 100));
+    await press(stage, LogicalKeyboardKey.home);
+    await press(stage, LogicalKeyboardKey.escape);
+    await press(stage, LogicalKeyboardKey.arrowDown);
+    expect(viewer.pdf.visibleRect.top, greaterThan(top + 10));
   }, variant: windows);
 
   testWidgets('the chapter that was chosen is the one marked', (tester) async {
