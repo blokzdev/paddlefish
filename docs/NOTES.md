@@ -153,6 +153,8 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   `_data`, the place where it lies. Up to Android 10 the file picker leaves out the device's own storage, and what it calls
   Downloads holds only what came from the internet. `EXTRA_SHOW_ADVANCED` changes that. It is hidden in the SDK, and was
   called something else before Android 10, so both names are given. The picker's source says so (`Shared.java`).
+- `uiautomator dump` waits until nothing moves, so on a busy test device a message of ours can be gone before the screen
+  has been read. Look for it right after the tap that causes it, with nothing in between that may have to wait.
 - On Android 7 `uiautomator` gives what a Flutter button does with an empty line before it.
 - Not every touch says that it is a finger's. Those of Voice Access, Switch Access and the like come as `TOOL_TYPE_UNKNOWN`,
   on Android 15 too, and so do those of `adb shell input` up to Android 11. Flutter's `supportedDevices` leaves them out,
@@ -163,7 +165,8 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   `tool/smoke/android.py` goes that way with `test/fixtures/paper.jpg`, a letter that lies askew on a table. The emulator
   runs with `-camera-back none` for that: whatever its pretend cameras show, the scanner takes for a page after two seconds.
 - Google's scanner says `UNSUPPORTED` on devices with less than 1.7 GB of memory, and that is for good. Anything else may
-  pass: it is fetched at the first call, which takes seconds to minutes.
+  pass: it is fetched at the first call, which takes seconds to minutes. Asked again while it is being put together, it opens
+  and says "Something went wrong. Try again later" by itself. The next try works.
 - Android 7's emulator stops for good while starting if it has 4 GB of memory, without a word: every `adb shell` just hangs,
   and the emulator action waits for it until the job's time is up. With 2 GB it starts in a minute. (Found by starting it
   in six ways at once in a workflow of its own, which takes two minutes. Do that sooner.)

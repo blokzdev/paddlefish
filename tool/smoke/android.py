@@ -330,7 +330,16 @@ def scanning():
         print(f'  {thing.app}: {thing.words}' if thing.words else '', end='\n' if thing.words else '')
     if seen == 'scanner':
         # Someone who thinks better of it, and then goes through with it.
-        find(r'(Got it|Import from gallery)$', seconds=180)  # Google Play services may be updating itself first.
+        for _ in range(4):
+            # Google Play services may be updating itself first.
+            there = find(r'(Got it|Import from gallery|Something went wrong)$', seconds=180)
+            if 'Something went wrong' not in there.words:
+                break
+            print('  Google is still putting its scanner together')
+            tap('Cancel$', GOOGLE)
+            time.sleep(20)
+            tap('Make a PDF')
+            tap('Scan paper')
         for _ in range(5):
             if look_for('Make a PDF', APP, 2):
                 break
@@ -466,7 +475,8 @@ def pictures():
         tap('(?i)ok$', FILES)
         time.sleep(3)
     tap(use, FILES)
-    if allow := look_for('(?i)allow$', FILES, 5):
+    # Old Androids don't ask. Waiting for it there would take longer than the app's message stays.
+    if version() >= 29 and (allow := look_for('(?i)allow$', FILES, 5)):
         allow.tap()
     find(r'\d+ files saved in "')
     picture('pictures')
@@ -502,7 +512,12 @@ def reading():
     x, y = first_letters()
     shell(f'input swipe {x} {y} {x} {y} 1200')
     tap('Copy$')
-    find('Copied')
+    if version() < 33:
+        find('Copied')
+    else:
+        # Newer Androids show what was copied themselves, over our words. By the time that has settled, they are gone.
+        print(f"  Android shows the copy: {'lipboardOverlay' in shell('dumpsys window windows')}")
+        find('Contents', APP)
     picture('held')
 
 
@@ -530,17 +545,18 @@ def refused():
 
 def combining():
     """Two files picked at once, which Android hands over in another way than one."""
-    put('report', 'first.pdf')
-    put('letter', 'second.pdf')
+    # Named so that they stand side by side at the top of any list, however long.
+    put('report', '1-first.pdf')
+    put('letter', '1-second.pdf')
     start()
     tap('Make a PDF')
     tap('Combine files')
-    find_file('first.pdf').hold()
+    find_file('1-first.pdf').hold()
     time.sleep(1)
-    tap(r'second\.pdf', FILES)
+    tap(r'1-second\.pdf', FILES)
     tap('(?i)(select|open)$', FILES)
-    find('first', APP)
-    find('second', APP)
+    find('1-first', APP)
+    find('1-second', APP)
     picture('combining')
     tap(r'Make a PDF with \d+ pages', APP)
     find('More$', APP, 40)
