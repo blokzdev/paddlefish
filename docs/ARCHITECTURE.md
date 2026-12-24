@@ -130,6 +130,12 @@ redactions: the session drops every undo step from before them.
 `plain_pdf.dart` reads the regular files PDFium saves, for the few things PDFium can't do. It is not a general parser, so
 always save through PDFium before using it.
 
+## Pictures
+
+`preparePictures` makes JPEGs and PNGs of whatever people pick, upright and no larger than needed. The device reads them
+first (`dart:ui`), then `package:image`, and `tiff.dart` unpacks TIFFs. A JPEG that is fine goes in untouched, and
+screenshots and black and white pages stay PNGs, as a JPEG would smudge them.
+
 ## Editing the page
 
 `readParts` finds the text and pictures on a page and groups letters into lines and paragraphs. `editPage` works file to

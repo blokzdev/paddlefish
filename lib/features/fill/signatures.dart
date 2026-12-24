@@ -11,6 +11,7 @@ import 'package:path/path.dart' as p;
 
 import '../../core/folders.dart';
 import '../../engine/engine.dart';
+import '../../engine/pictures.dart';
 import '../viewer/page_spot.dart';
 
 /// What is being drawn with a finger, stroke by stroke, on a pad whose width may change along the way.
@@ -165,14 +166,13 @@ class SignatureShelf extends ChangeNotifier {
 /// Lifts ink off a photo of paper: the paper turns see-through, and the empty edges are trimmed away.
 ///
 /// Null when there's no ink to find.
-Future<({Uint8List png, Size size})?> liftInk(Uint8List photo) => Isolate.run(() {
-  final decoded = img.decodeImage(photo);
-  if (decoded == null) return null;
-  var image = img.bakeOrientation(decoded);
-  if (max(image.width, image.height) > 1200) {
-    image = image.width > image.height ? img.copyResize(image, width: 1200) : img.copyResize(image, height: 1200);
-  }
-  image = image.convert(numChannels: 4);
+Future<({Uint8List png, Size size})?> liftInk(Uint8List photo) async {
+  final picture = await readPicture(photo, longest: 1200);
+  return picture == null ? null : Isolate.run(() => _inkIn(picture));
+}
+
+({Uint8List png, Size size})? _inkIn(img.Image picture) {
+  final image = picture.convert(format: img.Format.uint8, numChannels: 4);
   final w = image.width, h = image.height;
 
   // Paper is rarely evenly lit. Compare each pixel with the brightest paper around it, not with one fixed level.
@@ -181,7 +181,8 @@ Future<({Uint8List png, Size size})?> liftInk(Uint8List photo) => Isolate.run(()
   final paper = Float64List(cols * rows);
   final light = Float64List(w * h);
   for (final px in image) {
-    final v = img.getLuminanceRgb(px.r, px.g, px.b).toDouble();
+    // Where a picture is see-through already, there is paper too.
+    final v = 255 - (255 - img.getLuminanceRgb(px.r, px.g, px.b)) * px.a / 255;
     light[px.y * w + px.x] = v;
     final c = px.y ~/ cell * cols + px.x ~/ cell;
     paper[c] = max(paper[c], v);
@@ -214,7 +215,7 @@ Future<({Uint8List png, Size size})?> liftInk(Uint8List photo) => Isolate.run(()
   t = max(0, t - 6);
   final cut = img.copyCrop(image, x: l, y: t, width: min(w - l, r - l + 7), height: min(h - t, b - t + 7));
   return (png: img.encodePng(cut), size: Size(cut.width.toDouble(), cut.height.toDouble()));
-});
+}
 
 /// Cuts away the empty space around what's drawn. Null if nothing is.
 Future<({Uint8List png, Size size})?> trimToInk(ui.Image image) async {

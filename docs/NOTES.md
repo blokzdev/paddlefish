@@ -49,6 +49,7 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 - A form's fields are drawn twice over: by the form filler from the answer, which is what the app shows, and from the look
   stored in the file, which is what flattening uses. Programs that fill in forms often leave the stored one old or empty.
   `flattenPages` has the form filler renew it first.
+- `FPDFPage_Flatten` says it worked on a page whose list of marks is empty or holds only links. Nothing is added then.
 - An answer may stand on a field above its boxes, so that one answer shows in several places. Taking a box off its page, or
   the page out, leaves the answer in the file. The tags for screen readers keep what they said of a page too. `tidy.dart`
   goes through both, in the finished file.
@@ -238,6 +239,18 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 - `PdfPage.render` draws form fields and `FPDF_RenderPageBitmap` alone doesn't. Compare pages drawn the same way.
 - The passes over a collection take one core each. `PART=0 OF=3` and so on share the work between three.
 - A line may start with a star, a raised number or a blank of another size. Never take its size from its first letter.
+
+## Pictures
+
+- `package:image` turns a JPEG upright while decoding it and then says it is upright, so asking the decoded picture whether
+  the file can go in as it is squeezes every photo stored on its side. Ask `decodeJpgExif`.
+- Its pictures with one channel keep gray in red. Written as a JPEG they come out red. `convert(numChannels: 3)` first.
+- Its TIFF reader makes noise of ZIP with a predictor and of 16 bits, and gives up on PackBits, on JPEG with shared tables
+  and on some BMPs. `tiff.dart` unpacks TIFFs before handing them over. It reads no file whose colors are stored apart.
+- `dart:ui` reads photos three times as fast with far less memory, turns them upright, and on Android 9 and up reads HEIC.
+  It only works outside of an isolate, and knows no TIFF.
+- What is see-through in a picture is black in its colors. Mind `a` when looking for ink or light.
+- Make test pictures with `convert`, but check them with Pillow: `convert` wrote a color page with one bit per color.
 
 ## Git and GitHub
 

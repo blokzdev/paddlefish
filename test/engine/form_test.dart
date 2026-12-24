@@ -152,6 +152,45 @@ void main() {
     }
   });
 
+  test('a page with nothing to draw on it is made final too', () async {
+    const link = '<</Type/Annot/Subtype/Link/Rect[9 9 99 99]/Border[0 0 0]>>';
+    const hidden = '<</Type/Annot/Subtype/Widget/FT/Tx/T(a)/F 2/Rect[9 9 99 99]/AP<</N 6 0 R>>>>';
+    for (final lying in ['', link, hidden]) {
+      for (final forPrinter in [false, true]) {
+        final doc = await PdfDocument.openFile(
+          written(
+            '0 g 9 9 9 9 re f',
+            size: '/MediaBox[0 0 612 792]/Annots[$lying]',
+            more: ['<</Type/XObject/Subtype/Form/BBox[0 0 20 20]/Length 18>>stream\n0 g 0 0 20 20 re f\nendstream'],
+          ),
+        );
+        await const Engine(testFonts).flatten(doc, forPrinter: forPrinter);
+        await doc.dispose();
+      }
+    }
+  });
+
+  test('a printer gets the answers of every field, but not the buttons that are only for the screen', () async {
+    const field = '/Type/Annot/Subtype/Widget/P 3 0 R/DA(/F1 12 Tf 0 g)';
+    final form = assembled([
+      '<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[5 0 R 6 0 R]/DR<</Font<</F1 4 0 R>>>>/DA(/F1 12 Tf 0 g)>>>>',
+      '<</Type/Pages/Kids[3 0 R]/Count 1>>',
+      '<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 300]/Annots[5 0 R 6 0 R]>>',
+      '<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>',
+      '<<$field/T(name)/FT/Tx/V(Maya)/Rect[30 200 230 230]>>',
+      '<<$field/T(send)/FT/Btn/Ff 65536/MK<</CA(Send)/BG[0.8]>>/Rect[30 100 230 130]>>',
+    ]);
+    Future<String> words({required bool forPrinter}) async {
+      final doc = await PdfDocument.openFile(form), flat = tempPath('flat.pdf');
+      await const Engine(testFonts).flatten(doc, forPrinter: forPrinter);
+      await const Engine(testFonts).save(doc, flat);
+      return (await (await PdfDocument.openFile(flat)).pages.first.loadStructuredText()).fullText;
+    }
+
+    expect(await words(forPrinter: true), allOf(contains('Maya'), isNot(contains('Send'))));
+    expect(await words(forPrinter: false), allOf(contains('Maya'), contains('Send')));
+  });
+
   test('a choice that was not made stays that way on a page made final', () async {
     String radio(int x, String more) =>
         '<</Type/Annot/Subtype/Widget/FT/Btn/Ff 49152/T(r)/F 4/Rect[$x 700 ${x + 20} 720]/AP<</N<</one 6 0 R>>>>$more>>';

@@ -35,9 +35,9 @@ class Incoming {
     final isPdf = await _isPdf(path);
     if (!context.mounted) return null;
     if (isPdf) return _pdf(context, source, path);
-    final picture = await preparePicture(await File(path).readAsBytes());
-    if (picture == null) throw EngineException('Paddlefish can\'t read "${source.name}".');
-    await services.engine.fromPictures([picture], path);
+    final pictures = await preparePictures(await File(path).readAsBytes());
+    if (pictures.isEmpty) throw EngineException('Paddlefish can\'t read "${source.name}".');
+    await services.engine.fromPictures(pictures, path);
     return Incoming(source.title, path, await PdfDocument.openFile(path), isPicture: true);
   }
 

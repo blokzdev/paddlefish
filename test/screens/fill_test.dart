@@ -383,6 +383,11 @@ void main() {
     expect(cut.getPixel(cut.width ~/ 2, cut.height ~/ 2).a, greaterThan(200), reason: 'ink should stay');
     if (Platform.environment.containsKey('SHOTS')) File('build/shots/ink.png').writeAsBytesSync(ink.png);
 
+    // One that has no paper to begin with.
+    final loose = img.Image(width: 400, height: 200, numChannels: 4);
+    img.drawLine(loose, x1: 50, y1: 150, x2: 350, y2: 50, color: img.ColorRgba8(20, 20, 60, 255), thickness: 6);
+    expect((await liftInk(img.encodePng(loose)))!.size.width, closeTo(312, 12));
+
     expect(
       await liftInk(img.encodeJpg(img.fill(img.Image(width: 300, height: 200), color: img.ColorRgb8(240, 240, 235)))),
       isNull,

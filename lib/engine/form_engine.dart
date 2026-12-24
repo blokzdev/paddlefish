@@ -362,17 +362,36 @@ void flattenDocument(FPDF_DOCUMENT doc, {bool forPrinter = false}) {
 
 /// Makes the fields and marks of [pages] part of what is printed on them, looking as they do in the app.
 void flattenPages(FPDF_DOCUMENT doc, Iterable<int> pages, {bool forPrinter = false}) {
-  _settleFields(doc, pages);
+  _settleFields(doc, pages, forPrinter: forPrinter);
   for (final n in pages) {
-    final done = withPage(doc, n, (page) {
+    final (done, hasMore) = withPage(doc, n, (page) {
       settleAppearances(page);
-      return pdf.FPDFPage_Flatten(page, forPrinter ? FLAT_PRINT : FLAT_NORMALDISPLAY);
+      final hasMore = _hasLooks(page, forPrinter: forPrinter);
+      return (pdf.FPDFPage_Flatten(page, forPrinter ? FLAT_PRINT : FLAT_NORMALDISPLAY), hasMore);
     });
     // They go in as a drawing at the end. A page cut off in the middle of an instruction swallows that.
-    if (done == FLATTEN_FAIL || done == FLATTEN_SUCCESS && !withPage(doc, n, _endsInDrawing)) {
+    if (done == FLATTEN_FAIL || hasMore && !withPage(doc, n, _endsInDrawing)) {
       throw EngineException("Page $n is damaged in a way that keeps it from being made final. Nothing was changed.");
     }
   }
+}
+
+/// Whether anything lies on the page that becomes part of it. Links don't, for example.
+bool _hasLooks(FPDF_PAGE page, {required bool forPrinter}) {
+  for (var i = 0; i < pdf.FPDFPage_GetAnnotCount(page); i++) {
+    final annot = pdf.FPDFPage_GetAnnot(page, i);
+    if (annot == nullptr) continue;
+    try {
+      final flags = pdf.FPDFAnnot_GetFlags(annot);
+      if (flags & FPDF_ANNOT_FLAG_HIDDEN != 0 || pdf.FPDFAnnot_GetSubtype(annot) == FPDF_ANNOT_POPUP) continue;
+      if (forPrinter ? flags & FPDF_ANNOT_FLAG_PRINT == 0 : flags & FPDF_ANNOT_FLAG_NOVIEW != 0) continue;
+      final look = readWide((b, n) => pdf.FPDFAnnot_GetAP(annot, FPDF_ANNOT_APPEARANCEMODE_NORMAL, b, n));
+      if (look.trim().isNotEmpty) return true;
+    } finally {
+      pdf.FPDFPage_CloseAnnot(annot);
+    }
+  }
+  return false;
 }
 
 bool _endsInDrawing(FPDF_PAGE page) {
@@ -382,7 +401,7 @@ bool _endsInDrawing(FPDF_PAGE page) {
 
 /// Gives the fields on [pages] the look that the app shows. In a file they may still have that of an older answer, or none
 /// at all, if whoever filled them in left the drawing to others.
-void _settleFields(FPDF_DOCUMENT doc, Iterable<int> pages) {
+void _settleFields(FPDF_DOCUMENT doc, Iterable<int> pages, {required bool forPrinter}) {
   // Boxes can be on a page without the document knowing of a form.
   final hasForm = pdf.FPDF_GetFormType(doc) != 0;
   // On paper a list to choose from is what was chosen, without the arrow that opens it.
@@ -392,7 +411,12 @@ void _settleFields(FPDF_DOCUMENT doc, Iterable<int> pages) {
       for (final n in pages) {
         withPage(doc, n, (page) {
           for (final (i, annot) in _widgets(page)) {
-            if (pdf.FPDFAnnot_GetFormFieldType(form, annot) != FPDF_FORMFIELD_COMBOBOX) continue;
+            final type = pdf.FPDFAnnot_GetFormFieldType(form, annot);
+            // Many forms forget to say that their fields are to be printed. Someone who filled one in expects it.
+            if (forPrinter && type != FPDF_FORMFIELD_PUSHBUTTON) {
+              pdf.FPDFAnnot_SetFlags(annot, pdf.FPDFAnnot_GetFlags(annot) | FPDF_ANNOT_FLAG_PRINT);
+            }
+            if (type != FPDF_FORMFIELD_COMBOBOX) continue;
             final picked = [
               for (var o = 0; o < pdf.FPDFAnnot_GetOptionCount(form, annot); o++)
                 if (pdf.FPDFAnnot_IsOptionSelected(form, annot, o) != 0) o,
