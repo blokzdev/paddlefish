@@ -102,11 +102,13 @@ class _ViewerSearchBarState extends State<ViewerSearchBar> {
             ),
           ),
           Semantics(
+            container: true,
             liveRegion: true,
             child: found == 0
                 ? Text(status, style: context.text.bodySmall)
                 : Tooltip(
                     message: 'List all matches',
+                    excludeFromSemantics: true,
                     child: TextButton(
                       style: TextButton.styleFrom(
                         minimumSize: const Size(48, 48),
@@ -114,7 +116,7 @@ class _ViewerSearchBarState extends State<ViewerSearchBar> {
                         textStyle: context.text.labelMedium,
                       ),
                       onPressed: () => showMatches(context),
-                      child: Text(status),
+                      child: Text(status, semanticsLabel: '$status. List all matches'),
                     ),
                   ),
           ),

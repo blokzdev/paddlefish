@@ -22,49 +22,55 @@ Future<void> showViewOptions(BuildContext context, {Rect? from}) async {
     width: 380,
     builder: (context) => ListenableBuilder(
       listenable: settings,
-      builder: (context, _) => SheetBody(
-        children: [
-          Material(
-            color: context.colors.primaryContainer,
-            borderRadius: BorderRadius.circular(Corner.m),
-            clipBehavior: Clip.antiAlias,
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: Gap.l),
-              leading: Icon(Icons.article_outlined, color: context.colors.onPrimaryContainer),
-              title: const Text('Reader view'),
-              subtitle: Text(
-                'Just the words, as large as you like',
-                style: context.text.bodySmall!.copyWith(color: context.colors.onPrimaryContainer),
+      builder: (context, _) {
+        final screen = MediaQuery.sizeOf(context).width;
+        return SheetBody(
+          children: [
+            Material(
+              color: context.colors.primaryContainer,
+              borderRadius: BorderRadius.circular(Corner.m),
+              clipBehavior: Clip.antiAlias,
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: Gap.l),
+                leading: Icon(Icons.article_outlined, color: context.colors.onPrimaryContainer),
+                title: const Text('Reader view'),
+                subtitle: Text(
+                  'Just the words, as large as you like',
+                  style: context.text.bodySmall!.copyWith(color: context.colors.onPrimaryContainer),
+                ),
+                onTap: () => Navigator.pop(context, true),
               ),
-              onTap: () => Navigator.pop(context, true),
             ),
-          ),
-          const SizedBox(height: Gap.xl),
-          if (wide) ...[
-            Text('Size', style: context.text.titleMedium),
-            const SizedBox(height: Gap.s),
-            _ZoomRow(viewer),
             const SizedBox(height: Gap.xl),
+            if (wide) ...[
+              Text('Size', style: context.text.titleMedium),
+              const SizedBox(height: Gap.s),
+              _ZoomRow(viewer),
+              const SizedBox(height: Gap.xl),
+            ],
+            Text('Layout', style: context.text.titleMedium),
+            const SizedBox(height: Gap.s),
+            Segments(
+              options: {
+                for (final v in PageLayout.values)
+                  if (v != PageLayout.spread || Settings.hasRoomForTwo(screen)) v: v.label,
+              },
+              value: settings.layoutIn(screen),
+              onChanged: (v) => settings.layout = v,
+            ),
+            const SizedBox(height: Gap.xl),
+            Text('Page color', style: context.text.titleMedium),
+            const SizedBox(height: Gap.s),
+            Segments(
+              options: {for (final v in PageTone.values) v: v.label},
+              value: settings.tone,
+              onChanged: (v) => settings.tone = v,
+            ),
+            const SizedBox(height: Gap.s),
+            Text('Only changes what you see here, not the document.', style: context.text.bodySmall),
           ],
-          Text('Layout', style: context.text.titleMedium),
-          const SizedBox(height: Gap.s),
-          Segments(
-            options: {for (final v in PageLayout.values) v: v.label},
-            value: settings.layout,
-            onChanged: (v) => settings.layout = v,
-          ),
-          const SizedBox(height: Gap.xl),
-          Text('Page color', style: context.text.titleMedium),
-          const SizedBox(height: Gap.s),
-          Segments(
-            options: {for (final v in PageTone.values) v: v.label},
-            value: settings.tone,
-            onChanged: (v) => settings.tone = v,
-          ),
-          const SizedBox(height: Gap.s),
-          Text('Only changes what you see here, not the document.', style: context.text.bodySmall),
-        ],
-      ),
+        );
+      },
     ),
   );
   if (read == true && context.mounted) await openReader(context, viewer);

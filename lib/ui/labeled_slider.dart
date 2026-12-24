@@ -37,7 +37,7 @@ class _LabeledSliderState extends State<LabeledSlider> {
       children: [
         ConstrainedBox(
           constraints: BoxConstraints(minWidth: scale.scale(72)),
-          child: Text(widget.label, style: context.text.bodyMedium),
+          child: ExcludeSemantics(child: Text(widget.label, style: context.text.bodyMedium)),
         ),
         Expanded(
           child: Slider(
@@ -45,6 +45,7 @@ class _LabeledSliderState extends State<LabeledSlider> {
             min: widget.min,
             max: widget.max,
             label: widget.label,
+            semanticFormatterCallback: widget.show,
             onChanged: (v) {
               setState(() => _live = v);
               widget.onChanged?.call(v);
@@ -57,12 +58,14 @@ class _LabeledSliderState extends State<LabeledSlider> {
         ),
         SizedBox(
           width: scale.scale(44),
-          child: Text(
-            widget.show(value),
-            textAlign: TextAlign.end,
-            maxLines: 1,
-            softWrap: false,
-            style: context.text.labelMedium,
+          child: ExcludeSemantics(
+            child: Text(
+              widget.show(value),
+              textAlign: TextAlign.end,
+              maxLines: 1,
+              softWrap: false,
+              style: context.text.labelMedium,
+            ),
           ),
         ),
       ],

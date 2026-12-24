@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
@@ -12,29 +11,6 @@ import 'package:pdfrx/pdfrx.dart';
 import 'support.dart';
 
 const _secret = 'Otterbein 4471';
-
-/// Everything in the file that could be read, however it is packed.
-String _everything(String path) {
-  final out = StringBuffer(), file = PlainPdf.parse(File(path).readAsBytesSync());
-  void read(Object? value) {
-    switch (value) {
-      case final Map<String, Object> m:
-        m.forEach((k, v) => read(v));
-      case final List<Object> l:
-        l.forEach(read);
-      case final PdfText t:
-        out.writeln(t.words);
-      case PdfData(:final dict):
-        read(dict);
-        if ('${dict['/Subtype']}' == '/Image') return;
-        out.writeln(latin1.decode(file.unpack(value) ?? fail('The test cannot read ${dict['/Filter']}')));
-    }
-  }
-
-  read(file.trailer);
-  file.objects.values.forEach(read);
-  return '$out';
-}
 
 List<String> _titles(List<PdfOutlineNode> nodes) => [
   for (final n in nodes) ...[n.title, ..._titles(n.children)],
@@ -55,6 +31,63 @@ void main() {
         text.charRects.sublist(m.start, m.end).reduce((a, b) => a.merge(b)),
     ];
   }
+
+  test('an answer that stands above its boxes goes with them', () async {
+    final form = formWithParents(), to = tempPath('parents-redacted.pdf');
+    expect(everythingIn(form), allOf(contains('Private Person'), contains('Shared Secret')));
+    await engine.redactFile(
+      from: form,
+      what: const Redaction({
+        1: [PdfRect(30, 230, 230, 200)],
+      }),
+      to: to,
+    );
+    expect(everythingIn(to), allOf(isNot(matches('Private|Hidden')), contains('Shared Secret')));
+    // The same answer shows on two pages. Taken out of one, it can't stay in the other.
+    await engine.redactFile(
+      from: form,
+      what: const Redaction({
+        1: [PdfRect(30, 170, 230, 140)],
+      }),
+      to: to,
+    );
+    expect(everythingIn(to), allOf(contains('Private Person'), isNot(contains('Shared Secret'))));
+  });
+
+  test('a comment is gone from the file, though its window and the replies point at it', () async {
+    final from = written(
+      'BT /F1 12 Tf 30 700 Td (Some words) Tj ET',
+      size: '/MediaBox[0 0 612 792]/Annots[6 0 R 7 0 R 8 0 R]',
+      more: [
+        '<</Type/Annot/Subtype/Text/Rect[100 600 120 620]/Contents(Secret)/RC(<p>Secret</p>)/NM(one)/Popup 7 0 R>>',
+        '<</Type/Annot/Subtype/Popup/Rect[400 600 580 700]/Parent 6 0 R/Contents(Secret)>>',
+        '<</Type/Annot/Subtype/Text/Rect[300 300 320 320]/Contents(A reply)/NM(two)/IRT 6 0 R>>',
+      ],
+    );
+    final to = tempPath('uncommented.pdf'), clean = allOf(isNot(contains('Secret')), contains('A reply'));
+    const box = PdfRect(90, 630, 130, 590);
+    for (final what in const [
+      Redaction({
+        1: [box],
+      }),
+      Redaction(
+        {},
+        marks: {
+          1: {'one'},
+        },
+      ),
+    ]) {
+      await engine.redactFile(from: from, what: what, to: to);
+      expect(everythingIn(to), clean);
+    }
+    // Nor does one that is simply deleted stay behind.
+    final doc = await PdfDocument.openFile(from);
+    final comment = (await engine.readMarkup(doc, 1)).firstWhere((m) => m.text == 'Secret');
+    await engine.applyMarkup(doc, MarkupChange(remove: [comment]));
+    await engine.save(doc, to);
+    await doc.dispose();
+    expect(everythingIn(to), clean);
+  });
 
   test('removes a secret from everywhere it can hide', () async {
     final before = await PdfDocument.openFile(from);
@@ -105,7 +138,7 @@ void main() {
     // Page 5 is untouched, so take it off before reading every byte of the rest.
     final rest = tempPath('rest.pdf');
     await engine.arrange(from: to, plan: const [PageSlot(1), PageSlot(2), PageSlot(3), PageSlot(4)], to: rest);
-    final all = _everything(rest);
+    final all = everythingIn(rest);
     for (final part in ['Otterbein', '4471', 'notes.txt', 'mailto']) {
       expect(all.contains(part), isFalse, reason: '"$part" is still in the file');
     }
@@ -120,7 +153,7 @@ void main() {
     expect(photos(rest), hasLength(2));
     expect(photos(to).intersection(photos(plain)), isEmpty);
     // The test itself can see such things.
-    expect(_everything(to).contains('Otterbein'), isTrue);
+    expect(everythingIn(to).contains('Otterbein'), isTrue);
     if (Platform.environment['KEEP'] case final dir?) {
       File(rest).copySync('$dir/rest.pdf');
       File(to).copySync('$dir/redacted.pdf');
@@ -162,7 +195,7 @@ void main() {
     await engine.crop(doc, [1], const Rect.fromLTRB(0, 312 / 792, 1, 1));
     await engine.save(doc, cropped);
     await doc.dispose();
-    expect(_everything(cropped), contains('Otterbein'));
+    expect(everythingIn(cropped), contains('Otterbein'));
     final report = await engine.redactFile(
       from: cropped,
       what: const Redaction({}, words: {_secret}),
@@ -179,7 +212,7 @@ void main() {
     }
     final one = tempPath('trimmed-one.pdf');
     await engine.arrange(from: to, plan: const [PageSlot(1)], to: one);
-    final all = _everything(one);
+    final all = everythingIn(one);
     for (final part in ['Otterbein', '4471', 'Patient', 'mailto']) {
       expect(all.contains(part), isFalse, reason: '"$part" is still in the file');
     }
@@ -242,7 +275,7 @@ void main() {
     await engine.fillFields(doc, [(field, const FieldChange.text(_secret))]);
     await engine.save(doc, filled);
     await doc.dispose();
-    expect(_everything(filled).contains(_secret), isTrue);
+    expect(everythingIn(filled).contains(_secret), isTrue);
     final to = tempPath('form-redacted.pdf');
     await engine.redactFile(
       from: filled,
@@ -252,7 +285,7 @@ void main() {
       }),
       to: to,
     );
-    expect(_everything(to).contains('4471'), isFalse);
+    expect(everythingIn(to).contains('4471'), isFalse);
     final after = await PdfDocument.openFile(to);
     // It is black where the answer was, all of it.
     final shot = await snap(after, field.page, 'redact-form'), black = field.rect.toRect(page: after.pages.first);
@@ -330,7 +363,7 @@ void main() {
     await engine.applyMarkup(doc, MarkupChange(add: [mark]));
     await engine.save(doc, noted);
     await doc.dispose();
-    expect(_everything(noted), contains('Otterbein'));
+    expect(everythingIn(noted), contains('Otterbein'));
     await engine.redactFile(
       from: noted,
       what: const Redaction(
@@ -342,7 +375,7 @@ void main() {
       ),
       to: to,
     );
-    expect(_everything(to), isNot(contains('Otterbein')));
+    expect(everythingIn(to), isNot(contains('Otterbein')));
     final after = await PdfDocument.openFile(to);
     expect(await textOf(after, 1), contains('The river was low'));
     expect(await engine.readMarkup(after, 1), isEmpty);

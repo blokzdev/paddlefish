@@ -2,7 +2,6 @@
 library;
 
 import 'dart:ffi';
-import 'dart:io';
 import 'dart:math';
 
 import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfDest, PdfDestCommand, PdfOutlineNode;
@@ -45,12 +44,11 @@ PdfDest? _destOf(FPDF_DOCUMENT doc, FPDF_DEST dest) => dest == nullptr
         ]);
       });
 
-/// Mends the outline of the file at [path], which had the chapters [before] and [count] pages, until all but those in
-/// [now] went. That says which number each has now. A chapter that lost its first page leads to the next one it still
-/// has. One without pages goes, name and all.
-void mendChapters(String path, List<PdfOutlineNode> before, int count, Map<int, int> now) {
-  final file = PlainPdf.parse(File(path).readAsBytesSync()), pages = file.pageNumbers;
-  final top = file.dictOf(file.root['/Outlines']);
+/// Mends the outline of [file], which had the chapters [before] and [count] pages, until all but those in [now] went.
+/// That says which number each has now. A chapter that lost its first page leads to the next one it still has. One without
+/// pages goes, name and all.
+void mendChapters(PlainPdf file, List<PdfOutlineNode> before, int count, Map<int, int> now) {
+  final pages = file.pageNumbers, top = file.dictOf(file.root['/Outlines']);
   if (top == null) return;
   Iterable<PdfOutlineNode> andInside(PdfOutlineNode c) => [c].followedBy(c.children.expand(andInside));
   int pageOf(PdfOutlineNode c) => c.dest?.pageNumber ?? 0;
@@ -119,6 +117,4 @@ void mendChapters(String path, List<PdfOutlineNode> before, int count, Map<int, 
     file.root.remove('/Outlines');
     if ('${file.resolve(file.root['/PageMode'])}' == '/UseOutlines') file.root.remove('/PageMode');
   }
-  file.dropUnused();
-  File(path).writeAsBytesSync(file.write(), flush: true);
 }

@@ -92,6 +92,31 @@ void main() {
     s.dispose();
   });
 
+  test('nothing stays behind of what failed', () async {
+    List<String> left() => [
+      for (final f in Directory(folders.work).listSync().followedBy(Directory(folders.recovery).listSync()))
+        if (!f.path.endsWith('claimed')) f.path,
+    ];
+    await expectLater(open('test/fixtures/locked.pdf'), throwsA(isA<PasswordNeeded>()));
+    await expectLater(open('test/fixtures/none.pdf'), throwsA(isA<FileAccessException>()));
+    expect(left(), isEmpty);
+
+    final s = await open(original.path);
+    final before = left();
+    await expectLater(s.rearrange('Move', [const PageSlot(99)]), throwsA(isA<EngineException>()));
+    await expectLater(
+      s.redact(
+        const Redaction({
+          99: [PdfRect(0, 10, 10, 0)],
+        }),
+      ),
+      throwsA(isA<EngineException>()),
+    );
+    await expectLater(s.derive((_) => throw const EngineException('No.')), throwsA(isA<EngineException>()));
+    expect(left(), before);
+    s.dispose();
+  });
+
   test('unsaved work can be recovered', () async {
     final s = await open(original.path);
     await s.changeMarks('Add', MarkupChange(add: [box('a')]));
@@ -173,6 +198,59 @@ void main() {
     final opened = await PdfDocument.openFile(copy, passwordProvider: () => 'river');
     await opened.dispose();
     await real.dispose();
+    s.dispose();
+  });
+
+  test('a form that comes twice is saved once, with its lock', () async {
+    for (final password in [null, 'river']) {
+      final path = File(formWithParents(twice: true)).copySync('${folders.work}/twice.pdf').path;
+      await finishPdf(path, password: password);
+      final s = await open(path, password: password);
+      final fields = await s.engine.readFields(s.document);
+      final name = fields.firstWhere((f) => f.value == 'Private Person');
+      await s.fill(name, const FieldChange.text('Maya Lindqvist'));
+      final plain = await s.export(unlocked: true), copy = await s.export();
+      expect(
+        everythingIn(plain),
+        allOf(
+          contains('Maya Lindqvist'),
+          contains('Shared Secret'),
+          isNot(matches('Second copy|Permit|Private Person')),
+        ),
+        reason: '$password',
+      );
+      final opened = await PdfDocument.openFile(copy, passwordProvider: () => password);
+      expect(opened.isEncrypted, password != null);
+      await opened.dispose();
+      s.dispose();
+    }
+  });
+
+  test('what goes to a printer has every answer in the page, and no lock', () async {
+    final path = File('test/fixtures/claim.pdf').copySync('${folders.work}/claim.pdf').path;
+    await finishPdf(path, password: 'river');
+    final s = await open(path, password: 'river');
+    final field = (await s.engine.readFields(s.document)).firstWhere((f) => f.isFillable && f.type == FieldType.text);
+    await s.fill(field, const FieldChange.text('Maya Lindqvist'));
+    await s.changeMarks('Add', MarkupChange(add: [box('a')]));
+    final paper = await PdfDocument.openFile(await s.printout());
+    expect(paper.isEncrypted, isFalse);
+    // Neither Windows nor Android draws the fields themselves.
+    expect(await s.engine.readFields(paper), isEmpty);
+    expect((await paper.pages.first.loadStructuredText()).fullText, contains('Maya Lindqvist'));
+    expect(s.isDirty, isTrue);
+    expect(await ids(s), ['a']);
+    await paper.dispose();
+    s.dispose();
+  });
+
+  test('a page that is cut off is still printed, marks and all', () async {
+    final s = await open(File(written('0 g 9 9 9 9 re f [ /cut')).copySync('${folders.work}/cut.pdf').path);
+    await s.changeMarks('Add', MarkupChange(add: [box('a')]));
+    await expectLater(s.export(fixed: true), throwsA(isA<EngineException>()));
+    final paper = await PdfDocument.openFile(await s.printout());
+    expect(await s.engine.readMarkup(paper, 1), hasLength(1));
+    await paper.dispose();
     s.dispose();
   });
 

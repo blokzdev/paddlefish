@@ -26,7 +26,7 @@ class _Line {
 List<_Line> _linesOf(PdfPageText page) {
   final lines = <_Line>[], full = page.fullText;
   var start = 0;
-  void take(int end) {
+  void take(int start, int end) {
     // Some words split over two lines come with a mark of their own in place of the hyphen.
     final raw = full.substring(start, end).replaceAll('\u0002', '\u00ad');
     final text = raw.replaceAll(RegExp(r'[\s\u0000-\u001f]+'), ' ').replaceAll(RegExp(r'\u00ad(?=\S)'), '').trim();
@@ -38,13 +38,47 @@ List<_Line> _linesOf(PdfPageText page) {
     if (boxes.isNotEmpty) lines.add(_Line(text, boxes));
   }
 
+  /// Takes what stands at the same height, one cell of a table after the other: words with a wide gap between them. A
+  /// number on its own, as at the end of an entry in a table of contents, stays with its words.
+  void takeRow(int end) {
+    var from = start, last = -1;
+    for (var i = start; i < end && i < page.charRects.length; i++) {
+      if (full[i].trim().isEmpty) continue;
+      final gap = last < 0 ? 0 : page.charRects[i].left - page.charRects[last].right;
+      if (gap > page.charRects[i].height * 1.5 &&
+          _letter.hasMatch(full.substring(from, i)) &&
+          _letter.hasMatch(full.substring(i, end))) {
+        take(from, i);
+        from = i;
+      }
+      last = i;
+    }
+    take(from, end);
+  }
+
   for (var i = 0; i < full.length; i++) {
     if (full[i] != '\n') continue;
-    take(i);
+    takeRow(i);
     start = i + 1;
   }
-  take(full.length);
+  takeRow(full.length);
   return lines;
+}
+
+/// Puts lines that are written into the page after what is below them back where they are read, as with a note beside a
+/// list or a title that was added last. Columns stay one after the other: neither is below the other.
+List<_Line> _inOrder(List<_Line> lines) {
+  bool isUnder(PdfRect low, PdfRect high) {
+    final shared = min(low.right, high.right) - max(low.left, high.left);
+    return low.top <= high.bottom && shared > min(low.width, high.width) / 2;
+  }
+
+  final ordered = <_Line>[];
+  for (final line in lines) {
+    final at = ordered.indexWhere((l) => isUnder(l.box, line.box));
+    at < 0 ? ordered.add(line) : ordered.insert(at, line);
+  }
+  return ordered;
 }
 
 /// The lines set apart at the very top and bottom of a page, where running titles and page numbers live. Numbers are left
@@ -91,7 +125,7 @@ final _title = RegExp(r'^["“(]?[\p{Lu}\d]', unicode: true);
 /// PDFs don't say where paragraphs are, so we look for the same clues a reader does: a gap, a short last line, an
 /// indent, or a change in size. [running] are lines to leave out at the edges of the page: see [edgesOf].
 List<TextBlock> reflow(PdfPageText page, {Set<String> running = const {}}) {
-  final lines = _linesOf(page);
+  final lines = _inOrder(_linesOf(page));
   if (running.isNotEmpty) {
     final edges = _edges(lines);
     lines.removeWhere((l) => edges.contains(l) && running.contains(_plain(l.text)));
@@ -134,8 +168,12 @@ List<TextBlock> reflow(PdfPageText page, {Set<String> running = const {}}) {
     final reach = (next.box.right - left) / (right - left), after = lines.elementAtOrNull(i + 2)?.text.length ?? 0;
     if (line.size > usual * 1.1 && reach > 0.6) return extra > 0;
     if (line.size < usual * 0.95 || after <= 20 || !_title.hasMatch(next.text)) return false;
-    // On its own, with as much room around it as there is between paragraphs.
-    if (below > usual * 0.8 && reach > 0.6) return extra > -usual * 0.1;
+    // On its own, with as much room around it as there is between paragraphs. In a list, all lines have that.
+    if (below > usual * 0.8 && reach > 0.6) {
+      final further = lines.elementAtOrNull(i + 2)?.box;
+      final isListed = further != null && (next.box.bottom - further.top - below).abs() < usual * 0.2;
+      return extra > -usual * 0.1 && !isListed;
+    }
     return extra > usual * 0.4 && reach > 0.8 && next.text.length > 40;
   }
 
@@ -153,7 +191,11 @@ List<TextBlock> reflow(PdfPageText page, {Set<String> running = const {}}) {
     if (i > 0) {
       final previous = lines[i - 1], gap = previous.box.bottom - line.box.top;
       final (left, right) = columnOf(i - 1);
-      final short = previous.box.right < left + (right - left) * 0.72;
+      // In narrow columns a line may just have had no room for the next word.
+      final word = line.text.split(' ').first.length * line.box.width / line.text.length;
+      final hadRoom = previous.box.right + usual * 0.3 + word < right;
+      final isNew = _finished.hasMatch(previous.text) && !_lower.hasMatch(line.text);
+      final short = previous.box.right < left + (right - left) * 0.72 && (hadRoom || isNew);
       // At the top of the next column a paragraph may simply go on.
       final nextColumn = gap < -usual * 1.5;
       final breaks =

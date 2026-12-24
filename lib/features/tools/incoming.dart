@@ -35,9 +35,9 @@ class Incoming {
     final isPdf = await _isPdf(path);
     if (!context.mounted) return null;
     if (isPdf) return _pdf(context, source, path);
-    final picture = await preparePicture(await File(path).readAsBytes());
-    if (picture == null) throw EngineException('Paddlefish can\'t read "${source.name}".');
-    await services.engine.fromPictures([picture], path);
+    final pictures = await preparePictures(await File(path).readAsBytes());
+    if (pictures.isEmpty) throw EngineException('Paddlefish can\'t read "${source.name}".');
+    await services.engine.fromPictures(pictures, path);
     return Incoming(source.title, path, await PdfDocument.openFile(path), isPicture: true);
   }
 
@@ -68,9 +68,9 @@ class Incoming {
     }
   }
 
-  /// Scans paper with the camera. Null if the user backs out.
-  static Future<Incoming?> scan(BuildContext context) async {
-    final scan = await scanPaper(context);
+  /// Scans paper with the camera. Null if the user backs out, or wants to [usePictures] because there is no scanner.
+  static Future<Incoming?> scan(BuildContext context, {required VoidCallback usePictures}) async {
+    final scan = await scanPaper(context, usePictures: usePictures);
     return scan == null ? null : Incoming(scan.name, scan.path, await PdfDocument.openFile(scan.path));
   }
 

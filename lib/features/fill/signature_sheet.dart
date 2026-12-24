@@ -69,8 +69,8 @@ Future<void> signField(ViewerModel viewer, PdfField field) async {
 class _SignatureSheet extends StatefulWidget {
   const _SignatureSheet(this.pad);
 
-  /// Strokes drawn so far. They stay when the sheet slips away by accident.
-  final List<List<Offset>> pad;
+  /// What is drawn so far. It stays when the sheet slips away by accident.
+  final SignaturePad pad;
 
   @override
   State<_SignatureSheet> createState() => _SignatureSheetState();
@@ -80,12 +80,12 @@ enum _Way { draw, type, picture }
 
 class _SignatureSheetState extends State<_SignatureSheet> {
   late final _shelf = SignatureShelf(context.services.folders);
-  late bool _making = _shelf.all.isEmpty || widget.pad.isNotEmpty;
+  late bool _making = _shelf.all.isEmpty || widget.pad.strokes.isNotEmpty;
   bool _keep = true;
   _Way _way = _Way.draw;
   int _color = signatureInks.first;
 
-  late final _strokes = widget.pad;
+  late final _strokes = widget.pad.strokes;
   final _name = TextEditingController();
   int _hand = 0;
   ({Uint8List png, Size size})? _picture;
@@ -288,12 +288,7 @@ class _SignatureSheetState extends State<_SignatureSheet> {
               ),
             Semantics(
               label: 'Signature pad',
-              child: _Pad(
-                strokes: _strokes,
-                color: _color,
-                pen: _pen,
-                onChanged: () => setState(() => _problem = null),
-              ),
+              child: _Pad(pad: widget.pad, color: _color, pen: _pen, onChanged: () => setState(() => _problem = null)),
             ),
           ],
         ),
@@ -427,8 +422,8 @@ class _Paper extends StatelessWidget {
 
 /// Takes ink. Wins every touch, or the sheet would slide away mid-signature.
 class _Pad extends StatefulWidget {
-  const _Pad({required this.strokes, required this.color, required this.pen, required this.onChanged});
-  final List<List<Offset>> strokes;
+  const _Pad({required this.pad, required this.color, required this.pen, required this.onChanged});
+  final SignaturePad pad;
   final int color;
   final double pen;
   final VoidCallback onChanged;
@@ -441,18 +436,23 @@ class _PadState extends State<_Pad> {
   int? _pointer;
 
   @override
-  Widget build(BuildContext context) => Listener(
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => _paper(widget.pad.strokes, box.maxWidth, widget.pad.scaleFor(box.maxWidth)),
+  );
+
+  /// Shown smaller when the pad has become too narrow for what is on it.
+  Widget _paper(List<List<Offset>> strokes, double width, double scale) => Listener(
     onPointerDown: (e) {
       if (_pointer != null) return;
       _pointer = e.pointer;
-      widget.strokes.add([e.localPosition]);
+      widget.pad.begin(e.localPosition, width);
       widget.onChanged();
     },
     onPointerMove: (e) {
-      if (e.pointer != _pointer || widget.strokes.isEmpty) return;
-      final last = widget.strokes.last;
-      if ((last.last - e.localPosition).distance < 1.2) return;
-      last.add(e.localPosition);
+      if (e.pointer != _pointer || strokes.isEmpty) return;
+      final last = strokes.last, at = e.localPosition / scale;
+      if ((last.last - at).distance < 1.2) return;
+      last.add(at);
       widget.onChanged();
     },
     onPointerUp: (e) => _pointer = e.pointer == _pointer ? null : _pointer,
@@ -467,17 +467,17 @@ class _PadState extends State<_Pad> {
       },
       child: CustomPaint(
         size: Size.infinite,
-        painter: _InkPainter(widget.strokes, Color(0xFF000000 | widget.color), widget.pen),
+        painter: _InkPainter(strokes, Color(0xFF000000 | widget.color), widget.pen, scale),
       ),
     ),
   );
 }
 
 class _InkPainter extends CustomPainter {
-  _InkPainter(this.strokes, this.color, this.pen);
+  _InkPainter(this.strokes, this.color, this.pen, [this.scale = 1]);
   final List<List<Offset>> strokes;
   final Color color;
-  final double pen;
+  final double pen, scale;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -487,6 +487,7 @@ class _InkPainter extends CustomPainter {
       ..strokeWidth = pen
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
+    canvas.scale(scale);
     for (final s in strokes) {
       canvas.drawPath(strokePath([for (final o in s) PdfPoint(o.dx, o.dy)], (p) => Offset(p.x, p.y)), paint);
     }

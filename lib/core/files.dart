@@ -5,15 +5,18 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show StringCharacters;
 import 'package:path/path.dart' as p;
 import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfDocument;
 import 'package:share_plus/share_plus.dart';
 
+import '../engine/native.dart' show dropFile;
 import '../engine/windows_print.dart';
 
 /// Where a document lives outside the app: a path, or a content URI on Android.
@@ -48,6 +51,9 @@ class DocumentSource {
 
   /// The name without its extension.
   String get title => p.basenameWithoutExtension(name);
+
+  /// The name to send it on under. Some apps hand over a PDF without saying in its name that it is one.
+  String get pdfName => name.toLowerCase().endsWith('.pdf') ? name : '$name.pdf';
 
   Map<String, Object?> toJson() => {'uri': uri, 'name': name, 'write': canWrite};
   static DocumentSource? fromJson(Object? json) => switch (json) {
@@ -95,15 +101,35 @@ enum FileKind {
 
 class FileAccessException implements Exception {
   const FileAccessException(this.message);
+
+  /// What the system's side of the app said, or [otherwise] if that isn't meant for people: when our own code there
+  /// breaks, Flutter passes on what the language has to say about it.
+  FileAccessException.from(PlatformException e, {String otherwise = 'Something went wrong. Please try again.'})
+    : message = e.code == 'error' ? otherwise : e.message ?? otherwise;
+
   final String message;
   @override
   String toString() => message;
 }
 
+/// Paper can't be scanned on this device, or not now.
+class NoScanner extends FileAccessException {
+  const NoScanner(super.message);
+}
+
+extension Fullness on FileSystemException {
+  /// Whether there was no space left, as Android puts it or as Windows does.
+  bool get isFull => const [28, 112].contains(osError?.errorCode);
+}
+
 abstract class Files {
+  /// What to say when [Fullness.isFull]. The system's side of the app says the same.
+  static const noSpace = 'There is not enough space left on this device.';
+
   static Files create() => Platform.isAndroid ? AndroidFiles() : DesktopFiles();
 
-  /// Documents handed to us by the system: "Open with", the share sheet, a double click.
+  /// Documents handed to us by the system: "Open with", the share sheet, a double click. Or a [FileAccessException] for
+  /// one that couldn't be taken in.
   Stream<List<DocumentSource>> get incoming;
 
   /// Documents the app was launched with.
@@ -114,7 +140,9 @@ abstract class Files {
   /// Whether paper can be scanned with a camera.
   bool get canScan => false;
 
-  /// Lets the user scan paper. The pages arrive as pictures in [folder]. Empty if they back out.
+  /// Lets the user scan paper. The pages arrive as pictures in [folder], named in their order. Empty if they back out.
+  /// Throws [NoScanner] if there is nothing to scan with.
+  /// Android may close the app to make room for the camera. Then they are there when it starts again.
   Future<List<String>> scan(String folder) async => const [];
 
   /// Copies the document to [path], which must be inside the app's own folders.
@@ -126,12 +154,21 @@ abstract class Files {
   /// Gives the document another name, in the place where it is.
   Future<DocumentSource> rename(DocumentSource source, String name);
 
+  /// What a file can't have in its name, here or on another system.
+  static final _refused = RegExp(r'[\\/:*?"<>|\x00-\x1F]');
+
+  /// [text] without what a file can't have in its name.
+  static String cleanName(String text) => text.replaceAll(_refused, ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+
   /// What is wrong with [name] for a file, if anything.
   static String? checkName(String name) => name.trim().isEmpty
       ? 'Type a name.'
-      : name.contains(RegExp(r'[\\/:*?"<>|\x00-\x1F]'))
+      : name.contains(_refused)
       ? 'A name can\'t have any of these: \\ / : * ? " < > |'
       : null;
+
+  /// Differs from before once another window or app has changed [source]. Null if we can't tell.
+  String? stampOf(DocumentSource source) => null;
 
   /// Asks where to save, then writes the file at [path] there. Null if the user backs out.
   Future<DocumentSource?> saveAs(String path, {required String name, FileKind kind = FileKind.pdf});
@@ -141,15 +178,50 @@ abstract class Files {
   Future<String?> saveAll(List<NewFile> files, {required FileKind kind});
 
   Future<void> share(List<NewFile> files, {FileKind kind = FileKind.pdf}) async {
-    final result = await SharePlus.instance.share(
-      ShareParams(
-        files: [for (final f in files) XFile(f.path, name: f.name, mimeType: kind.mime)],
-        fileNameOverrides: [for (final f in files) f.name],
-      ),
-    );
-    if (result.status == ShareResultStatus.unavailable) {
-      throw const FileAccessException("Sharing isn't available on this device.");
+    const unavailable = FileAccessException("Sharing isn't available on this device.");
+    final named = await _underTheirNames(files);
+    try {
+      final result = await SharePlus.instance.share(
+        ShareParams(files: [for (final path in named) XFile(path, mimeType: kind.mime)]),
+      );
+      if (result.status == ShareResultStatus.unavailable) throw unavailable;
+    } on UnimplementedError {
+      // Windows can do this since 2018.
+      throw unavailable;
     }
+  }
+
+  /// Copies [files] to where each is called by its name. The other app gets to see what a file is called on disk, which
+  /// for ours is a number.
+  static Future<List<String>> _underTheirNames(List<NewFile> files) async {
+    final folder = await Directory(p.dirname(files.first.path)).createTemp('shared');
+    final paths = <String>[];
+    for (final (:name, :path) in files) {
+      final to = freePath(folder.path, _fitting(name));
+      await File(path).copy(to);
+      paths.add(to);
+    }
+    return paths;
+  }
+
+  /// [name] in no more than the 255 bytes a file name can have, which are few letters in many scripts.
+  static String _fitting(String name) {
+    final extension = p.extension(name);
+    var letters = p.basenameWithoutExtension(cleanName(name)).characters;
+    while (utf8.encode(letters.string).length > 200) {
+      letters = letters.skipLast(1);
+    }
+    return '${letters.string.trimRight()}$extension';
+  }
+
+  /// Where [name] can go in [folder]: "Page 1.jpg", or "Page 1 (2).jpg" if that is taken.
+  static String freePath(String folder, String name) {
+    final title = p.basenameWithoutExtension(name), extension = p.extension(name);
+    var path = p.join(folder, name);
+    for (var n = 2; FileSystemEntity.typeSync(path) != FileSystemEntityType.notFound; n++) {
+      path = p.join(folder, '$title ($n)$extension');
+    }
+    return path;
   }
 
   bool get canPrint;
@@ -160,11 +232,13 @@ class AndroidFiles extends Files {
   AndroidFiles() {
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'incoming') _incoming.add(_sources(call.arguments));
+      if (call.method == 'refused') _incoming.addError(FileAccessException(call.arguments as String));
     });
   }
 
   static const _channel = MethodChannel('app.paddlefish/files');
-  final _incoming = StreamController<List<DocumentSource>>.broadcast();
+  // Holds on to what arrives before the app is ready to hear of it.
+  final _incoming = StreamController<List<DocumentSource>>();
 
   static List<DocumentSource> _sources(Object? raw) => [
     for (final m in (raw as List? ?? const [])) ?DocumentSource.fromJson((m as Map).cast<String, Object?>()),
@@ -174,7 +248,7 @@ class AndroidFiles extends Files {
     try {
       return await _channel.invokeMethod<T>(method, arguments);
     } on PlatformException catch (e) {
-      throw FileAccessException(e.message ?? 'Something went wrong. Please try again.');
+      throw e.code == 'scan' ? NoScanner(e.message!) : FileAccessException.from(e);
     }
   }
 
@@ -197,8 +271,31 @@ class AndroidFiles extends Files {
   @override
   Future<void> fetch(DocumentSource source, String path) => _call<void>('fetch', {'uri': source.uri, 'path': path});
 
+  /// Android can only write over what is there. So we keep that at hand meanwhile, and put it back if writing stops
+  /// halfway.
   @override
-  Future<void> store(DocumentSource source, String path) => _call<void>('store', {'uri': source.uri, 'path': path});
+  Future<void> store(DocumentSource source, String path) async {
+    Future<void> write(String path) => _call<void>('store', {'uri': source.uri, 'path': path});
+    final kept = '$path.kept';
+    var isKept = true;
+    try {
+      try {
+        await fetch(source, kept);
+      } on FileAccessException catch (e) {
+        // Without room for it there is hardly any for the new one. Otherwise there is nothing left to keep.
+        if (e.message == Files.noSpace) rethrow;
+        isKept = false;
+      }
+      try {
+        await write(path);
+      } catch (_) {
+        if (isKept) await write(kept).onError<FileAccessException>((e, _) => debugPrint('Not put back: $e'));
+        rethrow;
+      }
+    } finally {
+      dropFile(kept);
+    }
+  }
 
   @override
   Future<DocumentSource> rename(DocumentSource source, String name) async =>
@@ -236,7 +333,7 @@ class DesktopFiles extends Files {
 
   /// Command line arguments, set by `main`.
   static List<String> arguments = const [];
-  final _incoming = StreamController<List<DocumentSource>>.broadcast();
+  final _incoming = StreamController<List<DocumentSource>>();
 
   static List<DocumentSource> _fromPaths(Iterable<String> paths) => [
     for (final path in paths)
@@ -262,7 +359,14 @@ class DesktopFiles extends Files {
   }
 
   @override
-  Future<void> fetch(DocumentSource source, String path) => _guard(source, () => File(source.uri).copy(path));
+  Future<void> fetch(DocumentSource source, String path) => _guard(source, () async {
+    try {
+      await File(source.uri).copy(path);
+    } catch (_) {
+      dropFile(path);
+      rethrow;
+    }
+  });
 
   @override
   Future<void> store(DocumentSource source, String path) => _guard(source, () async {
@@ -293,8 +397,10 @@ class DesktopFiles extends Files {
       await body();
     } on PathNotFoundException {
       throw FileAccessException('"${source.name}" has been moved or deleted.');
-    } on FileSystemException {
-      throw FileAccessException('"${source.name}" can\'t be reached. It may be open in another app or read-only.');
+    } on FileSystemException catch (e) {
+      throw FileAccessException(
+        e.isFull ? Files.noSpace : '"${source.name}" can\'t be reached. It may be open in another app or read-only.',
+      );
     }
   }
 
@@ -302,11 +408,23 @@ class DesktopFiles extends Files {
   Future<DocumentSource?> saveAs(String path, {required String name, FileKind kind = FileKind.pdf}) async {
     final place = await getSaveLocation(suggestedName: name, acceptedTypeGroups: [_group(kind)]);
     if (place == null) return null;
-    var target = place.path;
-    if (p.extension(target).isEmpty) target = '$target.${kind.extensions.first}';
-    final source = DocumentSource.file(target);
+    final source = DocumentSource.file(withExtension(place.path, kind));
     await store(source, path);
     return source;
+  }
+
+  /// [path] as a name for a file of this [kind], as people may type "Report" or "Report v1.2". Windows hasn't asked then
+  /// whether to replace what has that name already.
+  static String withExtension(String path, FileKind kind) {
+    final extension = p.extension(path).toLowerCase().replaceFirst('.', '');
+    if (kind.extensions.contains(extension) || kind.mime.endsWith('/$extension')) return path;
+    return Files.freePath(p.dirname(path), '${p.basename(path)}.${kind.extensions.first}');
+  }
+
+  @override
+  String? stampOf(DocumentSource source) {
+    final now = File(source.uri).statSync();
+    return now.type == FileSystemEntityType.file ? '${now.size}, ${now.modified}' : null;
   }
 
   @override
@@ -314,19 +432,9 @@ class DesktopFiles extends Files {
     final folder = await getDirectoryPath();
     if (folder == null) return null;
     for (final file in files) {
-      await store(DocumentSource.file(freePath(folder, file.name)), file.path);
+      await store(DocumentSource.file(Files.freePath(folder, file.name)), file.path);
     }
     return p.basename(folder);
-  }
-
-  /// Where [name] can go in [folder]: "Page 1.jpg", or "Page 1 (2).jpg" if that is taken.
-  static String freePath(String folder, String name) {
-    final title = p.basenameWithoutExtension(name), extension = p.extension(name);
-    var path = p.join(folder, name);
-    for (var n = 2; FileSystemEntity.typeSync(path) != FileSystemEntityType.notFound; n++) {
-      path = p.join(folder, '$title ($n)$extension');
-    }
-    return path;
   }
 
   @override
@@ -352,7 +460,7 @@ class DesktopFiles extends Files {
         ),
       );
     } on PlatformException catch (e) {
-      throw FileAccessException(e.message ?? 'Printing failed.');
+      throw FileAccessException.from(e, otherwise: 'Printing failed.');
     } finally {
       await doc.dispose();
     }

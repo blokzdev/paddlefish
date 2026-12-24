@@ -19,10 +19,14 @@ class PrintJob {
     required this.dpiY,
     required this.from,
     required this.to,
+    this.output,
   });
   final int dc;
   final String name;
   final int width, height, dpiX, dpiY, from, to;
+
+  /// Where a printer that makes files puts its file. Without this, it asks.
+  final String? output;
 }
 
 Future<void> printOnWindows(PdfDocument doc, PrintJob job) async => onEngine(_print, (await doc.address, job));
@@ -98,14 +102,23 @@ void _print((int, PrintJob) message) {
         )
       >('StretchDIBits');
 
+  final lastError = DynamicLibrary.open('kernel32.dll')
+      .lookupFunction<Uint32 Function(), int Function()>('GetLastError', isLeaf: true);
+  const cancelled = 1223;
+
   using((a) {
     var finished = false;
     try {
       final info = a<_DocInfo>();
       info.ref
         ..cbSize = sizeOf<_DocInfo>()
-        ..docName = a.wide(job.name);
-      if (startDoc(dc, info) <= 0) throw const EngineException("The printer didn't accept this document.");
+        ..docName = a.wide(job.name)
+        ..output = job.output == null ? nullptr : a.wide(job.output!);
+      if (startDoc(dc, info) <= 0) {
+        // "Microsoft Print to PDF" asks here for a name, and people may think better of it.
+        if (lastError() == cancelled) return;
+        throw const EngineException("The printer didn't accept this document.");
+      }
       final last = min(job.to, pdf.FPDF_GetPageCount(doc));
       for (var n = max(1, job.from); n <= last; n++) {
         withPage(doc, n, (page) {

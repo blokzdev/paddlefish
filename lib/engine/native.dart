@@ -9,6 +9,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:ffi/ffi.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:pdfium_dart/pdfium_dart.dart';
 import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfDocument, PdfRect, Pdfrx, PdfrxEntryFunctions;
 
@@ -152,6 +153,16 @@ R withNewDocument<R>(R Function(FPDF_DOCUMENT doc) body) {
   }
 }
 
+/// Removes a file of our own. One that is still in use goes when a later start sweeps up.
+void dropFile(String path) {
+  try {
+    final file = File(path);
+    if (file.existsSync()) file.deleteSync();
+  } on FileSystemException catch (e) {
+    debugPrint('Left for later: $e');
+  }
+}
+
 typedef _WriteBlock = Int Function(Pointer<FPDF_FILEWRITE>, Pointer<Void>, UnsignedLong);
 
 /// Writes [doc] to [path], replacing it only once the whole file is written.
@@ -164,6 +175,7 @@ void saveDocument(FPDF_DOCUMENT doc, String path, {bool keepSecurity = true, boo
   final partial = File('$path.part');
   final sink = partial.openSync(mode: FileMode.write);
   Object? failure;
+  var isWhole = false;
   final callback = NativeCallable<_WriteBlock>.isolateLocal((Pointer<FPDF_FILEWRITE> _, Pointer<Void> data, int size) {
     try {
       sink.writeFromSync(data.cast<Uint8>().asTypedList(size));
@@ -188,30 +200,15 @@ void saveDocument(FPDF_DOCUMENT doc, String path, {bool keepSecurity = true, boo
             : 'This document could not be saved.',
       );
     }
+    if (sink.lengthSync() == 0) throw const EngineException('This document could not be saved.');
+    isWhole = true;
   } finally {
     callback.close();
     sink.closeSync();
+    // Above all where there was no space for it.
+    if (!isWhole) partial.deleteSync();
   }
-  if (partial.lengthSync() == 0) throw const EngineException('This document could not be saved.');
   partial.renameSync(path);
-});
-
-/// Makes the fields and marks of [page] part of what is printed on it.
-void flattenPage(FPDF_PAGE page) => using((a) {
-  settleAppearances(page);
-  for (var i = 0; i < pdf.FPDFPage_GetAnnotCount(page); i++) {
-    final annot = pdf.FPDFPage_GetAnnot(page, i);
-    if (annot == nullptr) continue;
-    if (pdf.FPDFAnnot_GetSubtype(annot) == FPDF_ANNOT_WIDGET) {
-      final key = a.bytes('AS').cast<Char>();
-      // A box that doesn't say whether it is ticked shows no tick, but would come out with one.
-      if (readWide((b, n) => pdf.FPDFAnnot_GetStringValue(annot, key, b, n)).isEmpty) {
-        pdf.FPDFAnnot_SetStringValue(annot, key, a.wide('Off'));
-      }
-    }
-    pdf.FPDFPage_CloseAnnot(annot);
-  }
-  if (pdf.FPDFPage_Flatten(page, 0) == 0) throw const EngineException('A page could not be made final.');
 });
 
 /// Draws the page once, off screen. PDFium writes standard appearances for marks that lack one while drawing, so this

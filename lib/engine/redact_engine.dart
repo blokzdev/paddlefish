@@ -18,13 +18,14 @@ import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfOutlineNode, PdfRect;
 import 'chapters.dart';
 import 'cutter.dart';
 import 'image_objects.dart';
-import 'markup_engine.dart' show deleteMarkup;
+import 'markup_engine.dart' show deleteMarkup, takeOff;
 import 'native.dart';
 import 'page_code.dart';
 import 'page_look.dart';
 import 'plain_pdf.dart';
 import 'read_engine.dart' show hasSlipped;
 import 'scrub.dart';
+import 'tidy.dart';
 
 /// What to take out: boxes by page number, in page space, and [marks] by page number and id, which go without what is
 /// below them. [words] are those the reader picked. They are looked for elsewhere, like anything telling under a box.
@@ -125,7 +126,7 @@ RedactionReport redactFile({required String from, String? password, required Red
             if (count == null || count == 0) left.remove(n);
           }
         });
-        File(work).writeAsBytesSync(file.write(), flush: true);
+        file.save(work);
       }
     }
 
@@ -186,8 +187,9 @@ RedactionReport redactFile({required String from, String? password, required Red
     });
     dropReplaced(file, replaced);
     final words = {...what.words, for (final some in under.values) ...some.where(_isTelling)};
+    tidyFields(file, keepsHidden: false);
     scrub(file, covered: under, words: words, chapters: chapters);
-    File(to).writeAsBytesSync(file.write(), flush: true);
+    file.save(to);
     final (:elsewhere, :unsearched) = _prove(to, what.areas, words);
     return RedactionReport(
       pictured: failed.toList()..sort(),
@@ -325,25 +327,14 @@ List<PdfRect> _removeMarks(FPDF_PAGE page, List<PdfRect> areas, {bool edges = fa
             : areas.any((area) => _isOn(area, box));
         if (gone && pdf.FPDFAnnot_GetSubtype(annot) == FPDF_ANNOT_WIDGET) fields.add(box);
       }
-      if (gone && pdf.FPDFAnnot_GetSubtype(annot) == FPDF_ANNOT_WIDGET) {
-        // The form keeps its own list of fields, which would keep the answer and the drawing of it.
-        for (final mode in const [
-          FPDF_ANNOT_APPEARANCEMODE_NORMAL,
-          FPDF_ANNOT_APPEARANCEMODE_ROLLOVER,
-          FPDF_ANNOT_APPEARANCEMODE_DOWN,
-        ]) {
-          pdf.FPDFAnnot_SetAP(annot, mode, nullptr);
-        }
-        for (final key in const ['V', 'DV', 'RV']) {
-          if (pdf.FPDFAnnot_HasKey(annot, a.bytes(key)) != 0) {
-            pdf.FPDFAnnot_SetStringValue(annot, a.bytes(key), a.wide(''));
-          }
-        }
+      if (gone && !edges && pdf.FPDFAnnot_GetSubtype(annot) == FPDF_ANNOT_WIDGET) {
+        // The form keeps its own list of fields, which would keep the answer and the drawing of it. See [tidyFields].
+        pdf.FPDFAnnot_SetStringValue(annot, a.bytes(redactedMark), a.wide('1'));
       }
     } finally {
       pdf.FPDFPage_CloseAnnot(annot);
     }
-    if (gone && pdf.FPDFPage_RemoveAnnot(page, i) == 0) {
+    if (gone && !takeOff(page, i)) {
       throw const EngineException('A mark under a box could not be removed, so nothing was changed.');
     }
   }

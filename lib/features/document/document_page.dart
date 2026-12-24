@@ -83,7 +83,7 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
         askPassword: ({required wrong}) => askPassword(context, widget.source.name, wrong: wrong),
       );
       if (!mounted) return session.dispose();
-      final known = _services.library.find(widget.source);
+      final known = (_services.library..refresh()).find(widget.source);
       if (!widget.source.isNew) {
         _services.library.put(
           (known ?? LibraryEntry(source: widget.source, openedAt: DateTime.now())).copyWith(

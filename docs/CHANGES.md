@@ -5,9 +5,13 @@
 
 ## 1.0.2
 
-- **Scanning paper** works. In 1.0.1 it stopped with a message on every phone, and "Open PDF" failed after it too.
-- **Searching a scan** reads its words. This failed on Android in 1.0.1.
-- The fish sits in the middle of its icon.
+- **Scanning paper** works, and scans can be searched. Both failed on Android in 1.0.1.
+- **Redacting** now also removes the copies a file can keep of form answers and comments. If you redacted any before, do it again.
+- **Forms** are printed with their answers, and look the same in copies.
+- **Pictures** become pages as they are: gray and sideways ones, HEIC, and faxes with many pages.
+- PDFs tapped in other apps always open.
+- Two windows on a PC keep each other's bookmarks.
+- Shared files keep their names.
 
 ## 1.0.1
 

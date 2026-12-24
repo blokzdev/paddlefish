@@ -68,7 +68,7 @@ void clearPaint({required String from, String? password, required FieldBoxes box
       }
     }
   }
-  File(to).writeAsBytesSync(file.write(), flush: true);
+  file.save(to);
 }
 
 void _clear(PlainPdf file, PdfData look, PdfRect box) {

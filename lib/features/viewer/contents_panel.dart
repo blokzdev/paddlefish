@@ -265,11 +265,17 @@ class _ChaptersState extends State<_Chapters> {
         final (:node, :depth, :page, down: _) = _rows[i];
         final current = i == _current, open = !_closed.contains(node);
         return Semantics(
+          button: page != null,
           selected: current,
           child: Material(
             color: current ? context.colors.primaryContainer : Colors.transparent,
             child: InkWell(
-              onTap: page == null ? null : () => widget.go(() => _viewer!.moves.follow(node.dest)),
+              onTap: page == null
+                  ? null
+                  : () => widget.go(() {
+                      _viewer!.moves.follow(node.dest);
+                      _scrolled(); // It may have been in sight.
+                    }),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 48),
                 child: Padding(
@@ -300,7 +306,10 @@ class _ChaptersState extends State<_Chapters> {
                           ),
                         ),
                       ),
-                      if (page != null) ...[const SizedBox(width: Gap.m), Text('$page', style: context.text.bodySmall)],
+                      if (page != null) ...[
+                        const SizedBox(width: Gap.m),
+                        Text('$page', semanticsLabel: 'Page $page', style: context.text.bodySmall),
+                      ],
                     ],
                   ),
                 ),

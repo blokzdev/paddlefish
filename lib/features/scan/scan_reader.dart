@@ -5,6 +5,7 @@ import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart' show PdfDocument;
 
+import '../../core/files.dart';
 import '../../core/services.dart';
 import '../../engine/engine.dart';
 import '../../ui/feedback.dart';
@@ -77,8 +78,7 @@ String? titleOf(PageReading reading) {
     // A line has to stand out from the one before it to be more of a title.
     if (high > size * 1.15) (best, size) = (text, high);
   }
-  final clean = best?.replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1F]'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
-  return clean?.replaceAll(RegExp(r'^[\s.,;-]+|[\s.,;-]+$'), '');
+  return best == null ? null : Files.cleanName(best).replaceAll(RegExp(r'^[\s.,;-]+|[\s.,;-]+$'), '');
 }
 
 /// Makes the scans in the open document searchable. True if there is new text in it afterwards.
@@ -91,8 +91,7 @@ Future<bool> makeSearchable(BuildContext context, ViewerModel viewer) async {
     if (seen == null) return null;
     if (seen.readings.isEmpty) return (scans: seen.scans, pages: 0);
     progress.value = 'Adding what was found';
-    final words = await session.addReadings(seen.readings);
-    return (scans: seen.scans, pages: words == 0 ? 0 : seen.readings.length);
+    return (scans: seen.scans, pages: (await session.addReadings(seen.readings)).pages);
   });
   if (outcome == null || !context.mounted) return false;
   final (:scans, :pages) = outcome;

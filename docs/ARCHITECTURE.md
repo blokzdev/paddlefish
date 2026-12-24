@@ -26,7 +26,11 @@ lib/
 4. **Every edit can be undone.** Marks are reversed one by one. Anything else goes through `DocumentSession.edit`, which
    keeps a copy of the file from before. If the edit fails, that copy is put back.
 5. **Edits queue.** `DocumentSession` runs one at a time, in order.
-6. **Saves are atomic.** Write to a side file, then swap.
+6. **Saves are whole or not at all.** Write to a side file, then swap. Android can only write over a document, so there we
+   keep what was in it and put that back if writing stops halfway.
+7. **What fails leaves nothing behind.** Files are as large as documents, and a full disk is a common reason to fail. The
+   engine removes what a job didn't finish; whoever else makes a file calls `dropFile`. `Folders.sweep` clears up after
+   runs that the system ended.
 
 ## Coordinates
 
@@ -86,7 +90,8 @@ from until the result is saved, so every source stays open until then. The sessi
 fonts on such a save; PDFium trims letters that copied pages still need.
 
 Pages keep their identity where they can, so links survive. `chapters.dart` then mends the outline: a chapter whose first
-page went leads to the next one it still has. Form fields on *copied* pages become plain content.
+page went leads to the next one it still has, and `tidy.dart` takes out the answers and descriptions that belonged to pages
+that are gone. Form fields on *copied* pages become plain content, looking as they did in the app (`flattenPages`).
 
 A crop is only a smaller window on the page. `cropPages` counts from the whole page every time, so it can be widened again.
 
@@ -97,7 +102,8 @@ Everything that makes new files ends in `_handOver` (`exports.dart`): save them,
 share them. PDFs saved this way join the library.
 
 PDFium writes every object out in full and can't lock a file, so `finish.dart` goes over what it saved: it packs small
-objects together if the file came that way (`isTight`) or is ours, and encrypts it if asked to (AES-256, revision 6). The
+objects together if the file came that way (`isTight`) or is ours, takes out a second copy of a form that would show other
+answers (`keepOneForm`), and encrypts it if asked to (AES-256, revision 6). The
 live document keeps the lock it was opened with; a new password is applied to everything the session writes.
 
 ## Redacting
@@ -105,7 +111,9 @@ live document keeps the lock it was opened with; a new password is applied to ev
 `redactFile` works file to file and refuses to finish unless the result is clean:
 
 1. Marks, links and form fields under a box are removed whole (PDFium). A box that only grazes a link or a field leaves it
-   alone, and where a field goes, all of it turns black. Comments that name someone can go without what is below them.
+   alone, and where a field goes, all of it turns black, and its answer goes from everywhere else it shows (`tidyFields`).
+   A comment takes the window that opens beside it and its replies along (`takeOff`), as both point back at it.
+   Comments that name someone can go without what is below them.
 2. `cutter.dart` takes covered letters, outlines and image pixels out of the page's own instructions, including drawings
    nested in it. PDFium says where every letter is; it never writes the page. Holes are bridged with a pen movement, so
    every other letter stays where it was. Letters hidden beneath others turn up on the next pass, so it repeats until
@@ -126,6 +134,12 @@ redactions: the session drops every undo step from before them.
 
 `plain_pdf.dart` reads the regular files PDFium saves, for the few things PDFium can't do. It is not a general parser, so
 always save through PDFium before using it.
+
+## Pictures
+
+`preparePictures` makes JPEGs and PNGs of whatever people pick, upright and no larger than needed. The device reads them
+first (`dart:ui`), then `package:image`, and `tiff.dart` unpacks TIFFs. A JPEG that is fine goes in untouched, and
+screenshots and black and white pages stay PNGs, as a JPEG would smudge them.
 
 ## Editing the page
 
@@ -170,6 +184,7 @@ new ones. The unseen text is then written anew for those lines.
 
 `app.paddlefish/files` handles files on both platforms, and `app.paddlefish/reader` reads the words in one gray picture. Android: system pickers, "Open with", share sheet, printing.
 Windows: file drop and the print dialog; pages are drawn to the printer by `engine/windows_print.dart`.
+Both print a copy in which answers and marks are part of the page (`DocumentSession.printout`), as neither draws fields.
 
 Android removes the internet permission in its manifest, including any a library adds.
 

@@ -1,10 +1,13 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:collection/collection.dart';
+import 'package:flutter_test/flutter_test.dart' show fail;
 import 'package:image/image.dart' as img;
 import 'package:paddlefish/engine/engine.dart';
+import 'package:paddlefish/engine/plain_pdf.dart';
 import 'package:paddlefish/engine/pictures.dart';
 import 'package:pdfrx_engine/pdfrx_engine.dart' hide PdfPoint;
 
@@ -20,15 +23,17 @@ String written(
   String size = '/MediaBox[0 0 612 792]',
   bool forAll = false,
   List<String> more = const [],
-}) {
-  final parts = [
-    '<</Type/Catalog/Pages 2 0 R>>',
-    '<</Type/Pages/Kids[3 0 R]/Count 1${forAll ? size : ''}>>',
-    '<</Type/Page/Parent 2 0 R${forAll ? '' : size}/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>',
-    '<</Length ${code.length}>>stream\n$code\nendstream',
-    '<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>',
-    ...more,
-  ];
+}) => assembled([
+  '<</Type/Catalog/Pages 2 0 R>>',
+  '<</Type/Pages/Kids[3 0 R]/Count 1${forAll ? size : ''}>>',
+  '<</Type/Page/Parent 2 0 R${forAll ? '' : size}/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>',
+  '<</Length ${code.length}>>stream\n$code\nendstream',
+  '<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>',
+  ...more,
+]);
+
+/// The path of a file made of these objects, the first of which is number 1 and the catalog.
+String assembled(List<String> parts) {
   final out = StringBuffer('%PDF-1.7\n'), places = <int>[];
   for (final (i, p) in parts.indexed) {
     places.add(out.length);
@@ -46,6 +51,59 @@ String written(
 }
 
 Future<void> startEngine() => pdfrxInitialize(tmpPath: _dir.path);
+
+/// The path of two pages with a form. The answers "Private Person", on page 1, and "Shared Secret", on both, stand one level
+/// above the boxes that show them. "Hidden rate" is in no box at all. [twice] adds the second copy that only Acrobat reads, and the permit that comes with it.
+String formWithParents({bool twice = false}) {
+  const font = '/Resources<</Font<</F1 5 0 R>>>>', widget = '/Type/Annot/Subtype/Widget/F 4/Rect';
+  String stream(String rest, String code) => '<<$rest/Length ${code.length}>>stream\n$code\nendstream';
+  String look(String words) =>
+      stream('/Type/XObject/Subtype/Form/BBox[0 0 200 30]$font', '/Tx BMC BT /F1 12 Tf 2 10 Td ($words) Tj ET EMC');
+  String page(int contents, String marks) =>
+      '<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 300]$font/Contents $contents 0 R/Annots[$marks]>>';
+  return assembled([
+    '<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[8 0 R 11 0 R 15 0 R]/DR<</Font<</F1 5 0 R>>>>/DA(/F1 12 Tf 0 g)'
+        '${twice ? '/XFA 16 0 R>>/Perms<</UR3 17 0 R>>>>' : '>>>>'}',
+    '<</Type/Pages/Kids[3 0 R 4 0 R]/Count 2>>',
+    page(6, '9 0 R 12 0 R'),
+    page(7, '13 0 R'),
+    '<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>',
+    stream('', 'BT /F1 12 Tf 30 270 Td (First page) Tj ET'),
+    stream('', 'BT /F1 12 Tf 30 270 Td (Second page) Tj ET'),
+    '<</FT/Tx/T(name)/V(Private Person)/DV(Private Default)/Kids[9 0 R]>>',
+    '<<$widget[30 200 230 230]/Parent 8 0 R/P 3 0 R/AP<</N 10 0 R>>>>',
+    look('Private Person'),
+    '<</FT/Tx/T(both)/V(Shared Secret)/Kids[12 0 R 13 0 R]>>',
+    '<<$widget[30 140 230 170]/Parent 11 0 R/P 3 0 R/AP<</N 14 0 R>>>>',
+    '<<$widget[30 140 230 170]/Parent 11 0 R/P 4 0 R/AP<</N 14 0 R>>>>',
+    look('Shared Secret'),
+    '<</FT/Tx/T(rate)/V(Hidden rate)>>',
+    if (twice) ...[stream('', '<xdp>Second copy</xdp>'), '<</Type/Sig/Reason(Permit)>>'],
+  ]);
+}
+
+/// Everything in the file that could be read, however it is packed.
+String everythingIn(String path) {
+  final out = StringBuffer(), file = PlainPdf.parse(File(path).readAsBytesSync());
+  void read(Object? value) {
+    switch (value) {
+      case final Map<String, Object> m:
+        m.forEach((k, v) => read(v));
+      case final List<Object> l:
+        l.forEach(read);
+      case final PdfText t:
+        out.writeln(t.words);
+      case PdfData(:final dict):
+        read(dict);
+        if ('${dict['/Subtype']}' == '/Image') return;
+        out.writeln(latin1.decode(file.unpack(value) ?? fail('The test cannot read ${dict['/Filter']}')));
+    }
+  }
+
+  read(file.trailer);
+  file.objects.values.forEach(read);
+  return '$out';
+}
 
 /// Renders a page to `build/shots/engine/<name>.png` so a person can look at it, and returns the pixels.
 Future<img.Image> snap(PdfDocument doc, int page, String name, {double scale = 1}) async {

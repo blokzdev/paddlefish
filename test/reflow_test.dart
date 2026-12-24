@@ -47,6 +47,23 @@ void main() {
     await news.dispose();
   });
 
+  test('knows a list from headings, and a cell with several lines from several cells', () async {
+    await startEngine();
+    final guide = await PdfDocument.openFile('tool/store/documents/guide.pdf');
+    final table = reflow(await guide.pages[3].loadStructuredText()),
+        list = reflow(await guide.pages[5].loadStructuredText());
+    printOnFailure([...table, ...list].join('\n'));
+    expect(table.map((b) => b.text), containsAll(['Open, deep water', 'Great blue heron', 'Shallows, at the edge']));
+    expect(
+      [
+        for (final b in list)
+          if (b.heading) b.text,
+      ],
+      ['Before you push off', 'If you tip over'],
+    );
+    await guide.dispose();
+  });
+
   test('keeps list items on their own', () {
     final blocks = reflow(
       page([
@@ -76,6 +93,23 @@ void main() {
       'The first column holds some words that run on to the very end of it and then carry on '
           'at the top of the second one until they stop.',
       'Here a new paragraph begins, and it is the last.',
+    ]);
+  });
+
+  test('reads from the top, whatever was written into the page first', () {
+    final blocks = reflow(
+      page([
+        ('See you at the river, and thank you.', 50, 600, 10),
+        ('Bring a boat. Bring a paddle as well.', 50, 660, 10),
+        ('Beside all this there is a note.', 300, 660, 10),
+        ('What to bring', 50, 700, 18),
+      ]),
+    );
+    expect(blocks.map((b) => b.text), [
+      'What to bring',
+      'Bring a boat. Bring a paddle as well.',
+      'See you at the river, and thank you.',
+      'Beside all this there is a note.',
     ]);
   });
 

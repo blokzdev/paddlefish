@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:ui' show AppExitResponse;
+import 'dart:ui' show AppExitResponse, PlatformDispatcher;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,6 +8,7 @@ import 'core/files.dart';
 import 'core/services.dart';
 import 'features/document/document_page.dart';
 import 'features/library/library_page.dart';
+import 'ui/feedback.dart';
 import 'ui/tokens.dart';
 
 class PaddlefishApp extends StatefulWidget {
@@ -21,6 +22,7 @@ class PaddlefishApp extends StatefulWidget {
 class _PaddlefishAppState extends State<PaddlefishApp> {
   final _navigator = GlobalKey<NavigatorState>();
   late final AppLifecycleListener _lifecycle;
+  final _sweeper = MessageSweeper();
   late final StreamSubscription<List<DocumentSource>> _incoming;
 
   @override
@@ -28,13 +30,22 @@ class _PaddlefishAppState extends State<PaddlefishApp> {
     super.initState();
     _lifecycle = AppLifecycleListener(
       onExitRequested: () async => await widget.services.mayLeave() ? AppExitResponse.exit : AppExitResponse.cancel,
+      onResume: widget.services.library.refresh,
     );
-    _incoming = widget.services.files.incoming.listen(_open);
-    WidgetsBinding.instance.addPostFrameCallback((_) async => _open(await widget.services.files.launchedWith()));
+    _incoming = widget.services.files.incoming.listen(_open, onError: _refuse);
+    // Work that nobody waits for, such as keeping changes safe, can fail as well. What is only of use to us is logged.
+    PlatformDispatcher.instance.onError = (error, _) {
+      if (reasonFor(error) != null) _refuse(error);
+      return false;
+    };
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => widget.services.files.launchedWith().then(_open, onError: _refuse),
+    );
   }
 
   @override
   void dispose() {
+    PlatformDispatcher.instance.onError = null;
     _lifecycle.dispose();
     _incoming.cancel();
     super.dispose();
@@ -48,6 +59,12 @@ class _PaddlefishAppState extends State<PaddlefishApp> {
     unawaited(navigator.pushAndRemoveUntil(DocumentPage.route(sources.first), (r) => r.isFirst));
   }
 
+  /// Says what went wrong, such as with a document that another app handed over.
+  void _refuse(Object error) {
+    debugPrint('$error');
+    if (_navigator.currentState?.overlay?.context case final pages? when pages.mounted) say(pages, explain(error));
+  }
+
   void _back() => _navigator.currentState?.maybePop();
 
   @override
@@ -58,6 +75,7 @@ class _PaddlefishAppState extends State<PaddlefishApp> {
       builder: (context, _) => MaterialApp(
         title: 'Paddlefish',
         navigatorKey: _navigator,
+        navigatorObservers: [_sweeper],
         debugShowCheckedModeBanner: false,
         theme: lightTheme,
         darkTheme: darkTheme,
@@ -74,7 +92,7 @@ class _PaddlefishAppState extends State<PaddlefishApp> {
               const SingleActivator(LogicalKeyboardKey.escape): _back,
               const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true): _back,
             },
-            child: child!,
+            child: MessageRoom(child: child!),
           ),
         ),
         home: const LibraryPage(),

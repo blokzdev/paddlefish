@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/services.dart';
@@ -10,14 +11,20 @@ import 'dock.dart';
 import 'tokens.dart';
 
 /// What to tell the user when [error] stops them.
-String explain(Object error) => switch (error) {
+String explain(Object error) => reasonFor(error) ?? 'Something went wrong. Nothing was changed.';
+
+/// What [error] says to people, or null if it only means something to us.
+String? reasonFor(Object error) => switch (error) {
   EngineException(:final message) || FileAccessException(:final message) => message,
-  _ => 'Something went wrong. Nothing was changed.',
+  FileSystemException(isFull: true) => Files.noSpace,
+  _ => null,
 };
 
+/// Shows [message] for as long as it takes to read, in place of any that is still there.
 ///
-/// It goes away early when [on] says that something happened and it [isStale] now. With an [action], also when the page it
-/// was said on is closed, unless the action [outlives] that. [onGone] is called once it is gone, for whatever reason.
+/// It goes away early when [on] says that something happened and it [isStale] now, when another page opens over the one
+/// it was said on, and when that page is closed, unless it [outlives] that. News does, an [action] doesn't. [onGone] is
+/// called once it is gone, for whatever reason.
 void say(
   BuildContext context,
   String message, {
@@ -25,16 +32,14 @@ void say(
   VoidCallback? onAction,
   Listenable? on,
   bool Function()? isStale,
-  bool outlives = false,
+  bool? outlives,
   VoidCallback? onGone,
 }) {
-  // Clear of the dock, and no wider than reads well.
-  final side = max(Gap.l, (MediaQuery.sizeOf(context).width - 440) / 2);
   final bar = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+  MessageRoom._dock.value = Dock.height;
   final shown = bar.showSnackBar(
     SnackBar(
       content: Text(message),
-      margin: EdgeInsets.fromLTRB(side, 0, side, MediaQuery.paddingOf(context).bottom + Dock.height + Gap.xl),
       // Long enough to read it twice, at the pace of someone who takes their time.
       duration: Duration(milliseconds: (action == null ? 3000 : 5000) + message.length * 50),
       persist: false,
@@ -55,9 +60,47 @@ void say(
     }),
   );
   // A sheet or menu isn't a page: what was said on it is about what is below.
-  if (ModalRoute.of(context) case final PageRoute<Object?> page when action != null && !outlives) {
-    unawaited(page.popped.then((_) => isGone ? null : bar.hideCurrentSnackBar()));
+  if (ModalRoute.of(context) case final PageRoute<Object?> page) {
+    void leave() => isGone ? null : bar.hideCurrentSnackBar();
+    if (!(outlives ?? action == null)) unawaited(page.popped.then((_) => leave()));
+    MessageSweeper._said = (page, leave);
   }
+}
+
+/// Takes messages away when another page opens over theirs, where they would lie on buttons they have nothing to do with.
+class MessageSweeper extends NavigatorObserver {
+  /// The page that the last message was said on, and how to make that go.
+  static (PageRoute<Object?>, VoidCallback)? _said;
+
+  @override
+  void didPush(Route<Object?> route, Route<Object?>? previousRoute) {
+    if (_said case (final page, final leave) when route is PageRoute && page == previousRoute) leave();
+  }
+}
+
+/// Keeps messages clear of the dock and no wider than reads well, also when the window changes under them. Belongs below
+/// every [Theme] that has pages in it.
+class MessageRoom extends StatelessWidget {
+  const MessageRoom({super.key, required this.child});
+  final Widget child;
+
+  /// How tall the dock was when the last message came.
+  static final _dock = ValueNotifier(kDockHeight);
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _dock,
+    child: child,
+    builder: (context, dock, child) {
+      final theme = Theme.of(context), side = max(Gap.l, (MediaQuery.sizeOf(context).width - 440) / 2);
+      final foot = MediaQuery.viewPaddingOf(context).bottom + dock + Gap.xl;
+      final messages = theme.snackBarTheme.copyWith(insetPadding: EdgeInsets.fromLTRB(side, 0, side, foot));
+      return Theme(
+        data: theme.copyWith(snackBarTheme: messages),
+        child: child!,
+      );
+    },
+  );
 }
 
 /// Runs [work] and tells the user if it fails. Returns null in that case.
@@ -168,15 +211,23 @@ class Question extends StatelessWidget {
   final List<Widget> actions;
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    // With large text and a keyboard there may be little room left.
-    scrollable: true,
-    title: Text(title),
-    content: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 400), child: body),
-    actionsOverflowDirection: VerticalDirection.up,
-    actionsOverflowButtonSpacing: Gap.s,
-    actions: actions,
-  );
+  Widget build(BuildContext context) {
+    // Above the keyboard of a phone on its side there is room for little more than the field and the buttons.
+    final isLow = MediaQuery.sizeOf(context).height - MediaQuery.viewInsetsOf(context).bottom < 320;
+    return AlertDialog(
+      // With large text and a keyboard there may be little room left.
+      scrollable: true,
+      insetPadding: isLow ? const EdgeInsets.symmetric(horizontal: Gap.xl, vertical: Gap.xs) : null,
+      titlePadding: isLow ? const EdgeInsets.fromLTRB(Gap.xl, Gap.m, Gap.xl, 0) : null,
+      contentPadding: isLow ? const EdgeInsets.fromLTRB(Gap.xl, Gap.s, Gap.xl, Gap.xs) : null,
+      actionsPadding: isLow ? const EdgeInsets.fromLTRB(Gap.xl, 0, Gap.xl, Gap.xs) : null,
+      title: Text(title),
+      content: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 400), child: body),
+      actionsOverflowDirection: VerticalDirection.up,
+      actionsOverflowButtonSpacing: Gap.s,
+      actions: actions,
+    );
+  }
 }
 
 /// Asks before something that can't be undone.
@@ -296,6 +347,8 @@ class _AskTextState extends State<_AskText> {
               keyboardType: widget.keyboard,
               onChanged: (_) => setState(() => _error = null),
               onSubmitted: (_) => _done(),
+              // With what is wrong below it, where the room is so low that this scrolls.
+              scrollPadding: EdgeInsets.fromLTRB(20, 20, 20, _error == null ? 20 : 48),
               decoration: InputDecoration(
                 hintText: widget.hint,
                 errorText: _error,

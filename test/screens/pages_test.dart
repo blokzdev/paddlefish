@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -173,6 +175,31 @@ void main() {
     expect(now, hasLength(8));
     for (final (i, chapter) in [5, 6, 7, 1, 2, 3, 4, 8].indexed) {
       expect(now[i], contains('Chapter $chapter'));
+    }
+
+    // The outline still lists them the old way, and only every other chapter is a main one.
+    stage.files.nextFolder = '${stage.root.path}/Parts';
+    await stage.tapTip('More');
+    await stage.tapText('Tools');
+    await stage.tapText('Split into several PDFs');
+    await stage.tapText('By chapter');
+    await stage.waitFor(find.text('4 PDFs are ready'));
+    await stage.tapText('Save');
+    await stage.waitFor(find.textContaining('saved in "Parts"'));
+    final parts = [for (final f in Directory(stage.files.nextFolder!).listSync()) f.path]..sort();
+    const chapters = [
+      [5, 6],
+      [7],
+      [1, 2],
+      [3, 4, 8],
+    ];
+    for (final (i, inside) in chapters.indexed) {
+      expect(parts[i], endsWith('${i + 1} Chapter ${inside.first}.pdf'));
+      final pages = await texts(parts[i]);
+      expect(pages, hasLength(inside.length));
+      for (final (n, chapter) in inside.indexed) {
+        expect(pages[n], contains('Chapter $chapter'));
+      }
     }
   });
 }

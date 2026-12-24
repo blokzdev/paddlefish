@@ -46,6 +46,17 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 - It redraws the copies of a form field only on pages that are open. Open every page that shows one while filling it in.
 - It won't fill a read-only field or let go of a chosen round button. Take the flag off, make the change, put it back.
 - It draws form fields after all other annotations, so a field with a background hides any mark on it.
+- A form's fields are drawn twice over: by the form filler from the answer, which is what the app shows, and from the look
+  stored in the file, which is what flattening uses. Programs that fill in forms often leave the stored one old or empty.
+  `flattenPages` has the form filler renew it first.
+- `FPDFPage_Flatten` says it worked on a page whose list of marks is empty or holds only links. Nothing is added then.
+- An answer may stand on a field above its boxes, so that one answer shows in several places. Taking a box off its page, or
+  the page out, leaves the answer in the file. The tags for screen readers keep what they said of a page too. `tidy.dart`
+  goes through both, in the finished file.
+- A comment made in Acrobat has a window of its own (`/Popup`) and replies (`/IRT`), which point back at it. Taken off the
+  page, it stayed in the file through them, words and all. `takeOff` is the one way to remove a mark.
+- Official forms often come twice in one file, the second time as `/XFA`, which only Acrobat reads and prefers. What was
+  filled in here didn't show there. `keepOneForm` takes the second copy out when saving.
 - `FPDFAnnot_SetAP` makes a new drawing whose corner is the page's, while a field's own drawing starts at the field's.
 
 ## Flutter
@@ -80,6 +91,8 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   another test in the same file.
 - Look at the pictures. `SHOTS=1 flutter test test/screens/x_test.dart` writes them to `build/shots`.
 
+- Never run `flutter test` twice at once in one folder. Both write `build/test_cache`, and from then on the compiler eats all
+  memory and "exited unexpectedly". Remove that folder to get well again.
 - The whole suite takes six minutes. Run it in a copy of the project (`rsync` without `build` and `.git`), and work on.
 - `find.text` on a changed scan finds nothing: its words are in the page. Ask `viewer.edit.partsOn(page)`.
 - `ViewerModel` has a method called `print`. To trace something in it, use `debugPrint`.
@@ -92,6 +105,9 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 - `try.sh NAME memory` counts what Linux's allocator holds on to, which can be 200 MB after a large scan. Start the app
   with `MALLOC_MMAP_THRESHOLD_=131072 MALLOC_TRIM_THRESHOLD_=131072` to see what it really uses. Then it stays level, over
   700 pages and 24 documents: about 320 MB for the library and 410 to 500 with a long document.
+- PDFium reads a whole file into memory while it measures the pages, and keeps the version before an edit for two seconds.
+  So a scan of 331 MB takes about that much to have open, and three times that at most while it is made searchable. To
+  measure it, call `malloc_trim` through `dart:ffi` once those seconds are over: what stays then is really in use.
 - Compare two versions of the code with a copy of the old file (`git show HEAD:file`), and check that the pictures differ.
   A `git stash` that quietly does nothing makes everything look the same.
 - `xdotool` is faster than any hand. A held key needs 0.2 seconds before the click, or the app hasn't seen it yet.
@@ -106,8 +122,56 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   To see what is gone: `build/app/outputs/mapping/release/usage.txt`, and `dexdump -d` on the `classes.dex` of the APK.
 - An exception in a channel's handler reaches Dart as an error, without a message if it had none. Whatever that call had
   put aside stays there: a picker that failed to open was answered a second time by the next one, "Reply already submitted".
+- Google's scanner puts its pictures into *our* private cache (`mlkit_docscan_ui_client`) and gives back `file://` addresses.
+  A check that refuses our own private files, which is right for what other apps hand over, refuses those too. Nobody
+  clears that folder but us.
+- Android may close the app behind a picker, a camera or "Save a copy". The answer then reaches a new activity before Dart
+  runs. `MainActivity` keeps in `onSaveInstanceState` what it was waiting for, and `launchedWith` hands over what came.
+- `onNewIntent` can come before Dart runs too: when Android closed the app in the background, a PDF tapped elsewhere arrives
+  that way at the new activity. Nobody listens yet, so it has to wait for `launchedWith`.
+- Flutter takes the address of an opened document for a page of the app and tries to go there. `flutter_deeplinking_enabled`
+  in the manifest switches that off. In a release build such an error is nothing but a line of information in the log.
+- `MergeSemantics` around a card swallows the buttons in it, for screen readers as for `uiautomator`. Describe the card with
+  one `Semantics`, and leave its buttons outside.
+- The other way round, two things in a `Stack` or `Row` without any borders of their own are read out as one: the page
+  counter and the document's name were "1 of 8, Page, report". `Semantics(container: true)` keeps a thing to itself. With a
+  button that doesn't say so either, the button becomes as large as the screen: "Done" was that in every dock.
+  `every_size_test.dart` looks for both on every main screen. A `Tooltip` does the same with its words: exclude those.
+- An emulator that has just started may be so busy that its own home screen hangs. "Pixel Launcher isn't responding" then
+  lies over everything, and nothing on the screen says what the test looks for. The script closes such messages.
+- `uiautomator` finds the heading of a dialog before the button of the same name. Prefer what is `clickable`, and look at
+  `enabled`: a button that can't be pressed is on the screen as well.
+- When Google Play services updates itself, Android 17 starts every app afresh that had one of its windows open, such as
+  the scanner. In the log that is `PackageUpdateActivity`.
+- What Google Play sends is not an APK of ours but parts of the bundle. CI cuts it up in the same way, and Android 16 gets
+  those. Gradle can only do it right after `flutter build appbundle`: `flutter test` leaves its own list of plugins behind.
+- `share_plus` names a file for the other app after its path, on Android and Windows, whatever names it is given. So files
+  are copied under their own names first. A name can have 255 *bytes*, which in Hindi is 85 letters.
+- Java's words for a failure of our own code reach Dart as `PlatformException(error, …)`. They are for the log, not for
+  people: `FileAccessException.from`.
+- Up to Android 9 the system's own list of files (`content://media/external/file/36`) has no `_display_name` for a PDF, only
+  `_data`, the place where it lies. Up to Android 10 the file picker leaves out the device's own storage, and what it calls
+  Downloads holds only what came from the internet. `EXTRA_SHOW_ADVANCED` changes that. It is hidden in the SDK, and was
+  called something else before Android 10, so both names are given. The picker's source says so (`Shared.java`).
+- `uiautomator dump` waits until nothing moves, so on a busy test device a message of ours can be gone before the screen
+  has been read. Look for it right after the tap that causes it, with nothing in between that may have to wait.
+- On Android 7 `uiautomator` gives what a Flutter button does with an empty line before it.
+- Not every touch says that it is a finger's. Those of Voice Access, Switch Access and the like come as `TOOL_TYPE_UNKNOWN`,
+  on Android 15 too, and so do those of `adb shell input` up to Android 11. Flutter's `supportedDevices` leaves them out,
+  so holding a word did nothing. `Touch.kt` makes them a finger's before Flutter gets them. The file picker of Android 7
+  ignores them as well, which looks as if a tap had missed. `adb emu event mouse X Y 0 1`, and then `0 0`, comes from the
+  emulator's glass and counts as a finger everywhere.
+- Google's scanner can be tested without paper: its "Import from gallery" takes a photo and finds the page in it.
+  `tool/smoke/android.py` goes that way with `test/fixtures/paper.jpg`, a letter that lies askew on a table. The emulator
+  runs with `-camera-back none` for that: whatever its pretend cameras show, the scanner takes for a page after two seconds.
+- Google's scanner says `UNSUPPORTED` on devices with less than 1.7 GB of memory, and that is for good. Anything else may
+  pass: it is fetched at the first call, which takes seconds to minutes. Asked again while it is being put together, it opens
+  and says "Something went wrong. Try again later" by itself. The next try works.
+- Android 7's emulator stops for good while starting if it has 4 GB of memory, without a word: every `adb shell` just hangs,
+  and the emulator action waits for it until the job's time is up. With 2 GB it starts in a minute. (Found by starting it
+  in six ways at once in a workflow of its own, which takes two minutes. Do that sooner.)
 - `uiautomator dump` works on Flutter: asking for it switches on the descriptions for screen readers, which are then in
-  `content-desc`. That is how `tool/smoke/android.sh` presses buttons in a release build.
+  `content-desc`. That is how `tool/smoke/android.py` presses buttons in a release build.
 - `tool/smoke/` prints its figures in the logs of `on-android` and `windows`. In December 2026: Android starts in 1.0 to
   1.6 s and uses 73 MB, 86 with a document; Windows starts in 0.7 s and uses about 190 MB.
 - Look at the pictures too (`pictures-android`, `pictures-windows`). The Windows machine has a screen of 1024 × 768, and
@@ -118,6 +182,10 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 - A new Windows lacks the Visual C++ runtime, and then a Flutter app doesn't even start. CI's machine has it, so nothing
   showed. `windows/CMakeLists.txt` now ships it, and `tool/smoke/windows.ps1` looks at which copy is in use.
 
+- Every double click opens a window that is a run of its own. All of them share the app's folder, so whatever is kept in
+  memory and written whole undoes what another window wrote. `Library` reads its list again before each change, under a
+  lock, and unsaved work is only offered once its window is gone (`Folders.isOpen`).
+- The box for saving doesn't add ".pdf" to a name such as "Report v1.2", and hasn't asked about the file we then write.
 - `msvcp_win.dll` looks like the runtime but belongs to Windows.
 - The installer runs on Linux under Wine, which shows a change in seconds. `apt-get install wine wine32:i386`, then Inno
   Setup, which is inside its Chocolatey package. Start Wine with `env -i` and only `HOME`, `PATH`, `DISPLAY` and
@@ -192,11 +260,31 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   past the paper, and (an Epson, `indirect-rotation.pdf` of PyMuPDF) up to three quarters of the words beside their ink.
   `hasSlipped` counts how many lie on bare paper: 19% or more there, at most 3% in every other file.
 - PDFium's flattening takes a page at its word: it ignores a page size stated once for all pages, honors a crop larger
-  than the paper, and ticks a box whose state isn't stated. `_stateSize` and `flattenPage` settle all three first.
+  than the paper, and ticks a box whose state isn't stated. `_stateSize` and `flattenPages` settle all three first.
+- `FPDF_RenderPageBitmap` never draws the fields of a form, whatever flags it gets. That takes `FPDF_FFLDraw`, and Android's
+  print screen didn't call it either for years. So forms were printed empty. `DocumentSession.printout` makes the answers
+  part of the page first, and `fieldBoxes` says where fields are when looking for what is on a page.
+- "Microsoft Print to PDF" asks for a file name inside `StartDoc`. Backing out there looks like a failure, except that
+  `GetLastError` says 1223. Given a file name (`PrintJob.output`) it asks nothing, which is how `device_test.dart` prints.
+- A page may end in the middle of an instruction, as in a download that was cut off. It looks fine, but swallows whatever is
+  added after it, so a final copy lost its marks and signature without a word. `flattenPages` checks that they arrived.
+- In a final copy, marks lie over the fields they were put on, while the open form draws fields last. That isn't a loss.
 - PDFium leaves half a pointer (`/N 00 R`) where a reference led nowhere. Other readers skip it, and so does `PlainPdf`.
 - `PdfPage.render` draws form fields and `FPDF_RenderPageBitmap` alone doesn't. Compare pages drawn the same way.
 - The passes over a collection take one core each. `PART=0 OF=3` and so on share the work between three.
 - A line may start with a star, a raised number or a blank of another size. Never take its size from its first letter.
+
+## Pictures
+
+- `package:image` turns a JPEG upright while decoding it and then says it is upright, so asking the decoded picture whether
+  the file can go in as it is squeezes every photo stored on its side. Ask `decodeJpgExif`.
+- Its pictures with one channel keep gray in red. Written as a JPEG they come out red. `convert(numChannels: 3)` first.
+- Its TIFF reader makes noise of ZIP with a predictor and of 16 bits, and gives up on PackBits, on JPEG with shared tables
+  and on some BMPs. `tiff.dart` unpacks TIFFs before handing them over. It reads no file whose colors are stored apart.
+- `dart:ui` reads photos three times as fast with far less memory, turns them upright, and on Android 9 and up reads HEIC.
+  It only works outside of an isolate, and knows no TIFF.
+- What is see-through in a picture is black in its colors. Mind `a` when looking for ink or light.
+- Make test pictures with `convert`, but check them with Pillow: `convert` wrote a color page with one bit per color.
 
 ## Git and GitHub
 

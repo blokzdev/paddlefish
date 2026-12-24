@@ -5,11 +5,12 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../engine/fonts.dart';
+import '../engine/native.dart' show dropFile;
 
 /// The app's private folders.
 class Folders {
   Folders(this.data, this.temp) {
-    for (final d in [data, covers, recovery, signatures, work]) {
+    for (final d in [data, covers, recovery, signatures, scans, work]) {
       Directory(d).createSync(recursive: true);
     }
     _claim = File(p.join(work, _claimed)).openSync(mode: FileMode.write)..lockSync();
@@ -26,6 +27,9 @@ class Folders {
   String get recovery => p.join(data, 'recovery');
   String get signatures => p.join(data, 'signatures');
 
+  /// Pages from the scanner, until there is a PDF of them.
+  String get scans => p.join(data, 'scans');
+
   /// Working copies and undo snapshots. Every run of the app has a folder of its own, as there may be several windows.
   late final work = p.join(temp, 'work', '${DateTime.now().microsecondsSinceEpoch}');
 
@@ -33,6 +37,26 @@ class Folders {
   // ignore: unused_field
   late final RandomAccessFile _claim;
   static const _claimed = 'claimed';
+
+  /// What this run is known by to others.
+  String get run => p.basename(work);
+
+  /// Whether another window, known as [run], is still open.
+  bool isOpen(String run) {
+    // Opening our own claim would let go of it.
+    if (run == this.run) return false;
+    final claim = File(p.join(p.dirname(work), run, _claimed));
+    if (!claim.existsSync()) return false;
+    final file = claim.openSync(mode: FileMode.append);
+    try {
+      file.lockSync();
+      return false;
+    } on FileSystemException {
+      return true;
+    } finally {
+      file.closeSync();
+    }
+  }
 
   var _count = 0;
   String workFile([String extension = 'pdf']) =>
@@ -42,27 +66,24 @@ class Folders {
   Future<void> sweep() async {
     await for (final left in Directory(p.dirname(work)).list()) {
       try {
-        if (p.basename(left.path) != p.basename(work) && !await _isInUse(left)) await left.delete(recursive: true);
+        if (p.basename(left.path) != run && !_isInUse(left)) await left.delete(recursive: true);
       } on FileSystemException {
         // In use after all. It will go next time.
       }
     }
+    // Unsaved work that was being written when the app was ended. What was kept before that is still there.
+    await for (final left in Directory(recovery).list()) {
+      final of = p.basename(left.path).split('-').first;
+      if (left.path.endsWith('.part') && of != run && !isOpen(of)) dropFile(left.path);
+    }
   }
 
-  static Future<bool> _isInUse(FileSystemEntity left) async {
+  bool _isInUse(FileSystemEntity left) {
     final claim = File(p.join(left.path, _claimed));
     if (!claim.existsSync()) return false;
     // Another window may be about to claim it.
-    if (DateTime.now().difference((await claim.stat()).modified) < const Duration(minutes: 1)) return true;
-    final file = await claim.open(mode: FileMode.append);
-    try {
-      await file.lock();
-      return false;
-    } on FileSystemException {
-      return true;
-    } finally {
-      await file.close();
-    }
+    return DateTime.now().difference(claim.lastModifiedSync()) < const Duration(minutes: 1) ||
+        isOpen(p.basename(left.path));
   }
 
   /// Unpacks the fonts used inside documents, which PDFium needs as files.

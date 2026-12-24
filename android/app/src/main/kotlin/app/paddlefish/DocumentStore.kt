@@ -5,9 +5,12 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import android.system.ErrnoException
+import android.system.OsConstants
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
+import java.io.OutputStream
 import java.security.MessageDigest
 
 /** Copies documents between other apps and our private storage. */
@@ -29,7 +32,10 @@ class DocumentStore(private val context: Context) {
         runCatching {
             resolver.query(uri, null, null, null, null)?.use { c ->
                 if (c.moveToFirst()) {
-                    c.getColumnIndex(OpenableColumns.DISPLAY_NAME).takeIf { it >= 0 }?.let { name = c.getString(it) }
+                    fun words(column: String) =
+                        c.getColumnIndex(column).takeIf { it >= 0 }?.let(c::getString)?.ifBlank { null }
+                    // Up to Android 9 the system's own list of files knows only where a PDF lies, not what it is called.
+                    name = words(OpenableColumns.DISPLAY_NAME) ?: words("_data")
                     c.getColumnIndex(DocumentsContract.Document.COLUMN_FLAGS).takeIf { it >= 0 }?.let {
                         canWrite = c.getInt(it) and DocumentsContract.Document.FLAG_SUPPORTS_WRITE != 0
                     }
@@ -38,7 +44,8 @@ class DocumentStore(private val context: Context) {
         }
         return mapOf(
             "uri" to uri.toString(),
-            "name" to safeName(name ?: uri.lastPathSegment),
+            // A number is no name.
+            "name" to safeName(name ?: uri.lastPathSegment?.takeUnless { it.all(Char::isDigit) }),
             "write" to (writable && canWrite),
         )
     }
@@ -53,23 +60,70 @@ class DocumentStore(private val context: Context) {
         val name = about["name"] as String
         val hash = MessageDigest.getInstance("SHA-256").digest(uri.toString().toByteArray())
             .joinToString("") { "%02x".format(it) }.take(24)
-        val copy = File(File(context.filesDir, "received/$hash").apply { mkdirs() }, name)
-        input(uri).use { from -> copy.outputStream().use { from.copyTo(it) } }
+        val folder = File(context.filesDir, "received/$hash").apply { mkdirs() }
+        val copy = File(folder, name)
+        // It only takes its name once it is whole.
+        val arriving = File(folder, "arriving")
+        try {
+            input(uri).use { from -> arriving.outputStream().use { from.copyTo(it) } }
+            if (!arriving.renameTo(copy)) throw IOException("This document could not be kept.")
+        } catch (e: Exception) {
+            arriving.delete()
+            // Started again from the list of recent apps, Android hands over the same document, but not the permission.
+            if (!copy.exists()) throw e
+        }
         return mapOf("uri" to copy.path, "name" to name, "write" to false)
+    }
+
+    /**
+     * Moves a page from Google's scanner to [target]. The scanner's part in our own app leaves pages in our cache, for us
+     * to clean up. [input] would refuse them, as it does whenever we are pointed at files of our own.
+     */
+    fun takeScan(page: Uri, target: File) {
+        val made = page.path?.takeIf { page.scheme == "file" }?.let(::File)
+        if (made?.renameTo(target) == true) return
+        val from = resolver.openInputStream(page) ?: throw FileNotFoundException(page.toString())
+        from.use { target.outputStream().use { to -> it.copyTo(to) } }
+        made?.delete()
     }
 
     fun copyIn(source: String, path: String) {
         val target = owned(path)
-        input(source.toUri()).use { from -> target.outputStream().use { from.copyTo(it) } }
+        try {
+            input(source.toUri()).use { from -> target.outputStream().use { from.copyTo(it) } }
+        } catch (e: IOException) {
+            // Half a file only takes up room, which may be what there was too little of.
+            target.delete()
+            throw e
+        }
     }
 
     fun copyOut(path: String, target: String) {
         val source = owned(path)
+        writer(target.toUri()).use { to -> source.inputStream().use { it.copyTo(to) } }
+    }
+
+    /** Fills a document that was just made. If that fails halfway, nothing stays behind that looks like the real thing. */
+    fun fillNew(path: String, target: Uri) {
+        val source = owned(path)
+        val out = writer(target)
+        try {
+            out.use { to -> source.inputStream().use { it.copyTo(to) } }
+        } catch (e: IOException) {
+            runCatching { DocumentsContract.deleteDocument(resolver, target) }
+            throw e
+        }
+    }
+
+    private fun writer(target: Uri): OutputStream {
         // "wt" cuts off what is left of a longer original. Some providers only know "rwt" or "w".
-        val out = listOf("wt", "rwt", "w").firstNotNullOfOrNull { mode ->
-            runCatching { resolver.openOutputStream(target.toUri(), mode) }.getOrNull()
-        } ?: throw IOException("This place doesn't accept changes. Try Save a copy.")
-        out.use { to -> source.inputStream().use { it.copyTo(to) } }
+        var cause: Throwable? = null
+        for (mode in listOf("wt", "rwt", "w")) {
+            runCatching { resolver.openOutputStream(target, mode) }
+                .onSuccess { if (it != null) return it }
+                .onFailure { if (cause == null) cause = it }
+        }
+        throw IOException("This place doesn't accept changes. Try Save a copy.", cause)
     }
 
     /** Gives a document another name. Some places call it something else afterwards, so the way to it can change too. */
@@ -77,7 +131,7 @@ class DocumentStore(private val context: Context) {
         val uri = source.toUri()
         val renamed = runCatching { DocumentsContract.renameDocument(resolver, uri, safeName(name)) }.getOrElse {
             if (it is FileNotFoundException) throw it
-            throw IOException("Files in this place can't be renamed. Save a copy under another name.")
+            throw IOException("Files in this place can't be renamed. Save a copy under another name.", it)
         } ?: uri
         if (renamed != uri) keepAccess(renamed)
         return describe(renamed, writable = true)
@@ -90,17 +144,34 @@ class DocumentStore(private val context: Context) {
             // Where the name is taken, the system finds another.
             val made = DocumentsContract.createDocument(resolver, parent, mime, safeName(name))
                 ?: throw IOException("Nothing can be saved in that folder. Choose another.")
-            copyOut(path, made.toString())
+            fillNew(path, made)
         }
         return describe(parent, writable = false)["name"] as String
     }
 
+    /** Removes what the scanner and the share sheet left in our cache. An app that was sent something may still read it. */
+    fun tidy() {
+        val yesterday = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
+        for (folder in listOf("mlkit_docscan_ui_client", "share_plus")) {
+            File(context.cacheDir, folder).listFiles()?.forEach { if (it.lastModified() < yesterday) it.delete() }
+        }
+    }
+
     fun explain(error: Throwable): String = when (error) {
-        is FileNotFoundException -> "That file has been moved or deleted."
+        is FileNotFoundException ->
+            // Old apps hand over only the place of a file, where Android doesn't let us look.
+            if (error.comesFrom(OsConstants.EACCES)) "Android doesn't let Paddlefish see that file. Choose it with Open PDF."
+            else "That file has been moved or deleted."
         is SecurityException -> "Paddlefish no longer has permission to open that file. Open it again to continue."
-        is IOException -> error.message?.takeIf { it.endsWith(".") } ?: "That file could not be read or written."
+        is IOException -> when {
+            error.comesFrom(OsConstants.ENOSPC) -> "There is not enough space left on this device."
+            else -> error.message?.takeIf { it.endsWith(".") } ?: "That file could not be read or written."
+        }
         else -> "That file could not be reached."
     }
+
+    private fun Throwable.comesFrom(number: Int) =
+        generateSequence(this) { it.cause }.any { it is ErrnoException && it.errno == number }
 
     private fun String.toUri(): Uri = if (startsWith("/")) Uri.fromFile(File(this)) else Uri.parse(this)
 
@@ -120,6 +191,11 @@ class DocumentStore(private val context: Context) {
 
     private fun safeName(raw: String?): String {
         val name = (raw ?: "Document").substringAfterLast('/').replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), " ").trim()
-        return name.trimStart('.').take(120).ifEmpty { "Document.pdf" }
+            .trimStart('.').ifEmpty { "Document.pdf" }
+        // Android takes 255 bytes, which are few letters in many scripts. The end says what kind of file it is.
+        val kind = name.substringAfterLast('.', "").takeIf { it.length in 1..5 }?.let { ".$it" }.orEmpty()
+        var title = name.removeSuffix(kind)
+        while (title.toByteArray().size > 200) title = title.dropLast(if (title.last().isLowSurrogate()) 2 else 1)
+        return title.trimEnd() + kind
     }
 }

@@ -167,12 +167,38 @@ river. Everything stays readable without scripts, still without movement when th
 - [x] One download with all that Google Play asks for: the app, the logo, the banner, pictures for every kind of screen, and
   texts that the build checks
 
+## Before 1.0.2 – Every way in and out
+Two failures that no test had seen, on the first day out, both where the app hands over to Android. So all of those places
+are gone through, and nothing is released until they work in the build that people get.
+- [x] Results aren't lost when Android closes the app behind a file picker, the scanner or "Save a copy"
+- [x] Scanned pages are kept until there is a PDF of them. The scanner's own pictures are taken along, not left behind
+- [x] What is shared, saved or renamed has a proper name, however long. No half a file is left when space runs out, neither
+  with the user nor with us, and a document that could only be replaced halfway is put back as it was
+- [x] On Android 7 to 10, too, a document has its name, and the file picker shows all of the device's storage
+- [x] What goes wrong is said in words that help, also when nobody waited for the work, and never in those of the system
+- [x] A test uses the shipped app on Android 7, 14, 16 and 17: open, save, share, print, rename, read a scan in all three ways,
+  passwords, links, and the app being closed meanwhile
+- [x] On 16 and 17 it goes all the way from a photo of a letter through Google's scanner to a saved PDF that can be searched
+- [x] Without a scanner the app says why, and leads on to pictures
+- [x] Voice Access and other aids that touch the screen for someone can hold and drag, too
+- [x] Hundreds of real documents are read, split, merged and signed without a slip
+- [x] What a screen reader says is right on every main screen
+- [x] Very large scans take no more memory than they must: a new version is written bit by bit, not put together first
+- [x] A form is printed with its answers, and cutting off margins leaves its fields
+- [x] Pictures of every kind become pages: gray ones, photos stored on their side, HEIC on Android, faxes and scans of many
+      pages (`test/fixtures/pictures`)
+- [x] Two windows on a PC don't undo what the other keeps, and a file that changed meanwhile isn't replaced unasked
+- [x] What testers found that loses work or shows the wrong thing is mended
+- [x] What was redacted, or was filled in on a page that went, is gone from the file wherever a form keeps it
+
 ## Phase 27 – Every screen
 Tablets, foldables, Chromebooks and small windows, as well cared for as phones and PCs.
 - [ ] Testers use the app at each size: small phone, phone on its side, folded and unfolded, both tablets, half a screen
 - [ ] Folding, turning and resizing in the middle of anything keeps the place, the words typed and the marks
 - [ ] Room is used well at every width: dialogs, bars, two pages, organizing pages, the list of documents
 - [ ] Keyboard, mouse and pen work on Android as they do on Windows
+- [x] Everything on a screen is apart and has a name for screen readers
+- [ ] So do the links and form fields in a page, for which `pdfrx` has none
 - [x] The fish sits in the middle of its icon, as it does in the store
 - [ ] A test takes every main screen at every size, so that it stays this way
 
@@ -192,12 +218,13 @@ Scanning failed on every phone in 1.0.1, and took "Open PDF" down with it. 1.0.2
 rest of the way, from the camera to a PDF that can be searched, kept and sent.
 - [x] A picker or scanner that fails says why, and never gets in the way of the next one
 - [x] The check on Android uses the shrunk release build: it scans, picks a file and searches a scan
-- [ ] Every state of Google's scanner has its own words and a way on: loading, too old, missing, too little memory. Without
-  it, a photo from the camera app or pictures do the job
+- [x] Google's scanner has its own words and a way on when it isn't ready, and when the device has too little memory for it
+- [ ] Without it, the camera app takes the photos, and the page is found in them
 - [ ] Nothing that was scanned is lost when Android closes the app behind the scanner, or when reading is stopped
 - [ ] Pages can be added to a scan, taken again, put in order and turned, without starting over
 - [ ] Making the PDF counts its pages in whole words on every screen, and its name makes sense later
 - [ ] Words are found on tilted, creased, dim and closely printed pages, receipts and columns. A set of photos tests it
+- [ ] Words that stand close are kept apart: "pump and" was read as "pumpand", and "hose, replaced" lost its space
 - [ ] Testers go the whole way with a stack of paper, and what they stumble over is mended
 
 ## Phase 30 – Every language

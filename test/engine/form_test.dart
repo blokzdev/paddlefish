@@ -142,6 +142,55 @@ void main() {
     await doc.dispose();
   });
 
+  test('a page that is cut off is not made final without its marks', () async {
+    for (final (code, isWhole) in [('0 g 9 9 9 9 re f', true), ('0 g 9 9 9 9 re f [ /cut', false)]) {
+      final doc = await PdfDocument.openFile(written(code));
+      const box = Markup(id: 'a', type: MarkupType.rectangle, page: 1, rect: PdfRect(100, 200, 150, 150));
+      await const Engine(testFonts).applyMarkup(doc, const MarkupChange(add: [box]));
+      await expectLater(const Engine(testFonts).flatten(doc), isWhole ? completes : throwsA(isA<EngineException>()));
+      await doc.dispose();
+    }
+  });
+
+  test('a page with nothing to draw on it is made final too', () async {
+    const link = '<</Type/Annot/Subtype/Link/Rect[9 9 99 99]/Border[0 0 0]>>';
+    const hidden = '<</Type/Annot/Subtype/Widget/FT/Tx/T(a)/F 2/Rect[9 9 99 99]/AP<</N 6 0 R>>>>';
+    for (final lying in ['', link, hidden]) {
+      for (final forPrinter in [false, true]) {
+        final doc = await PdfDocument.openFile(
+          written(
+            '0 g 9 9 9 9 re f',
+            size: '/MediaBox[0 0 612 792]/Annots[$lying]',
+            more: ['<</Type/XObject/Subtype/Form/BBox[0 0 20 20]/Length 18>>stream\n0 g 0 0 20 20 re f\nendstream'],
+          ),
+        );
+        await const Engine(testFonts).flatten(doc, forPrinter: forPrinter);
+        await doc.dispose();
+      }
+    }
+  });
+
+  test('a printer gets the answers of every field, but not the buttons that are only for the screen', () async {
+    const field = '/Type/Annot/Subtype/Widget/P 3 0 R/DA(/F1 12 Tf 0 g)';
+    final form = assembled([
+      '<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[5 0 R 6 0 R]/DR<</Font<</F1 4 0 R>>>>/DA(/F1 12 Tf 0 g)>>>>',
+      '<</Type/Pages/Kids[3 0 R]/Count 1>>',
+      '<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 300]/Annots[5 0 R 6 0 R]>>',
+      '<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>',
+      '<<$field/T(name)/FT/Tx/V(Maya)/Rect[30 200 230 230]>>',
+      '<<$field/T(send)/FT/Btn/Ff 65536/MK<</CA(Send)/BG[0.8]>>/Rect[30 100 230 130]>>',
+    ]);
+    Future<String> words({required bool forPrinter}) async {
+      final doc = await PdfDocument.openFile(form), flat = tempPath('flat.pdf');
+      await const Engine(testFonts).flatten(doc, forPrinter: forPrinter);
+      await const Engine(testFonts).save(doc, flat);
+      return (await (await PdfDocument.openFile(flat)).pages.first.loadStructuredText()).fullText;
+    }
+
+    expect(await words(forPrinter: true), allOf(contains('Maya'), isNot(contains('Send'))));
+    expect(await words(forPrinter: false), allOf(contains('Maya'), contains('Send')));
+  });
+
   test('a choice that was not made stays that way on a page made final', () async {
     String radio(int x, String more) =>
         '<</Type/Annot/Subtype/Widget/FT/Btn/Ff 49152/T(r)/F 4/Rect[$x 700 ${x + 20} 720]/AP<</N<</one 6 0 R>>>>$more>>';
@@ -164,6 +213,44 @@ void main() {
     expect(ticks(await snap(after, 1, 'ticks-after')), [false, false, true, false]);
     await after.dispose();
   });
+
+  for (final asks in [true, false]) {
+    for (final look in ['none', 'old']) {
+      // A file that doesn't ask for new looks means the ones it has.
+      final shown = asks || look == 'none' ? 'New' : 'Old';
+      test('answers come out as they show: looks $look, ${asks ? 'to be renewed' : 'to be trusted'}', () async {
+        const engine = Engine(testFonts);
+        const field = '/Type/Annot/Subtype/Widget/F 4/P 3 0 R/DA(/F1 12 Tf 0 g)';
+        final ap = look == 'none' ? '' : '/AP<</N 4 0 R>>';
+        const old = '/Tx BMC BT /F1 12 Tf 2 10 Td (Old answer) Tj ET EMC';
+        final form = assembled([
+          '<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[6 0 R 7 0 R 8 0 R]/DR<</Font<</F1 5 0 R>>>>/DA(/F1 12 Tf 0 g)'
+              '${asks ? '/NeedAppearances true' : ''}>>>>',
+          '<</Type/Pages/Kids[3 0 R]/Count 1>>',
+          '<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 300]/Annots[6 0 R 7 0 R 8 0 R]>>',
+          '<</Type/XObject/Subtype/Form/BBox[0 0 200 30]/Resources<</Font<</F1 5 0 R>>>>/Length ${old.length}>>stream\n'
+              '$old\nendstream',
+          '<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>',
+          '<<$field/T(text)/FT/Tx/V(New answer)/Rect[30 200 230 230]$ap>>',
+          '<<$field/T(choice)/FT/Ch/Ff 131072/Opt[[(a)(Old answer)][(b)(New answer)]]/V(b)/Rect[30 150 230 180]$ap>>',
+          '<<$field/T(list)/FT/Ch/Opt[(New answer)(Some other)]/V(New answer)/I[0]/Rect[30 90 230 130]$ap>>',
+        ]);
+        final doc = await PdfDocument.openFile(form), last = tempPath('last.pdf'), joined = tempPath('joined.pdf');
+        await engine.arrange(
+          from: 'test/fixtures/report.pdf',
+          plan: [PageSlot(1, file: form)],
+          to: joined,
+        );
+        await engine.flatten(doc);
+        await engine.save(doc, last);
+        for (final path in [last, joined]) {
+          final copy = await PdfDocument.openFile(path), text = (await copy.pages.first.loadStructuredText()).fullText;
+          expect('$shown answer'.allMatches(text), hasLength(3), reason: text);
+          expect(await engine.readFields(copy), isEmpty);
+        }
+      });
+    }
+  }
 
   test('a page made final keeps its size, wherever the file states it', () async {
     for (final (size, all) in [

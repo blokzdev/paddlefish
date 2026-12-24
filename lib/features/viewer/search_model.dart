@@ -95,7 +95,7 @@ class SearchModel extends ChangeNotifier {
   void pick(int index) => _finder.goToMatchOfIndex(index);
 
   Future<void> _show(PdfPageTextRange match) async {
-    void show() => _moves.show(match.pageNumber, _linesOf(match).firstOrNull ?? match.bounds);
+    void show() => _moves.show(match.pageNumber, firstLineOf(match));
     // One way back for the whole search, to where it began.
     _hasLeft ? show() : _hasLeft = _moves.jump(show);
   }
@@ -126,6 +126,14 @@ class SearchModel extends ChangeNotifier {
 
     return RegExp(words.map(word).join(r'\s+'), caseSensitive: false, unicode: true);
   }
+
+  /// Where the match that the reader is at begins.
+  InHand? get place => switch (current) {
+    final i? when _isOpen && i < matches.length => InHand(matches[i].pageNumber, firstLineOf(matches[i])),
+    _ => null,
+  };
+
+  static PdfRect firstLineOf(PdfPageTextRange words) => _linesOf(words).firstOrNull ?? words.bounds;
 
   /// The area of [match] on each line it is on.
   static List<PdfRect> _linesOf(PdfPageTextRange match) {

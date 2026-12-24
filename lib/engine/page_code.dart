@@ -17,8 +17,8 @@ import 'native.dart';
 import 'plain_pdf.dart';
 
 /// The page is put together in a way that can't be followed exactly, so nothing may be changed.
-class CannotFollow implements Exception {
-  const CannotFollow();
+class CannotFollow extends EngineException {
+  const CannotFollow() : super("This page is built in a way Paddlefish can't change. Nothing was changed.");
 }
 
 bool touch(PdfRect a, PdfRect b) => a.left < b.right && b.left < a.right && a.bottom < b.top && b.bottom < a.top;

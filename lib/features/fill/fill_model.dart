@@ -103,7 +103,7 @@ class FillModel extends ChangeNotifier {
 
   /// The signature to put down, the half-drawn one on the pad, and the mark the last one became.
   Signature? signature;
-  final pad = <List<Offset>>[];
+  final pad = SignaturePad();
   String? lastSigned;
 
   // The field in hand ---------------------------------------------------------------------------------------------------

@@ -17,7 +17,7 @@ class PageThumb extends StatefulWidget {
 class _PageThumbState extends State<PageThumb> {
   static const _height = 48.0;
   double? _drag;
-  Place? _from;
+  Look? _from;
 
   void _drop() {
     if (_from case final from?) context.viewer.moves.leftFrom(from);
@@ -33,7 +33,9 @@ class _PageThumbState extends State<PageThumb> {
         final travel = box.maxHeight - widget.top - widget.bottom - _height;
         if (travel < 40) return const SizedBox.shrink();
         final at = (_drag ?? (viewer.page - 1) / (count - 1)).clamp(0.0, 1.0);
-        final shown = _drag == null ? viewer.page : (at * (count - 1)).round() + 1;
+        final pages = viewer.moves.pair(_drag == null ? viewer.page : (at * (count - 1)).round() + 1);
+        final first = pages.first, last = pages.last;
+        final shown = first == last ? '$first' : '$first–$last';
         return Stack(
           children: [
             AnimatedPositioned(
@@ -43,20 +45,23 @@ class _PageThumbState extends State<PageThumb> {
               top: widget.top + travel * at,
               height: _height,
               child: Semantics(
+                container: true,
                 slider: true,
                 label: 'Page',
                 value: '$shown of $count',
-                increasedValue: shown < count ? '${shown + 1} of $count' : null,
-                decreasedValue: shown > 1 ? '${shown - 1} of $count' : null,
-                onIncrease: shown < count ? () => viewer.moves.step(1) : null,
-                onDecrease: shown > 1 ? () => viewer.moves.step(-1) : null,
+                increasedValue: last < count ? '${last + 1} of $count' : null,
+                decreasedValue: first > 1 ? '${first - 1} of $count' : null,
+                onIncrease: last < count ? () => viewer.moves.step(1) : null,
+                onDecrease: first > 1 ? () => viewer.moves.step(-1) : null,
+                onTap: () => askPage(context, viewer),
+                onTapHint: 'go to a page',
                 excludeSemantics: true,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () => askPage(context, viewer),
                   onVerticalDragStart: (_) => setState(() {
                     _drag = at;
-                    _from = viewer.moves.here;
+                    _from = viewer.moves.look();
                   }),
                   onVerticalDragUpdate: (d) {
                     setState(() => _drag = (_drag! + d.delta.dy / travel).clamp(0.0, 1.0));

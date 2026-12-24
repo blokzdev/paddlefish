@@ -1,6 +1,5 @@
 package app.paddlefish
 
-import android.util.Log
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
@@ -58,8 +57,9 @@ class TextReader(messenger: BinaryMessenger) {
     }
 
     private fun fail(result: MethodChannel.Result, cause: Exception) {
-        Log.e("Paddlefish", "The text reader failed", cause)
-        result.error("reader", "The text on this page could not be read.", null)
+        val message = "The text on this page could not be read."
+        note(message, cause)
+        result.error("reader", message, null)
     }
 
     fun close() {

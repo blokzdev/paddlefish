@@ -118,7 +118,7 @@ void printFile({
       _reprint(file, file.dictOf(PdfRef(number))!, kind, codes[i + 1], words[i + 1]?.opacity ?? 1);
     }
     file.dropUnused();
-    File(to).writeAsBytesSync(file.write(), flush: true);
+    file.save(to);
   } finally {
     if (File(work).existsSync()) File(work).deleteSync();
   }

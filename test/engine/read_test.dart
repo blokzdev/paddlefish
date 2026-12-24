@@ -29,7 +29,7 @@ void main() {
       readings.add(await readPerfectly(real, n, picture));
     }
     final added = await engine.addReadings(from: from, readings: readings, to: to);
-    expect(added, readings.fold(0, (n, r) => n + r.words.length));
+    expect(added, (words: readings.fold(0, (n, r) => n + r.words.length), pages: 2));
 
     final after = await PdfDocument.openFile(to);
     expect(await engine.looksScanned(after, 1), isFalse);
@@ -51,8 +51,46 @@ void main() {
       readings: [await readPerfectly(real, 1, await engine.drawForReading(after, 1))],
       to: tempPath('twice.pdf'),
     );
-    expect(again, 0);
+    expect(again, (words: 0, pages: 0));
     File(to).copySync('build/shots/engine/read.pdf');
+  });
+
+  test('a scan that says little is read once', () async {
+    final doc = await PdfDocument.openFile('test/fixtures/scan.pdf'), to = tempPath('short.pdf');
+    expect(await engine.looksScanned(doc, 1), isTrue);
+    final picture = await engine.drawForReading(doc, 1);
+    final reading = PageReading(picture, const [
+      SeenWord('Invoice', 0, [400, 300, 700, 300, 700, 360, 400, 360]),
+    ]);
+    final added = await engine.addReadings(from: 'test/fixtures/scan.pdf', readings: [reading], to: to);
+    expect(added, (words: 1, pages: 1));
+    expect(await engine.looksScanned(await PdfDocument.openFile(to), 1), isFalse);
+  });
+
+  test('one odd page does not keep the others from being read', () async {
+    final odd = written('BT /F1 12 Tf 72 700 Td (never closed'), both = tempPath('both.pdf');
+    await engine.arrange(
+      from: 'test/fixtures/scan.pdf',
+      plan: [
+        PageSlot(1, file: odd),
+        const PageSlot(1),
+      ],
+      to: both,
+    );
+    final doc = await PdfDocument.openFile(both), to = tempPath('read-one.pdf');
+    final readings = [
+      for (final n in [1, 2])
+        PageReading(await engine.drawForReading(doc, n), const [
+          SeenWord('Invoice', 0, [400, 300, 700, 300, 700, 360, 400, 360]),
+        ]),
+    ];
+    expect(await engine.addReadings(from: both, readings: readings, to: to), (words: 1, pages: 1));
+    final after = await PdfDocument.openFile(to);
+    expect((await after.pages[1].loadStructuredText()).fullText, contains('Invoice'));
+    await expectLater(
+      engine.addReadings(from: both, readings: readings.take(1).toList(), to: to),
+      throwsA(isA<EngineException>().having((e) => e.message, 'message', startsWith('Page 1 is built'))),
+    );
   });
 
   test('words that a scanner left beside where they are seen are put right', () async {

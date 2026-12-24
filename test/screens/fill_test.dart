@@ -198,6 +198,34 @@ void main() {
     expect(marks.single.rect.bottom, closeTo(signed.rect.bottom, 4), reason: 'it stands on the line');
   });
 
+  testWidgets('what another window saved is not replaced without asking', (tester) async {
+    final stage = await Stage.open(tester);
+    final path = stage.fixture('claim', as: 'Claim');
+    await stage.openDocument(path);
+    await stage.tap(field('Hotel'));
+    await stage.type('80');
+    await stage.tapText('Done');
+    final theirs = File(stage.fixture('report', as: 'Other')).readAsBytesSync();
+    File(path).writeAsBytesSync(theirs);
+    await stage.tapText('Save');
+    await stage.waitFor(find.text('This file was changed elsewhere'));
+    await stage.shot('changed_elsewhere');
+    stage.files.nextSave = '${stage.root.path}/mine.pdf';
+    await stage.tapText('Save a copy');
+    await stage.waitFor(find.textContaining('You are now working in "mine.pdf"'));
+    expect(File(path).readAsBytesSync(), theirs);
+
+    // Nobody else touched that one, however often it is saved.
+    for (final amount in ['81', '82']) {
+      await stage.tap(field('Hotel'));
+      await stage.type(amount);
+      await stage.tapText('Done');
+      await stage.tapText('Save');
+      await stage.waitFor(find.textContaining('Saved'));
+    }
+    expect((await saved(stage, stage.files.nextSave!)).$1.map((f) => f.value), contains('82'));
+  });
+
   testWidgets('the original can still be kept after closing the document', (tester) async {
     final stage = await Stage.open(tester);
     final path = stage.fixture('claim', as: 'Claim');
@@ -354,6 +382,11 @@ void main() {
     expect(cut.getPixel(0, 0).a, 0, reason: 'paper should be see-through');
     expect(cut.getPixel(cut.width ~/ 2, cut.height ~/ 2).a, greaterThan(200), reason: 'ink should stay');
     if (Platform.environment.containsKey('SHOTS')) File('build/shots/ink.png').writeAsBytesSync(ink.png);
+
+    // One that has no paper to begin with.
+    final loose = img.Image(width: 400, height: 200, numChannels: 4);
+    img.drawLine(loose, x1: 50, y1: 150, x2: 350, y2: 50, color: img.ColorRgba8(20, 20, 60, 255), thickness: 6);
+    expect((await liftInk(img.encodePng(loose)))!.size.width, closeTo(312, 12));
 
     expect(
       await liftInk(img.encodeJpg(img.fill(img.Image(width: 300, height: 200), color: img.ColorRgb8(240, 240, 235)))),

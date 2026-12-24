@@ -74,14 +74,16 @@ class StyleOptions extends StatelessWidget {
                   height: 48,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: Gap.l),
-                    child: Row(
-                      children: [
-                        Expanded(child: Text('Fill', style: context.text.bodyMedium)),
-                        Switch(
-                          value: style.filled,
-                          onChanged: (v) => model.restyle(style.copyWith(filled: v)),
-                        ),
-                      ],
+                    child: MergeSemantics(
+                      child: Row(
+                        children: [
+                          Expanded(child: Text('Fill', style: context.text.bodyMedium)),
+                          Switch(
+                            value: style.filled,
+                            onChanged: (v) => model.restyle(style.copyWith(filled: v)),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),

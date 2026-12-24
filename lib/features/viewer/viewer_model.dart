@@ -16,7 +16,6 @@ import '../../core/settings.dart';
 import '../../engine/engine.dart';
 import '../../ui/feedback.dart';
 import '../../ui/sheet.dart';
-import '../../ui/tokens.dart';
 import '../document/session.dart';
 import '../edit/edit_model.dart';
 import '../edit/paper_color.dart';
@@ -61,6 +60,7 @@ class ViewerModel extends ChangeNotifier {
     services.settings.addListener(_settingsChanged);
     moves
       ..onRead = _read
+      ..inHand = (() => _inHand)
       ..addListener(_moved);
     search.addListener(notifyListeners);
     markup
@@ -193,7 +193,7 @@ class ViewerModel extends ChangeNotifier {
     pdf.visibleRenderState.removeListener(_liftVeil);
     _veilTimer?.cancel();
     _setVeil(null);
-    if (_returnTo case final before? when pdf.isLaidOut) unawaited(pdf.goTo(before, duration: Motion.morph));
+    if (_returnTo case final before?) moves.lookBack(before);
     _returnTo = null;
   }
 
@@ -254,10 +254,24 @@ class ViewerModel extends ChangeNotifier {
     WidgetsBinding.instance.scheduleFrame();
   }
 
-  (Matrix4 before, Object id)? _typingView;
+  /// What the reader is busy with on the pages.
+  InHand? get _inHand {
+    if (edit.typing case final t?) {
+      return InHand(t.page, t.area, fontSize: t.look.size, toLeft: true, of: t.block?.rect);
+    }
+    if (markup.typing case final t?) return InHand(t.page, t.rect, fontSize: t.fontSize);
+    if (form.current case final f?) return InHand(f.page, f.rect, fontSize: form.isTyping ? FillModel.sizeOf(f) : 0);
+    if (markup.selected case final m?) return InHand(m.page, m.rect);
+    if (redact.picked case final s?) return InHand(s.page, s.boxes.first);
+    if (edit.picks.firstOrNull case final p?) return InHand(p.page, p.rect);
+    if (selection.firstOrNull case final s?) return InHand(s.pageNumber, SearchModel.firstLineOf(s));
+    return search.place;
+  }
+
+  (Look before, Object id)? _typingView;
 
   /// Where to go back to once the document that is being swapped in has been drawn.
-  Matrix4? _returnTo;
+  Look? _returnTo;
 
   /// Leans in while text is typed onto the page, then goes back to how things were.
   void _typingChanged() {
@@ -269,19 +283,16 @@ class ViewerModel extends ChangeNotifier {
     final mark = markup.typing, words = edit.typing;
     final Object? id = mark?.id ?? words;
     if (id != null && _typingView?.$2 != id && pdf.isLaidOut) {
-      _typingView = (_typingView?.$1 ?? pdf.value.clone(), id);
-      if (mark != null) moves.reveal(mark.page, mark.rect, fontSize: mark.fontSize);
-      if (words != null) {
-        unawaited(_findPaper(words));
-        moves.reveal(words.page, words.area, fontSize: words.look.size, toLeft: true, of: words.block?.rect);
-      }
+      _typingView = (_typingView?.$1 ?? moves.look(), id);
+      if (words != null) unawaited(_findPaper(words));
+      if (_inHand case final hand?) moves.bring(hand);
     } else if (id == null && _typingView != null && !edit.isGoingOn) {
       final before = _typingView!.$1;
       _typingView = null;
       if (_resumeAt != null) {
         _returnTo = before;
-      } else if (pdf.isLaidOut) {
-        unawaited(pdf.goTo(before, duration: Motion.morph));
+      } else {
+        moves.lookBack(before);
       }
     }
     notifyListeners();
@@ -441,11 +452,13 @@ class ViewerModel extends ChangeNotifier {
 
   /// Which of [rows] is being read. They may not be in page order, so this looks for the nearest one behind us.
   int? chapterAt(List<ChapterRow> rows) {
-    final here = moves.here, down = max(0, here.at.dy) + 0.04;
+    final here = moves.page, aim = moves.aim ?? 0;
+    // The first heading of a page is seldom at its very top.
+    final down = aim > 0 ? aim + 0.001 : max(0.15, moves.here.at.dy + 0.04);
     int? best;
     for (final (i, r) in rows.indexed) {
       final page = r.page, nearest = best == null ? null : rows[best];
-      if (page == null || page > here.page || (page == here.page && r.down > down)) continue;
+      if (page == null || page > here || (page == here && r.down > down)) continue;
       if (nearest == null || page > nearest.page! || (page == nearest.page && r.down >= nearest.down)) best = i;
     }
     return best;
@@ -714,6 +727,19 @@ class ViewerModel extends ChangeNotifier {
       final name = session.isRedacted && !session.source.isNew ? _redactedName : null;
       return _saveElsewhere(context, name: name, leaving: leaving);
     }
+    if (session.isChangedElsewhere) {
+      final copy = await showChoices<bool>(
+        context,
+        title: 'This file was changed elsewhere',
+        note: '"${session.source.name}" was saved in another window or app after you opened it here.',
+        choices: const [
+          SheetChoice(true, Icons.save_as_outlined, 'Save a copy', detail: 'Keeps both'),
+          SheetChoice(false, Icons.save_outlined, 'Replace it', detail: 'What was changed there is lost'),
+        ],
+      );
+      if (copy == null || !context.mounted) return false;
+      if (copy) return _saveCopy(context, leaving: leaving);
+    }
     if (session.isRedacted && !replacing) {
       final copy = await showChoices<bool>(
         context,
@@ -806,17 +832,17 @@ class ViewerModel extends ChangeNotifier {
   }
 
   Future<bool> saveCopy(BuildContext context, {bool leaving = false}) async =>
-      await _readyToSend(context) &&
-      context.mounted &&
-      await _saveElsewhere(
-        context,
-        name: session.source.isNew
-            ? null
-            : session.isRedacted
-            ? _redactedName
-            : '${copyName(session.source.title, as: 'copy')}.pdf',
-        leaving: leaving,
-      );
+      await _readyToSend(context) && context.mounted && await _saveCopy(context, leaving: leaving);
+
+  Future<bool> _saveCopy(BuildContext context, {required bool leaving}) => _saveElsewhere(
+    context,
+    name: session.source.isNew
+        ? null
+        : session.isRedacted
+        ? _redactedName
+        : '${copyName(session.source.title, as: 'copy')}.pdf',
+    leaving: leaving,
+  );
 
   String get _redactedName => '${copyName(session.source.title, as: 'redacted')}.pdf';
 
@@ -835,7 +861,8 @@ class ViewerModel extends ChangeNotifier {
     _noteLock();
     if (context.mounted) {
       final name = session.source.name;
-      say(context, leaving || isNew ? 'Saved as "$name"' : 'Saved. You are now working in "$name".');
+      final stays = !leaving && !isNew;
+      say(context, stays ? 'Saved. You are now working in "$name".' : 'Saved as "$name"', outlives: !stays);
     }
     notifyListeners();
     return true;
@@ -871,20 +898,17 @@ class ViewerModel extends ChangeNotifier {
     if (!context.mounted) return;
     final path = await attemptSlowly(context, 'Getting it ready', () => session.export(fixed: fixed));
     if (path != null && context.mounted) {
-      await attempt(context, () => services.files.share([(name: _pdfName, path: path)]));
+      await attempt(context, () => services.files.share([(name: session.source.pdfName, path: path)]));
     }
   }
 
   Future<void> print(BuildContext context) async {
     if (!await _readyToSend(context) || !context.mounted) return;
-    final path = await attemptSlowly(context, 'Getting it ready', () => session.export(unlocked: true));
+    final path = await attemptSlowly(context, 'Getting it ready', session.printout);
     if (path != null && context.mounted) {
-      await attempt(context, () => services.files.print(path, name: _pdfName, page: page));
+      await attempt(context, () => services.files.print(path, name: session.source.pdfName, page: page));
     }
   }
-
-  String get _pdfName =>
-      session.source.name.toLowerCase().endsWith('.pdf') ? session.source.name : '${session.source.name}.pdf';
 
   // Housekeeping ------------------------------------------------------------------------------------------------------
 

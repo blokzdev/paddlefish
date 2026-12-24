@@ -1,11 +1,15 @@
 /// Runs on a real device, because the text readers are part of it: `flutter test integration_test -d <device>`.
 library;
 
+import 'dart:convert';
+import 'dart:ffi' hide Size;
 import 'dart:io';
 import 'dart:math';
 import 'dart:ui' as ui;
 
+import 'package:ffi/ffi.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paddlefish/app.dart';
@@ -16,10 +20,13 @@ import 'package:paddlefish/core/services.dart';
 import 'package:paddlefish/core/settings.dart';
 import 'package:paddlefish/engine/engine.dart';
 import 'package:paddlefish/engine/pictures.dart';
+import 'package:paddlefish/engine/windows_print.dart';
 import 'package:paddlefish/features/scan/scan_reader.dart';
 import 'package:paddlefish/ui/feedback.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../test/engine/support.dart' show assembled, tempPath;
 
 const _size = Size(1240, 1754);
 const _letter = '''
@@ -134,6 +141,71 @@ void main() {
     });
   });
 
+  testWidgets('a photo as phones store it is read where the system can', (tester) async {
+    final photo = await preparePicture(base64Decode(_heic));
+    if (!Platform.isAndroid) return expect(photo, isNull);
+    final look = img.decodeImage(photo!.bytes)!;
+    expect((look.width, look.height), (96, 64));
+    final dark = look.getPixel(8, 6), light = look.getPixel(88, 58);
+    expect(dark.r + dark.g + dark.b, lessThan(180));
+    expect(light.r + light.g + light.b, greaterThan(540));
+  });
+
+  testWidgets('prints on Windows, pages lying on their side too', (tester) async {
+    if (!Platform.isWindows) return;
+    const code = '0 g 72 684 144 36 re f';
+    final from = assembled([
+      '<</Type/Catalog/Pages 2 0 R>>',
+      '<</Type/Pages/Kids[3 0 R 4 0 R]/Count 2>>',
+      '<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 5 0 R>>',
+      '<</Type/Page/Parent 2 0 R/MediaBox[0 0 792 612]/Contents 6 0 R>>',
+      '<</Length ${code.length}>>stream\n$code\nendstream',
+      '<</Length 22>>stream\n0 g 72 504 144 36 re f\nendstream',
+    ]);
+    final (:dc, :read) = _printer('Microsoft Print to PDF');
+    expect(dc, isNot(0), reason: 'This Windows has no such printer.');
+    final out = tempPath('printed.pdf'), doc = await PdfDocument.openFile(from);
+    final width = read(8), height = read(10);
+    await printOnWindows(
+      doc,
+      PrintJob(
+        dc: dc,
+        name: 'Print test',
+        width: width,
+        height: height,
+        dpiX: read(88),
+        dpiY: read(90),
+        from: 1,
+        to: 2,
+        output: out,
+      ),
+    );
+    await doc.dispose();
+    // The printer writes it in its own time.
+    PdfDocument? printed;
+    for (var i = 0; i < 100 && printed == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      try {
+        printed = await PdfDocument.openFile(out);
+      } on Exception {
+        // Not there yet, or only half of it.
+      }
+    }
+    expect(printed?.pages, hasLength(2));
+    for (final page in printed!.pages) {
+      expect(page.width, lessThan(page.height));
+      final drawn = await page.render(fullWidth: page.width, fullHeight: page.height, backgroundColor: 0xFFFFFFFF);
+      bool isDark(double x, double y) => drawn!.pixels[(y.round() * drawn.width + x.round()) * 4] < 100;
+      // An inch from the top and the left at its actual size, in the middle of whatever paper there is.
+      final left = (page.width - 612) / 2, top = (page.height - 792) / 2;
+      final (x, y) = page.pageNumber == 1 ? (left + 144, top + 90) : (left + 612 - 90, top + 144);
+      expect(isDark(x, y), isTrue, reason: 'page ${page.pageNumber}');
+      expect(isDark(left + 306, top + 396), isFalse);
+      drawn!.dispose();
+    }
+    await printed.dispose();
+  });
+
   testWidgets('reads and searches a scan in the app', (tester) async {
     // Where Android keeps documents that other apps sent. It opens nothing else from the app's own files.
     final file = File('${services.folders.data}/received/test/Letter.pdf');
@@ -176,3 +248,42 @@ void main() {
     await file.parent.delete(recursive: true);
   });
 }
+
+/// A printer to draw on, and a way to ask it for its size (8 and 10) and how fine it is (88 and 90).
+({int dc, int Function(int what) read}) _printer(String name) => using((a) {
+  final gdi = DynamicLibrary.open('gdi32.dll');
+  final create = gdi
+      .lookupFunction<
+        IntPtr Function(Pointer<Utf16>, Pointer<Utf16>, Pointer<Utf16>, Pointer<Void>),
+        int Function(Pointer<Utf16>, Pointer<Utf16>, Pointer<Utf16>, Pointer<Void>)
+      >('CreateDCW');
+  final caps = gdi.lookupFunction<Int32 Function(IntPtr, Int32), int Function(int, int)>('GetDeviceCaps');
+  final dc = create('WINSPOOL'.toNativeUtf16(allocator: a), name.toNativeUtf16(allocator: a), nullptr, nullptr);
+  return (dc: dc, read: (what) => caps(dc, what));
+});
+
+/// `test/fixtures/pictures/photo.heic`, as there are no files of ours on the device.
+const _heic =
+    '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';

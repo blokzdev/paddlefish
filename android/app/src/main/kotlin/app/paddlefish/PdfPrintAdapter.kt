@@ -11,6 +11,7 @@ import android.print.PrintDocumentInfo
 import android.print.PrintManager
 import java.io.File
 import java.io.IOException
+import kotlin.concurrent.thread
 
 /** Hands a finished PDF to Android's print screen, which takes care of printers, pages and paper. */
 class PdfPrintAdapter private constructor(private val file: File, private val name: String) : PrintDocumentAdapter() {
@@ -25,13 +26,17 @@ class PdfPrintAdapter private constructor(private val file: File, private val na
     override fun onWrite(
         pages: Array<out PageRange>?, destination: ParcelFileDescriptor, cancel: CancellationSignal?, callback: WriteResultCallback,
     ) {
-        try {
-            file.inputStream().use { from ->
-                ParcelFileDescriptor.AutoCloseOutputStream(destination).use { from.copyTo(it) }
+        // Android asks on the thread that draws, and a long document would hold that up.
+        thread {
+            try {
+                file.inputStream().use { from ->
+                    ParcelFileDescriptor.AutoCloseOutputStream(destination).use { from.copyTo(it) }
+                }
+                callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
+            } catch (e: IOException) {
+                if (cancel?.isCanceled == true) return@thread callback.onWriteCancelled()
+                "This document could not be sent to the printer.".let { note(it, e); callback.onWriteFailed(it) }
             }
-            callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
-        } catch (e: IOException) {
-            callback.onWriteFailed("This document could not be sent to the printer.")
         }
     }
 

@@ -6,6 +6,8 @@ import 'dart:ffi';
 import 'dart:math';
 import 'dart:ui' show Color;
 
+import 'package:collection/collection.dart';
+
 import 'fonts.dart';
 import 'image_objects.dart';
 import 'markup.dart';
@@ -179,10 +181,57 @@ bool deleteMarkup(FPDF_PAGE page, String id) {
     if (annot == nullptr) continue;
     final match = using((a) => readWide((b, n) => pdf.FPDFAnnot_GetStringValue(annot, a.bytes('NM'), b, n)) == id);
     pdf.FPDFPage_CloseAnnot(annot);
-    if (match) return pdf.FPDFPage_RemoveAnnot(page, i) != 0;
+    if (match) return takeOff(page, i);
   }
   return false;
 }
+
+/// Takes mark number [index] off [page], and what it says out of the file. Comments made elsewhere have a window that opens
+/// beside them, and replies. Both point back at the comment, which would keep it.
+bool takeOff(FPDF_PAGE page, int index) => using((a) {
+  final annot = pdf.FPDFPage_GetAnnot(page, index);
+  if (annot == nullptr) return false;
+  int linked(FPDF_ANNOTATION from, String key) {
+    final to = pdf.FPDFAnnot_GetLinkedAnnot(from, a.bytes(key));
+    if (to == nullptr) return -1;
+    final at = pdf.FPDFPage_GetAnnotIndex(page, to);
+    pdf.FPDFPage_CloseAnnot(to);
+    return at;
+  }
+
+  final gone = {index};
+  try {
+    final window = linked(annot, 'Popup');
+    if (window >= 0) gone.add(window);
+    for (final key in const ['Contents', 'RC', 'Subj']) {
+      if (pdf.FPDFAnnot_HasKey(annot, a.bytes(key)) != 0) {
+        pdf.FPDFAnnot_SetStringValue(annot, a.bytes(key), a.wide(''));
+      }
+    }
+    for (final mode in const [
+      FPDF_ANNOT_APPEARANCEMODE_NORMAL,
+      FPDF_ANNOT_APPEARANCEMODE_ROLLOVER,
+      FPDF_ANNOT_APPEARANCEMODE_DOWN,
+    ]) {
+      pdf.FPDFAnnot_SetAP(annot, mode, nullptr);
+    }
+  } finally {
+    pdf.FPDFPage_CloseAnnot(annot);
+  }
+  for (var i = 0; i < pdf.FPDFPage_GetAnnotCount(page); i++) {
+    final other = pdf.FPDFPage_GetAnnot(page, i);
+    if (other == nullptr) continue;
+    try {
+      final isWindow = pdf.FPDFAnnot_GetSubtype(other) == FPDF_ANNOT_POPUP;
+      if (isWindow && linked(other, 'Parent') == index) gone.add(i);
+      // A reply says something of its own, so it stays.
+      if (linked(other, 'IRT') == index) pdf.FPDFAnnot_SetStringValue(other, a.bytes('IRT'), a.wide(''));
+    } finally {
+      pdf.FPDFPage_CloseAnnot(other);
+    }
+  }
+  return gone.sorted((a, b) => b - a).every((i) => pdf.FPDFPage_RemoveAnnot(page, i) != 0);
+});
 
 /// Moves or resizes a mark whose contents we can't rebuild. PDF scales its appearance to the new box for us.
 void placeMarkup(FPDF_PAGE page, String id, PdfRect rect) {

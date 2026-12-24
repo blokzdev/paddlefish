@@ -39,7 +39,10 @@ class ViewerScreen extends StatelessWidget {
     listenable: context.viewer.settings,
     // White bars around a dark page would defeat its purpose.
     builder: (context, _) => context.viewer.settings.tone == PageTone.night
-        ? Theme(data: darkTheme, child: const _Screen())
+        ? Theme(
+            data: darkTheme,
+            child: const MessageRoom(child: _Screen()),
+          )
         : const _Screen(),
   );
 }
@@ -223,7 +226,11 @@ class _TopBar extends StatelessWidget {
                       // Larger letters would leave room for hardly any of them.
                       child: MediaQuery.withClampedTextScaling(
                         maxScaleFactor: 1.15,
-                        child: FileName(session.source.title, style: context.text.titleMedium!),
+                        child: Semantics(
+                          container: true,
+                          header: true,
+                          child: FileName(session.source.title, style: context.text.titleMedium!),
+                        ),
                       ),
                     ),
                     // Before undo and redo, so those stay where they are when it goes. A second click may land there.
@@ -410,7 +417,8 @@ class _Shortcuts extends StatelessWidget {
         const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true): moves.goBack,
         key(LogicalKeyboardKey.f1): () => showShortcuts(context),
         ctrl(LogicalKeyboardKey.slash): () => showShortcuts(context),
-        key(LogicalKeyboardKey.escape): viewer.stepBack,
+        // With nothing left to close, the keys go back from the buttons to the pages.
+        key(LogicalKeyboardKey.escape): () => viewer.stepBack() ? null : FocusManager.instance.primaryFocus?.unfocus(),
         // While typing, these belong to the text field.
         if (!viewer.isTyping) ...{
           ctrl(LogicalKeyboardKey.keyZ): () => attempt(context, viewer.undo),
@@ -536,7 +544,13 @@ class _PageKeysState extends State<_PageKeys> {
             key(LogicalKeyboardKey.tab, shift: back): () {
               marks.take(null);
               form.step(by);
-            },
+            }
+        // Before that it leads into the form. Backwards it still leads to the buttons.
+        else if (viewer.mode == ViewerMode.read && form.hasFields && viewer.isAtRest)
+          key(LogicalKeyboardKey.tab): () {
+            viewer.fillField();
+            form.step(1);
+          },
       },
       child: Focus(focusNode: _focus, autofocus: true, child: widget.child),
     );

@@ -89,22 +89,12 @@ class LibraryEntry {
 }
 
 /// Documents the user has opened. We remember where they are, never what is in them, apart from a small cover picture.
+///
+/// On a PC, every window is a run of the app with a list of its own, and all of them share one file. So a change is made
+/// to what stands there now, or the window that saves last would undo what the others did.
 class Library extends ChangeNotifier {
   Library(this._folders) {
-    try {
-      if (_file.existsSync()) {
-        final json = jsonDecode(_file.readAsStringSync());
-        if (json is List) {
-          for (final item in json) {
-            final e = LibraryEntry.fromJson(item);
-            if (e != null) _entries[e.source.uri] = e;
-          }
-        }
-      }
-    } on FormatException {
-      // A damaged list only costs the recents. Start again rather than refuse to launch.
-      _entries.clear();
-    }
+    _alone(_read);
   }
 
   static const _limit = 200;
@@ -118,37 +108,37 @@ class Library extends ChangeNotifier {
   LibraryEntry? find(DocumentSource source) => _entries[source.uri];
   File cover(LibraryEntry e) => File(p.join(_folders.covers, '${e.id}.png'));
 
-  void put(LibraryEntry entry) {
+  void put(LibraryEntry entry) => _change(() {
     _entries[entry.source.uri] = entry;
     if (_entries.length > _limit) {
       final old = entries.where((e) => !e.starred).lastOrNull;
       if (old != null) _drop(old);
     }
-    _save();
-  }
+  });
 
-  void update(DocumentSource source, LibraryEntry Function(LibraryEntry e) change) {
-    final e = _entries[source.uri];
-    if (e != null) put(change(e));
-  }
+  void update(DocumentSource source, LibraryEntry Function(LibraryEntry e) change) =>
+      _change(() => _entries.update(source.uri, change), onlyIf: () => _entries.containsKey(source.uri));
 
-  void remove(LibraryEntry entry) {
-    _drop(entry);
-    _save();
-  }
+  void remove(LibraryEntry entry) => _change(() => _drop(entry));
 
   /// Keeps everything about [entry] when its document goes on as [to].
   void move(LibraryEntry entry, DocumentSource to) {
-    final picture = cover(entry).existsSync() ? cover(entry).readAsBytesSync() : null, now = entry.copyWith(source: to);
-    _drop(entry);
-    _entries[to.uri] = now;
+    final picture = cover(entry).existsSync() ? cover(entry).readAsBytesSync() : null;
+    late LibraryEntry now;
+    _change(() {
+      now = (_entries[entry.source.uri] ?? entry).copyWith(source: to);
+      _drop(entry);
+      _entries[to.uri] = now;
+    });
     if (picture != null) saveCover(now, picture);
-    _save();
   }
 
-  void clear() {
-    entries.forEach(_drop);
-    _save();
+  void clear() => _change(() => entries.forEach(_drop));
+
+  /// Takes in what other windows changed.
+  void refresh() {
+    _alone(_read);
+    notifyListeners();
   }
 
   void _drop(LibraryEntry e) {
@@ -175,9 +165,43 @@ class Library extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _save() {
-    final partial = File('${_file.path}.part')..writeAsStringSync(jsonEncode([for (final e in entries) e.toJson()]));
-    partial.renameSync(_file.path);
-    notifyListeners();
+  void _change(void Function() change, {bool Function()? onlyIf}) {
+    var isChanged = false;
+    _alone(() {
+      _read();
+      if (onlyIf != null && !onlyIf()) return;
+      change();
+      isChanged = true;
+      final partial = File('${_file.path}.part')..writeAsStringSync(jsonEncode([for (final e in entries) e.toJson()]));
+      partial.renameSync(_file.path);
+    });
+    if (isChanged) notifyListeners();
+  }
+
+  void _read() {
+    if (!_file.existsSync()) return;
+    try {
+      final json = jsonDecode(utf8.decode(_file.readAsBytesSync(), allowMalformed: true));
+      final all = [
+        if (json is List)
+          for (final item in json) ?LibraryEntry.fromJson(item),
+      ];
+      _entries
+        ..clear()
+        ..addAll({for (final e in all) e.source.uri: e});
+    } on FormatException {
+      // A damaged list only costs the recents. Go on without it rather than refuse to launch.
+    }
+  }
+
+  /// Does [work] while no other window can read or change the list.
+  void _alone(void Function() work) {
+    final lock = File('${_file.path}.lock').openSync(mode: FileMode.append);
+    try {
+      lock.lockSync(FileLock.blockingExclusive);
+      work();
+    } finally {
+      lock.closeSync();
+    }
   }
 }

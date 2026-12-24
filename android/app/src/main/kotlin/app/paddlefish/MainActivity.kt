@@ -1,12 +1,13 @@
 package app.paddlefish
 
-import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.IntentSender
 import android.net.Uri
 import android.os.Build
-import android.util.Log
+import android.os.Bundle
+import android.view.MotionEvent
 import android.view.WindowManager
+import com.google.mlkit.common.MlKitException
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
@@ -15,6 +16,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.util.Locale
 import java.util.concurrent.Executors
 
 /** Hosts the app and answers the `app.paddlefish/files` channel. The file work itself is in [DocumentStore]. */
@@ -27,19 +29,58 @@ class MainActivity : FlutterActivity() {
     /** The picker we are waiting on. Only one can be open at a time. */
     private var pending: Pending? = null
 
+    /** Whether the app has asked what it was started for. It can't hear of anything before that. */
+    private var hasAsked = false
+
+    /** What came of a picker after its asker was gone. Only [worker] touches it. */
+    private var late = emptyList<Map<String, Any?>>()
+
     private class Pending(
-        val result: MethodChannel.Result,
+        /** Null once Android closed the app behind the picker, to make room. What was picked still arrives, in a new start. */
+        val result: MethodChannel.Result?,
         val path: String? = null,
-        /** What goes into a folder: names and paths. */
-        val files: List<Pair<String, String>> = emptyList(),
+        /** What goes into a folder. */
+        val names: List<String> = emptyList(),
+        val paths: List<String> = emptyList(),
         val mime: String = "",
-    )
+    ) {
+        constructor(kept: Bundle) : this(
+            null,
+            kept.getString("path"),
+            kept.getStringArrayList("names").orEmpty(),
+            kept.getStringArrayList("paths").orEmpty(),
+            kept.getString("mime").orEmpty(),
+        )
+
+        fun keep() = Bundle().apply {
+            putString("path", path)
+            putStringArrayList("names", ArrayList(names))
+            putStringArrayList("paths", ArrayList(paths))
+            putString("mime", mime)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        pending = savedInstanceState?.getBundle(WAITING)?.let(::Pending)
+        worker.execute(store::tidy)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        pending?.let { outState.putBundle(WAITING, it.keep()) }
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.paddlefish/files")
         channel.setMethodCallHandler(::handle)
         reader = TextReader(flutterEngine.dartExecutor.binaryMessenger)
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        val touch = event.byFinger() ?: return super.dispatchTouchEvent(event)
+        return super.dispatchTouchEvent(touch).also { touch.recycle() }
     }
 
     override fun onDestroy() {
@@ -51,31 +92,37 @@ class MainActivity : FlutterActivity() {
     private fun handle(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "launchedWith" -> {
+                hasAsked = true
                 val uris = if (intent.getBooleanExtra(HANDLED, false)) emptyList() else documentsIn(intent)
                 intent.putExtra(HANDLED, true)
                 val writable = intent.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION != 0
-                background(result) { uris.map { store.receive(it, writable) } }
+                background(result) { late.also { late = emptyList() } + uris.map { store.receive(it, writable) } }
             }
             "pick" -> {
-                val kinds = call.argument<String>("mime")!!.split('|').toTypedArray()
+                val mime = call.argument<String>("mime")!!
+                val kinds = mime.split('|').toTypedArray()
                 val open = Intent(Intent.ACTION_OPEN_DOCUMENT)
                     .addCategory(Intent.CATEGORY_OPENABLE)
                     .setType(kinds.singleOrNull() ?: "*/*")
                     .putExtra(Intent.EXTRA_MIME_TYPES, kinds)
                     .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, call.argument<Boolean>("many") == true)
-                launch(open, REQUEST_OPEN, Pending(result))
+                launch(open, REQUEST_OPEN, Pending(result, mime = mime))
             }
             "saveAs" -> {
+                val mime = call.argument<String>("mime")!!
                 val create = Intent(Intent.ACTION_CREATE_DOCUMENT)
                     .addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType(call.argument<String>("mime")!!)
+                    .setType(mime)
                     .putExtra(Intent.EXTRA_TITLE, call.argument<String>("name"))
-                launch(create, REQUEST_CREATE, Pending(result, call.argument<String>("path")))
+                launch(create, REQUEST_CREATE, Pending(result, call.argument<String>("path"), mime = mime))
             }
             "saveAll" -> {
-                val names = call.argument<List<String>>("names")!!
-                val files = names.zip(call.argument<List<String>>("paths")!!)
-                val next = Pending(result, files = files, mime = call.argument<String>("mime")!!)
+                val next = Pending(
+                    result,
+                    names = call.argument<List<String>>("names")!!,
+                    paths = call.argument<List<String>>("paths")!!,
+                    mime = call.argument<String>("mime")!!,
+                )
                 launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQUEST_FOLDER, next)
             }
             "scan" -> scan(Pending(result, call.arguments as String))
@@ -90,9 +137,11 @@ class MainActivity : FlutterActivity() {
             "rename" -> background(result) {
                 listOf(store.rename(call.argument<String>("uri")!!, call.argument<String>("name")!!))
             }
-            "print" -> {
+            "print" -> try {
                 PdfPrintAdapter.print(this, call.argument<String>("path")!!, call.argument<String>("name")!!)
                 result.success(null)
+            } catch (e: RuntimeException) {
+                "Printing isn't available on this device.".let { note(it, e); result.error("print", it, null) }
             }
             "keepAwake" -> {
                 if (call.arguments == true) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -112,15 +161,13 @@ class MainActivity : FlutterActivity() {
 
     /** Says why [one] could not be opened, unless it was called off by then. A result takes only one answer. */
     private fun fail(one: Pending, code: String, message: String, cause: Exception) {
-        // What the device lacks is a warning. Anything else is our own mistake, and fails `tool/smoke/android.sh`.
-        val isOurs = cause is RuntimeException && cause !is ActivityNotFoundException
-        Log.println(if (isOurs) Log.ERROR else Log.WARN, "Paddlefish", "$message\n${Log.getStackTraceString(cause)}")
+        note(message, cause)
         if (pending !== one) return
         pending = null
-        one.result.error(code, message, null)
+        one.result?.error(code, message, null)
     }
 
-    /** Opens the camera scanner of Google Play services, which runs on the device. Pages end up in `next.path`. */
+    /** Opens the camera scanner of Google Play services, which runs on the device. Pages end up in the folder `next.path`. */
     private fun scan(next: Pending) {
         waitFor(next)
         try {
@@ -131,7 +178,10 @@ class MainActivity : FlutterActivity() {
                 .build()
             GmsDocumentScanning.getClient(options).getStartScanIntent(this)
                 .addOnSuccessListener { if (pending === next) open(it, next) }
-                .addOnFailureListener { fail(next, "scan", NO_SCANNER, it) }
+                .addOnFailureListener {
+                    val isTooSmall = (it as? MlKitException)?.errorCode == MlKitException.UNSUPPORTED
+                    fail(next, "scan", if (isTooSmall) TOO_SMALL else NO_SCANNER, it)
+                }
         } catch (e: RuntimeException) {
             fail(next, "scan", NO_SCANNER, e)
         }
@@ -148,6 +198,10 @@ class MainActivity : FlutterActivity() {
 
     private fun launch(intent: Intent, code: Int, next: Pending) {
         waitFor(next)
+        // Up to Android 10 the picker leaves out the device's own storage unless it is told not to. It has gone by two names.
+        for (name in listOf("android.content.extra.SHOW_ADVANCED", "android.provider.extra.SHOW_ADVANCED")) {
+            intent.putExtra(name, true)
+        }
         try {
             @Suppress("DEPRECATION")
             startActivityForResult(intent, code)
@@ -167,45 +221,66 @@ class MainActivity : FlutterActivity() {
         val waiting = pending ?: return
         pending = null
         if (resultCode != RESULT_OK || data == null) {
-            waiting.result.success(emptyList<Any>())
+            waiting.result?.success(emptyList<Any>())
             return
         }
-        if (requestCode == REQUEST_SCAN) {
-            val pages = GmsDocumentScanningResult.fromActivityResultIntent(data)?.pages.orEmpty()
-            background(waiting.result) {
-                pages.mapIndexed { i, page ->
-                    File(waiting.path!!, "scan-${System.nanoTime()}-$i.jpg").path
-                        .also { store.copyIn(page.imageUri.toString(), it) }
+        when (requestCode) {
+            REQUEST_SCAN -> {
+                val pages = GmsDocumentScanningResult.fromActivityResultIntent(data)?.pages.orEmpty().map { it.imageUri }
+                // Without an asker, they lie where the app looks for pages that no PDF was made of yet.
+                finish(waiting) { keepScans(pages, waiting.path!!) }
+            }
+            REQUEST_FOLDER -> finish(waiting) {
+                listOfNotNull(data.data?.let { store.fill(it, waiting.names.zip(waiting.paths), waiting.mime) })
+            }
+            else -> {
+                val clip = data.clipData
+                val uris = if (clip != null) List(clip.itemCount) { clip.getItemAt(it).uri } else listOfNotNull(data.data)
+                finish(waiting) {
+                    val found = uris.map { uri ->
+                        store.keepAccess(uri)
+                        waiting.path?.let { store.fillNew(it, uri) }
+                        store.describe(uri, writable = true)
+                    }
+                    // Someone who was opening a PDF, or saving one under another name, goes on with that.
+                    if (waiting.result == null && waiting.mime == "application/pdf") late = found
+                    found
                 }
             }
-            return
         }
-        if (requestCode == REQUEST_FOLDER) {
-            val folder = data.data
-            background(waiting.result) { listOfNotNull(folder?.let { store.fill(it, waiting.files, waiting.mime) }) }
-            return
+    }
+
+    /** Moves scanned [pages] into [folder], named so that they sort in their order. */
+    private fun keepScans(pages: List<Uri>, folder: String): List<String> {
+        val time = System.currentTimeMillis()
+        return pages.mapIndexed { i, page ->
+            File(folder, "%d-%04d.jpg".format(Locale.ROOT, time, i)).also { store.takeScan(page, it) }.path
         }
-        val clip = data.clipData
-        val uris = if (clip != null) List(clip.itemCount) { clip.getItemAt(it).uri } else listOfNotNull(data.data)
-        background(waiting.result) {
-            uris.map { uri ->
-                store.keepAccess(uri)
-                waiting.path?.let { store.copyOut(it, uri.toString()) }
-                store.describe(uri, writable = true)
-            }
-        }
+    }
+
+    /** Does what a picker was opened for, whether or not anyone is still waiting to hear of it. */
+    private fun finish(waiting: Pending, work: () -> List<Any>) {
+        if (waiting.result != null) background(waiting.result, work)
+        else worker.execute { runCatching(work).onFailure(::explain) }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        // Android may have closed the app in the background, and only starts it again for this. It asks when it is ready.
+        if (!hasAsked) return
         val uris = documentsIn(intent)
         intent.putExtra(HANDLED, true)
         if (uris.isEmpty()) return
         val writable = intent.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION != 0
         worker.execute {
-            val received = uris.mapNotNull { runCatching { store.receive(it, writable) }.getOrNull() }
-            runOnUiThread { channel.invokeMethod("incoming", received) }
+            val outcome = runCatching { uris.map { store.receive(it, writable) } }
+            runOnUiThread {
+                outcome.fold(
+                    onSuccess = { channel.invokeMethod("incoming", it) },
+                    onFailure = { channel.invokeMethod("refused", explain(it)) },
+                )
+            }
         }
     }
 
@@ -236,11 +311,13 @@ class MainActivity : FlutterActivity() {
             runOnUiThread {
                 outcome.fold(
                     onSuccess = { result.success(it) },
-                    onFailure = { result.error("file", store.explain(it), null) },
+                    onFailure = { result.error("file", explain(it), null) },
                 )
             }
         }
     }
+
+    private fun explain(cause: Throwable) = store.explain(cause).also { note(it, cause) }
 
     private companion object {
         const val REQUEST_OPEN = 4101
@@ -248,7 +325,10 @@ class MainActivity : FlutterActivity() {
         const val REQUEST_SCAN = 4103
         const val REQUEST_FOLDER = 4104
         const val NO_SCANNER = "The scanner comes with Google Play services, which isn't ready on this device. " +
-            "Try again in a moment, or make a PDF from pictures instead."
+            "Try again in a moment, or use pictures you have."
+        const val TOO_SMALL = "Google's scanner needs more memory than this device has. " +
+            "Take pictures of the pages with the camera, and make a PDF of those."
         const val HANDLED = "app.paddlefish.handled"
+        const val WAITING = "app.paddlefish.waiting"
     }
 }

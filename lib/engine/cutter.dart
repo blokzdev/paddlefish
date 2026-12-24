@@ -127,8 +127,6 @@ int? cutPage(
         ..['/Resources'] = made.resources;
     }
     return cutter.count;
-  } on CannotFollow {
-    return null;
   } on EngineException {
     return null;
   }

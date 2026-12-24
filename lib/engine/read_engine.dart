@@ -46,14 +46,15 @@ class PageReading {
   final List<SeenWord> words;
 }
 
-/// Whether [page] shows words that aren't there as text: a picture of a page, or letters drawn as shapes.
+/// Whether [page] shows words that aren't there as text: a picture of a page, or letters drawn as shapes. Once read, by us
+/// or by a scanner, it isn't one any more, however little it says.
 bool looksScanned(FPDF_PAGE page) {
   final objects = objectsOn(page);
   if (objects.isEmpty) return false;
-  final letters = withTextPage(page, lettersOf).where((l) => !l.isBlank && l.object != 0).length;
-  if (letters == 0) return true;
+  final letters = withTextPage(page, lettersOf).where((l) => !l.isBlank && l.object != 0).toList();
+  if (letters.isEmpty) return true;
   // A scan may have a page number or a stamp added as real text.
-  if (letters > 100) return false;
+  if (letters.length > 100 || letters.map((l) => l.object).toSet().any(_isUnseen)) return false;
   final origin = PageOrigin.of(page), all = origin.width * origin.height;
   final whole = PdfRect(origin.x, origin.y + origin.height, origin.x + origin.width, origin.y);
   return using((a) {
@@ -69,15 +70,15 @@ bool looksScanned(FPDF_PAGE page) {
   });
 }
 
+/// Whether the text object at address [object] is there to be found but not to be seen.
+bool _isUnseen(int object) => pdf.FPDFTextObj_GetTextRenderMode(Pointer.fromAddress(object)).value == 3;
+
 /// Whether the unseen text on [page] lies beside the words its picture shows. Some scanners only say roughly where a word
 /// is, and in the widths of another font, so that a line runs on over bare paper.
 bool hasSlipped(FPDF_PAGE page) {
   if (picturesOn(objectsOn(page)).nonNulls.isEmpty) return false;
-  final modes = <int, int>{};
-  bool isUnseen(Letter l) =>
-      !l.isBlank &&
-      l.object != 0 &&
-      (modes[l.object] ??= pdf.FPDFTextObj_GetTextRenderMode(Pointer.fromAddress(l.object)).value) == 3;
+  final known = <int, bool>{};
+  bool isUnseen(Letter l) => !l.isBlank && l.object != 0 && (known[l.object] ??= _isUnseen(l.object));
   final words = [
     for (final w in withTextPage(
       page,
@@ -132,9 +133,13 @@ ScanPicture drawForReading(FPDF_DOCUMENT doc, int number, {int turns = 0}) => wi
   }
 });
 
+/// What was put behind pages.
+typedef Added = ({int words, int pages});
+
 /// Writes a copy of [from] to [to] with the words of [readings] behind what the pages show. Pages that had
-/// to be turned to be read stay turned, if this [turnsPages]. Returns how many words went in. The copy has no password.
-int addReadings({
+/// to be turned to be read stay turned, if this [turnsPages]. A page built in a way that can't be added to stays as it
+/// is. The copy has no password.
+Added addReadings({
   required String from,
   String? password,
   required List<PageReading> readings,
@@ -144,31 +149,46 @@ int addReadings({
   saveDocument(before, to, keepSecurity: false, subsetFonts: false);
   final file = PlainPdf.parse(File(to).readAsBytesSync());
   final numbers = file.pageNumbers, unseen = UnseenText(file);
-  var added = 0;
+  final odd = <PageReading>{};
+  var words = 0, pages = 0;
   for (final reading in readings) {
-    withPage(before, reading.page, (seen) {
-      final page = file.dictOf(PdfRef(numbers[reading.page - 1]))!, code = PageCode.of(file, page);
-      final words = _write(reading, seen, code, unseen);
-      if (words == 0) return;
-      added += words;
-      final contents = code.finish();
-      if (turnsPages) page['/Rotate'] = PdfAtom('${reading.turns * 90}');
-      page
-        ..['/Resources'] = code.resources
-        ..['/Contents'] = file.add(PdfData.pack(contents));
-    });
+    try {
+      withPage(before, reading.page, (seen) {
+        final page = file.dictOf(PdfRef(numbers[reading.page - 1]))!, code = PageCode.of(file, page);
+        final fresh = _write(reading, seen, code, unseen);
+        if (fresh == 0) return;
+        final contents = code.finish();
+        if (turnsPages) page['/Rotate'] = PdfAtom('${reading.turns * 90}');
+        page
+          ..['/Resources'] = code.resources
+          ..['/Contents'] = file.add(PdfData.pack(contents));
+        words += fresh;
+        pages++;
+      });
+    } on EngineException {
+      odd.add(reading);
+    }
   }
   unseen.finish();
   file.dropUnused();
-  File(to).writeAsBytesSync(file.write(), flush: true);
-  withFile(to, (after) {
-    for (final r in readings) {
-      if (!looksTheSame(after, before, r.page, const [])) {
-        throw EngineException("Page ${r.page} is built in a way Paddlefish can't add to. Nothing was changed.");
-      }
-    }
-  });
-  return added;
+  file.save(to);
+  final changed = withFile(
+    to,
+    (after) => {
+      for (final r in readings)
+        if (!looksTheSame(after, before, r.page, const [])) r,
+    },
+  );
+  odd.addAll(changed);
+  if (odd.isNotEmpty && odd.length == readings.length) {
+    throw EngineException("Page ${odd.first.page} is built in a way Paddlefish can't add to. Nothing was changed.");
+  }
+  if (changed.isEmpty) return (words: words, pages: pages);
+  final others = [
+    for (final r in readings)
+      if (!odd.contains(r)) r,
+  ];
+  return addReadings(from: from, password: password, readings: others, turnsPages: turnsPages, to: to);
 });
 
 /// Writes the words over their pictures. Returns how many went in.

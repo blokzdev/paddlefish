@@ -1,3 +1,6 @@
+import 'dart:math';
+
+import 'package:collection/collection.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
@@ -90,17 +93,21 @@ class _ReaderPageState extends State<ReaderPage> {
     ),
   );
 
-  /// The page at the top of the screen.
+  /// The page being read: the first in sight, until most of the screen shows the next. See [PageMoves.pageIn].
   int get _reading {
-    final line = MediaQuery.paddingOf(context).top + kToolbarHeight + 80;
-    var best = _first, nearest = double.negativeInfinity;
-    for (final MapEntry(key: page, value: key) in _onScreen.entries) {
-      final box = key.currentContext?.findRenderObject() as RenderBox?;
+    if (!_scroll.hasClients || _scroll.offset == 0) return _first;
+    final at = _scroll.position, top = MediaQuery.paddingOf(context).top + kToolbarHeight;
+    if (at.pixels >= at.maxScrollExtent) return _count;
+    final seen = <(int, Rect)>[];
+    for (final page in _onScreen.keys.sortedBy((page) => page)) {
+      final box = _onScreen[page]!.currentContext?.findRenderObject() as RenderBox?;
       if (box == null || !box.attached) continue;
-      final top = box.localToGlobal(Offset.zero).dy;
-      if (top <= line && top > nearest) (best, nearest) = (page, top);
+      final area = box.localToGlobal(Offset.zero) & box.size;
+      if (area.bottom > top) seen.add((page, area));
     }
-    return best;
+    if (seen.isEmpty) return _first;
+    final line = top + min(at.viewportDimension * 0.4, seen.first.$2.height / 2);
+    return seen.lastWhere((s) => s.$2.top <= line, orElse: () => seen.first).$1;
   }
 
   void _close() => Navigator.pop(context, _reading);

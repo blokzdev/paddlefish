@@ -26,6 +26,7 @@
 - Joined files: a chapter for each, with its own chapters under it, and keep forms fillable on copied pages.
 - Start a blank document.
 - Several documents side by side: tabs or windows on desktop.
+- Settings that reach the other open windows on a PC. Until then, the last window to change one keeps its version of all.
 - Selecting text past the edge of the window, scrolling along.
 - Marks: picking several at once, copying between documents, bringing one to the front, searching and sorting the list, and real
   threads of replies (PDFium can't link one mark to another, so a reply is added below the words it answers).

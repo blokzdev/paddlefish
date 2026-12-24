@@ -107,7 +107,8 @@ keyPassword=...
 
 ## Google Play
 
-Play wants one bundle instead of an app per processor. With the key in place, every run on `main` has a download named
+Play wants one bundle instead of an app per processor, and sends each device only the parts it needs. CI uses the app in
+those parts too, on Android 16. With the key in place, every run on `main` has a download named
 `paddlefish-google-play` (**Actions → the run of the release → Artifacts**) with all that the Play Console asks for:
 
 - `Paddlefish-1.0.1.aab`, the app, for **Test and release → Create new release**

@@ -6,6 +6,7 @@ import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:collection/collection.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
@@ -299,12 +300,11 @@ typedef _Part = ({String? name, int from, int to});
 
 Future<void> splitDocument(BuildContext context, ViewerModel viewer) async {
   final session = viewer.session, services = context.services, count = session.pageCount, here = viewer.page;
+  // In the order of the pages, which is another than the outline's once pages have moved.
   final chapters = <({int page, String title})>[];
-  for (final node in await services.engine.readChapters(session.document)) {
-    final page = node.dest?.pageNumber;
-    if (page != null && (chapters.isEmpty ? page >= 1 : page > chapters.last.page)) {
-      chapters.add((page: page, title: node.title.trim()));
-    }
+  for (final node in (await services.engine.readChapters(session.document)).sortedBy((n) => n.dest?.pageNumber ?? 0)) {
+    final page = node.dest?.pageNumber ?? 0;
+    if (page > (chapters.lastOrNull?.page ?? 0)) chapters.add((page: page, title: node.title.trim()));
   }
   if (!context.mounted) return;
   String pages(int from, int to) => from == to ? 'page $from' : 'pages $from to $to';
@@ -366,14 +366,19 @@ Future<void> splitDocument(BuildContext context, ViewerModel viewer) async {
     'Splitting',
     () => session.derive((from) async {
       final made = <String>[];
-      for (final part in parts) {
-        final to = services.folders.workFile();
-        await services.engine.arrange(
-          from: from,
-          plan: [for (var n = part.from; n <= part.to; n++) PageSlot(n)],
-          to: to,
-        );
-        made.add(to);
+      try {
+        for (final part in parts) {
+          final to = services.folders.workFile();
+          await services.engine.arrange(
+            from: from,
+            plan: [for (var n = part.from; n <= part.to; n++) PageSlot(n)],
+            to: to,
+          );
+          made.add(to);
+        }
+      } catch (_) {
+        made.forEach(dropFile);
+        rethrow;
       }
       return made;
     }),
@@ -387,7 +392,7 @@ String _cap(String s) => s[0].toUpperCase() + s.substring(1);
 
 /// Drops what file systems refuse.
 String _fileName(String s) {
-  final clean = s.replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1F]'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+  final clean = Files.cleanName(s);
   return clean.isEmpty ? 'Part' : clean.substring(0, min(clean.length, 80)).trim();
 }
 

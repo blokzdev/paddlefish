@@ -19,6 +19,7 @@ import 'package:pointycastle/export.dart'
 
 import 'native.dart';
 import 'plain_pdf.dart';
+import 'tidy.dart';
 
 /// Files larger than this are mostly pictures. Packing the rest wouldn't be worth the wait, nor the memory.
 const _tooLarge = 100 << 20;
@@ -39,25 +40,45 @@ bool isTight(String path) {
   }
 }
 
-/// Makes the PDF at [path], which PDFium saved without a password, ready to leave: [tight] packs it, and [password] locks
-/// it. A file that can't be packed stays as it is. One that can't be locked is an error.
-Future<void> finishPdf(String path, {String? password, bool tight = false}) async {
+/// Whether the PDF at [path], which PDFium saved, may hold more than its own form. See [keepOneForm].
+Future<bool> hasSecondForm(String path) => Isolate.run(() {
+  final file = File(path).openSync();
+  try {
+    if (file.lengthSync() > _tooLarge) return false;
+    var last = '';
+    while (true) {
+      final next = latin1.decode(file.readSync(1 << 20)), here = last + next;
+      if (next.isEmpty) return false;
+      if (here.contains('/XFA') || here.contains('/UR3')) return true;
+      last = next.substring(max(0, next.length - 4));
+    }
+  } finally {
+    file.closeSync();
+  }
+});
+
+/// Makes the PDF at [path], which PDFium saved without a password, ready to leave: [tight] packs it, [oneForm] takes out a
+/// second one, and [password] locks it. A file that can't be packed stays as it is. One that can't be locked is an error.
+Future<void> finishPdf(String path, {String? password, bool tight = false, bool oneForm = false}) async {
   final file = File(path), mayPack = tight && await file.length() <= _tooLarge;
-  if (password == null && !mayPack) return;
+  if (password == null && !mayPack && !oneForm) return;
   final made = '$path.part';
   try {
     await Isolate.run(() {
       final pdf = PlainPdf.parse(File(path).readAsBytesSync());
       if (pdf.trailer.containsKey('/Encrypt')) throw const EngineException('This document is locked already.');
-      final bytes = password == null ? pdf.write(tight: true) : _lock(pdf, password, tight: mayPack);
-      File(made).writeAsBytesSync(bytes, flush: true);
+      if (oneForm) {
+        keepOneForm(pdf);
+        pdf.dropUnused();
+      }
+      password == null ? pdf.save(made, tight: mayPack) : _lock(pdf, password, made, tight: mayPack);
     });
     await onEngine(_compare, (path, made, password));
     await File(made).rename(path);
   } catch (e) {
     if (File(made).existsSync()) await File(made).delete();
     if (password != null) rethrow;
-    debugPrint('Not packed: $e');
+    debugPrint('Left as it was: $e');
   }
 }
 
@@ -87,7 +108,9 @@ Uint8List _seal(Uint8List key, Uint8List data) {
   final padded = Uint8List(data.length + pad)
     ..setAll(0, data)
     ..fillRange(data.length, data.length + pad, pad);
-  return Uint8List.fromList([...iv, ..._cbc(key, iv, padded)]);
+  return Uint8List(16 + padded.length)
+    ..setAll(0, iv)
+    ..setAll(16, _cbc(key, iv, padded));
 }
 
 /// Turns a password into a key, slowly on purpose (algorithm 2.B).
@@ -111,7 +134,7 @@ Uint8List _harden(List<int> password, List<int> salt, [List<int> user = const []
   return Uint8List.fromList(k.sublist(0, 32));
 }
 
-Uint8List _lock(PlainPdf pdf, String password, {required bool tight}) {
+void _lock(PlainPdf pdf, String password, String to, {required bool tight}) {
   final secret = utf8.encode(password).take(127).toList(), owner = _randomBytes(32);
   final fileKey = _randomBytes(32), noIv = Uint8List(16);
 
@@ -151,5 +174,5 @@ Uint8List _lock(PlainPdf pdf, String password, {required bool tight}) {
   });
   pdf.trailer['/Encrypt'] = lock;
   pdf.trailer['/ID'] = [id, id];
-  return pdf.write(seal: (data) => _seal(fileKey, data), open: lock.number, tight: tight);
+  pdf.save(to, seal: (data) => _seal(fileKey, data), open: lock.number, tight: tight);
 }

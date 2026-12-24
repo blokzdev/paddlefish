@@ -45,16 +45,24 @@ class DocumentSession extends ChangeNotifier {
     required AskPassword askPassword,
     String? recovered,
   }) async {
-    final path = folders.workFile();
-    if (recovered != null) {
-      await File(recovered).copy(path);
-    } else {
-      await files.fetch(source, path);
+    final path = folders.workFile(), stamp = files.stampOf(source);
+    final PdfDocument document;
+    final String? password;
+    try {
+      if (recovered != null) {
+        await File(recovered).copy(path);
+      } else {
+        await files.fetch(source, path);
+      }
+      (document, password) = await openPdf(path, askPassword);
+    } catch (_) {
+      // Also when the user has no password for it.
+      dropFile(path);
+      rethrow;
     }
-    final (document, password) = await openPdf(path, askPassword);
     // What we made ourselves is ours to pack. Anything else stays the kind of file it was.
     final tight = source.isNew || recovered != null || isTight(path);
-    final session = DocumentSession._(files, folders, engine, source, document, password, path, tight);
+    final session = DocumentSession._(files, folders, engine, source, document, password, path, tight).._stamp = stamp;
     if (recovered != null) session._savedAt = -1;
     session._listen();
     // A document that was just made is nowhere else yet.
@@ -382,8 +390,8 @@ class DocumentSession extends ChangeNotifier {
     try {
       await engine.clearPaint(from: before, password: _password, boxes: painted, to: after);
     } catch (_) {
-      _delete(before);
-      _delete(after);
+      dropFile(before);
+      dropFile(after);
       rethrow;
     }
     // See [_remake].
@@ -440,7 +448,12 @@ class DocumentSession extends ChangeNotifier {
   Future<void> rearrange(String label, List<PageSlot> plan) => _serial(() async {
     final before = _folders.workFile(), after = _folders.workFile();
     await engine.save(_document, before);
-    await engine.arrange(from: before, password: _password, plan: plan, to: after);
+    try {
+      await engine.arrange(from: before, password: _password, plan: plan, to: after);
+    } catch (_) {
+      dropFile(before);
+      rethrow;
+    }
     await _reopen(after);
     _push(_SnapshotStep(label, before));
   });
@@ -459,12 +472,12 @@ class DocumentSession extends ChangeNotifier {
     try {
       result = await work(before, after);
     } catch (_) {
-      _delete(before);
+      dropFile(before);
       rethrow;
     }
     if (changed != null && !changed(result)) {
-      _delete(before);
-      _delete(after);
+      dropFile(before);
+      dropFile(after);
       return result;
     }
     // The new version comes back without its password, so put it on again when saving.
@@ -497,12 +510,12 @@ class DocumentSession extends ChangeNotifier {
     pagesStay: true,
   );
 
-  /// Puts text behind scanned pages. Returns how many words that were not there before. See [Engine.addReadings].
-  Future<int> addReadings(List<PageReading> readings) => _remake(
+  /// Puts text behind scanned pages. Returns how much of it was not there before. See [Engine.addReadings].
+  Future<Added> addReadings(List<PageReading> readings) => _remake(
     'Make searchable',
     (from, to) => engine.addReadings(from: from, password: _password, readings: readings, to: to),
     pagesStay: readings.every((r) => r.turns == _document.pages[r.page - 1].rotation.index),
-    changed: (words) => words > 0,
+    changed: (added) => added.words > 0,
   );
 
   /// Like [addReadings], but not as a step of its own: nothing looks any different, so there is nothing to undo, nor
@@ -510,7 +523,13 @@ class DocumentSession extends ChangeNotifier {
   /// gone for good reason, and must not come back.
   Future<int?> learn(PageReading reading, {required int at}) => _quietly(
     at,
-    (from, to) => engine.addReadings(from: from, password: _password, readings: [reading], turnsPages: false, to: to),
+    (from, to) async => (await engine.addReadings(
+      from: from,
+      password: _password,
+      readings: [reading],
+      turnsPages: false,
+      to: to,
+    )).words,
   );
 
   /// Puts the unseen text of scanned [pages] under the words it stands for, just as quietly. See [Engine.settleScans].
@@ -526,7 +545,7 @@ class DocumentSession extends ChangeNotifier {
       await engine.save(_document, before);
       final words = await work(before, after);
       if (words == 0) {
-        _delete(after);
+        dropFile(after);
         return 0;
       }
       if (_password != null) _newLock ??= (password: _password);
@@ -534,7 +553,7 @@ class DocumentSession extends ChangeNotifier {
       _changed();
       return words;
     } finally {
-      _delete(before);
+      dropFile(before);
     }
   });
 
@@ -546,7 +565,7 @@ class DocumentSession extends ChangeNotifier {
       final part = await engine.wholePage(from: from, password: _password, page: page, to: to);
       return (await PdfDocument.openFile(to), part);
     } finally {
-      _delete(from);
+      dropFile(from);
     }
   });
 
@@ -564,7 +583,7 @@ class DocumentSession extends ChangeNotifier {
       }
       return found;
     } finally {
-      _delete(from);
+      dropFile(from);
     }
   });
 
@@ -597,7 +616,7 @@ class DocumentSession extends ChangeNotifier {
     final gone = steps.sublist(0, steps.length - keep);
     steps.removeRange(0, steps.length - keep);
     for (final s in gone.whereType<_SnapshotStep>()) {
-      _delete(s.file);
+      dropFile(s.file);
     }
   }
 
@@ -655,7 +674,7 @@ class DocumentSession extends ChangeNotifier {
     unawaited(
       Future.delayed(const Duration(seconds: 2), () async {
         await old.dispose();
-        _delete(oldPath);
+        dropFile(oldPath);
       }),
     );
   }
@@ -675,28 +694,53 @@ class DocumentSession extends ChangeNotifier {
 
   // Saving ------------------------------------------------------------------------------------------------------------
 
-  /// Writes the document to a private file, for sharing, printing and tools.
+  /// Writes the document to a private file, for sharing and tools.
   ///
-  /// [unlocked] leaves the password off, for a printer that couldn't ask for it. In a [fixed] copy answers and marks are
-  /// part of the page, so nobody can change them.
+  /// [unlocked] leaves the password off. In a [fixed] copy answers and marks are part of the page, so nobody can change
+  /// them.
   Future<String> export({bool unlocked = false, bool fixed = false}) => _serial(() async {
+    if (fixed) return _flat(unlocked: unlocked);
     final path = _folders.workFile();
-    await _write(path, unlocked: unlocked || fixed);
-    if (!fixed) {
-      if (_isTight && _newLock?.password == null) await finishPdf(path, tight: true);
-      return path;
-    }
-    final copy = await PdfDocument.openFile(path), flat = _folders.workFile();
     try {
-      await engine.flatten(copy);
-      await engine.save(copy, flat);
-    } finally {
-      await copy.dispose();
-      _delete(path);
+      await _write(path, unlocked: unlocked, packed: true);
+    } catch (_) {
+      dropFile(path);
+      rethrow;
     }
-    await finishPdf(flat, password: unlocked ? null : _currentPassword, tight: _isTight);
-    return flat;
+    return path;
   });
+
+  /// Writes a copy for a printer. It can't ask for a password, and neither Windows nor Android would draw the fields of a
+  /// form, so they become part of the page.
+  Future<String> printout() async {
+    try {
+      return await _serial(() => _flat(unlocked: true, forPrinter: true));
+    } on EngineException {
+      // A page that is too damaged for that can still be printed as it is.
+      return export(unlocked: true);
+    }
+  }
+
+  Future<String> _flat({required bool unlocked, bool forPrinter = false}) async {
+    final path = _folders.workFile(), flat = _folders.workFile();
+    try {
+      await _write(path, unlocked: true);
+      final copy = await PdfDocument.openFile(path);
+      try {
+        await engine.flatten(copy, forPrinter: forPrinter);
+        await engine.save(copy, flat);
+      } finally {
+        await copy.dispose();
+      }
+      await finishPdf(flat, password: unlocked ? null : _currentPassword, tight: _isTight);
+      return flat;
+    } catch (_) {
+      dropFile(flat);
+      rethrow;
+    } finally {
+      dropFile(path);
+    }
+  }
 
   /// Whether there are answers or marks on the pages that others could still change. Gives up on long documents after a
   /// moment, unless someone is [patient].
@@ -709,10 +753,21 @@ class DocumentSession extends ChangeNotifier {
     return false;
   }
 
-  Future<void> _write(String path, {bool unlocked = false}) async {
-    await engine.save(_document, path, keepPassword: !unlocked && _newLock == null);
-    final password = _newLock?.password;
-    if (password != null && !unlocked) await finishPdf(path, password: password, tight: _isTight);
+  /// Whether the document came with a second form, once it was written and we know. See [finishPdf].
+  bool? _hasTwoForms;
+
+  Future<void> _write(String path, {bool unlocked = false, bool packed = false}) async {
+    var keepsLock = !unlocked && _newLock == null;
+    await engine.save(_document, path, keepPassword: keepsLock);
+    final oneForm = _hasTwoForms ??= await hasSecondForm(path);
+    if (oneForm && keepsLock && isLocked) {
+      // Only PDFium can take that lock off, and only we can put one on.
+      keepsLock = false;
+      await engine.save(_document, path, keepPassword: false);
+    }
+    final password = unlocked || keepsLock ? null : _currentPassword;
+    final tight = _isTight && (packed || password != null);
+    await finishPdf(path, password: password, tight: tight, oneForm: oneForm);
   }
 
   String? get _currentPassword => _newLock == null ? _password : _newLock!.password;
@@ -725,17 +780,27 @@ class DocumentSession extends ChangeNotifier {
     bool fixed = false,
     bool tight = false,
   }) async {
-    final from = await export(unlocked: true, fixed: fixed);
+    final from = await export(unlocked: true, fixed: fixed), made = <String>[];
     try {
-      final made = await work(from);
+      made.addAll(await work(from));
       for (final path in made) {
         await finishPdf(path, password: unlocked ? null : _currentPassword, tight: tight || _isTight);
       }
       return made;
+    } catch (_) {
+      made.forEach(dropFile);
+      rethrow;
     } finally {
-      _delete(from);
+      dropFile(from);
     }
   }
+
+  /// Whether another window or app has saved the file since we read or wrote it.
+  bool get isChangedElsewhere => switch (_files.stampOf(source)) {
+    final now? => _stamp != null && now != _stamp,
+    null => false,
+  };
+  String? _stamp;
 
   /// Where the file is kept as it was before it was first saved over. Goes when the document is closed.
   String? get original => _original;
@@ -755,6 +820,7 @@ class DocumentSession extends ChangeNotifier {
       }
     }
     await _files.store(source, path);
+    _stamp = _files.stampOf(source);
     return true;
   });
 
@@ -764,7 +830,7 @@ class DocumentSession extends ChangeNotifier {
   void holdOriginal(Future<void> done) => _held = done;
 
   void _dropOriginal() {
-    if (_original case final path?) _delete(path);
+    if (_original case final path?) dropFile(path);
     _original = null;
   }
 
@@ -773,6 +839,7 @@ class DocumentSession extends ChangeNotifier {
     final target = await _files.saveAs(path, name: name ?? '${source.title}.pdf');
     if (target == null) return false;
     source = target;
+    _stamp = _files.stampOf(source);
     _dropOriginal();
     return true;
   });
@@ -788,7 +855,7 @@ class DocumentSession extends ChangeNotifier {
         if (!await put(path)) return false;
         _size = File(path).lengthSync();
       } finally {
-        _delete(path);
+        dropFile(path);
       }
       _isRedactedForGood = false;
       final last = _undo.indexWhere((s) => identical(s, _sealing));
@@ -813,7 +880,8 @@ class DocumentSession extends ChangeNotifier {
   // Recovery ----------------------------------------------------------------------------------------------------------
 
   Timer? _recoveryTimer;
-  late final _recoveryId = p.basenameWithoutExtension(_folders.workFile());
+  // Says which window the work belongs to, for the others to leave it alone.
+  late final _recoveryId = '${_folders.run}-${p.basenameWithoutExtension(_folders.workFile())}';
   File get _recoveryFile => File(p.join(_folders.recovery, '$_recoveryId.pdf'));
   File get _recoveryNote => File(p.join(_folders.recovery, '$_recoveryId.json'));
   int _recoveredRevision = -1;
@@ -825,28 +893,26 @@ class DocumentSession extends ChangeNotifier {
   Future<void> keepForRecovery() => _serial(() async {
     if (_disposed || !isDirty || _recoveredRevision == _revision) return;
     final revision = _revision, time = Stopwatch()..start();
-    // Half a file must never take the place of a whole one.
-    final partial = '${_recoveryFile.path}.part';
-    await _write(partial);
-    await File(partial).rename(_recoveryFile.path);
-    await _recoveryNote.writeAsString(jsonEncode(source.toJson()));
+    // Half a file must never take the place of a whole one. The note goes first, as nobody could tell whose work it is.
+    final partial = '${_recoveryFile.path}.part', note = '${_recoveryNote.path}.part';
+    try {
+      await _write(partial);
+      await File(note).writeAsString(jsonEncode(source.toJson()), flush: true);
+      await File(note).rename(_recoveryNote.path);
+      await File(partial).rename(_recoveryFile.path);
+    } catch (_) {
+      dropFile(partial);
+      dropFile(note);
+      rethrow;
+    }
     _recoveredRevision = revision;
     _keeping = time.elapsed;
   });
 
   Future<void> dropRecovery() async {
-    _delete(_recoveryFile.path);
-    _delete(_recoveryNote.path);
+    dropFile(_recoveryFile.path);
+    dropFile(_recoveryNote.path);
     _recoveredRevision = -1;
-  }
-
-  static void _delete(String path) {
-    try {
-      final f = File(path);
-      if (f.existsSync()) f.deleteSync();
-    } on FileSystemException {
-      // Still in use; Folders.sweep clears it on a later start.
-    }
   }
 
   void _notify() {
@@ -866,9 +932,9 @@ class DocumentSession extends ChangeNotifier {
         // Let the viewer finish its last frame with the document.
         await Future<void>.delayed(const Duration(milliseconds: 500));
         await _document.dispose();
-        _delete(_path);
+        dropFile(_path);
         for (final s in steps.whereType<_SnapshotStep>()) {
-          _delete(s.file);
+          dropFile(s.file);
         }
         await _held;
         _dropOriginal();
@@ -886,8 +952,8 @@ class RecoveredDocument {
   final DateTime keptAt;
 
   static List<RecoveredDocument> all(Folders folders) => [
-    for (final note in Directory(folders.recovery).listSync().whereType<File>().where((f) => f.path.endsWith('.json')))
-      ?_read(note),
+    for (final note in Directory(folders.recovery).listSync().whereType<File>())
+      if (note.path.endsWith('.json') && !folders.isOpen(p.basename(note.path).split('-').first)) ?_read(note),
   ];
 
   static RecoveredDocument? _read(File note) {
