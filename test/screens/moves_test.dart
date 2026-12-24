@@ -1,12 +1,13 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show ScrollPosition, Scrollable, ScrollableState;
+import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart' show PdfRectExt;
 import 'package:paddlefish/core/settings.dart';
 import 'package:paddlefish/engine/engine.dart';
 import 'package:paddlefish/features/viewer/viewer_model.dart';
 import 'package:paddlefish/features/viewer/viewer_screen.dart';
+import 'package:paddlefish/ui/dock.dart';
 
 import 'stage.dart';
 
@@ -346,4 +347,72 @@ void main() {
     final sheets = v.pdf.layout.pageLayouts;
     expect(v.pdf.visibleRect.center.dx, moreOrLessEquals(sheets[1].expandToInclude(sheets[2]).center.dx, epsilon: 1));
   });
+
+  testWidgets('the keys turn pages from a button too, and Tab brings the bars back', (tester) async {
+    final stage = await Stage.open(tester, size: desktop);
+    await stage.openDocument(stage.fixture('report'));
+    await press(stage, LogicalKeyboardKey.tab);
+    expect(find.text('1 / 8'), findsOneWidget);
+    await press(stage, LogicalKeyboardKey.end);
+    expect(find.text('8 / 8'), findsOneWidget);
+    await press(stage, LogicalKeyboardKey.home);
+    expect(find.text('1 / 8'), findsOneWidget);
+    await press(stage, LogicalKeyboardKey.escape);
+
+    for (var i = 0; i < 3; i++) {
+      await press(stage, LogicalKeyboardKey.pageDown);
+    }
+    expect(find.text('Mark up').hitTestable(), findsNothing);
+    await press(stage, LogicalKeyboardKey.tab);
+    expect(find.text('Mark up').hitTestable(), findsOneWidget);
+    await press(stage, LogicalKeyboardKey.pageDown);
+    // On to a button, which keeps the keys while the pages move on.
+    expect(FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<IconButton>(), isNotNull);
+  }, variant: windows);
+
+  testWidgets('it shows which button has the keys', (tester) async {
+    final stage = await Stage.open(tester, size: const Size(900, 620));
+    Future<void> walk(String name, int steps) async {
+      for (var i = 0; i < steps; i++) {
+        await press(stage, LogicalKeyboardKey.tab);
+        await stage.shot('focus/$name $i');
+      }
+    }
+
+    await walk('home', 3);
+    await stage.openDocument(stage.fixture('report'));
+    await walk('viewer', 5);
+    bool hasRing(String label) => tester
+        .widgetList<DecoratedBox>(
+          find.descendant(of: find.widgetWithText(FocusRing, label), matching: find.byType(DecoratedBox)),
+        )
+        .any((box) => (box.decoration as BoxDecoration).border != null);
+    expect(hasRing('Contents'), isTrue);
+    expect(hasRing('Mark up'), isFalse);
+    await press(stage, LogicalKeyboardKey.tab);
+    expect(hasRing('Contents'), isFalse);
+    expect(hasRing('Mark up'), isTrue);
+  }, variant: windows);
+
+  testWidgets('the menu opens by key, for the page or what is picked', (tester) async {
+    final stage = await Stage.open(tester, size: desktop);
+    await stage.openDocument(stage.fixture('report'));
+    await press(stage, LogicalKeyboardKey.f10, [shift]);
+    expect(find.text('Go to page'), findsOneWidget);
+    await press(stage, LogicalKeyboardKey.escape);
+    await press(stage, LogicalKeyboardKey.keyA, [ctrl]);
+    await press(stage, LogicalKeyboardKey.contextMenu);
+    expect(find.text('Go to page'), findsNothing);
+    expect(find.text('Highlight'), findsWidgets);
+    await press(stage, LogicalKeyboardKey.escape);
+    await press(stage, LogicalKeyboardKey.escape);
+
+    // A list without buttons scrolls all the same.
+    await press(stage, LogicalKeyboardKey.f1);
+    expect(find.text('Forms').hitTestable(), findsNothing);
+    await press(stage, LogicalKeyboardKey.end);
+    expect(find.text('Forms').hitTestable(), findsOneWidget);
+    await press(stage, LogicalKeyboardKey.home);
+    expect(find.text('Open a PDF').hitTestable(), findsOneWidget);
+  }, variant: windows);
 }

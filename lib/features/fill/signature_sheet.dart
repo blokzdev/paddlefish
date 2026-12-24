@@ -12,6 +12,7 @@ import '../../core/services.dart';
 import '../../engine/engine.dart';
 import '../../ui/feedback.dart';
 import '../../ui/sheet.dart';
+import '../../ui/takes_focus.dart';
 import '../../ui/tokens.dart';
 import '../markup/markup_painter.dart';
 import '../markup/style_options.dart';
@@ -314,21 +315,23 @@ class _SignatureSheetState extends State<_SignatureSheet> {
   ];
 
   List<Widget> _typing(BuildContext context) => [
-    TextField(
-      controller: _name,
-      autofocus: true,
-      textCapitalization: TextCapitalization.words,
-      maxLength: 40,
-      onSubmitted: (_) => _ready ? unawaited(_use()) : null,
-      decoration: const InputDecoration(hintText: 'Your name or initials', counterText: ''),
-      onChanged: (_) {
-        setState(() => _problem = null);
-        // Above a keyboard there may be room for the name and one signature. Nobody should have to type blind.
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          final chosen = _chosen.currentContext;
-          if (chosen != null) unawaited(Scrollable.ensureVisible(chosen, alignmentPolicy: .keepVisibleAtEnd));
-        });
-      },
+    TakesFocus(
+      builder: (focus) => TextField(
+        controller: _name,
+        focusNode: focus,
+        textCapitalization: TextCapitalization.words,
+        maxLength: 40,
+        onSubmitted: (_) => _ready ? unawaited(_use()) : null,
+        decoration: const InputDecoration(hintText: 'Your name or initials', counterText: ''),
+        onChanged: (_) {
+          setState(() => _problem = null);
+          // Above a keyboard there may be room for the name and one signature. Nobody should have to type blind.
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            final chosen = _chosen.currentContext;
+            if (chosen != null) unawaited(Scrollable.ensureVisible(chosen, alignmentPolicy: .keepVisibleAtEnd));
+          });
+        },
+      ),
     ),
     const SizedBox(height: Gap.m),
     for (final (i, family) in _hands.indexed)

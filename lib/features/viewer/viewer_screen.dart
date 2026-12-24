@@ -150,7 +150,9 @@ class _Screen extends StatelessWidget {
               ),
               VerticalDivider(width: 1, color: context.palette.hairline),
             ],
-            Expanded(child: page),
+            Expanded(
+              child: _TurnKeys(viewer: viewer, child: page),
+            ),
           ],
         ),
       ),
@@ -449,6 +451,27 @@ class _Shortcuts extends StatelessWidget {
   }
 }
 
+/// The keys that only ever turn pages. They work from the pages, and from a button in a bar as well.
+class _TurnKeys extends StatelessWidget {
+  const _TurnKeys({required this.viewer, required this.child});
+  final ViewerModel viewer;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => CallbackShortcuts(
+    bindings: {
+      if (!viewer.isTyping) ...{
+        const SingleActivator(LogicalKeyboardKey.pageDown): () => viewer.moves.turn(1),
+        const SingleActivator(LogicalKeyboardKey.pageUp): () => viewer.moves.turn(-1),
+        const SingleActivator(LogicalKeyboardKey.home): () => viewer.moves.jump(() => viewer.moves.goTo(1)),
+        const SingleActivator(LogicalKeyboardKey.end): () =>
+            viewer.moves.jump(() => viewer.moves.goTo(viewer.session.pageCount, down: 1)),
+      },
+    },
+    child: child,
+  );
+}
+
 /// Keys that move the pages. Only while the pages have the focus, because buttons and lists use the same keys.
 class _PageKeys extends StatefulWidget {
   const _PageKeys({required this.child});
@@ -513,8 +536,6 @@ class _PageKeysState extends State<_PageKeys> {
             key(arrowKey): () => arrow(by),
             if (marks.selected != null || edit.picks.isNotEmpty) key(arrowKey, shift: true): () => arrow(by, step: 10),
           },
-          key(LogicalKeyboardKey.pageDown): () => moves.turn(1),
-          key(LogicalKeyboardKey.pageUp): () => moves.turn(-1),
           // Every binding that fits a key runs, so a key can only be listed for one thing at a time.
           if (field == null) ...{
             key(LogicalKeyboardKey.space): () => moves.turn(1),
@@ -526,9 +547,10 @@ class _PageKeysState extends State<_PageKeys> {
               LogicalKeyboardKey.numpadEnter,
             ])
               key(act): () => actOn(context, viewer, field),
-          key(LogicalKeyboardKey.home): () => moves.jump(() => moves.goTo(1)),
-          key(LogicalKeyboardKey.end): () => moves.jump(() => moves.goTo(viewer.session.pageCount, down: 1)),
         },
+        if (!viewer.isTyping)
+          for (final menu in [key(LogicalKeyboardKey.contextMenu), key(LogicalKeyboardKey.f10, shift: true)])
+            menu: () => showMenuByKey(viewer),
         if (edit.picks.isNotEmpty && edit.typing == null) ...{
           key(LogicalKeyboardKey.tab): () => edit.step(1),
           key(LogicalKeyboardKey.tab, shift: true): () => edit.step(-1),
@@ -547,7 +569,16 @@ class _PageKeysState extends State<_PageKeys> {
           key(LogicalKeyboardKey.tab): () {
             viewer.fillField();
             form.step(1);
-          },
+          }
+        // Reading on has put the bars away. Tab brings them back and goes on to their buttons.
+        else if (viewer.tucked)
+          for (final back in const [false, true])
+            key(LogicalKeyboardKey.tab, shift: back): () {
+              viewer.toggleBars();
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) back ? _focus.previousFocus() : _focus.nextFocus();
+              });
+            },
       },
       child: Focus(focusNode: _focus, autofocus: true, child: widget.child),
     );

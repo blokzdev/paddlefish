@@ -167,6 +167,11 @@ ThemeData _build(Brightness brightness) {
 
   final round = RoundedRectangleBorder(borderRadius: BorderRadius.circular(Corner.m));
   const tall = Size(64, 48);
+  // Shows which button has the keys. After a tap there is nothing to show.
+  BorderSide? ring(Set<WidgetState> states) =>
+      states.contains(WidgetState.focused) && FocusManager.instance.highlightMode == FocusHighlightMode.traditional
+      ? BorderSide(color: p.roe, width: 2.5, strokeAlign: BorderSide.strokeAlignOutside)
+      : null;
   return ThemeData(
     useMaterial3: true,
     // The same touch-friendly sizes everywhere. Desktops would get smaller ones.
@@ -178,6 +183,7 @@ ThemeData _build(Brightness brightness) {
     fontFamily: body,
     extensions: [p],
     splashFactory: InkSparkle.splashFactory,
+    focusColor: scheme.primary.withValues(alpha: 0.22),
     appBarTheme: AppBarTheme(
       backgroundColor: surface,
       surfaceTintColor: Colors.transparent,
@@ -186,23 +192,34 @@ ThemeData _build(Brightness brightness) {
       centerTitle: false,
     ),
     filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(minimumSize: tall, shape: round, textStyle: text.labelLarge),
+      style: FilledButton.styleFrom(
+        minimumSize: tall,
+        shape: round,
+        textStyle: text.labelLarge,
+      ).copyWith(side: WidgetStateProperty.resolveWith(ring)),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         minimumSize: tall,
         shape: round,
         textStyle: text.labelLarge,
-        side: BorderSide(color: scheme.outline),
-      ),
+      ).copyWith(side: WidgetStateProperty.resolveWith((s) => ring(s) ?? BorderSide(color: scheme.outline))),
     ),
     textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(minimumSize: tall, shape: round, textStyle: text.labelLarge),
+      style: TextButton.styleFrom(
+        minimumSize: tall,
+        shape: round,
+        textStyle: text.labelLarge,
+      ).copyWith(side: WidgetStateProperty.resolveWith(ring)),
     ),
-    iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(minimumSize: const Size(48, 48))),
+    iconButtonTheme: IconButtonThemeData(
+      style: IconButton.styleFrom(minimumSize: const Size(48, 48))
+          .copyWith(side: WidgetStateProperty.resolveWith(ring)),
+    ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       backgroundColor: scheme.primary,
       foregroundColor: scheme.onPrimary,
+      focusColor: scheme.onPrimary.withValues(alpha: 0.3),
       elevation: 3,
       highlightElevation: 3,
       extendedTextStyle: text.labelLarge,

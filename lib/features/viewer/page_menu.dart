@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
+import '../edit/edit_menu.dart';
 import '../markup/markup_dock.dart';
 import '../markup/tools.dart';
 import 'page_spot.dart';
@@ -38,6 +39,21 @@ SheetChoice<Function()>? _searchFor(ViewerModel viewer) {
     Icons.search_rounded,
     'Search for this',
   );
+}
+
+/// The same menu from the keyboard, where a right-click on what is picked would open it, or in the middle of the pages.
+Future<void> showMenuByKey(ViewerModel viewer) {
+  final box = viewer.desk.currentContext!.findRenderObject()! as RenderBox, pdf = viewer.pdf;
+  final mark = viewer.markup.selected, part = viewer.edit.picks.firstOrNull, words = viewer.selection.lastOrNull;
+  final (page, rect) = mark != null
+      ? (mark.page, mark.rect)
+      : part != null
+      ? (part.page, part.rect)
+      : (words?.pageNumber ?? viewer.page, words?.bounds);
+  final screen = Offset.zero & box.size, spot = rect == null ? null : PageSpot.of(pdf, page);
+  final picked = spot?.box(rect!).center;
+  final at = box.localToGlobal(picked != null && screen.contains(picked) ? picked : screen.center);
+  return viewer.mode == ViewerMode.edit ? showEditMenu(viewer, at) : showPageMenu(viewer, at);
 }
 
 /// What a right-click offers: things to do with the mark under it, the selected words, or the page.

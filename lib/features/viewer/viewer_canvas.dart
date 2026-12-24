@@ -223,8 +223,8 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
               pagePaintCallbacks: [
                 (canvas, sheet, page) => viewer.search.paint(canvas, sheet, page, accent: context.palette.roe),
               ],
-              // Keys are handled in one place, for the whole screen: see `_Shortcuts`.
-              onKey: (_, _, _) => false,
+              // Keys are handled in one place, for the whole screen: see `_Shortcuts`. Tab would stop here a second time.
+              keyHandlerParams: const PdfViewerKeyHandlerParams(enabled: false),
               onViewerReady: (_, _) => viewer.ready(),
               onPageChanged: viewer.moves.pageChanged,
               onGeneralTap: (context, _, tap) => _tap(context, viewer, tap),
