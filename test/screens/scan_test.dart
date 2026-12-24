@@ -322,7 +322,7 @@ void main() {
     await startEngine();
     final real = await PdfDocument.openFile('test/fixtures/report.pdf');
     await scanOf(real, 1);
-    final stage = await Stage.open(tester, size: const Size(320, 568), reader: StageReader(real), nextScan: const []);
+    final stage = await Stage.open(tester, size: const Size(320, 568), reader: _Unhurried(real), nextScan: const []);
     final sharp = photoOfPaper('build/shots/engine/read-source-1.png', '${stage.root.path}/IMG_1.jpg');
     final blurred = File('${stage.root.path}/IMG_2.jpg')
       ..writeAsBytesSync(img.encodeJpg(img.gaussianBlur(img.decodeJpg(sharp.readAsBytesSync())!, radius: 14)));
@@ -370,6 +370,12 @@ void main() {
       tester.widget<InteractiveViewer>(view).transformationController!.value.getMaxScaleOnAxis(),
       closeTo(2.5, 0.01),
     );
+
+    await stage.resize(const Size(320, 568));
+    await stage.tapText('Make PDF');
+    await stage.waitFor(find.textContaining('Reading page'));
+    await stage.shot('paper_reading');
+    await stage.waitFor(find.textContaining('1 / 3'));
     expect(tester.takeException(), isNull);
   });
 
@@ -424,4 +430,15 @@ class _HalfBlind extends StageReader {
 
   @override
   Future<List<SeenWord>> read(ScanPicture picture) async => picture.page == 1 ? await super.read(picture) : const [];
+}
+
+/// Takes about as long as a phone does.
+class _Unhurried extends StageReader {
+  _Unhurried(super.original);
+
+  @override
+  Future<List<SeenWord>> read(ScanPicture picture) async {
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+    return super.read(picture);
+  }
 }

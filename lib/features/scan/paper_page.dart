@@ -224,7 +224,6 @@ class _PaperPageState extends State<PaperPage> {
   Future<void> _make() async {
     final made = await makeScan(context, _finished());
     if (made == null || !mounted) return;
-    setState(_sheets.clear);
     Navigator.pop(context, made);
   }
 
@@ -257,7 +256,6 @@ class _PaperPageState extends State<PaperPage> {
       action: 'Throw away',
     );
     if (!sure || !mounted) return;
-    setState(_sheets.clear);
     Navigator.pop(context);
   }
 

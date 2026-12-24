@@ -219,13 +219,15 @@ rest of the way, from the camera to a PDF that can be searched, kept and sent.
 - [x] A picker or scanner that fails says why, and never gets in the way of the next one
 - [x] The check on Android uses the shrunk release build: it scans, picks a file and searches a scan
 - [x] Google's scanner has its own words and a way on when it isn't ready, and when the device has too little memory for it
-- [ ] Without it, the camera app takes the photos, and the page is found in them
-- [ ] Nothing that was scanned is lost when Android closes the app behind the scanner, or when reading is stopped
-- [ ] Pages can be added to a scan, taken again, put in order and turned, without starting over
-- [ ] Making the PDF counts its pages in whole words on every screen, and its name makes sense later
-- [ ] Words are found on tilted, creased, dim and closely printed pages, receipts and columns. A set of photos tests it
-- [ ] Words that stand close are kept apart: "pump and" was read as "pumpand", and "hose, replaced" lost its space
-- [ ] Testers go the whole way with a stack of paper, and what they stumble over is mended
+- [x] Without it, the camera app takes the photos, and the page is found in them
+- [x] Nothing that was scanned is lost when Android closes the app behind the scanner, or when reading is stopped
+- [x] Pages can be added to a scan, taken again, put in order and turned, without starting over
+- [x] Making the PDF counts its pages in whole words on every screen, and its name makes sense later
+- [x] Words are found on tilted, creased, dim and closely printed pages, receipts and columns. A set of photos tests it
+- [x] Words that stand close are kept apart: "pump and" was read as "pumpand", and "hose, replaced" lost its space
+- [x] Testers go the whole way with a stack of paper, and what they stumble over is mended
+- [ ] The paper is found in photos of all kinds, not only on a clear table: receipts, cards, books, busy desks. A small model
+      proposes the sheet and the edges confirm it, all on the device
 
 ## Phase 30 – Less, and clearer
 The last phase before 1.1.0. Every screen and every word is looked at again, before the words are translated.
@@ -235,7 +237,8 @@ The last phase before 1.1.0. Every screen and every word is looked at again, bef
 - [ ] A guide to the app's language: neutral, formal, short. One word for each thing, no small talk
 - [ ] Every text in the app follows it, and takes less room than before
 - [ ] So do the texts for Google Play and the installer, in all their languages
-- [ ] The website's guides and help use the new names
+- [ ] The website's guides and help use the new names, and say what 1.1.0 can do. They go into `main` last, as the website
+      describes the version that is out
 
 ## Phase 31 – Every language
 The app speaks the ten languages of its store listing: Spanish (Latin America and Spain), Portuguese (Brazil), French, German,

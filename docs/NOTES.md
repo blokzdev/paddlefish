@@ -107,6 +107,8 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 - After an Android build in the same folder, every screen test fails with "ink_sparkle.frag does not contain appropriate
   runtime stage data … Found stages: Vulkan". Delete `build/unit_test_assets`.
 - `ViewerModel` has a method called `print`. To trace something in it, use `debugPrint`.
+- A program that a test starts has to be listened to until it ends. `process.stdout.first` stops listening after the first
+  words, and the next ones end the program with "Broken pipe": here it let go of a lock, but only on a busy machine.
 
 ## Trying the app
 
@@ -314,6 +316,12 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   middle of what the camera saw. Test photos must not be cut out of larger ones.
 - What is see-through in a picture is black in its colors. Mind `a` when looking for ink or light.
 - Make test pictures with `convert`, but check them with Pillow: `convert` wrote a color page with one bit per color.
+- A rule tuned on one set of photos says little about others. SmartDoc has six tables and six kinds of page: 95 % there was
+  38 % on the hand-checked photos of `mapo80/DocCornerDataset` (Hugging Face, `test_reviewed`), for models too. DocAligner
+  (Apache 2.0) claims 99 % on SmartDoc, which its maker lists among the data used, and gets 70 % on the others (LCNet100,
+  4.8 MB). Such models need a margin around the photo, or they miss corners near its edge: repeat the outermost pixels, a
+  tenth of the photo on each side.
+- Two finders that work in different ways and agree are right in 98 %, far more than either is when it feels sure.
 
 ## Names and licenses
 

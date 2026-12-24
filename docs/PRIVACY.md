@@ -26,7 +26,6 @@ All of this stays in a folder of its own on your device:
 - A copy of unsaved work, so that a crash or an empty battery costs you nothing. It goes when you save, or when you
   choose not to.
 - Documents that another app sent, for as long as they are in the list.
-- Pages you scanned or photographed, until there is a PDF of them or you discard them.
 - Working copies, among your device's other temporary files. Paddlefish cleans them up by itself.
 
 On Android, other apps can't read this folder, it isn't part of backups, and removing the app removes it. On Windows,
@@ -42,9 +41,7 @@ see those figures. Google describes them here:
 
 https://developers.google.com/ml-kit/android-data-disclosure
 
-On a phone without that scanner, your camera app takes the photos, and Paddlefish finds the paper in them by itself. It
-never gets to use the camera on its own, and nothing is sent. If you would rather not use Google's scanner, take photos of
-the paper with your camera and add them with "Combine files".
+If you would rather not use it, take photos of the paper with your camera and add them with "Combine files".
 
 Finding the words in a scan is done by Paddlefish itself on Android, and by Windows itself on Windows. Neither sends
 anything.
