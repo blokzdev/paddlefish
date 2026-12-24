@@ -330,16 +330,18 @@ def scanning():
         print(f'  {thing.app}: {thing.words}' if thing.words else '', end='\n' if thing.words else '')
     if seen == 'scanner':
         # Someone who thinks better of it, and then goes through with it.
-        for _ in range(4):
-            # Google Play services may be updating itself first.
-            there = find(r'(Got it|Import from gallery|Something went wrong)$', seconds=180)
-            if 'Something went wrong' not in there.words:
+        for _ in range(6):
+            # Google Play services may be updating itself first. That can close the scanner before anything is in it.
+            there = find(r'(Got it|Import from gallery|Something went wrong|Make a PDF)$', seconds=180)
+            if 'Something went wrong' in there.words:
+                tap('Cancel$', GOOGLE)
+            elif there.app != APP:
                 break
             print('  Google is still putting its scanner together')
-            tap('Cancel$', GOOGLE)
             time.sleep(20)
             tap('Make a PDF')
             tap('Scan paper')
+            time.sleep(5)
         for _ in range(5):
             if look_for('Make a PDF', APP, 2):
                 break
@@ -634,15 +636,25 @@ def install():
     parts = [str(p) for p in sorted((ROOT / 'build/parts').glob('*.apk'))]
     if parts:
         print('In parts:', ', '.join(Path(p).stem for p in parts))
-        return adb('install-multiple', *parts).strip()
-    return adb('install', str(ROOT / 'build/app/outputs/flutter-apk/app-x86_64-release.apk')).strip()
+        command = ['adb', 'install-multiple', *parts]
+    else:
+        command = ['adb', 'install', str(ROOT / 'build/app/outputs/flutter-apk/app-x86_64-release.apk')]
+    # A device that has just started may drop its connection once more, and what is being installed with it.
+    for _ in range(5):
+        adb('wait-for-device')
+        done = subprocess.run(command, capture_output=True, text=True, timeout=300)
+        print(done.stdout.strip(), done.stderr.strip(), flush=True)
+        if 'Success' in done.stdout:
+            return
+        time.sleep(10)
+    sys.exit("The app can't be installed.")
 
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     wanted = sys.argv[1:]
     adb('uninstall', APP)
-    print(install())
+    install()
     calm_down()
     adb('logcat', '-c')
     with (OUT / 'android.log').open('wb') as log:
