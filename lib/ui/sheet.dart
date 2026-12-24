@@ -100,7 +100,15 @@ class SheetBody extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(title!, style: context.text.titleLarge, maxLines: 2, overflow: TextOverflow.ellipsis),
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            title!,
+                            style: context.text.titleLarge,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
                         if (note != null) Text(note!, style: context.text.bodySmall),
                       ],
                     ),

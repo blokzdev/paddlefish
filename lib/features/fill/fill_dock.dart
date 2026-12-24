@@ -182,7 +182,12 @@ class _About extends StatelessWidget {
           ? about
           : Tooltip(
               message: 'Go to the next empty field',
-              child: InkWell(borderRadius: BorderRadius.circular(Corner.m), onTap: form.goOn, child: about),
+              excludeFromSemantics: true,
+              child: Semantics(
+                button: true,
+                onTapHint: 'go to the next empty field',
+                child: InkWell(borderRadius: BorderRadius.circular(Corner.m), onTap: form.goOn, child: about),
+              ),
             );
     },
   );

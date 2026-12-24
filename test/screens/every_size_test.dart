@@ -1,3 +1,5 @@
+import 'dart:ui' show SemanticsAction;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -101,6 +103,7 @@ void main() {
     testWidgets(name, (tester) async {
       final stage = await Stage.open(tester);
       await open(stage);
+      expect(await unclear(tester), isEmpty, reason: '$name, read aloud');
       for (final MapEntry(key: device, value: size) in [...sizes.entries, sizes.entries.first]) {
         await stage.resize(size);
         await stage.shot('sizes/$name/$device');
@@ -109,6 +112,22 @@ void main() {
       }
     }, variant: const TargetPlatformVariant({TargetPlatform.android}));
   }
+}
+
+/// Buttons that a screen reader has no word for, or that swallowed what is around them. The document's own links have none
+/// either, which is up to `pdfrx`.
+Future<List<String>> unclear(WidgetTester tester) async {
+  final semantics = tester.ensureSemantics();
+  await tester.pump();
+  final screen = tester.view.physicalSize / tester.view.devicePixelRatio, found = <String>[];
+  for (final node in find.semantics.byAction(SemanticsAction.tap).evaluate()) {
+    final data = node.getSemanticsData(), words = [data.label, data.tooltip, data.value].join().trim();
+    if (node.isMergedIntoParent || data.flagsCollection.isLink || words == 'Scrim') continue;
+    final isHuge = data.rect.width * data.rect.height > screen.width * screen.height / 2;
+    if (words.isEmpty || isHuge) found.add('"$words", ${data.rect.size}');
+  }
+  semantics.dispose();
+  return found;
 }
 
 /// Buttons that are cut off by the edge of the screen and can't be scrolled to.

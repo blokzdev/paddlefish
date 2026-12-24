@@ -179,7 +179,8 @@ class _FadingEdgesState extends State<_FadingEdges> {
   );
 }
 
-/// A raised card that floats over the page.
+/// A raised card that floats over the page. What is on it stays apart for screen readers, which would otherwise read it out
+/// as one thing with one button, as large as the screen.
 class FloatingSurface extends StatelessWidget {
   const FloatingSurface({super.key, required this.child, this.radius = Corner.l});
   final Widget child;
@@ -195,7 +196,7 @@ class FloatingSurface extends StatelessWidget {
       side: BorderSide(color: context.palette.hairline),
     ),
     clipBehavior: Clip.antiAlias,
-    child: child,
+    child: Semantics(container: true, explicitChildNodes: true, child: child),
   );
 }
 

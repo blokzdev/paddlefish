@@ -24,7 +24,10 @@ class SettingsPage extends StatelessWidget {
     final settings = context.services.settings, library = context.services.library;
     Widget heading(String text) => Padding(
       padding: const EdgeInsets.fromLTRB(Gap.xl, Gap.xl, Gap.xl, Gap.s),
-      child: Text(text, style: context.text.labelMedium!.copyWith(color: context.colors.primary)),
+      child: Semantics(
+        header: true,
+        child: Text(text, style: context.text.labelMedium!.copyWith(color: context.colors.primary)),
+      ),
     );
     const inset = EdgeInsets.symmetric(horizontal: Gap.xl);
     return Scaffold(
