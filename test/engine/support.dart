@@ -236,6 +236,7 @@ File photoOfPaper(
   List<(double, double)> on = const [(0.2, 0.12), (0.74, 0.16), (0.82, 0.9), (0.12, 0.84)],
   int width = 1500,
   int height = 1800,
+  (int, int, int) table = (112, 78, 52),
 }) {
   final sheet = img.decodeImage(File(page).readAsBytesSync())!.convert(format: img.Format.uint8, numChannels: 3);
   final photo = img.Image(width: width, height: height), chance = Random(7);
@@ -254,7 +255,7 @@ File photoOfPaper(
       );
       dot.setRgb(seen.r * 0.9 * light, seen.g * 0.88 * light, seen.b * 0.84 * light);
     } else {
-      dot.setRgb((112 + grain) * light, (78 + grain) * light, (52 + grain) * light);
+      dot.setRgb((table.$1 + grain) * light, (table.$2 + grain) * light, (table.$3 + grain) * light);
     }
   }
   return File(to)

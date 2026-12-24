@@ -99,6 +99,38 @@ class _CornersPageState extends State<CornersPage> {
 
   void _done() => Navigator.pop(context, _corners);
 
+  static const _names = ['Top left corner', 'Top right corner', 'Bottom right corner', 'Bottom left corner'];
+  static final _ways = {
+    LogicalKeyboardKey.arrowLeft: const Offset(-1, 0),
+    LogicalKeyboardKey.arrowRight: const Offset(1, 0),
+    LogicalKeyboardKey.arrowUp: const Offset(0, -1),
+    LogicalKeyboardKey.arrowDown: const Offset(0, 1),
+  };
+
+  /// A corner by itself, for those who move it with the arrow keys.
+  Widget _corner(int i, Size size) {
+    const reach = 24.0;
+    return Positioned(
+      left: _corners[i].x * size.width - reach,
+      top: _corners[i].y * size.height - reach,
+      width: reach * 2,
+      height: reach * 2,
+      child: Focus(
+        onFocusChange: (has) {
+          final byKey = FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
+          setState(() => _grip = has && byKey ? [i] : const []);
+        },
+        onKeyEvent: (_, event) {
+          final way = _ways[event.logicalKey];
+          if (way == null || event is KeyUpEvent) return KeyEventResult.ignored;
+          _pull(way * (HardwareKeyboard.instance.isShiftPressed ? 8 : 1), size);
+          return KeyEventResult.handled;
+        },
+        child: Semantics(label: _names[i], hint: 'Moves with the arrow keys', child: const SizedBox.expand()),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => CallbackShortcuts(
     bindings: {
@@ -109,7 +141,8 @@ class _CornersPageState extends State<CornersPage> {
   );
 
   Widget _page(BuildContext context) {
-    final photo = _photo, trouble = _trouble;
+    final photo = _photo, trouble = _trouble, window = MediaQuery.sizeOf(context);
+    final isBeside = window.width > window.height;
     return Scaffold(
       backgroundColor: context.palette.desk,
       appBar: AppBar(
@@ -130,7 +163,8 @@ class _CornersPageState extends State<CornersPage> {
           ),
         ],
       ),
-      body: Column(
+      body: Flex(
+        direction: isBeside ? Axis.horizontal : Axis.vertical,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
@@ -164,8 +198,20 @@ class _CornersPageState extends State<CornersPage> {
                         label: 'The photo, with a frame around the paper',
                         image: true,
                         child: CustomPaint(
-                          size: size,
-                          painter: _CornersPainter(photo, _corners, _grip, context.palette.roe),
+                          painter: _CornersPainter(
+                            photo,
+                            _corners,
+                            _grip,
+                            context.palette.roe,
+                            beside: (box.maxWidth - size.width) / 2,
+                          ),
+                          child: SizedBox.fromSize(
+                            size: size,
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              children: [for (var i = 0; i < 4; i++) _corner(i, size)],
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -174,44 +220,51 @@ class _CornersPageState extends State<CornersPage> {
               },
             ),
           ),
-          Material(
-            color: context.colors.surface,
-            child: SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: Gap.l, vertical: Gap.s),
-                child: Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: Gap.s,
-                  children: [
-                    if (widget.found case final found?)
-                      TextButton.icon(
-                        onPressed: _corners == found ? null : () => setState(() => _corners = found),
-                        icon: const Icon(Icons.document_scanner_outlined),
-                        label: const Text('As found'),
-                      ),
-                    TextButton.icon(
-                      onPressed: _corners == wholePhoto ? null : () => setState(() => _corners = wholePhoto),
-                      icon: const Icon(Icons.crop_free_rounded),
-                      label: const Text('Whole photo'),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+          _choices(context, isBeside ? Axis.vertical : Axis.horizontal),
         ],
       ),
     );
   }
+
+  Widget _choices(BuildContext context, Axis axis) => Material(
+    color: context.colors.surface,
+    child: SafeArea(
+      top: false,
+      left: axis == Axis.horizontal,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Gap.l, vertical: Gap.s),
+        child: Wrap(
+          direction: axis,
+          alignment: WrapAlignment.center,
+          spacing: Gap.s,
+          children: [
+            if (widget.found case final found?)
+              TextButton.icon(
+                onPressed: _corners == found ? null : () => setState(() => _corners = found),
+                icon: const Icon(Icons.document_scanner_outlined),
+                label: const Text('As found'),
+              ),
+            TextButton.icon(
+              onPressed: _corners == wholePhoto ? null : () => setState(() => _corners = wholePhoto),
+              icon: const Icon(Icons.crop_free_rounded),
+              label: const Text('Whole photo'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class _CornersPainter extends CustomPainter {
-  const _CornersPainter(this.photo, this.corners, this.grip, this.color);
+  const _CornersPainter(this.photo, this.corners, this.grip, this.color, {required this.beside});
   final ui.Image photo;
   final Corners corners;
   final List<int> grip;
   final Color color;
+
+  /// How much room there is on each side of the photo.
+  final double beside;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -253,11 +306,15 @@ class _CornersPainter extends CustomPainter {
 
   /// What lies under the finger, larger and out of its way.
   void _drawGlass(Canvas canvas, Size size, Offset spot, Rect from, Paint line, Paint sharp) {
-    const radius = 58.0, zoom = 2.5;
-    final middle = Offset(
-      spot.dx < size.width / 2 ? size.width - radius : radius,
-      spot.dy < radius * 3 && size.height > radius * 5 ? size.height - radius : radius,
-    );
+    const zoom = 2.5;
+    final radius = min(58.0, size.shortestSide * 0.3), isLeft = spot.dx < size.width / 2;
+    // Beside the photo it covers nothing, if there is room.
+    final middle = beside > radius * 2 + Gap.xl
+        ? Offset(isLeft ? size.width + radius + Gap.xl : -radius - Gap.xl, spot.dy.clamp(radius, size.height - radius))
+        : Offset(
+            isLeft ? size.width - radius : radius,
+            spot.dy < radius * 3 && size.height > radius * 5 ? size.height - radius : radius,
+          );
     final glass = Path()..addOval(Rect.fromCircle(center: middle, radius: radius));
     canvas
       ..drawShadow(glass, Colors.black, 6, false)
@@ -286,5 +343,5 @@ class _CornersPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_CornersPainter old) =>
-      old.photo != photo || old.corners != corners || old.grip != grip || old.color != color;
+      old.photo != photo || old.corners != corners || old.grip != grip || old.color != color || old.beside != beside;
 }

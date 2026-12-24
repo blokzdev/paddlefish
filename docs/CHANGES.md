@@ -5,12 +5,11 @@
 
 ## 1.1.0
 
-- **Tablets, foldables and Chromebooks** get room where there is some: lists beside the pages, buttons side by side. Fold,
-  turn or resize in the middle of anything, and it stays before you.
+- **Paper** becomes a PDF on every device: the page is found in your photos, laid flat and made white. Words in scans no
+  longer run together.
+- **Tablets, foldables and Chromebooks** get room where there is some, and keep your place when you fold, turn or resize.
 - **A pen** writes with your hand resting on the page, and its other end rubs out.
-- **Every button by keyboard**, with a ring that shows where you are.
-- **Screen readers** read whole paragraphs, jump between headings, and name links.
-- Right-click a link to copy it.
+- **Keyboards** reach every button, and screen readers read whole paragraphs.
 - Paddlefish says so before a change breaks somebody's **digital signature**.
 
 ## 1.0.2

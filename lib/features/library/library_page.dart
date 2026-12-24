@@ -7,7 +7,6 @@ import 'package:path/path.dart' as p;
 import '../../core/files.dart';
 import '../../core/library.dart';
 import '../../core/services.dart';
-import '../../engine/native.dart' show dropFile;
 import '../../ui/feedback.dart';
 import '../../ui/file_name.dart';
 import '../../ui/mark.dart';
@@ -17,6 +16,7 @@ import '../../ui/tokens.dart';
 import '../document/document_page.dart';
 import '../document/session.dart';
 import '../scan/camera_scan.dart';
+import '../scan/paper_draft.dart';
 import '../scan/paper_page.dart';
 import '../settings/settings_page.dart';
 import '../tools/combine_page.dart';
@@ -36,7 +36,8 @@ class _LibraryPageState extends State<LibraryPage> {
 
   // What the app was closed on before it was finished.
   late List<RecoveredDocument> _recovered;
-  late List<String> _scans, _photos;
+  late List<String> _scans;
+  late List<PaperDraft> _drafts;
 
   @override
   void initState() {
@@ -48,7 +49,7 @@ class _LibraryPageState extends State<LibraryPage> {
     final folders = context.services.folders;
     _recovered = RecoveredDocument.all(folders);
     _scans = leftScans(folders);
-    _photos = leftPhotos(folders);
+    _drafts = PaperDraft.left(folders);
   }
 
   @override
@@ -68,25 +69,24 @@ class _LibraryPageState extends State<LibraryPage> {
 
   /// Starts a new document from files the user picks.
   Future<void> _make({Rect? from}) async {
-    final canScan = context.services.files.canScan;
     final start = await showChoices<VoidCallback>(
       context,
       from: from,
       title: 'Make a PDF',
       choices: [
-        canScan
-            ? SheetChoice(
-                () => _scan(scanPaper(context)),
-                Icons.document_scanner_outlined,
-                'Scan paper',
-                detail: 'With the camera',
-              )
-            : SheetChoice(
-                () => _scan(scanPhotos(context)),
-                Icons.document_scanner_outlined,
-                'Photos of paper',
-                detail: 'Pages laid flat and made white',
-              ),
+        if (context.services.files.canScan)
+          SheetChoice(
+            () => _scan(scanPaper(context)),
+            Icons.document_scanner_outlined,
+            'Scan paper',
+            detail: 'With the camera',
+          ),
+        SheetChoice(
+          () => _scan(scanPhotos(context)),
+          Icons.photo_library_outlined,
+          'Photos of paper',
+          detail: 'Pages laid flat and made white',
+        ),
         SheetChoice(
           _combine,
           Icons.library_add_outlined,
@@ -180,7 +180,7 @@ class _LibraryPageState extends State<LibraryPage> {
                     slivers: [
                       SliverToBoxAdapter(child: _searching ? _searchBar(context) : _header(context, all.isNotEmpty)),
                       if (_scans.isNotEmpty) SliverToBoxAdapter(child: _scansCard()),
-                      if (_photos.isNotEmpty) SliverToBoxAdapter(child: _photosCard()),
+                      for (final d in _drafts) SliverToBoxAdapter(child: _draftCard(d)),
                       for (final r in _recovered) SliverToBoxAdapter(child: _recoveredCard(r)),
                       if (all.isEmpty)
                         SliverFillRemaining(
@@ -343,13 +343,16 @@ class _LibraryPageState extends State<LibraryPage> {
     onContinue: () => _scan(makeScan(context, Future.value(_scans), kept: _scans)),
   );
 
-  Widget _photosCard() => _keptCard(
-    _photos.length == 1 ? 'The photo of your page was kept' : 'The ${_photos.length} photos of your pages were kept',
-    question: _photos.length == 1 ? 'Throw this photo away?' : 'Throw these photos away?',
-    loss: 'There is no PDF of ${_photos.length == 1 ? 'it' : 'them'} yet.',
-    onDiscard: () => _photos.forEach(dropFile),
-    onContinue: () => _scan(Navigator.push(context, PaperPage.route(photos: _photos))),
-  );
+  Widget _draftCard(PaperDraft draft) {
+    final count = draft.sheets.length;
+    return _keptCard(
+      count == 1 ? 'The photo of your page was kept' : 'The $count photos of your pages were kept',
+      question: count == 1 ? 'Throw this photo away?' : 'Throw these photos away?',
+      loss: 'There is no PDF of ${count == 1 ? 'it' : 'them'} yet.',
+      onDiscard: draft.drop,
+      onContinue: () => _scan(Navigator.push(context, PaperPage.route(draft: draft))),
+    );
+  }
 
   /// Offers to go on with something the app was closed on, or to throw it away.
   Widget _keptCard(

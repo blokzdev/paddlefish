@@ -2,7 +2,9 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
+import 'package:paddlefish/engine/engine.dart';
 import 'package:paddlefish/features/document/session.dart';
 import 'package:pdfrx_engine/pdfrx_engine.dart';
 
@@ -163,7 +165,7 @@ void main() {
     await stage.waitFor(called('Page 1 of 1'));
     await stage.settle(2500);
     await stage.shot('paper_one');
-    expect(find.textContaining('No paper found'), findsNothing);
+    expect(find.text('Set the corners'), findsNothing);
 
     // More of them, from the camera or from files.
     stage.files.nextPick = [photos.last.path];
@@ -203,7 +205,7 @@ void main() {
     expect(called('Page 1 of 1'), findsOneWidget);
     await stage.tapText('Undo');
     expect(called('Page 2 of 2'), findsOneWidget);
-    expect(folder.listSync(), hasLength(3));
+    expect(folder.listSync().single, isA<Directory>());
 
     // Leaving asks first.
     await stage.tapTip('Back');
@@ -229,7 +231,7 @@ void main() {
     await stage.tapText('Add pages');
     await stage.tapText('Scan paper');
     await stage.waitFor(called('Page 1 of 1'));
-    await stage.tapText('Make PDF');
+    await stage.tapText('Add');
     await stage.waitFor(find.textContaining('1 selected'));
     await stage.shot('paper_added');
     expect(tester.takeException(), isNull);
@@ -244,7 +246,10 @@ void main() {
       tester,
       size: const Size(1280, 800),
       reader: StageReader(real),
-      before: (folders) => photo.copySync('${folders.photos}/1766000000000000-0000.jpg'),
+      before: (folders) {
+        final left = Directory('${folders.photos}/1766000000000000-0')..createSync();
+        photo.copySync('${left.path}/0000.jpg');
+      },
     );
     await stage.waitFor(find.text('The photo of your page was kept'));
     await stage.shot('paper_kept');
@@ -259,8 +264,44 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.delete);
     await stage.settle();
     expect(called('Page 2 of 2'), findsOneWidget);
+
+    // Whatever was done can be taken back by keyboard, and corners can be moved with it.
+    Future<void> undo() async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.control);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
+      await stage.settle();
+    }
+
+    await undo();
+    expect(called('Page 2 of 3'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.home);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyR);
+    await stage.settle();
+    expect(tester.widget<RotatedBox>(find.byType(RotatedBox).first).quarterTurns, 1);
+    await undo();
+    expect(tester.widget<RotatedBox>(find.byType(RotatedBox).first).quarterTurns, 0);
+    await stage.tapText('Corners');
+    await stage.waitFor(called('Top left corner'));
+    for (var i = 0; i < 6 && !Focus.of(tester.element(called('Top left corner'))).hasPrimaryFocus; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await stage.settle(100);
+    }
+    final before = tester.getCenter(called('Top left corner')).dy;
+    for (var i = 0; i < 10; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    }
+    await stage.settle(200);
+    expect(tester.getCenter(called('Top left corner')).dy - before, closeTo(10, 0.01));
+    await stage.shot('paper_keys');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await stage.settle(2500);
+    await undo();
+    await stage.settle(2500);
+    await undo();
+    expect(called('Page 1 of 1'), findsOneWidget, reason: 'the pictures were added before');
     await stage.tapTip('Back');
-    await stage.waitFor(find.text('Throw these photos away?'));
+    await stage.waitFor(find.text('Throw this photo away?'));
     await stage.tapText('Throw away');
     expect(find.textContaining('kept'), findsNothing);
     expect(Directory(stage.services.folders.photos).listSync(), isEmpty);
@@ -274,6 +315,78 @@ void main() {
     await stage.waitFor(find.byTooltip('Back'));
     await stage.settle(1500);
     expect(await textOf(RecoveredDocument.all(stage.services.folders).single.file.path), contains('Maya Lindqvist'));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('photos of paper fit every phone, and a blurred one is pointed out', (tester) async {
+    await startEngine();
+    final real = await PdfDocument.openFile('test/fixtures/report.pdf');
+    await scanOf(real, 1);
+    final stage = await Stage.open(tester, size: const Size(320, 568), reader: StageReader(real), nextScan: const []);
+    final sharp = photoOfPaper('build/shots/engine/read-source-1.png', '${stage.root.path}/IMG_1.jpg');
+    final blurred = File('${stage.root.path}/IMG_2.jpg')
+      ..writeAsBytesSync(img.encodeJpg(img.gaussianBlur(img.decodeJpg(sharp.readAsBytesSync())!, radius: 14)));
+    final desk = File('${stage.root.path}/IMG_3.jpg')
+      ..writeAsBytesSync(img.encodeJpg(img.Image(width: 900, height: 700)..clear(img.ColorRgb8(150, 120, 90))));
+    stage.files
+      ..noScanner = 'None here'
+      ..nextPhoto = sharp.path
+      ..nextPick = [blurred.path, desk.path];
+    await stage.tapText('Make a PDF');
+    await stage.tapText('Scan paper');
+    await stage.waitFor(called('Page 1 of 1'));
+    await stage.tapTip('Add pictures');
+    await stage.waitFor(called('Page 2 of 3'));
+    await stage.waitFor(find.text('Blurred. Retake'));
+    await stage.waitFor(called('Page 3, needs a look'));
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    for (final (name, size) in const [('small', Size(320, 568)), ('side', Size(568, 320)), ('wide', Size(852, 393))]) {
+      await stage.resize(size);
+      await stage.shot('paper_$name');
+      expect(tester.getSize(find.byType(InteractiveViewer)).height, greaterThan(120), reason: name);
+      await (name == 'small' ? stage.tapText('Corners') : stage.tapTip('Corners'));
+      await stage.waitFor(called('Top left corner'));
+      final finger = await tester.startGesture(tester.getCenter(called('Top left corner')));
+      await finger.moveBy(const Offset(12, 12));
+      await stage.settle(200);
+      await stage.shot('paper_${name}_corners');
+      await finger.up();
+      await stage.tapTip('Close');
+      await stage.settle();
+    }
+
+    // A fling goes to the next page, and two taps look closely.
+    await tester.fling(find.byType(InteractiveViewer), const Offset(-200, 0), 1500);
+    await stage.settle();
+    expect(called('Page 3 of 3'), findsOneWidget);
+    expect(find.text('Set the corners'), findsOneWidget);
+    final view = find.byType(InteractiveViewer);
+    await tester.tap(view);
+    await tester.pump(const Duration(milliseconds: 80));
+    await tester.tap(view);
+    await stage.settle();
+    expect(
+      tester.widget<InteractiveViewer>(view).transformationController!.value.getMaxScaleOnAxis(),
+      closeTo(2.5, 0.01),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a page without a readable word is not offered for reading again', (tester) async {
+    await startEngine();
+    final real = await PdfDocument.openFile('test/fixtures/report.pdf');
+    final scan = await scanOf(real, 2);
+    final stage = await Stage.open(tester, reader: _HalfBlind(real));
+    await stage.openDocument(File(scan).copySync('${stage.root.path}/Old letter.pdf').path);
+    await stage.tapTip('Search in document');
+    await stage.type('lindqvist');
+    await stage.waitFor(find.text('Read them'));
+    await tester.tap(find.text('Read them'));
+    await stage.waitFor(find.textContaining('No words could be made out on page 2'));
+    await stage.waitFor(find.textContaining('1 of'));
+    await stage.settle(1500);
+    expect(find.text('Read them'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -303,4 +416,12 @@ void main() {
     await stage.waitFor(find.textContaining('There are no scans here'));
     expect(tester.takeException(), isNull);
   });
+}
+
+/// Reads the first page and makes out nothing on any other.
+class _HalfBlind extends StageReader {
+  _HalfBlind(super.original);
+
+  @override
+  Future<List<SeenWord>> read(ScanPicture picture) async => picture.page == 1 ? await super.read(picture) : const [];
 }

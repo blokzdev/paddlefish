@@ -15,24 +15,27 @@ const Corners wholePhoto = [Point(0, 0), Point(1, 0), Point(1, 1), Point(0, 1)];
 /// Whether [corners] can be those of a sheet: none of them lies inside the others, and there is something between them.
 bool isSheet(Corners corners) {
   for (var i = 0; i < 4; i++) {
+    if (corners[i].distanceTo(corners[(i + 1) % 4]) < 0.05) return false;
+  }
+  for (var i = 0; i < 4; i++) {
     final a = corners[i], b = corners[(i + 1) % 4], c = corners[(i + 2) % 4];
-    if ((b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x) < 0.002) return false;
+    if ((b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x) < 0.004) return false;
   }
   return true;
 }
 
-/// Where the sheet of paper is in [photo]. Null if none stands out.
+/// Where the sheet of paper seems to be in [photo], and whether that is sure enough to act on. Null if nothing looks like one.
 ///
 /// The edges of a sheet are the longest straight lines around something bright. So this looks for straight lines, tries
 /// what four of them can enclose, and takes the shape whose sides are really there from corner to corner, but no further:
 /// a line that goes on beyond the corner belongs to a table or a floor.
-Corners? findPaper(img.Image photo) {
+({Corners corners, bool isSure})? findPaper(img.Image photo) {
   final small = _Dots.from(photo, 360)..close(4);
   final edges = _Edges(small);
   final lines = _lines(edges);
   final found = _bestShape(edges, lines);
   if (found == null) return null;
-  return _refined(photo, found);
+  return (corners: _refined(photo, found), isSure: found.isSure);
 }
 
 /// A picture as three layers of numbers, one for each color.
@@ -147,6 +150,9 @@ class _Line {
 
   /// How much of it is there, summed up along the line: with the bright side where the normal points, and the other way.
   late final Float32List bright, dark;
+
+  /// How many dots of it are there at all, however faint, summed up in the same way.
+  late final Float32List seen;
   late final int _start;
 
   double at(double x, double y) => y * nx - x * ny;
@@ -156,6 +162,7 @@ class _Line {
     _start = -reach;
     bright = Float32List(2 * reach + 2);
     dark = Float32List(2 * reach + 2);
+    seen = Float32List(2 * reach + 2);
     if (isBorder) return;
     for (var t = -reach; t <= reach; t++) {
       var best = 0.0, other = 0.0;
@@ -168,6 +175,7 @@ class _Line {
       }
       bright[t + reach + 1] = bright[t + reach] + best;
       dark[t + reach + 1] = dark[t + reach] + other;
+      seen[t + reach + 1] = seen[t + reach] + (best + other > 0 ? 1 : 0);
     }
   }
 
@@ -235,7 +243,7 @@ List<_Line> _lines(_Edges edges) {
 }
 
 /// The four lines around what looks most like a sheet of paper, as its corners in dots of [edges].
-({Corners corners, int width, int height})? _bestShape(_Edges edges, List<_Line> lines) {
+({Corners corners, bool isSure, int width, int height})? _bestShape(_Edges edges, List<_Line> lines) {
   final w = edges.width, h = edges.height;
   final pairs = <(_Line, _Line)>[];
   for (var i = 0; i < lines.length; i++) {
@@ -247,6 +255,7 @@ List<_Line> _lines(_Edges edges) {
     }
   }
   Corners? best;
+  var sides = const <_Line>[];
   var most = 0.0;
   for (var i = 0; i < pairs.length; i++) {
     final (a, c) = pairs[i];
@@ -288,14 +297,28 @@ List<_Line> _lines(_Edges edges) {
         ].reduce((a, b) => a + b);
         score += there - 0.45 * max(0, length - there) - 0.6 * beyond;
       }
-      if (score > most) (best, most) = (corners, score);
+      if (score > most) (best, sides, most) = (corners, [b, c, d, a], score);
     }
   }
   if (best == null) return null;
-  // Below that, half of what was found in the measured photos was wrong. Above it, hardly anything.
-  final around = [for (var i = 0; i < 4; i++) best[i].distanceTo(best[(i + 1) % 4])].reduce((a, b) => a + b);
-  if (most < 0.3 * around) return null;
-  return (corners: best, width: w, height: h);
+  // How strong its sides are, and how much of them is there, each as a share of their length.
+  var around = 0.0, length = 0.0, seen = 0.0, least = 1.0;
+  for (final (i, side) in sides.indexed) {
+    final from = best[i], to = best[(i + 1) % 4], long = from.distanceTo(to);
+    around += long;
+    if (side.isBorder) continue;
+    final there = side.between(side.seen, side.at(from.x, from.y), side.at(to.x, to.y));
+    length += long;
+    seen += there;
+    least = min(least, there / long);
+  }
+  final strength = most / around, share = seen / length;
+  // White paper on a white table has faint edges, but all of them. A box printed on a page has strong ones. Measured on
+  // photos of paper, of empty tables and of pages without an edge in sight, hardly anything that passes here is wrong.
+  final isSure =
+      strength >= 0.3 && share >= 0.8 ||
+      strength >= 0.18 && share >= 0.88 && least >= 0.6 && !sides.any((l) => l.isBorder);
+  return (corners: best, isSure: isSure, width: w, height: h);
 }
 
 double _area(Corners c) {
@@ -321,7 +344,7 @@ bool _isConvex(Corners c) {
 }
 
 /// Moves the sides to where the edge is in a larger picture.
-Corners _refined(img.Image photo, ({Corners corners, int width, int height}) rough) {
+Corners _refined(img.Image photo, ({Corners corners, bool isSure, int width, int height}) rough) {
   final dots = _Dots.from(photo, 1200), k = dots.width / rough.width;
   final corners = [for (final p in rough.corners) Point(p.x * k, p.y * k)];
   final sides = <(double, double, double)>[];
@@ -439,8 +462,84 @@ img.Image flatten(img.Image photo, Corners corners, {bool clean = true, int long
       }
     }
   }
-  if (clean) _whiten(flat, wide, high);
-  return img.Image.fromBytes(width: wide, height: high, bytes: flat.buffer, numChannels: 3);
+  final page = img.Image.fromBytes(width: wide, height: high, bytes: flat.buffer, numChannels: 3);
+  if (clean) whiten(page);
+  return page;
+}
+
+/// Whether what is printed on a flat [page] is too blurred to read.
+///
+/// Blurring takes a lot from a sharp edge and hardly anything from a blurred one. The limit is where a text reader stopped
+/// finding words on real photos that were blurred more and more.
+bool looksBlurred(img.Image page) {
+  const longest = 1600;
+  final scale = longest / max(page.width, page.height);
+  final small = scale >= 1
+      ? page
+      : img.copyResize(
+          page,
+          width: max(1, (page.width * scale).round()),
+          height: max(1, (page.height * scale).round()),
+          interpolation: img.Interpolation.average,
+        );
+  final w = small.width, h = small.height;
+  final light = Float32List(w * h);
+  for (final dot in small) {
+    light[dot.y * w + dot.x] = dot.luminance.toDouble();
+  }
+  final now = _boxed(light, w, h, 1), then = _boxed(now, w, h, 2);
+  // Not at the rim, where the table may show.
+  final edge = min(w, h) ~/ 25;
+  double left(int next) {
+    final counts = Uint32List(1024);
+    var all = 0;
+    for (var y = edge; y < h - edge - 1; y++) {
+      for (var x = edge; x < w - edge - 1; x++) {
+        final i = y * w + x;
+        counts[min(1023, ((now[i + next] - now[i]).abs() * 4).toInt())]++;
+        all++;
+      }
+    }
+    var strong = 1023;
+    for (var most = all ~/ 50; strong > 0 && (most -= counts[strong]) > 0; strong--) {}
+    // On an empty page there is nothing to go by.
+    final from = max(strong / 8, 4.0);
+    var before = 0.0, after = 0.0, count = 0;
+    for (var y = edge; y < h - edge - 1; y++) {
+      for (var x = edge; x < w - edge - 1; x++) {
+        final i = y * w + x, step = (now[i + next] - now[i]).abs();
+        if (step <= from) continue;
+        before += step;
+        after += (then[i + next] - then[i]).abs();
+        count++;
+      }
+    }
+    return count < 200 ? 0 : after / before;
+  }
+
+  return max(left(1), left(w)) > 0.9;
+}
+
+/// Every dot as the mean of those up to [reach] away.
+Float32List _boxed(Float32List from, int w, int h, int reach) {
+  Float32List along(Float32List dots, int lines, int long, int line, int step) {
+    final to = Float32List(dots.length);
+    for (var l = 0; l < lines; l++) {
+      final start = l * line;
+      double at(int i) => dots[start + i.clamp(0, long - 1) * step];
+      var sum = 0.0;
+      for (var i = -reach; i <= reach; i++) {
+        sum += at(i);
+      }
+      for (var i = 0; i < long; i++) {
+        to[start + i * step] = sum / (2 * reach + 1);
+        sum += at(i + reach + 1) - at(i - reach);
+      }
+    }
+    return to;
+  }
+
+  return along(along(from, h, w, w, 1), w, h, 1, w);
 }
 
 /// The way from a flat page of [wide] by [high] dots back into the photo, for
@@ -488,8 +587,10 @@ double _likeKnownPaper(double shape) {
   return shape.clamp(0.05, 20);
 }
 
-/// Makes the paper white, wherever light falls on it and wherever there is a shadow. What is printed keeps its colors.
-void _whiten(Uint8List dots, int w, int h) {
+/// Makes the paper of a flat [page] white, wherever light falls on it and wherever there is a shadow. What is printed keeps
+/// its colors.
+void whiten(img.Image page) {
+  final dots = page.toUint8List(), w = page.width, h = page.height;
   final cell = max(8, max(w, h) ~/ 56), across = (w / cell).ceil(), down = (h / cell).ceil();
   // The brightest that is common in every part of the page, which is its paper if there is any.
   final paper = [for (var n = 0; n < 3; n++) Float32List(across * down)];

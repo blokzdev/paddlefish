@@ -16,9 +16,8 @@ void main() {
     page = 'build/shots/engine/read-source-1.png';
   });
 
-  img.Image look(List<(double, double)> on, {int width = 1500, int height = 1800}) => img.decodeJpg(
-    photoOfPaper(page, 'build/shots/engine/paper.jpg', on: on, width: width, height: height).readAsBytesSync(),
-  )!;
+  img.Image look(List<(double, double)> on, {(int, int, int) table = (112, 78, 52)}) =>
+      img.decodeJpg(photoOfPaper(page, 'build/shots/engine/paper.jpg', on: on, table: table).readAsBytesSync())!;
 
   void expectAt(Corners? found, List<(double, double)> on, {double within = 0.008}) {
     expect(found, isNotNull);
@@ -38,7 +37,7 @@ void main() {
         }(),
     ];
     for (final (tilt, turn) in const [(0.5, 0.1), (0.8, -0.15), (0.3, 0.3)]) {
-      final on = seen(tilt: tilt, turn: turn), photo = look(on), found = findPaper(photo);
+      final on = seen(tilt: tilt, turn: turn), photo = look(on), found = findPaper(photo)?.corners;
       expectAt(found, on);
       final flat = flatten(photo, found!);
       expect(flat.height / flat.width, closeTo(1.4142, 0.002), reason: 'tilted by $tilt');
@@ -49,7 +48,7 @@ void main() {
     // A4 across a photo of 1500 by 1800.
     const wide = 900 / 1500, high = 900 * 1.42 / 1800;
     const on = [(0.2, 0.15), (0.2 + wide, 0.15), (0.2 + wide, 0.15 + high), (0.2, 0.15 + high)];
-    final photo = look(on), found = findPaper(photo);
+    final photo = look(on), found = findPaper(photo)?.corners;
     expectAt(found, on);
     final flat = flatten(photo, found!);
     expect(flat.height / flat.width, closeTo(1.4142, 0.002));
@@ -57,7 +56,7 @@ void main() {
 
   test('makes the paper white where there is a shadow, and leaves it alone if asked to', () {
     const on = [(0.12, 0.08), (0.86, 0.09), (0.9, 0.93), (0.09, 0.9)];
-    final photo = look(on), found = findPaper(photo)!;
+    final photo = look(on), found = findPaper(photo)!.corners;
     int darkest(img.Image flat) => [
       // Along the margins, where nothing is printed.
       for (final u in const [0.02, 0.98])
@@ -68,12 +67,35 @@ void main() {
     expect(darkest(flatten(photo, found, clean: false)), lessThan(180));
   });
 
+  test('is sure of white paper on a white table, and not of paper under other things', () {
+    const on = [(0.15, 0.12), (0.84, 0.1), (0.88, 0.9), (0.11, 0.88)];
+    final pale = look(on, table: (208, 203, 193)), seen = findPaper(pale)!;
+    expectAt(seen.corners, on);
+    expect(seen.isSure, isTrue);
+    final covered = look(on);
+    for (final (x, y) in on) {
+      for (final (dx, dy) in const [(0.0, 0.0), (0.2, 0.0), (0.0, 0.25), (-0.2, 0.0), (0.0, -0.25)]) {
+        final color = img.ColorRgb8(150, 60, 60), at = ((x + dx) * 1500).round();
+        img.fillCircle(covered, x: at, y: ((y + dy) * 1800).round(), radius: 110, color: color);
+      }
+    }
+    expect(findPaper(covered)?.isSure ?? false, isFalse);
+  });
+
+  test('tells print that is blurred from print that is not, and from an empty page', () {
+    const on = [(0.12, 0.08), (0.86, 0.09), (0.9, 0.93), (0.09, 0.9)];
+    final photo = look(on), corners = findPaper(photo)!.corners;
+    expect(looksBlurred(flatten(photo, corners, clean: false)), isFalse);
+    expect(looksBlurred(flatten(img.gaussianBlur(photo, radius: 12), corners, clean: false)), isTrue);
+    expect(looksBlurred(img.Image(width: 900, height: 1200)..clear(img.ColorRgb8(210, 205, 200))), isFalse);
+  });
+
   test('finds nothing where there is no paper', () {
     final table = img.Image(width: 1200, height: 900);
     for (final p in table) {
       p.setRgb(110 + (p.x * 7 + p.y * 3) % 9, 80 + p.x % 5, 50);
     }
-    expect(findPaper(table), isNull);
+    expect(findPaper(table)?.isSure ?? false, isFalse);
     expect(findPaper(img.Image(width: 40, height: 30)), isNull);
     // It can still be made into a page.
     expect(flatten(table, wholePhoto).width, 1200);

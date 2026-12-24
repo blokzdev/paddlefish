@@ -227,9 +227,20 @@ rest of the way, from the camera to a PDF that can be searched, kept and sent.
 - [ ] Words that stand close are kept apart: "pump and" was read as "pumpand", and "hose, replaced" lost its space
 - [ ] Testers go the whole way with a stack of paper, and what they stumble over is mended
 
-## Phase 30 – Every language
+## Phase 30 – Less, and clearer
+The last phase before 1.1.0. Every screen and every word is looked at again, before the words are translated.
+- [ ] Testers use the whole app first, and once more at the end
+- [ ] Each screen has one clear main action. What is needed less often waits in a menu, a sheet or a second step
+- [ ] The same thing looks, is called and behaves the same everywhere: bars, sheets, lists, empty screens, errors, undo
+- [ ] A guide to the app's language: neutral, formal, short. One word for each thing, no small talk
+- [ ] Every text in the app follows it, and takes less room than before
+- [ ] So do the texts for Google Play and the installer, in all their languages
+- [ ] The website's guides and help use the new names
+
+## Phase 31 – Every language
 The app speaks the ten languages of its store listing: Spanish (Latin America and Spain), Portuguese (Brazil), French, German,
-Italian, Dutch, Polish, Indonesian and Turkish. After "Every screen", because longer words need the room.
+Italian, Dutch, Polish, Indonesian and Turkish. After "Every screen", because longer words need the room, and after "Less,
+and clearer", so that each text is translated once.
 - [ ] All words live in one place per language. The app follows the system's language, and can be set to another
 - [ ] Dates, numbers, sums in forms and paper sizes as people there write them
 - [ ] Redacting finds each country's addresses, dates of birth, ID and tax numbers
@@ -238,7 +249,7 @@ Italian, Dutch, Polish, Indonesian and Turkish. After "Every screen", because lo
 - [ ] A test finds missing words and words that don't fit
 - [ ] The website, the installer and the store's pictures follow
 
-## Phase 31 – Every script
+## Phase 32 – Every script
 Japanese, Korean, Chinese, Hindi and Arabic.
 - [ ] Scans are recognized in these scripts, without making the app much bigger for everyone else
 - [ ] Typing on a page works in them, and Arabic runs from right to left, in the app as on the page

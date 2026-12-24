@@ -26,20 +26,22 @@ class _ViewerSearchBarState extends State<ViewerSearchBar> {
 
   /// Words in a scan can't be found before it has been read. Someone who misses them may not think of that.
   Future<void> _lookForScans() async {
-    final session = context.viewer.session, version = session.generation;
+    final viewer = context.viewer, session = viewer.session, version = session.generation;
     if (_checked == version) return;
     _checked = version;
     var any = false;
     for (var n = 1; n <= session.pageCount && !any; n++) {
-      any = await session.engine.looksScanned(session.document, n);
+      any = !viewer.reader.isBlank(n) && await session.engine.looksScanned(session.document, n);
       if (!mounted || version != session.generation) return;
     }
     if (any != _hasScans) setState(() => _hasScans = any);
   }
 
   Future<void> _readScans() async {
-    // Whatever comes of it, there is no use in asking again.
-    if (await makeSearchable(context, context.viewer) && mounted) setState(() => _hasScans = false);
+    await makeSearchable(context, context.viewer);
+    if (!mounted) return;
+    _checked = null;
+    await _lookForScans();
   }
 
   @override

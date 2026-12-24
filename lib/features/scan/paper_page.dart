@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:image/image.dart' as img;
@@ -8,9 +9,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 import '../../core/files.dart';
-import '../../core/folders.dart';
 import '../../core/services.dart';
-import '../../engine/engine.dart';
+import '../../engine/native.dart' show EngineException, dropFile;
 import '../../engine/paper.dart';
 import '../../engine/pictures.dart';
 import '../../ui/dock.dart';
@@ -19,23 +19,21 @@ import '../../ui/keys.dart';
 import '../../ui/tokens.dart';
 import 'camera_scan.dart';
 import 'corners_page.dart';
-
-/// Photos of paper that there is no PDF of yet, because the app was closed in between. Not those of another window.
-List<String> leftPhotos(Folders folders) => [
-  for (final file in Directory(folders.photos).listSync().whereType<File>())
-    if (!folders.isOpen(p.basename(file.path).split('-').first)) file.path,
-]..sort();
+import 'paper_draft.dart';
 
 /// Makes a scan of photos: finds the paper in each, lays it flat and makes it white. Closes with the PDF.
 class PaperPage extends StatefulWidget {
-  const PaperPage({super.key, this.photos = const [], this.startsWith});
+  const PaperPage({super.key, this.draft, this.startsWith, this.isMore = false});
 
-  /// Paths of photos to go on with. They are ours.
-  final List<String> photos;
+  /// Pages to go on with.
+  final PaperDraft? draft;
   final PhotoSource? startsWith;
 
-  static Route<NewFile> route({List<String> photos = const [], PhotoSource? startsWith}) => MaterialPageRoute(
-    builder: (_) => PaperPage(photos: photos, startsWith: startsWith),
+  /// Whether the pages go into a document that is there already.
+  final bool isMore;
+
+  static Route<NewFile> route({PaperDraft? draft, PhotoSource? startsWith, bool isMore = false}) => MaterialPageRoute(
+    builder: (_) => PaperPage(draft: draft, startsWith: startsWith, isMore: isMore),
   );
 
   @override
@@ -45,37 +43,18 @@ class PaperPage extends StatefulWidget {
 /// Where photos come from.
 enum PhotoSource { camera, files }
 
-/// A photo, and what is to become of it.
-class _Sheet {
-  _Sheet(this.photo);
-  final String photo;
-
-  /// Where the paper is. Null until the photo was looked at.
-  Corners? corners;
-
-  /// Where the paper was found, if it was.
-  Corners? found;
-  bool isClean = true;
-
-  /// Quarter turns to the right.
-  int turns = 0;
-
-  /// The flat page as a picture, not turned yet. Null while it is being made.
-  String? page;
-}
-
 class _PaperPageState extends State<PaperPage> {
   late final Services _services = context.services;
-  late final _sheets = [for (final path in widget.photos) _Sheet(path)];
-
-  /// Photos that were removed, until it is certain that they won't be brought back.
-  final _removed = <_Sheet>[];
+  late final PaperDraft _draft = widget.draft ?? PaperDraft(_services.folders);
+  List<Sheet> get _sheets => _draft.sheets;
   int _shown = 0;
+
+  final _strip = ScrollController();
 
   /// One photo at a time: each takes a lot of memory.
   Future<void> _work = Future.value();
 
-  _Sheet? get _sheet => _sheets.elementAtOrNull(_shown);
+  Sheet? get _sheet => _sheets.elementAtOrNull(_shown);
 
   @override
   void initState() {
@@ -86,56 +65,100 @@ class _PaperPageState extends State<PaperPage> {
     }
   }
 
-  /// Before the page is gone, as the first screen then looks for photos that were left.
-  void _drop() {
-    for (final s in _removed) {
-      dropFile(s.photo);
-    }
+  @override
+  void dispose() {
+    _strip.dispose();
+    super.dispose();
   }
 
-  Future<void> _add(PhotoSource source, {_Sheet? insteadOf}) async {
-    final files = _services.files, folders = _services.folders;
-    final photos = await attempt(context, () async {
+  /// Takes back what the user did, the last thing first.
+  final _undo = <VoidCallback>[];
+
+  /// Changes something that can be taken back.
+  void _do(VoidCallback change) {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    final shown = _shown, was = [for (final s in _sheets) (s, s.corners, s.isSettled, s.isClean, s.turns)];
+    _undo.add(() {
+      _change(() {
+        _draft.arrange([for (final (sheet, _, _, _, _) in was) sheet]);
+        _shown = shown;
+      });
+      for (final (sheet, corners, isSettled, isClean, turns) in was) {
+        final isSame = sheet.page != null && sheet.corners == corners && sheet.isClean == isClean;
+        sheet
+          ..corners = corners
+          ..isSettled = isSettled
+          ..isClean = isClean
+          ..turns = turns;
+        if (!isSame) _develop(sheet);
+      }
+    });
+    _change(change);
+  }
+
+  void _takeBack() {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    if (_undo.isNotEmpty) _undo.removeLast()();
+  }
+
+  void _change(VoidCallback change) {
+    setState(change);
+    _draft.keep();
+    _reveal();
+  }
+
+  /// Keeps the page that is shown in sight among the small ones.
+  void _reveal() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted || !_strip.hasClients) return;
+    final at = _strip.position, long = (at.axis == Axis.horizontal ? _across : _high) + Gap.s, start = _shown * long;
+    final most = min(start, at.maxScrollExtent), least = max(0.0, start + long + Gap.l - at.viewportDimension);
+    if (at.pixels >= least && at.pixels <= most) return;
+    _strip.animateTo(at.pixels > most ? most : least, duration: Motion.quick, curve: Motion.curve);
+  });
+
+  Future<void> _add(PhotoSource source, {Sheet? insteadOf}) async {
+    final files = _services.files;
+    final added = await attempt(context, () async {
       if (source == PhotoSource.camera) {
-        final path = folders.photoFile();
-        return [if (await files.takePhoto(path)) path];
+        final path = _draft.photoFile();
+        return [if (await files.takePhoto(path)) Sheet(path)];
       }
       final picked = await files.pick(FileKind.image, many: true);
-      if (picked.isEmpty || !mounted) return const <String>[];
+      if (picked.isEmpty || !mounted) return const <Sheet>[];
       return attemptSlowly(context, 'Getting pictures', () async {
-        final paths = <String>[];
+        final sheets = <Sheet>[];
         for (final one in picked) {
-          final path = folders.photoFile();
+          final path = _draft.photoFile();
           await files.fetch(one, path);
           final isMany = const {'.tif', '.tiff'}.contains(p.extension(one.name).toLowerCase());
           final pages = isMany ? await preparePictures(await File(path).readAsBytes()) : const <Picture>[];
           if (pages.length < 2) {
-            paths.add(path);
+            sheets.add(Sheet(path, name: one.name));
             continue;
           }
           dropFile(path);
           for (final page in pages) {
-            final path = folders.photoFile();
+            final path = _draft.photoFile();
             await File(path).writeAsBytes(page.bytes);
-            paths.add(path);
+            sheets.add(Sheet(path, name: one.name));
           }
         }
-        return paths;
+        return sheets;
       });
     });
-    if (photos == null || photos.isEmpty || !mounted) return;
-    final added = [for (final path in photos) _Sheet(path)];
-    setState(() {
-      final at = insteadOf == null ? _sheets.length : _sheets.indexOf(insteadOf);
-      if (insteadOf != null) _removed.add(_sheets.removeAt(at));
-      _sheets.insertAll(at, added);
-      _shown = at;
+    if (added == null || added.isEmpty || !mounted) return;
+    _do(() {
+      _shown = insteadOf == null ? _sheets.length : _sheets.indexOf(insteadOf);
+      _draft.arrange([..._sheets.take(_shown), ...added, ..._sheets.skip(insteadOf == null ? _shown : _shown + 1)]);
     });
     added.forEach(_develop);
+    if (insteadOf != null) _say('Page ${_shown + 1} was replaced');
   }
 
+  void _say(String what) => say(context, what, action: 'Undo', onAction: _takeBack);
+
   /// Makes the page anew that becomes of [sheet].
-  void _develop(_Sheet sheet) {
+  void _develop(Sheet sheet) {
     setState(() => sheet.page = null);
     final corners = sheet.corners, clean = sheet.isClean;
     bool isWanted() => mounted && _sheets.contains(sheet) && sheet.corners == corners && sheet.isClean == clean;
@@ -143,14 +166,19 @@ class _PaperPageState extends State<PaperPage> {
       if (!isWanted()) return;
       try {
         final photo = await readPicture(await File(sheet.photo).readAsBytes(), longest: 3000);
-        if (photo == null) throw const EngineException("One of these pictures can't be read. It was left out.");
+        if (photo == null) {
+          throw EngineException("${sheet.name ?? 'The photo'} can't be read. It was left out.");
+        }
         final path = _services.folders.workFile('jpg');
         final made = await _flat(photo, corners, clean: clean, to: path);
         if (!isWanted()) return;
-        setState(() {
+        _change(() {
           sheet
-            ..corners = made.at
+            ..corners ??= made.at
             ..found ??= made.found
+            ..isSettled |= made.isSure
+            ..isBlurred = made.isBlurred
+            ..isClean = made.isClean
             ..page = path;
         });
       } catch (e, stack) {
@@ -158,53 +186,50 @@ class _PaperPageState extends State<PaperPage> {
         if (!mounted) return;
         say(context, explain(e));
         // One that can't be read is of no use to anyone. Any other stays where it will be found the next time.
-        _take(sheet, forGood: e is EngineException);
+        final others = [..._sheets]..remove(sheet);
+        _change(() {
+          e is EngineException ? _draft.arrange(others) : _sheets.remove(sheet);
+          _stay();
+        });
       }
     });
   }
 
-  void _take(_Sheet sheet, {bool forGood = true}) => setState(() {
-    _sheets.remove(sheet);
-    if (forGood) _removed.add(sheet);
-    _shown = _shown.clamp(0, _sheets.isEmpty ? 0 : _sheets.length - 1);
-  });
+  /// Shows a page that is there.
+  void _stay() => _shown = _shown.clamp(0, max(0, _sheets.length - 1));
 
   void _remove() {
-    final sheet = _sheet!, at = _shown;
-    _take(sheet);
-    say(
-      context,
-      'Page ${at + 1} was removed',
-      action: 'Undo',
-      onAction: () {
-        if (!mounted) return;
-        setState(() {
-          _removed.remove(sheet);
-          _shown = at.clamp(0, _sheets.length);
-          _sheets.insert(_shown, sheet);
-        });
-        if (sheet.page == null) _develop(sheet);
-      },
-    );
+    final sheet = _sheet!, page = _shown + 1;
+    _do(() {
+      _draft.arrange([..._sheets]..remove(sheet));
+      _stay();
+    });
+    _say('Page $page was removed');
   }
 
   Future<void> _setCorners() async {
     final sheet = _sheet!;
-    final corners = await Navigator.push(context, CornersPage.route(sheet.photo, sheet.corners!, found: sheet.found));
-    if (corners == null || !mounted || corners == sheet.corners) return;
-    sheet.corners = corners;
-    _develop(sheet);
+    final start = sheet.isSettled ? sheet.corners! : sheet.found ?? sheet.corners!;
+    final corners = await Navigator.push(context, CornersPage.route(sheet.photo, start, found: sheet.found));
+    if (corners == null || !mounted) return;
+    final isSame = corners == sheet.corners;
+    _do(
+      () => sheet
+        ..isSettled = true
+        ..corners = corners,
+    );
+    if (!isSame) _develop(sheet);
   }
 
   Future<void> _make() async {
-    final made = await makeScan(context, _pages(), kept: [for (final s in _sheets) s.photo]);
+    final made = await makeScan(context, _finished());
     if (made == null || !mounted) return;
     setState(_sheets.clear);
     Navigator.pop(context, made);
   }
 
   /// The finished pages, once the last of them is.
-  Future<List<String>> _pages() async {
+  Future<List<String>> _finished() async {
     await _work;
     if (_sheets.isEmpty) throw const EngineException("These pictures can't be read.");
     final pages = <String>[];
@@ -222,37 +247,42 @@ class _PaperPageState extends State<PaperPage> {
   }
 
   Future<void> _leave() async {
-    final one = _sheets.length == 1;
+    final one = _sheets.length == 1, isCopy = _sheets.any((s) => s.name != null);
     final sure = await confirm(
       context,
       title: one ? 'Throw this photo away?' : 'Throw these photos away?',
-      body: _services.files.canTakePhotos
-          ? 'There is no PDF of ${one ? 'it' : 'them'} yet.'
-          : 'There is no PDF of ${one ? 'it' : 'them'} yet. Your own pictures stay where they are.',
+      body:
+          'There is no PDF of ${one ? 'it' : 'them'} yet.'
+          '${isCopy ? ' Your own pictures stay where they are.' : ''}',
       action: 'Throw away',
     );
     if (!sure || !mounted) return;
-    _removed.addAll(_sheets);
     setState(_sheets.clear);
     Navigator.pop(context);
   }
 
-  void _show(int i) => setState(() => _shown = i.clamp(0, _sheets.length - 1));
+  void _show(int i) {
+    setState(() => _shown = i.clamp(0, _sheets.length - 1));
+    _reveal();
+  }
 
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: _sheets.isEmpty,
-    onPopInvokedWithResult: (popped, _) => popped ? _drop() : _leave(),
+    onPopInvokedWithResult: (popped, _) => popped ? _draft.drop() : _leave(),
     child: CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.escape): () => Navigator.maybePop(context),
-        if (_sheet case final sheet?) ...{
+        const SingleActivator(LogicalKeyboardKey.keyZ, control: true): _takeBack,
+        if (_sheet != null) ...{
           const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _show(_shown - 1),
           const SingleActivator(LogicalKeyboardKey.arrowUp): () => _show(_shown - 1),
           const SingleActivator(LogicalKeyboardKey.arrowRight): () => _show(_shown + 1),
           const SingleActivator(LogicalKeyboardKey.arrowDown): () => _show(_shown + 1),
+          const SingleActivator(LogicalKeyboardKey.home): () => _show(0),
+          const SingleActivator(LogicalKeyboardKey.end): () => _show(_sheets.length - 1),
           const SingleActivator(LogicalKeyboardKey.delete): _remove,
-          const SingleActivator(LogicalKeyboardKey.keyR): () => _turn(sheet),
+          const SingleActivator(LogicalKeyboardKey.keyR): () => _turn(_sheet!),
         },
       },
       child: Focus(autofocus: true, child: _page(context)),
@@ -260,39 +290,48 @@ class _PaperPageState extends State<PaperPage> {
   );
 
   Widget _page(BuildContext context) {
-    final window = MediaQuery.sizeOf(context), isBeside = context.isRoomy && window.width > window.height;
-    final sheet = _sheet;
+    final window = MediaQuery.sizeOf(context), isBeside = window.width > window.height;
+    // Where every line counts, the tools go to the top.
+    final isLow = isBeside && window.height < 480, sheet = _sheet;
     return Scaffold(
       backgroundColor: context.palette.desk,
       appBar: AppBar(
-        title: const Text('Photos of paper'),
+        titleSpacing: 0,
+        title: Text(_sheets.length > 1 ? '${_shown + 1} of ${_sheets.length}' : 'Photos of paper'),
         actions: [
+          if (isLow && sheet != null) ..._tools(sheet, compact: true),
           Padding(
-            padding: const EdgeInsets.only(right: Gap.m),
+            padding: const EdgeInsets.only(left: Gap.s, right: Gap.m),
             child: FilledButton(
               style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
               onPressed: sheet == null ? null : _make,
-              child: const Text('Make PDF'),
+              child: Text(widget.isMore ? 'Add' : 'Make PDF'),
             ),
           ),
         ],
       ),
       body: sheet == null
           ? _empty()
-          : Flex(
-              direction: isBeside ? Axis.horizontal : Axis.vertical,
+          : isBeside
+          ? Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (isBeside) _strip(context, Axis.vertical),
+                _pages(context, Axis.vertical),
                 Expanded(
                   child: Column(
                     children: [
                       Expanded(child: _stage(context, sheet)),
-                      _tools(context, sheet),
+                      if (!isLow) _dock(sheet),
                     ],
                   ),
                 ),
-                if (!isBeside) _strip(context, Axis.horizontal),
+              ],
+            )
+          : Column(
+              children: [
+                Expanded(child: _stage(context, sheet)),
+                _pages(context, Axis.horizontal),
+                _dock(sheet),
               ],
             ),
     );
@@ -318,102 +357,122 @@ class _PaperPageState extends State<PaperPage> {
   );
 
   /// The page that is shown, large. While it is made, the photo it is made of.
-  Widget _stage(BuildContext context, _Sheet sheet) => Semantics(
+  Widget _stage(BuildContext context, Sheet sheet) => Semantics(
     label: 'Page ${_shown + 1} of ${_sheets.length}',
     value: sheet.page == null ? 'Being made' : null,
-    image: true,
+    container: true,
     child: Stack(
       alignment: Alignment.center,
       children: [
         Positioned.fill(
-          child: Padding(
-            padding: const EdgeInsets.all(Gap.l),
-            child: AnimatedSwitcher(
-              duration: Motion.quick,
-              child: _Paper(key: ValueKey((sheet, sheet.page, sheet.turns)), sheet: sheet, longest: 1600),
+          child: AnimatedSwitcher(
+            duration: Motion.quick,
+            child: _CloseLook(
+              key: ValueKey((sheet, sheet.page, sheet.turns)),
+              onSwipe: (by) => _show(_shown + by),
+              child: Padding(
+                padding: const EdgeInsets.all(Gap.l),
+                child: _Paper(sheet: sheet, longest: 2400),
+              ),
             ),
           ),
         ),
         if (sheet.page == null)
           const CircularProgressIndicator()
-        else if (sheet.found == null && sheet.corners == wholePhoto)
+        else if (_advice(sheet) case (final icon, final words, final onPressed)?)
           Positioned(
-            bottom: Gap.l,
-            child: ActionChip(
-              avatar: const Icon(Icons.crop_free_rounded),
-              label: const Text('No paper found. Set its corners'),
-              onPressed: _setCorners,
+            bottom: Gap.s,
+            left: Gap.l,
+            right: Gap.l,
+            child: Center(
+              child: ActionChip(
+                avatar: Icon(icon),
+                label: Text(words, overflow: TextOverflow.ellipsis),
+                onPressed: onPressed,
+              ),
             ),
           ),
       ],
     ),
   );
 
-  void _turn(_Sheet sheet) => setState(() => sheet.turns = (sheet.turns + 1) % 4);
+  /// What would make a better page of [sheet], if anything.
+  (IconData, String, VoidCallback)? _advice(Sheet sheet) => sheet.isBlurred
+      ? _services.files.canTakePhotos
+            ? (Icons.replay_rounded, 'Blurred. Retake', () => _retake(sheet))
+            : (Icons.delete_outline_rounded, 'Too blurred to read', _remove)
+      : sheet.isSettled
+      ? null
+      : (Icons.crop_free_rounded, 'Set the corners', _setCorners);
 
-  Widget _tools(BuildContext context, _Sheet sheet) {
-    final isReady = sheet.page != null, small = context.isLow;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(Gap.s, 0, Gap.s, Gap.s),
-      child: Wrap(
-        alignment: WrapAlignment.center,
-        children: [
-          DockButton(
-            icon: Icons.crop_free_rounded,
-            label: 'Corners',
-            compact: small,
-            onPressed: isReady ? _setCorners : null,
-          ),
-          DockButton(
-            icon: Icons.rotate_right_rounded,
-            label: 'Turn',
-            compact: small,
-            keys: 'R',
-            onPressed: () => _turn(sheet),
-          ),
-          DockButton(
-            icon: Icons.auto_fix_high_outlined,
-            label: 'Clean',
-            name: 'Make the paper white',
-            compact: small,
-            selected: sheet.isClean,
-            onPressed: isReady
-                ? () {
-                    sheet.isClean = !sheet.isClean;
-                    _develop(sheet);
-                  }
-                : null,
-          ),
-          if (_services.files.canTakePhotos)
-            DockButton(
-              icon: Icons.replay_rounded,
-              label: 'Retake',
-              name: 'Take this photo again',
-              compact: small,
-              onPressed: () => _add(PhotoSource.camera, insteadOf: sheet),
-            ),
-          DockButton(
-            icon: Icons.delete_outline_rounded,
-            label: 'Remove',
-            compact: small,
-            keys: 'Delete',
-            onPressed: _remove,
-          ),
-        ],
+  void _retake(Sheet sheet) => _add(PhotoSource.camera, insteadOf: sheet);
+
+  void _turn(Sheet sheet) => _do(() => sheet.turns = (sheet.turns + 1) % 4);
+
+  Widget _dock(Sheet sheet) => SafeArea(
+    top: false,
+    minimum: const EdgeInsets.fromLTRB(Gap.m, Gap.s, Gap.m, Gap.m),
+    child: Dock(id: 'paper', children: _tools(sheet)),
+  );
+
+  List<Widget> _tools(Sheet sheet, {bool compact = false}) {
+    final isReady = sheet.page != null;
+    return [
+      DockButton(
+        icon: Icons.crop_free_rounded,
+        label: 'Corners',
+        compact: compact,
+        onPressed: isReady ? _setCorners : null,
       ),
-    );
+      DockButton(
+        icon: Icons.rotate_right_rounded,
+        label: 'Turn',
+        compact: compact,
+        keys: 'R',
+        onPressed: () => _turn(sheet),
+      ),
+      DockButton(
+        icon: Icons.auto_fix_high_outlined,
+        label: 'Clean',
+        name: 'Make the paper white',
+        compact: compact,
+        selected: sheet.isClean,
+        onPressed: isReady
+            ? () {
+                _do(() => sheet.isClean = !sheet.isClean);
+                _develop(sheet);
+              }
+            : null,
+      ),
+      if (_services.files.canTakePhotos)
+        DockButton(
+          icon: Icons.replay_rounded,
+          label: 'Retake',
+          name: 'Take this photo again',
+          compact: compact,
+          onPressed: () => _retake(sheet),
+        ),
+      DockButton(
+        icon: Icons.delete_outline_rounded,
+        label: 'Remove',
+        compact: compact,
+        keys: 'Delete',
+        onPressed: _remove,
+      ),
+    ];
   }
 
   static const _across = 64.0, _high = 88.0;
 
   /// All pages in their order, and ways to add more.
-  Widget _strip(BuildContext context, Axis axis) {
+  Widget _pages(BuildContext context, Axis axis) {
     final isRow = axis == Axis.horizontal;
     return Material(
       color: context.colors.surface,
       child: SafeArea(
         top: false,
         right: isRow,
+        bottom: !isRow,
         child: SizedBox(
           width: isRow ? null : _across + Gap.l * 2,
           height: isRow ? _high + Gap.m * 2 : null,
@@ -422,13 +481,14 @@ class _PaperPageState extends State<PaperPage> {
             children: [
               Expanded(
                 child: ReorderableListView.builder(
+                  scrollController: _strip,
                   scrollDirection: axis,
                   padding: isRow
                       ? const EdgeInsets.fromLTRB(Gap.l, Gap.m, Gap.s, Gap.m)
                       : const EdgeInsets.fromLTRB(Gap.l, Gap.l, Gap.l, Gap.s),
                   buildDefaultDragHandles: false,
                   itemCount: _sheets.length,
-                  onReorderItem: (from, to) => setState(() {
+                  onReorderItem: (from, to) => _do(() {
                     final shown = _sheets[_shown];
                     _sheets.insert(to, _sheets.removeAt(from));
                     _shown = _sheets.indexOf(shown);
@@ -466,14 +526,14 @@ class _PaperPageState extends State<PaperPage> {
   }
 
   Widget _thumb(BuildContext context, int i) {
-    final isShown = i == _shown;
+    final isShown = i == _shown, needsLook = _sheets[i].page != null && _advice(_sheets[i]) != null;
     return (hasKeyboard ? ReorderableDragStartListener.new : ReorderableDelayedDragStartListener.new)(
       key: ObjectKey(_sheets[i]),
       index: i,
       child: Semantics(
         button: true,
         selected: isShown,
-        label: 'Page ${i + 1}',
+        label: 'Page ${i + 1}${needsLook ? ', needs a look' : ''}',
         excludeSemantics: true,
         onTap: () => _show(i),
         child: GestureDetector(
@@ -488,7 +548,12 @@ class _PaperPageState extends State<PaperPage> {
               borderRadius: BorderRadius.circular(Corner.s),
               border: Border.all(color: isShown ? context.palette.roe : Colors.transparent, width: 2.5),
             ),
-            child: _Paper(sheet: _sheets[i], longest: 260),
+            child: Badge(
+              isLabelVisible: needsLook,
+              smallSize: 10,
+              backgroundColor: context.palette.roe,
+              child: SizedBox.expand(child: _Paper(sheet: _sheets[i], longest: 260)),
+            ),
           ),
         ),
       ),
@@ -498,8 +563,8 @@ class _PaperPageState extends State<PaperPage> {
 
 /// The page that becomes of a photo, or the photo as long as there is none.
 class _Paper extends StatelessWidget {
-  const _Paper({super.key, required this.sheet, required this.longest});
-  final _Sheet sheet;
+  const _Paper({required this.sheet, required this.longest});
+  final Sheet sheet;
   final int longest;
 
   @override
@@ -518,16 +583,74 @@ class _Paper extends StatelessWidget {
   );
 }
 
-/// Makes a flat page of [photo] at [to]. Finds the paper first if its [corners] aren't known.
-Future<({Corners at, Corners? found})> _flat(
+/// Lets the user look closely at what is in it, and swipe to what comes before or after it.
+class _CloseLook extends StatefulWidget {
+  const _CloseLook({required super.key, required this.onSwipe, required this.child});
+  final ValueChanged<int> onSwipe;
+  final Widget child;
+
+  @override
+  State<_CloseLook> createState() => _CloseLookState();
+}
+
+class _CloseLookState extends State<_CloseLook> {
+  final _view = TransformationController();
+  Offset _tapped = Offset.zero;
+  int _fingers = 0;
+
+  bool get _isWhole => _view.value.getMaxScaleOnAxis() < 1.01;
+
+  @override
+  void dispose() {
+    _view.dispose();
+    super.dispose();
+  }
+
+  void _zoom() {
+    const by = 2.5;
+    _view.value = _isWhole
+        ? (Matrix4.identity()
+            ..translateByDouble(_tapped.dx * (1 - by), _tapped.dy * (1 - by), 0, 1)
+            ..scaleByDouble(by, by, 1, 1))
+        : Matrix4.identity();
+  }
+
+  void _end(ScaleEndDetails details) {
+    final Offset(:dx, :dy) = details.velocity.pixelsPerSecond;
+    if (_fingers == 1 && _isWhole && dx.abs() > 300 && dx.abs() > dy.abs() * 1.5) widget.onSwipe(dx < 0 ? 1 : -1);
+  }
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onDoubleTapDown: (d) => _tapped = d.localPosition,
+    onDoubleTap: _zoom,
+    child: InteractiveViewer(
+      transformationController: _view,
+      minScale: 1,
+      maxScale: 6,
+      onInteractionStart: (d) => _fingers = d.pointerCount,
+      onInteractionUpdate: (d) => _fingers = max(_fingers, d.pointerCount),
+      onInteractionEnd: _end,
+      child: widget.child,
+    ),
+  );
+}
+
+/// Makes a flat page of [photo] at [to]. Finds the paper first if its [corners] aren't known. The photo stays whole if that
+/// isn't certain, as cutting off words would be worse. A blurred page isn't made white at first, which would wipe it out.
+Future<({Corners at, Corners? found, bool isSure, bool isBlurred, bool isClean})> _flat(
   img.Image photo,
   Corners? corners, {
   required bool clean,
   required String to,
 }) => Isolate.run(() {
-  final found = corners == null ? findPaper(photo) : null, at = corners ?? found ?? wholePhoto;
-  File(to).writeAsBytesSync(img.encodeJpg(flatten(photo, at, clean: clean), quality: 88));
-  return (at: at, found: found);
+  final found = corners == null ? findPaper(photo) : null, isSure = found?.isSure ?? false;
+  final at = corners ?? (isSure ? found!.corners : wholePhoto);
+  final page = flatten(photo, at, clean: false), isBlurred = looksBlurred(page);
+  final isClean = clean && !(corners == null && isBlurred);
+  if (isClean) whiten(page);
+  File(to).writeAsBytesSync(img.encodeJpg(page, quality: 88));
+  return (at: at, found: found?.corners, isSure: isSure, isBlurred: isBlurred, isClean: isClean);
 });
 
 Future<void> _turned(String page, int turns, {required String to}) => Isolate.run(() {

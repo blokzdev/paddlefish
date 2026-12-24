@@ -147,9 +147,9 @@ void main() {
     await tester.runAsync(() async {
       final poor = <String>[];
       for (final paper in papers) {
-        final photo = await paper.photograph(), corners = findPaper(photo);
-        if (corners == null) poor.add('${paper.name}: no paper was found');
-        final flat = flatten(photo, corners ?? wholePhoto), path = services.folders.workFile();
+        final photo = await paper.photograph(), sheet = findPaper(photo), isSure = sheet?.isSure ?? false;
+        if (!isSure) poor.add('${paper.name}: no paper was found');
+        final flat = flatten(photo, isSure ? sheet!.corners : wholePhoto), path = services.folders.workFile();
         await services.engine.fromPictures([
           (bytes: img.encodeJpg(flat, quality: 88), width: flat.width, height: flat.height),
         ], path);

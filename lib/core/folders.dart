@@ -30,9 +30,10 @@ class Folders {
   /// Pages from the scanner, until there is a PDF of them.
   String get scans => p.join(data, 'scans');
 
-  /// Photos of paper, until there is a PDF of them. Each is named after the run it was taken in.
+  /// Photos of paper, until there is a PDF of them. Those that belong together have a folder, named after the run they were
+  /// taken in.
   String get photos => p.join(data, 'photos');
-  String photoFile() => p.join(photos, '$run-${(_count++).toString().padLeft(4, '0')}.jpg');
+  String photoFolder() => p.join(photos, '$run-${_count++}');
 
   /// Working copies and undo snapshots. Every run of the app has a folder of its own, as there may be several windows.
   late final work = p.join(temp, 'work', '${DateTime.now().microsecondsSinceEpoch}');

@@ -220,10 +220,18 @@ class _OrganizePageState extends State<OrganizePage> {
       title: 'Add pages',
       note: last < 0 ? 'At the end. Pick a page first to add them after it.' : 'After page $at',
       choices: [
+        if (context.services.files.canScan)
+          SheetChoice(
+            () async => [?await Incoming.scan(context)],
+            Icons.document_scanner_outlined,
+            'Scan paper',
+            detail: 'With the camera',
+          ),
         SheetChoice(
-          () async => [?await Incoming.scan(context)],
-          Icons.document_scanner_outlined,
-          context.services.files.canScan ? 'Scan paper' : 'Photos of paper',
+          () async => [?await Incoming.scan(context, photos: true)],
+          Icons.photo_library_outlined,
+          'Photos of paper',
+          detail: 'Pages laid flat and made white',
         ),
         SheetChoice(
           () => Incoming.pick(context),

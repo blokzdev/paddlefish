@@ -297,7 +297,12 @@ class _TryReader extends TextReader {
   Future<List<SeenWord>> read(ScanPicture picture) async {
     final file = File('$_place/temp/${DateTime.now().microsecondsSinceEpoch}.pgm');
     await file.writeAsBytes([...ascii.encode('P5 ${picture.width} ${picture.height} 255\n'), ...picture.pixels]);
-    final result = await Process.run('tesseract', [file.path, '-', '--psm', '3', 'tsv']);
+    final result = await Process.run(
+      'tesseract',
+      [file.path, '-', '--psm', '3', 'tsv'],
+      // Several devices at once would only wait for each other.
+      environment: const {'OMP_THREAD_LIMIT': '1'},
+    );
     await file.delete();
     final words = <SeenWord>[];
     for (final row in LineSplitter.split(result.stdout as String).skip(1)) {

@@ -2,7 +2,7 @@
 order: 6
 name: Scan paper
 title: How to scan paper to a PDF you can search
-description: Turn paper into a searchable PDF with your Android phone, or run OCR on an old scan on a PC. The words are recognized on your own device.
+description: Turn paper into a searchable PDF with your Android phone, or from photos on a PC, and run OCR on old scans. The words are recognized on your own device.
 lead: Turn that pile of paper into a PDF you can search, copy from and sign.
 screens: [phone-scan]
 alt: ["An old typed recipe, scanned. A search has found the word butter in it twice"]
@@ -14,11 +14,15 @@ alt: ["An old typed recipe, scanned. A search has found the word butter in it tw
 2. Hold the phone over the page. The scanner finds the edges and takes the picture. Go on with the next page, then finish.
 3. Paddlefish reads the words and makes the PDF. Give it a name when you save it.
 
-The camera part is Google’s own scanner, which works on your phone. [Our privacy page](/privacy) says what Google learns from it.
+The camera part is Google’s own scanner, which works on your phone. [Our privacy page](/privacy) says what Google learns from it. If your phone doesn’t have it, your camera app takes the photos, and Paddlefish finds the paper in them.
 
-## Make a PDF from photos
+## Make a scan from photos on a PC
 
-Tap **+** and choose **Combine files**, then add your photos and drag them into order. This works on Windows as well. [More about pictures and PDFs](/guides/pictures-to-pdf)
+1. On the first screen, choose **+** and **Photos of paper**, and pick your photos.
+2. Look through the pages. Paddlefish has found the paper in each photo, laid it flat and made it white. Move the corners if one is off, turn a page, or drag it to its place.
+3. Choose **Make PDF**. The words are read, so you can search it right away.
+
+To keep photos as they are, [combine them instead](/guides/pictures-to-pdf).
 
 ## Make an old scan searchable
 
