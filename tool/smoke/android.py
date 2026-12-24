@@ -112,16 +112,26 @@ def expect(true, otherwise):
         raise Failed(otherwise)
 
 
+def calm_down():
+    """Waits until a device that has just started is done with itself, or everything takes ten times as long."""
+    for _ in range(18):
+        busy = float((shell('cat /proc/loadavg').split() or ['0'])[0])
+        print(f'  The device is this busy: {busy}', flush=True)
+        if busy < 3:
+            return
+        time.sleep(5)
+
+
 def process():
     return shell(f'pidof {APP}')
 
 
 def start():
     """The library, in a fresh start."""
-    shell('input keyevent HOME')
-    shell(f'am force-stop {APP}')
-    said = shell(f'am start -W -n {APP}/.MainActivity')
-    return int(re.search(r'TotalTime: (\d+)', said)[1])
+    said = shell(f'am start -S -W -n {APP}/.MainActivity')
+    took = re.search(r'TotalTime: (\d+)', said)
+    expect(took, f'Android did not say how long the start took: {said}')
+    return int(took[1])
 
 
 def memory():
@@ -442,6 +452,7 @@ def main():
     wanted = sys.argv[1:]
     adb('uninstall', APP)
     print(adb('install', str(ROOT / 'build/app/outputs/flutter-apk/app-x86_64-release.apk')).strip())
+    calm_down()
     adb('logcat', '-c')
     with (OUT / 'android.log').open('wb') as log:
         listener = subprocess.Popen(['adb', 'logcat'], stdout=log)
@@ -456,8 +467,8 @@ def main():
                 journey()
                 expect(process(), 'The app ended')
                 print(f'  good, after {time.time() - began:.0f} s')
-            except (Failed, subprocess.TimeoutExpired, ET.ParseError) as e:
-                wrong.append(f'{name}: {e}')
+            except Exception as e:  # The others can still say something.
+                wrong.append(f'{name}: {type(e).__name__}, {e}')
                 print(f'  WRONG: {e}')
                 picture(f'wrong-{name}')
                 for thing in screen():

@@ -47,6 +47,23 @@ void main() {
     await news.dispose();
   });
 
+  test('knows a list from headings, and a cell with several lines from several cells', () async {
+    await startEngine();
+    final guide = await PdfDocument.openFile('tool/store/documents/guide.pdf');
+    final table = reflow(await guide.pages[3].loadStructuredText()),
+        list = reflow(await guide.pages[5].loadStructuredText());
+    printOnFailure([...table, ...list].join('\n'));
+    expect(table.map((b) => b.text), containsAll(['Open, deep water', 'Great blue heron', 'Shallows, at the edge']));
+    expect(
+      [
+        for (final b in list)
+          if (b.heading) b.text,
+      ],
+      ['Before you push off', 'If you tip over'],
+    );
+    await guide.dispose();
+  });
+
   test('keeps list items on their own', () {
     final blocks = reflow(
       page([

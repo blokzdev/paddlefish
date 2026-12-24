@@ -22,8 +22,8 @@ String? reasonFor(Object error) => switch (error) {
 
 /// Shows [message] for as long as it takes to read, in place of any that is still there.
 ///
-/// It goes away early when [on] says that something happened and it [isStale] now, and when another page opens over the
-/// one it was said on. With an [action], also when its page is closed, unless the action [outlives] that. [onGone] is
+/// It goes away early when [on] says that something happened and it [isStale] now, when another page opens over the one
+/// it was said on, and when that page is closed, unless it [outlives] that. News does, an [action] doesn't. [onGone] is
 /// called once it is gone, for whatever reason.
 void say(
   BuildContext context,
@@ -32,7 +32,7 @@ void say(
   VoidCallback? onAction,
   Listenable? on,
   bool Function()? isStale,
-  bool outlives = false,
+  bool? outlives,
   VoidCallback? onGone,
 }) {
   final bar = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
@@ -62,7 +62,7 @@ void say(
   // A sheet or menu isn't a page: what was said on it is about what is below.
   if (ModalRoute.of(context) case final PageRoute<Object?> page) {
     void leave() => isGone ? null : bar.hideCurrentSnackBar();
-    if (action != null && !outlives) unawaited(page.popped.then((_) => leave()));
+    if (!(outlives ?? action == null)) unawaited(page.popped.then((_) => leave()));
     MessageSweeper._said = (page, leave);
   }
 }

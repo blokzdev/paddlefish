@@ -482,8 +482,8 @@ class PageMoves extends ChangeNotifier {
 
   /// Follows a cursor that runs off the screen while someone types. [caret] is where it is in the viewer.
   void keepUp(Rect caret) {
-    // On the way somewhere already.
-    if (!pdf.isLaidOut || _landed == null) return;
+    // On the way somewhere already, or about to be put where it belongs in a view of another size.
+    if (!pdf.isLaidOut || _landed == null || _isResizing) return;
     final clear = covered.deflateRect(Offset.zero & pdf.viewSize).deflate(Gap.s);
     final by = Offset(
       // Far enough for a few more words, or every letter would move the page.
