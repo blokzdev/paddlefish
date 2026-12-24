@@ -16,6 +16,7 @@ import 'package:path/path.dart' as p;
 import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfDocument;
 import 'package:share_plus/share_plus.dart';
 
+import '../engine/native.dart' show dropFile;
 import '../engine/windows_print.dart';
 
 /// Where a document lives outside the app: a path, or a content URI on Android.
@@ -117,7 +118,7 @@ extension Fullness on FileSystemException {
 }
 
 abstract class Files {
-  /// What to say when [Fullness.isFull].
+  /// What to say when [Fullness.isFull]. The system's side of the app says the same.
   static const noSpace = 'There is not enough space left on this device.';
 
   static Files create() => Platform.isAndroid ? AndroidFiles() : DesktopFiles();
@@ -264,8 +265,31 @@ class AndroidFiles extends Files {
   @override
   Future<void> fetch(DocumentSource source, String path) => _call<void>('fetch', {'uri': source.uri, 'path': path});
 
+  /// Android can only write over what is there. So we keep that at hand meanwhile, and put it back if writing stops
+  /// halfway.
   @override
-  Future<void> store(DocumentSource source, String path) => _call<void>('store', {'uri': source.uri, 'path': path});
+  Future<void> store(DocumentSource source, String path) async {
+    Future<void> write(String path) => _call<void>('store', {'uri': source.uri, 'path': path});
+    final kept = '$path.kept';
+    var isKept = true;
+    try {
+      try {
+        await fetch(source, kept);
+      } on FileAccessException catch (e) {
+        // Without room for it there is hardly any for the new one. Otherwise there is nothing left to keep.
+        if (e.message == Files.noSpace) rethrow;
+        isKept = false;
+      }
+      try {
+        await write(path);
+      } catch (_) {
+        if (isKept) await write(kept).onError<FileAccessException>((e, _) => debugPrint('Not put back: $e'));
+        rethrow;
+      }
+    } finally {
+      dropFile(kept);
+    }
+  }
 
   @override
   Future<DocumentSource> rename(DocumentSource source, String name) async =>
@@ -329,7 +353,14 @@ class DesktopFiles extends Files {
   }
 
   @override
-  Future<void> fetch(DocumentSource source, String path) => _guard(source, () => File(source.uri).copy(path));
+  Future<void> fetch(DocumentSource source, String path) => _guard(source, () async {
+    try {
+      await File(source.uri).copy(path);
+    } catch (_) {
+      dropFile(path);
+      rethrow;
+    }
+  });
 
   @override
   Future<void> store(DocumentSource source, String path) => _guard(source, () async {

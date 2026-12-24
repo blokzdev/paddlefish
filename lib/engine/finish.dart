@@ -71,8 +71,7 @@ Future<void> finishPdf(String path, {String? password, bool tight = false, bool 
         keepOneForm(pdf);
         pdf.dropUnused();
       }
-      final bytes = password == null ? pdf.write(tight: mayPack) : _lock(pdf, password, tight: mayPack);
-      File(made).writeAsBytesSync(bytes, flush: true);
+      password == null ? pdf.save(made, tight: mayPack) : _lock(pdf, password, made, tight: mayPack);
     });
     await onEngine(_compare, (path, made, password));
     await File(made).rename(path);
@@ -109,7 +108,9 @@ Uint8List _seal(Uint8List key, Uint8List data) {
   final padded = Uint8List(data.length + pad)
     ..setAll(0, data)
     ..fillRange(data.length, data.length + pad, pad);
-  return Uint8List.fromList([...iv, ..._cbc(key, iv, padded)]);
+  return Uint8List(16 + padded.length)
+    ..setAll(0, iv)
+    ..setAll(16, _cbc(key, iv, padded));
 }
 
 /// Turns a password into a key, slowly on purpose (algorithm 2.B).
@@ -133,7 +134,7 @@ Uint8List _harden(List<int> password, List<int> salt, [List<int> user = const []
   return Uint8List.fromList(k.sublist(0, 32));
 }
 
-Uint8List _lock(PlainPdf pdf, String password, {required bool tight}) {
+void _lock(PlainPdf pdf, String password, String to, {required bool tight}) {
   final secret = utf8.encode(password).take(127).toList(), owner = _randomBytes(32);
   final fileKey = _randomBytes(32), noIv = Uint8List(16);
 
@@ -173,5 +174,5 @@ Uint8List _lock(PlainPdf pdf, String password, {required bool tight}) {
   });
   pdf.trailer['/Encrypt'] = lock;
   pdf.trailer['/ID'] = [id, id];
-  return pdf.write(seal: (data) => _seal(fileKey, data), open: lock.number, tight: tight);
+  pdf.save(to, seal: (data) => _seal(fileKey, data), open: lock.number, tight: tight);
 }

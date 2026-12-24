@@ -9,6 +9,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:ffi/ffi.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:pdfium_dart/pdfium_dart.dart';
 import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfDocument, PdfRect, Pdfrx, PdfrxEntryFunctions;
 
@@ -149,6 +150,16 @@ R withNewDocument<R>(R Function(FPDF_DOCUMENT doc) body) {
     return body(doc);
   } finally {
     pdf.FPDF_CloseDocument(doc);
+  }
+}
+
+/// Removes a file of our own. One that is still in use goes when a later start sweeps up.
+void dropFile(String path) {
+  try {
+    final file = File(path);
+    if (file.existsSync()) file.deleteSync();
+  } on FileSystemException catch (e) {
+    debugPrint('Left for later: $e');
   }
 }
 

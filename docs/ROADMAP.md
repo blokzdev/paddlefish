@@ -172,11 +172,14 @@ Two failures that no test had seen, on the first day out, both where the app han
 are gone through, and nothing is released until they work in the build that people get.
 - [x] Results aren't lost when Android closes the app behind a file picker, the scanner or "Save a copy"
 - [x] Scanned pages are kept until there is a PDF of them. The scanner's own pictures are taken along, not left behind
-- [x] What is shared, saved or renamed has a proper name, however long. No half a file is left when space runs out
+- [x] What is shared, saved or renamed has a proper name, however long. No half a file is left when space runs out, neither
+  with the user nor with us, and a document that could only be replaced halfway is put back as it was
 - [x] What goes wrong is said in words that help, also when nobody waited for the work, and never in those of the system
 - [ ] A test uses the shipped app on Android 7, 14, 16 with Google's scanner, and 17: scan, open, save, share, print, rename,
   read a scan in all three ways, passwords, links, and the app being closed meanwhile
 - [x] Hundreds of real documents are read, split, merged and signed without a slip
+- [x] What a screen reader says is right on every main screen
+- [x] Very large scans take no more memory than they must: a new version is written bit by bit, not put together first
 - [x] A form is printed with its answers, and cutting off margins leaves its fields
 - [x] Pictures of every kind become pages: gray ones, photos stored on their side, HEIC on Android, faxes and scans of many
       pages (`test/fixtures/pictures`)
@@ -190,6 +193,8 @@ Tablets, foldables, Chromebooks and small windows, as well cared for as phones a
 - [ ] Folding, turning and resizing in the middle of anything keeps the place, the words typed and the marks
 - [ ] Room is used well at every width: dialogs, bars, two pages, organizing pages, the list of documents
 - [ ] Keyboard, mouse and pen work on Android as they do on Windows
+- [x] Everything on a screen is apart and has a name for screen readers
+- [ ] So do the links and form fields in a page, for which `pdfrx` has none
 - [x] The fish sits in the middle of its icon, as it does in the store
 - [ ] A test takes every main screen at every size, so that it stays this way
 

@@ -37,7 +37,7 @@ export 'fonts.dart' show FontPaths, Typeface, textBoxHeight, textBoxPadding;
 export 'form_engine.dart' show FieldChange, FieldFill, FieldType, PdfField;
 export 'form_rules.dart' show FieldHint, numberIn;
 export 'markup.dart';
-export 'native.dart' show EngineException;
+export 'native.dart' show EngineException, dropFile;
 export 'page_engine.dart' show PageSlot;
 export 'page_parts.dart' show PagePicture, PageParts, TextBlock, TextLook;
 export 'print_engine.dart' show PrintKind, PrintPlace, PrintedWords, capHeight, layWords;
@@ -64,6 +64,17 @@ class MarkupChange {
 class Engine {
   const Engine(this.fonts);
   final FontPaths fonts;
+
+  /// Has [job] write the file [to]. If it can't, nothing is left there: often the reason is a full disk, and
+  /// half a file would keep it full.
+  static Future<R> _writing<M, R>(String to, R Function(M) job, M message) async {
+    try {
+      return await onEngine(job, message);
+    } catch (_) {
+      dropFile(to);
+      rethrow;
+    }
+  }
 
   Future<List<PdfOutlineNode>> readChapters(PdfDocument doc) async => onEngine(_readChapters, await doc.address);
   static List<PdfOutlineNode> _readChapters(int doc) => chapters.readChapters(docAt(doc));
@@ -142,7 +153,7 @@ class Engine {
     String? password,
     required shades.FieldBoxes boxes,
     required String to,
-  }) => onEngine(_clearPaint, (from, password, boxes, to));
+  }) => _writing(to, _clearPaint, (from, password, boxes, to));
   static void _clearPaint((String, String?, shades.FieldBoxes, String) m) =>
       shades.clearPaint(from: m.$1, password: m.$2, boxes: m.$3, to: m.$4);
 
@@ -162,11 +173,11 @@ class Engine {
     String? password,
     required List<pages.PageSlot> plan,
     required String to,
-  }) => onEngine(_arrange, (from, password, plan, to));
+  }) => _writing(to, _arrange, (from, password, plan, to));
   static void _arrange((String, String?, List<pages.PageSlot>, String) m) =>
       pages.arrangePages(from: m.$1, password: m.$2, plan: m.$3, to: m.$4);
 
-  Future<void> fromPictures(List<Picture> pictures, String path) => onEngine(_fromPictures, (pictures, path));
+  Future<void> fromPictures(List<Picture> pictures, String path) => _writing(path, _fromPictures, (pictures, path));
   static void _fromPictures((List<Picture>, String) m) => pages.picturesToPdf(m.$1, m.$2);
 
   /// Shows only [area] of each page, in fractions of the whole page as shown, from its top left.
@@ -179,7 +190,7 @@ class Engine {
 
   /// Writes just one page to [to], uncropped, and returns the part of it that shows now. See [pages.wholePage].
   Future<Rect> wholePage({required String from, String? password, required int page, required String to}) =>
-      onEngine(_wholePage, (from, password, page, to));
+      _writing(to, _wholePage, (from, password, page, to));
   static Rect _wholePage((String, String?, int, String) m) =>
       _rect(pages.wholePage(from: m.$1, password: m.$2, number: m.$3, to: m.$4));
 
@@ -200,7 +211,7 @@ class Engine {
     required prints.PrintKind kind,
     required Map<int, prints.PrintedWords> words,
     required String to,
-  }) => onEngine(_print, (from, password, kind, words, to, fonts));
+  }) => _writing(to, _print, (from, password, kind, words, to, fonts));
   static void _print((String, String?, prints.PrintKind, Map<int, prints.PrintedWords>, String, FontPaths) m) =>
       prints.printFile(from: m.$1, password: m.$2, kind: m.$3, words: m.$4, to: m.$5, fonts: m.$6);
 
@@ -209,7 +220,7 @@ class Engine {
 
   /// Writes a copy with photos stored more tightly, and returns how many changed.
   Future<int> shrink(String from, String to, {required int dpi, required int quality}) =>
-      onEngine(_shrink, (from, to, dpi, quality));
+      _writing(to, _shrink, (from, to, dpi, quality));
   static int _shrink((String, String, int, int) m) => pages.shrinkFile(m.$1, m.$2, dpi: m.$3, quality: m.$4);
 
   /// Writes a copy to [to] with everything [what] covers gone for good. See [redact.redactFile].
@@ -218,7 +229,7 @@ class Engine {
     String? password,
     required redact.Redaction what,
     required String to,
-  }) => onEngine(_redact, (from, password, what, to));
+  }) => _writing(to, _redact, (from, password, what, to));
   static redact.RedactionReport _redact((String, String?, redact.Redaction, String) m) =>
       redact.redactFile(from: m.$1, password: m.$2, what: m.$3, to: m.$4);
 
@@ -233,7 +244,7 @@ class Engine {
     String? password,
     required edits.PageEdit edit,
     required String to,
-  }) => onEngine(_edit, (from, password, edit, to, fonts));
+  }) => _writing(to, _edit, (from, password, edit, to, fonts));
   static edits.EditReport _edit((String, String?, edits.PageEdit, String, FontPaths) m) =>
       edits.editPage(from: m.$1, password: m.$2, edit: m.$3, to: m.$4, fonts: m.$5);
 
@@ -253,7 +264,7 @@ class Engine {
 
   /// Writes a copy to [to] in which it lies under them. See [edits.settleScans].
   Future<int> settleScans({required String from, String? password, required List<int> pages, required String to}) =>
-      onEngine(_settle, (from, password, pages, to, fonts));
+      _writing(to, _settle, (from, password, pages, to, fonts));
   static int _settle((String, String?, List<int>, String, FontPaths) m) =>
       edits.settleScans(from: m.$1, password: m.$2, pages: m.$3, to: m.$4, fonts: m.$5);
 
@@ -269,7 +280,7 @@ class Engine {
     required List<scans.PageReading> readings,
     bool turnsPages = true,
     required String to,
-  }) => onEngine(_addReadings, (from, password, readings, turnsPages, to));
+  }) => _writing(to, _addReadings, (from, password, readings, turnsPages, to));
   static scans.Added _addReadings((String, String?, List<scans.PageReading>, bool, String) m) =>
       scans.addReadings(from: m.$1, password: m.$2, readings: m.$3, turnsPages: m.$4, to: m.$5);
 

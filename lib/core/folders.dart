@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../engine/fonts.dart';
+import '../engine/native.dart' show dropFile;
 
 /// The app's private folders.
 class Folders {
@@ -69,6 +70,11 @@ class Folders {
       } on FileSystemException {
         // In use after all. It will go next time.
       }
+    }
+    // Unsaved work that was being written when the app was ended. What was kept before that is still there.
+    await for (final left in Directory(recovery).list()) {
+      final of = p.basename(left.path).split('-').first;
+      if (left.path.endsWith('.part') && of != run && !isOpen(of)) dropFile(left.path);
     }
   }
 

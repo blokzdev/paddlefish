@@ -171,7 +171,7 @@ Added addReadings({
   }
   unseen.finish();
   file.dropUnused();
-  File(to).writeAsBytesSync(file.write(), flush: true);
+  file.save(to);
   final changed = withFile(
     to,
     (after) => {

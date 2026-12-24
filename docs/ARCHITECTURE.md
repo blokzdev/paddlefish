@@ -26,7 +26,11 @@ lib/
 4. **Every edit can be undone.** Marks are reversed one by one. Anything else goes through `DocumentSession.edit`, which
    keeps a copy of the file from before. If the edit fails, that copy is put back.
 5. **Edits queue.** `DocumentSession` runs one at a time, in order.
-6. **Saves are atomic.** Write to a side file, then swap.
+6. **Saves are whole or not at all.** Write to a side file, then swap. Android can only write over a document, so there we
+   keep what was in it and put that back if writing stops halfway.
+7. **What fails leaves nothing behind.** Files are as large as documents, and a full disk is a common reason to fail. The
+   engine removes what a job didn't finish; whoever else makes a file calls `dropFile`. `Folders.sweep` clears up after
+   runs that the system ended.
 
 ## Coordinates
 
@@ -108,6 +112,7 @@ live document keeps the lock it was opened with; a new password is applied to ev
 
 1. Marks, links and form fields under a box are removed whole (PDFium). A box that only grazes a link or a field leaves it
    alone, and where a field goes, all of it turns black, and its answer goes from everywhere else it shows (`tidyFields`).
+   A comment takes the window that opens beside it and its replies along (`takeOff`), as both point back at it.
    Comments that name someone can go without what is below them.
 2. `cutter.dart` takes covered letters, outlines and image pixels out of the page's own instructions, including drawings
    nested in it. PDFium says where every letter is; it never writes the page. Holes are bridged with a pen movement, so

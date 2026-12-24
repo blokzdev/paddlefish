@@ -46,12 +46,20 @@ class DocumentSession extends ChangeNotifier {
     String? recovered,
   }) async {
     final path = folders.workFile(), stamp = files.stampOf(source);
-    if (recovered != null) {
-      await File(recovered).copy(path);
-    } else {
-      await files.fetch(source, path);
+    final PdfDocument document;
+    final String? password;
+    try {
+      if (recovered != null) {
+        await File(recovered).copy(path);
+      } else {
+        await files.fetch(source, path);
+      }
+      (document, password) = await openPdf(path, askPassword);
+    } catch (_) {
+      // Also when the user has no password for it.
+      dropFile(path);
+      rethrow;
     }
-    final (document, password) = await openPdf(path, askPassword);
     // What we made ourselves is ours to pack. Anything else stays the kind of file it was.
     final tight = source.isNew || recovered != null || isTight(path);
     final session = DocumentSession._(files, folders, engine, source, document, password, path, tight).._stamp = stamp;
@@ -382,8 +390,8 @@ class DocumentSession extends ChangeNotifier {
     try {
       await engine.clearPaint(from: before, password: _password, boxes: painted, to: after);
     } catch (_) {
-      _delete(before);
-      _delete(after);
+      dropFile(before);
+      dropFile(after);
       rethrow;
     }
     // See [_remake].
@@ -440,7 +448,12 @@ class DocumentSession extends ChangeNotifier {
   Future<void> rearrange(String label, List<PageSlot> plan) => _serial(() async {
     final before = _folders.workFile(), after = _folders.workFile();
     await engine.save(_document, before);
-    await engine.arrange(from: before, password: _password, plan: plan, to: after);
+    try {
+      await engine.arrange(from: before, password: _password, plan: plan, to: after);
+    } catch (_) {
+      dropFile(before);
+      rethrow;
+    }
     await _reopen(after);
     _push(_SnapshotStep(label, before));
   });
@@ -459,12 +472,12 @@ class DocumentSession extends ChangeNotifier {
     try {
       result = await work(before, after);
     } catch (_) {
-      _delete(before);
+      dropFile(before);
       rethrow;
     }
     if (changed != null && !changed(result)) {
-      _delete(before);
-      _delete(after);
+      dropFile(before);
+      dropFile(after);
       return result;
     }
     // The new version comes back without its password, so put it on again when saving.
@@ -532,7 +545,7 @@ class DocumentSession extends ChangeNotifier {
       await engine.save(_document, before);
       final words = await work(before, after);
       if (words == 0) {
-        _delete(after);
+        dropFile(after);
         return 0;
       }
       if (_password != null) _newLock ??= (password: _password);
@@ -540,7 +553,7 @@ class DocumentSession extends ChangeNotifier {
       _changed();
       return words;
     } finally {
-      _delete(before);
+      dropFile(before);
     }
   });
 
@@ -552,7 +565,7 @@ class DocumentSession extends ChangeNotifier {
       final part = await engine.wholePage(from: from, password: _password, page: page, to: to);
       return (await PdfDocument.openFile(to), part);
     } finally {
-      _delete(from);
+      dropFile(from);
     }
   });
 
@@ -570,7 +583,7 @@ class DocumentSession extends ChangeNotifier {
       }
       return found;
     } finally {
-      _delete(from);
+      dropFile(from);
     }
   });
 
@@ -603,7 +616,7 @@ class DocumentSession extends ChangeNotifier {
     final gone = steps.sublist(0, steps.length - keep);
     steps.removeRange(0, steps.length - keep);
     for (final s in gone.whereType<_SnapshotStep>()) {
-      _delete(s.file);
+      dropFile(s.file);
     }
   }
 
@@ -661,7 +674,7 @@ class DocumentSession extends ChangeNotifier {
     unawaited(
       Future.delayed(const Duration(seconds: 2), () async {
         await old.dispose();
-        _delete(oldPath);
+        dropFile(oldPath);
       }),
     );
   }
@@ -688,7 +701,12 @@ class DocumentSession extends ChangeNotifier {
   Future<String> export({bool unlocked = false, bool fixed = false}) => _serial(() async {
     if (fixed) return _flat(unlocked: unlocked);
     final path = _folders.workFile();
-    await _write(path, unlocked: unlocked, packed: true);
+    try {
+      await _write(path, unlocked: unlocked, packed: true);
+    } catch (_) {
+      dropFile(path);
+      rethrow;
+    }
     return path;
   });
 
@@ -705,17 +723,23 @@ class DocumentSession extends ChangeNotifier {
 
   Future<String> _flat({required bool unlocked, bool forPrinter = false}) async {
     final path = _folders.workFile(), flat = _folders.workFile();
-    await _write(path, unlocked: true);
-    final copy = await PdfDocument.openFile(path);
     try {
-      await engine.flatten(copy, forPrinter: forPrinter);
-      await engine.save(copy, flat);
+      await _write(path, unlocked: true);
+      final copy = await PdfDocument.openFile(path);
+      try {
+        await engine.flatten(copy, forPrinter: forPrinter);
+        await engine.save(copy, flat);
+      } finally {
+        await copy.dispose();
+      }
+      await finishPdf(flat, password: unlocked ? null : _currentPassword, tight: _isTight);
+      return flat;
+    } catch (_) {
+      dropFile(flat);
+      rethrow;
     } finally {
-      await copy.dispose();
-      _delete(path);
+      dropFile(path);
     }
-    await finishPdf(flat, password: unlocked ? null : _currentPassword, tight: _isTight);
-    return flat;
   }
 
   /// Whether there are answers or marks on the pages that others could still change. Gives up on long documents after a
@@ -756,15 +780,18 @@ class DocumentSession extends ChangeNotifier {
     bool fixed = false,
     bool tight = false,
   }) async {
-    final from = await export(unlocked: true, fixed: fixed);
+    final from = await export(unlocked: true, fixed: fixed), made = <String>[];
     try {
-      final made = await work(from);
+      made.addAll(await work(from));
       for (final path in made) {
         await finishPdf(path, password: unlocked ? null : _currentPassword, tight: tight || _isTight);
       }
       return made;
+    } catch (_) {
+      made.forEach(dropFile);
+      rethrow;
     } finally {
-      _delete(from);
+      dropFile(from);
     }
   }
 
@@ -803,7 +830,7 @@ class DocumentSession extends ChangeNotifier {
   void holdOriginal(Future<void> done) => _held = done;
 
   void _dropOriginal() {
-    if (_original case final path?) _delete(path);
+    if (_original case final path?) dropFile(path);
     _original = null;
   }
 
@@ -828,7 +855,7 @@ class DocumentSession extends ChangeNotifier {
         if (!await put(path)) return false;
         _size = File(path).lengthSync();
       } finally {
-        _delete(path);
+        dropFile(path);
       }
       _isRedactedForGood = false;
       final last = _undo.indexWhere((s) => identical(s, _sealing));
@@ -866,28 +893,26 @@ class DocumentSession extends ChangeNotifier {
   Future<void> keepForRecovery() => _serial(() async {
     if (_disposed || !isDirty || _recoveredRevision == _revision) return;
     final revision = _revision, time = Stopwatch()..start();
-    // Half a file must never take the place of a whole one.
-    final partial = '${_recoveryFile.path}.part';
-    await _write(partial);
-    await File(partial).rename(_recoveryFile.path);
-    await _recoveryNote.writeAsString(jsonEncode(source.toJson()));
+    // Half a file must never take the place of a whole one. The note goes first, as nobody could tell whose work it is.
+    final partial = '${_recoveryFile.path}.part', note = '${_recoveryNote.path}.part';
+    try {
+      await _write(partial);
+      await File(note).writeAsString(jsonEncode(source.toJson()), flush: true);
+      await File(note).rename(_recoveryNote.path);
+      await File(partial).rename(_recoveryFile.path);
+    } catch (_) {
+      dropFile(partial);
+      dropFile(note);
+      rethrow;
+    }
     _recoveredRevision = revision;
     _keeping = time.elapsed;
   });
 
   Future<void> dropRecovery() async {
-    _delete(_recoveryFile.path);
-    _delete(_recoveryNote.path);
+    dropFile(_recoveryFile.path);
+    dropFile(_recoveryNote.path);
     _recoveredRevision = -1;
-  }
-
-  static void _delete(String path) {
-    try {
-      final f = File(path);
-      if (f.existsSync()) f.deleteSync();
-    } on FileSystemException {
-      // Still in use; Folders.sweep clears it on a later start.
-    }
   }
 
   void _notify() {
@@ -907,9 +932,9 @@ class DocumentSession extends ChangeNotifier {
         // Let the viewer finish its last frame with the document.
         await Future<void>.delayed(const Duration(milliseconds: 500));
         await _document.dispose();
-        _delete(_path);
+        dropFile(_path);
         for (final s in steps.whereType<_SnapshotStep>()) {
-          _delete(s.file);
+          dropFile(s.file);
         }
         await _held;
         _dropOriginal();

@@ -105,6 +105,9 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 - `try.sh NAME memory` counts what Linux's allocator holds on to, which can be 200 MB after a large scan. Start the app
   with `MALLOC_MMAP_THRESHOLD_=131072 MALLOC_TRIM_THRESHOLD_=131072` to see what it really uses. Then it stays level, over
   700 pages and 24 documents: about 320 MB for the library and 410 to 500 with a long document.
+- PDFium reads a whole file into memory while it measures the pages, and keeps the version before an edit for two seconds.
+  So a scan of 331 MB takes about that much to have open, and three times that at most while it is made searchable. To
+  measure it, call `malloc_trim` through `dart:ffi` once those seconds are over: what stays then is really in use.
 - Compare two versions of the code with a copy of the old file (`git show HEAD:file`), and check that the pictures differ.
   A `git stash` that quietly does nothing makes everything look the same.
 - `xdotool` is faster than any hand. A held key needs 0.2 seconds before the click, or the app hasn't seen it yet.
@@ -131,7 +134,13 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 - `MergeSemantics` around a card swallows the buttons in it, for screen readers as for `uiautomator`. Describe the card with
   one `Semantics`, and leave its buttons outside.
 - The other way round, two things in a `Stack` or `Row` without any borders of their own are read out as one: the page
-  counter and the document's name were "1 of 8, Page, report". `Semantics(container: true)` keeps a thing to itself.
+  counter and the document's name were "1 of 8, Page, report". `Semantics(container: true)` keeps a thing to itself. With a
+  button that doesn't say so either, the button becomes as large as the screen: "Done" was that in every dock.
+  `every_size_test.dart` looks for both on every main screen. A `Tooltip` does the same with its words: exclude those.
+- An emulator that has just started may be so busy that its own home screen hangs. "Pixel Launcher isn't responding" then
+  lies over everything, and nothing on the screen says what the test looks for. The script closes such messages.
+- `uiautomator` finds the heading of a dialog before the button of the same name. Prefer what is `clickable`, and look at
+  `enabled`: a button that can't be pressed is on the screen as well.
 - When Google Play services updates itself, Android 17 starts every app afresh that had one of its windows open, such as
   the scanner. In the log that is `PackageUpdateActivity`.
 - What Google Play sends is not an APK of ours but parts of the bundle. CI cuts it up in the same way, and Android 16 gets

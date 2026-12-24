@@ -32,6 +32,49 @@ void main() {
     expect(await said(read), 'There is not enough memory.');
   });
 
+  test('what is written over on Android comes back if that stops halfway', () async {
+    final folder = Directory.systemTemp.createTempSync('store');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    final theirs = File('${folder.path}/theirs.pdf')..writeAsStringSync('as it was');
+    final ours = File('${folder.path}/ours.pdf')..writeAsStringSync('as it is now');
+    final source = DocumentSource.file(theirs.path);
+    var room = true, roomToKeep = true;
+    messenger.setMockMethodCallHandler(files, (call) async {
+      final path = (call.arguments as Map)['path'] as String;
+      const full = 'There is not enough space left on this device.';
+      switch (call.method) {
+        case 'fetch' when !theirs.existsSync():
+          throw PlatformException(code: 'file', message: 'That file has been moved or deleted.');
+        case 'fetch' when !roomToKeep:
+          throw PlatformException(code: 'file', message: full);
+        case 'fetch':
+          theirs.copySync(path);
+        case 'store' when path == ours.path && !room:
+          theirs.writeAsStringSync('as it');
+          throw PlatformException(code: 'file', message: full);
+        case 'store':
+          File(path).copySync(theirs.path);
+      }
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(files, null));
+
+    room = false;
+    expect(await said(() => AndroidFiles().store(source, ours.path)), Files.noSpace);
+    expect(theirs.readAsStringSync(), 'as it was');
+    room = true;
+    roomToKeep = false;
+    expect(await said(() => AndroidFiles().store(source, ours.path)), Files.noSpace);
+    expect(theirs.readAsStringSync(), 'as it was');
+    roomToKeep = true;
+    await AndroidFiles().store(source, ours.path);
+    expect(theirs.readAsStringSync(), 'as it is now');
+    theirs.deleteSync();
+    await AndroidFiles().store(source, ours.path);
+    expect(theirs.readAsStringSync(), 'as it is now', reason: 'deleted meanwhile, so there is nothing to keep');
+    expect(folder.listSync(), hasLength(2), reason: 'nothing else stays');
+  });
+
   test('what a programming language says does not', () async {
     // Flutter answers like this when our code on Android breaks.
     answer(files, () => throw PlatformException(code: 'error', message: java));

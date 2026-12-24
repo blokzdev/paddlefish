@@ -85,7 +85,13 @@ class DocumentStore(private val context: Context) {
 
     fun copyIn(source: String, path: String) {
         val target = owned(path)
-        input(source.toUri()).use { from -> target.outputStream().use { from.copyTo(it) } }
+        try {
+            input(source.toUri()).use { from -> target.outputStream().use { from.copyTo(it) } }
+        } catch (e: IOException) {
+            // Half a file only takes up room, which may be what there was too little of.
+            target.delete()
+            throw e
+        }
     }
 
     fun copyOut(path: String, target: String) {

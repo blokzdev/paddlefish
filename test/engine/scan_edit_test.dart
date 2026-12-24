@@ -210,7 +210,7 @@ void main() {
     );
     file.objects[key] = body(file, value as PdfData);
     final to = tempPath('repacked-${n++}.pdf');
-    File(to).writeAsBytesSync(file.write());
+    file.save(to);
     return to;
   }
 

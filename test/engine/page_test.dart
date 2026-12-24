@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 import 'dart:ui' show Rect;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -88,7 +89,7 @@ void main() {
       '/Last': refs['Autumn']!,
       '/Count': const PdfAtom('3'),
     });
-    File(from).writeAsBytesSync(file.write());
+    file.save(from);
 
     Future<List<String>> chapters(List<int> kept) async {
       await engine.arrange(from: from, plan: kept.map(PageSlot.new).toList(), to: out);
@@ -119,7 +120,7 @@ void main() {
 
     // A broken outline that goes in circles still ends.
     entry('Autumn', 6, prev: 'Summer', next: 'Spring');
-    File(from).writeAsBytesSync(file.write());
+    file.save(from);
     expect(await chapters([1, 4, 6]), hasLength(4));
   });
 
@@ -459,6 +460,40 @@ void main() {
     final path = written('', size: '/MediaBox[0 0 612 792]/AP<</N 00 R>>/Rotate 90');
     final file = PlainPdf.parse(File(path).readAsBytesSync());
     expect('${file.dictOf(PdfRef(file.pageNumbers.single))!['/Rotate']}', '90');
+  });
+
+  test('writes a large document bit by bit, with everything where its index says', () async {
+    final doc = await open('report'), path = tempPath('large.pdf'), again = tempPath('large-again.pdf');
+    await engine.save(doc, path);
+    final file = PlainPdf.parse(File(path).readAsBytesSync()), chance = Random(1);
+    final large = [
+      for (var i = 0; i < 4; i++)
+        (Uint8List.fromList([for (var j = 0; j < 700000 + i; j++) chance.nextInt(256)]), PdfAtom('$i')),
+    ];
+    final added = [
+      for (final (bytes, i) in large) ...[
+        file.add(PdfData({}, bytes)),
+        file.add(<String, Object>{'/After': i}),
+      ],
+    ];
+    file
+      ..root['/Extra'] = added
+      ..save(again);
+
+    // PDFium would mend a wrong index without a word. This doesn't.
+    final back = PlainPdf.parse(File(again).readAsBytesSync());
+    expect(back.objects.keys, unorderedEquals(file.objects.keys));
+    for (final (i, (bytes, _)) in large.indexed) {
+      expect((back.resolve(added[i * 2])! as PdfData).bytes, bytes);
+      expect('${back.dictOf(added[i * 2 + 1])!['/After']}', '$i');
+    }
+
+    file.save(again, tight: true);
+    final tight = File(again).readAsBytesSync(), end = String.fromCharCodes(tight.sublist(tight.length - 40));
+    final index = int.parse(RegExp(r'startxref\s+(\d+)').firstMatch(end)![1]!);
+    expect(String.fromCharCodes(tight.sublist(index, index + 20)), matches(r'^\d+ 0 obj'));
+    expect(await onEngine(_same, (again, path, 1)), isTrue);
+    await doc.dispose();
   });
 
   test('packs a finished document tightly, and changes nothing else', () async {

@@ -126,7 +126,7 @@ RedactionReport redactFile({required String from, String? password, required Red
             if (count == null || count == 0) left.remove(n);
           }
         });
-        File(work).writeAsBytesSync(file.write(), flush: true);
+        file.save(work);
       }
     }
 
@@ -189,7 +189,7 @@ RedactionReport redactFile({required String from, String? password, required Red
     final words = {...what.words, for (final some in under.values) ...some.where(_isTelling)};
     tidyFields(file, keepsHidden: false);
     scrub(file, covered: under, words: words, chapters: chapters);
-    File(to).writeAsBytesSync(file.write(), flush: true);
+    file.save(to);
     final (:elsewhere, :unsearched) = _prove(to, what.areas, words);
     return RedactionReport(
       pictured: failed.toList()..sort(),

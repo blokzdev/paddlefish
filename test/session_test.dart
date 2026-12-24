@@ -92,6 +92,31 @@ void main() {
     s.dispose();
   });
 
+  test('nothing stays behind of what failed', () async {
+    List<String> left() => [
+      for (final f in Directory(folders.work).listSync().followedBy(Directory(folders.recovery).listSync()))
+        if (!f.path.endsWith('claimed')) f.path,
+    ];
+    await expectLater(open('test/fixtures/locked.pdf'), throwsA(isA<PasswordNeeded>()));
+    await expectLater(open('test/fixtures/none.pdf'), throwsA(isA<FileAccessException>()));
+    expect(left(), isEmpty);
+
+    final s = await open(original.path);
+    final before = left();
+    await expectLater(s.rearrange('Move', [const PageSlot(99)]), throwsA(isA<EngineException>()));
+    await expectLater(
+      s.redact(
+        const Redaction({
+          99: [PdfRect(0, 10, 10, 0)],
+        }),
+      ),
+      throwsA(isA<EngineException>()),
+    );
+    await expectLater(s.derive((_) => throw const EngineException('No.')), throwsA(isA<EngineException>()));
+    expect(left(), before);
+    s.dispose();
+  });
+
   test('unsaved work can be recovered', () async {
     final s = await open(original.path);
     await s.changeMarks('Add', MarkupChange(add: [box('a')]));

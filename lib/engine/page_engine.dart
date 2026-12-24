@@ -115,7 +115,7 @@ void arrangePages({required String from, String? password, required List<PageSlo
         tidyTags(file);
       }
       file.dropUnused();
-      File(to).writeAsBytesSync(file.write(), flush: true);
+      file.save(to);
     }
 
     // Each source stays open until everything is saved.
@@ -319,7 +319,7 @@ int shrinkFile(String from, String to, {required int dpi, required int quality})
       ..bytes = photo.jpeg;
     changed++;
   }
-  File(to).writeAsBytesSync(file.write(), flush: true);
+  file.save(to);
   return changed;
 }
 

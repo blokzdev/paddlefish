@@ -366,14 +366,19 @@ Future<void> splitDocument(BuildContext context, ViewerModel viewer) async {
     'Splitting',
     () => session.derive((from) async {
       final made = <String>[];
-      for (final part in parts) {
-        final to = services.folders.workFile();
-        await services.engine.arrange(
-          from: from,
-          plan: [for (var n = part.from; n <= part.to; n++) PageSlot(n)],
-          to: to,
-        );
-        made.add(to);
+      try {
+        for (final part in parts) {
+          final to = services.folders.workFile();
+          await services.engine.arrange(
+            from: from,
+            plan: [for (var n = part.from; n <= part.to; n++) PageSlot(n)],
+            to: to,
+          );
+          made.add(to);
+        }
+      } catch (_) {
+        made.forEach(dropFile);
+        rethrow;
       }
       return made;
     }),

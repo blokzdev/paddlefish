@@ -6,7 +6,7 @@
 library;
 
 import 'dart:convert';
-import 'dart:io' show zlib;
+import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -76,6 +76,26 @@ class PdfOp {
 }
 
 double asNumber(Object? value) => value is PdfAtom ? double.tryParse(value.text) ?? 0 : 0;
+
+/// A file being written, which knows how far it is.
+class _Out {
+  _Out(this._file);
+  final RandomAccessFile _file;
+  final _waiting = BytesBuilder(copy: false);
+  var _written = 0;
+
+  int get length => _written + _waiting.length;
+
+  void add(Uint8List bytes) {
+    _waiting.add(bytes);
+    if (_waiting.length > 1 << 20) empty();
+  }
+
+  void empty() {
+    _written += _waiting.length;
+    _file.writeFromSync(_waiting.takeBytes());
+  }
+}
 
 class PlainPdf {
   PlainPdf._(this._head, this.objects, this.trailer);
@@ -205,12 +225,25 @@ class PlainPdf {
     objects.removeWhere((number, _) => !seen.contains(number));
   }
 
-  /// Writes the file. Every string and stream goes through [seal], except in the object [open].
+  /// Writes the file to [path], bit by bit, because a large scan may not fit into a phone's memory twice. Every string and
+  /// stream goes through [seal], except in the object [open].
   ///
   /// [tight] packs the small things together and the rest by itself, which any reader since 2003 understands. We can't
   /// read that back, so it is for files that are finished.
-  Uint8List write({Uint8List Function(Uint8List data)? seal, int? open, bool tight = false}) {
-    final out = BytesBuilder(copy: false)..add(tight ? _newerHead : _head);
+  void save(String path, {Uint8List Function(Uint8List data)? seal, int? open, bool tight = false}) {
+    final file = File(path).openSync(mode: FileMode.write);
+    try {
+      final out = _Out(file);
+      _write(out, seal, open, tight);
+      out.empty();
+      file.flushSync();
+    } finally {
+      file.closeSync();
+    }
+  }
+
+  void _write(_Out out, Uint8List Function(Uint8List data)? seal, int? open, bool tight) {
+    out.add(tight ? _newerHead : _head);
     final offsets = <int, int>{};
     void put(int number, Object value, Uint8List Function(Uint8List)? s) {
       offsets[number] = out.length;
@@ -242,8 +275,7 @@ class PlainPdf {
       }
     }
     if (tight) {
-      _writeTightIndex(out, offsets, small, (number, value) => put(number, value, seal));
-      return out.takeBytes();
+      return _writeTightIndex(out, offsets, small, (number, value) => put(number, value, seal));
     }
     final index = out.length, last = offsets.keys.fold(0, max);
     final table = StringBuffer('xref\r\n0 ${last + 1}\r\n0000000000 65535 f\r\n');
@@ -257,7 +289,6 @@ class PlainPdf {
     out
       ..add(end.takeBytes())
       ..add(ascii.encode('\r\nstartxref\r\n$index\r\n%%EOF\r\n'));
-    return out.takeBytes();
   }
 
   /// Packing things together came with PDF 1.5.
@@ -273,12 +304,7 @@ class PlainPdf {
   }
 
   /// Writes the objects [small], many to a stream, and then where everything is: at one of [offsets], or in a stream.
-  void _writeTightIndex(
-    BytesBuilder out,
-    Map<int, int> offsets,
-    List<int> small,
-    void Function(int number, Object value) put,
-  ) {
+  void _writeTightIndex(_Out out, Map<int, int> offsets, List<int> small, void Function(int number, Object value) put) {
     PdfAtom atom(Object value) => PdfAtom('$value');
     final homes = <int, (int stream, int index)>{};
     var last = objects.keys.fold(0, max);

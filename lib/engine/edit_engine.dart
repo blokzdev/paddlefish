@@ -188,7 +188,7 @@ EditReport _make({
         return (report, touched);
       });
       file.dropUnused();
-      File(to).writeAsBytesSync(file.write(), flush: true);
+      file.save(to);
       withFile(to, (after) {
         if (!looksTheSame(after, before, edit.page, areas)) throw const _TooOdd();
       });
@@ -238,7 +238,7 @@ int settleScans({
     }
   }
   file.dropUnused();
-  File(to).writeAsBytesSync(file.write(), flush: true);
+  file.save(to);
   withFile(to, (after) {
     for (final n in pages) {
       if (!looksTheSame(after, before, n, const [])) throw const _TooOdd();

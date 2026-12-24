@@ -31,6 +31,9 @@ void main() {
       File('${folders.recovery}/$name-1.pdf').writeAsStringSync('');
       File('${folders.recovery}/$name-1.json').writeAsStringSync(jsonEncode(DocumentSource.file(name).toJson()));
     }
+    // Cut off while they were being written. The second is still at it.
+    final cut = File('${folders.recovery}/ended-2.pdf.part')..writeAsStringSync('');
+    final writing = File('${folders.recovery}/open-2.pdf.part')..writeAsStringSync('');
     List<String> offered() => [for (final r in RecoveredDocument.all(folders)) r.source.uri]..sort();
 
     // A lock only keeps other programs out, so it takes another program to hold one.
@@ -47,12 +50,15 @@ void main() {
     expect(starting.existsSync(), isTrue);
     expect(ended.parent.existsSync(), isFalse);
     expect(loose.existsSync(), isFalse);
+    expect((cut.existsSync(), writing.existsSync()), (false, true));
+    expect(offered(), ['ended'], reason: 'unsaved work stays until someone decides');
 
     other.stdin.writeln();
     await other.exitCode;
     expect(offered(), ['ended', 'open']);
     await folders.sweep();
     expect(open.parent.existsSync(), isFalse);
+    expect(writing.existsSync(), isFalse);
     expect(mine.existsSync(), isTrue);
   });
 }
