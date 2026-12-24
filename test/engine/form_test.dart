@@ -142,6 +142,16 @@ void main() {
     await doc.dispose();
   });
 
+  test('a page that is cut off is not made final without its marks', () async {
+    for (final (code, isWhole) in [('0 g 9 9 9 9 re f', true), ('0 g 9 9 9 9 re f [ /cut', false)]) {
+      final doc = await PdfDocument.openFile(written(code));
+      const box = Markup(id: 'a', type: MarkupType.rectangle, page: 1, rect: PdfRect(100, 200, 150, 150));
+      await const Engine(testFonts).applyMarkup(doc, const MarkupChange(add: [box]));
+      await expectLater(const Engine(testFonts).flatten(doc), isWhole ? completes : throwsA(isA<EngineException>()));
+      await doc.dispose();
+    }
+  });
+
   test('a choice that was not made stays that way on a page made final', () async {
     String radio(int x, String more) =>
         '<</Type/Annot/Subtype/Widget/FT/Btn/Ff 49152/T(r)/F 4/Rect[$x 700 ${x + 20} 720]/AP<</N<</one 6 0 R>>>>$more>>';

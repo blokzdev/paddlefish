@@ -220,6 +220,9 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   `hasSlipped` counts how many lie on bare paper: 19% or more there, at most 3% in every other file.
 - PDFium's flattening takes a page at its word: it ignores a page size stated once for all pages, honors a crop larger
   than the paper, and ticks a box whose state isn't stated. `_stateSize` and `flattenPages` settle all three first.
+- A page may end in the middle of an instruction, as in a download that was cut off. It looks fine, but swallows whatever is
+  added after it, so a final copy lost its marks and signature without a word. `flattenPages` checks that they arrived.
+- In a final copy, marks lie over the fields they were put on, while the open form draws fields last. That isn't a loss.
 - PDFium leaves half a pointer (`/N 00 R`) where a reference led nowhere. Other readers skip it, and so does `PlainPdf`.
 - `PdfPage.render` draws form fields and `FPDF_RenderPageBitmap` alone doesn't. Compare pages drawn the same way.
 - The passes over a collection take one core each. `PART=0 OF=3` and so on share the work between three.

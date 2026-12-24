@@ -352,11 +352,20 @@ void flattenDocument(FPDF_DOCUMENT doc) {
 void flattenPages(FPDF_DOCUMENT doc, Iterable<int> pages) {
   _settleFields(doc, pages);
   for (final n in pages) {
-    withPage(doc, n, (page) {
+    final done = withPage(doc, n, (page) {
       settleAppearances(page);
-      if (pdf.FPDFPage_Flatten(page, 0) == 0) throw const EngineException('A page could not be made final.');
+      return pdf.FPDFPage_Flatten(page, 0);
     });
+    // They go in as a drawing at the end. A page cut off in the middle of an instruction swallows that.
+    if (done == FLATTEN_FAIL || done == FLATTEN_SUCCESS && !withPage(doc, n, _endsInDrawing)) {
+      throw EngineException("Page $n is damaged in a way that keeps it from being made final. Nothing was changed.");
+    }
   }
+}
+
+bool _endsInDrawing(FPDF_PAGE page) {
+  final last = pdf.FPDFPage_GetObject(page, pdf.FPDFPage_CountObjects(page) - 1);
+  return last != nullptr && pdf.FPDFPageObj_GetType(last) == FPDF_PAGEOBJ_FORM;
 }
 
 /// Gives the fields on [pages] the look that the app shows. In a file they may still have that of an older answer, or none
