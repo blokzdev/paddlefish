@@ -406,7 +406,7 @@ def go_through_photos(has_camera):
     choose('paper.jpg')
     if has_camera:
         find('Page 2 of 2', APP, 60)
-        tap('Page 1$', APP)
+        tap('Page 1(, needs a look)?$', APP)
         tap('Remove$', APP)
         find('Page 1 was removed', APP)
     find('Page 1 of 1', APP, 60)
