@@ -143,8 +143,8 @@ class Stage {
     await tester.binding.setSurfaceSize(size);
     final ratio = tester.view.devicePixelRatio;
     tester.view.physicalSize = size * ratio;
-    // The room a phone's status bar and gesture bar take.
-    final bars = size.shortestSide < 600 || defaultTargetPlatform == TargetPlatform.android;
+    // The room Android's status bar and gesture bar take. Without a word on the platform, a large size is a window on Windows.
+    final bars = size.shortestSide < 600 || debugDefaultTargetPlatformOverride == TargetPlatform.android;
     tester.view.padding = bars ? FakeViewPadding(top: 28 * ratio, bottom: 24 * ratio) : FakeViewPadding.zero;
   }
 
