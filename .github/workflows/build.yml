@@ -119,10 +119,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { android: 24, system: google_apis }
-          - { android: 34, system: google_apis }
-          - { android: 36, system: google_apis_playstore }
-          - { android: '37.2', system: google_apis_playstore_ps16k }
+          # Android 7 stops for good while starting if it has 4 GB.
+          - { android: 24, system: google_apis, memory: 2048M }
+          - { android: 34, system: google_apis, memory: 4096M }
+          - { android: 36, system: google_apis_playstore, memory: 4096M }
+          - { android: '37.2', system: google_apis_playstore_ps16k, memory: 4096M }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -146,7 +147,7 @@ jobs:
           target: ${{ matrix.system }}
           arch: x86_64
           profile: pixel_6
-          ram-size: 4096M
+          ram-size: ${{ matrix.memory }}
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated
           script: tool/smoke/android.py
       - uses: actions/upload-artifact@v7

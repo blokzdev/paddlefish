@@ -149,8 +149,9 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   are copied under their own names first. A name can have 255 *bytes*, which in Hindi is 85 letters.
 - Java's words for a failure of our own code reach Dart as `PlatformException(error, …)`. They are for the log, not for
   people: `FileAccessException.from`.
-- `adb shell` may hang for good while an old Android starts, and the emulator action waits for it until the job's time is up.
-  A loop in the workflow ends such calls, and the action asks again.
+- Android 7's emulator stops for good while starting if it has 4 GB of memory, without a word: every `adb shell` just hangs,
+  and the emulator action waits for it until the job's time is up. With 2 GB it starts in a minute. (Found by starting it
+  in six ways at once in a workflow of its own, which takes two minutes. Do that sooner.)
 - `uiautomator dump` works on Flutter: asking for it switches on the descriptions for screen readers, which are then in
   `content-desc`. That is how `tool/smoke/android.py` presses buttons in a release build.
 - `tool/smoke/` prints its figures in the logs of `on-android` and `windows`. In December 2026: Android starts in 1.0 to
