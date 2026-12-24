@@ -167,6 +167,11 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 - Google's scanner says `UNSUPPORTED` on devices with less than 1.7 GB of memory, and that is for good. Anything else may
   pass: it is fetched at the first call, which takes seconds to minutes. Asked again while it is being put together, it opens
   and says "Something went wrong. Try again later" by itself. The next try works.
+- An emulator may drop its connection once more right after it says that it has started ("device offline"), Android 17's
+  more often than not. Whatever was being asked is lost with it, without an error that stands out. If it is the install,
+  nothing works after that, and the pictures show an empty home screen: `tool/smoke/android.py` repeats it until it says
+  "Success". If it is the first key press of the action that starts the emulator, that ends with exit code 255 before the
+  script has begun: `androids` starts it a second time then, and only then.
 - Android 7's emulator stops for good while starting if it has 4 GB of memory, without a word: every `adb shell` just hangs,
   and the emulator action waits for it until the job's time is up. With 2 GB it starts in a minute. (Found by starting it
   in six ways at once in a workflow of its own, which takes two minutes. Do that sooner.)

@@ -634,15 +634,25 @@ def install():
     parts = [str(p) for p in sorted((ROOT / 'build/parts').glob('*.apk'))]
     if parts:
         print('In parts:', ', '.join(Path(p).stem for p in parts))
-        return adb('install-multiple', *parts).strip()
-    return adb('install', str(ROOT / 'build/app/outputs/flutter-apk/app-x86_64-release.apk')).strip()
+        command = ['adb', 'install-multiple', *parts]
+    else:
+        command = ['adb', 'install', str(ROOT / 'build/app/outputs/flutter-apk/app-x86_64-release.apk')]
+    # A device that has just started may drop its connection once more, and what is being installed with it.
+    for _ in range(5):
+        adb('wait-for-device')
+        done = subprocess.run(command, capture_output=True, text=True, timeout=300)
+        print(done.stdout.strip(), done.stderr.strip(), flush=True)
+        if 'Success' in done.stdout:
+            return
+        time.sleep(10)
+    sys.exit("The app can't be installed.")
 
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     wanted = sys.argv[1:]
     adb('uninstall', APP)
-    print(install())
+    install()
     calm_down()
     adb('logcat', '-c')
     with (OUT / 'android.log').open('wb') as log:

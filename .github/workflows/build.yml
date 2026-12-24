@@ -140,8 +140,12 @@ jobs:
       # finding itself.)
       - name: Give up on questions that hang
         run: nohup sh -c "while sleep 10; do pkill --older 30 -f 'emulator-5554[ ]shell'; done" > /dev/null 2>&1 &
-      - uses: reactivecircus/android-emulator-runner@v2
-        with:
+      # Android may drop its connection once more just after it has started, and then this ends before the check has begun.
+      # Only that gets a second chance: a check that went wrong is a reason to look.
+      - id: first
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with: &device
           api-level: 36
           system-image-api-level: ${{ matrix.android }}
           target: ${{ matrix.system }}
@@ -150,6 +154,12 @@ jobs:
           ram-size: ${{ matrix.memory }}
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           script: tool/smoke/android.py
+      - name: Say if the check itself went wrong
+        if: steps.first.outcome == 'failure' && hashFiles('build/smoke/android.log') != ''
+        run: exit 1
+      - uses: reactivecircus/android-emulator-runner@v2
+        if: steps.first.outcome == 'failure'
+        with: *device
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: 'pictures-android-${{ matrix.android }}', path: build/smoke, if-no-files-found: ignore }
