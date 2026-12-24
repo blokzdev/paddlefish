@@ -1,0 +1,42 @@
+# For now: finds out how Android 7 takes touches and how to get through Google's scanner. Goes away once that is known.
+name: Look
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/look.yml', 'tool/try7/**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { android: 24, system: google_apis, memory: 2048M, what: seven }
+          - { android: 36, system: google_apis_playstore, memory: 4096M, what: scan }
+          - { android: '37.2', system: google_apis_playstore_ps16k, memory: 4096M, what: scan }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: paddlefish-android, path: build/app/outputs/flutter-apk, run-id: 51534205311, github-token: '${{ github.token }}' }
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - run: nohup sh -c "while sleep 10; do pkill --older 30 -f 'emulator-5554[ ]shell'; done" > /dev/null 2>&1 &
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          system-image-api-level: ${{ matrix.android }}
+          target: ${{ matrix.system }}
+          arch: x86_64
+          profile: pixel_6
+          ram-size: ${{ matrix.memory }}
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated
+          script: python3 tool/try7/look.py ${{ matrix.what }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: 'look-${{ matrix.android }}', path: build/smoke, if-no-files-found: ignore }
