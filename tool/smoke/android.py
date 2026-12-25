@@ -87,7 +87,14 @@ def screen():
 
 
 def clear_the_way(things):
-    """Closes what the device says about another app that hangs. If ours does, that is what we are here for."""
+    """Closes what the device says about another app that hangs, and lets the camera have what it asks for. If it is about
+    ours, that is what we are here for."""
+    if question := next((t for t in things if re.search('packageinstaller|permissioncontroller', t.app) and t.words), None):
+        if 'Paddlefish' in question.words[0]:
+            raise Failed(f'Paddlefish needs no permission: {question.words[0]}')
+        print(f'  In the way: {question.words[0]}', flush=True)
+        yes = next((t for t in things if any(re.match('(?i)(allow|while using the app)$', w) for w in t.words)), None)
+        return yes.tap() if yes else back()
     for thing in things:
         for words in thing.words if thing.app == 'android' else []:
             if re.search(r"isn.t responding|keeps stopping|has stopped", words):
@@ -247,15 +254,27 @@ def find_file(name):
     """A file in Android's own file picker, which may have to be led to it, or down to where it is."""
     find_app(FILES)
     words = re.escape(name)
-    if found := look_for(words, FILES, 5):
+    if found := at_rest(words, 5):
         return found
     go_to_downloads()
     for _ in range(5):
-        if found := look_for(words, FILES, 4):
+        if found := at_rest(words, 4):
             return found
         wide, tall = max(t.right for t in screen()), max(t.bottom for t in screen())
         shell(f'input swipe {wide // 2} {tall * 3 // 4} {wide // 2} {tall // 3} 400')
     raise Failed(f'The file picker does not show {name}')
+
+
+def at_rest(words, seconds):
+    """A file once it stays where it is. The picker shows what it knows at first, and puts more in between later."""
+    found = look_for(words, FILES, seconds)
+    for _ in range(10):
+        time.sleep(0.7)
+        again = found and look_for(words, FILES, seconds)
+        if not again or again.middle == found.middle:
+            return again
+        found = again
+    return found
 
 
 def choose(name):
@@ -322,6 +341,7 @@ def scanning():
                 seen = 'pictures'
             if seen:
                 break
+            clear_the_way(on_screen)
             time.sleep(1)
         expect(seen, 'Neither the scanner nor the camera, nor a word about it')
         if seen == 'scanner' or last:
@@ -595,7 +615,7 @@ def combining():
     tap('Combine files')
     find_file('1-first.pdf').hold()
     time.sleep(1)
-    tap(r'1-second\.pdf', FILES)
+    choose('1-second.pdf')
     tap('(?i)(select|open)$', FILES)
     find('1-first', APP)
     find('1-second', APP)
