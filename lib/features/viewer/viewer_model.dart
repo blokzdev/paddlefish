@@ -664,14 +664,14 @@ class ViewerModel extends ChangeNotifier {
     if (!await finishTyping() || !context.mounted) return;
     markup.select(null);
     form.leave();
-    final done = await attemptSlowly(context, 'Making final', () async {
+    final done = await attemptSlowly(context, 'Flattening', () async {
       if (session.fields.isEmpty && !await session.hasLooseParts(patient: true)) return false;
       await session.edit('Flatten', session.engine.flatten);
       return true;
     });
     if (done == null || !context.mounted) return;
     if (!done) return say(context, 'This document has no form answers, signatures or annotations.');
-    sayDone(context, 'Made final. Save to finish.');
+    sayDone(context, 'Flattened. Save to finish.');
   }
 
   /// Empties the form.

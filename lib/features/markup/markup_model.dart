@@ -123,7 +123,7 @@ class MarkupModel extends ChangeNotifier {
     } else if (selected case final m?) {
       var next = style.applyTo(m);
       if (m.type == MarkupType.text) next = await fitText(next);
-      await _change('Restyle', MarkupChange(remove: [m], add: [next]));
+      await _change('Change style', MarkupChange(remove: [m], add: [next]));
     } else {
       notifyListeners();
     }

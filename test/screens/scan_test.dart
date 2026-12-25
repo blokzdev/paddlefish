@@ -353,7 +353,7 @@ void main() {
     await stage.waitFor(called('Page 1 of 1'));
     await stage.tapTip('Add pictures');
     await stage.waitFor(called('Page 2 of 3'));
-    await stage.waitFor(find.text('Blurred. Retake'));
+    await stage.waitFor(find.text('Blurred photo. Retake'));
     await stage.waitFor(called('Page 3, check this page'));
     tester.platformDispatcher.textScaleFactorTestValue = 1.6;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);

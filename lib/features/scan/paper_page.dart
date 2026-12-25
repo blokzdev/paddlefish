@@ -402,8 +402,8 @@ class _PaperPageState extends State<PaperPage> {
   /// What would make a better page of [sheet], if anything.
   (IconData, String, VoidCallback)? _advice(Sheet sheet) => sheet.isBlurred
       ? _services.files.canTakePhotos
-            ? (Icons.replay_rounded, 'Blurred. Retake', () => _retake(sheet))
-            : (Icons.delete_outline_rounded, 'Too blurred', _remove)
+            ? (Icons.replay_rounded, 'Blurred photo. Retake', () => _retake(sheet))
+            : (Icons.delete_outline_rounded, 'Blurred photo. Remove', _remove)
       : sheet.isSettled
       ? null
       : (Icons.crop_free_rounded, 'Edges not detected', _setCorners);
@@ -437,7 +437,7 @@ class _PaperPageState extends State<PaperPage> {
       DockButton(
         icon: Icons.auto_fix_high_outlined,
         label: 'Clean',
-        name: 'Whiten the paper',
+        name: 'Clean the background',
         compact: compact,
         selected: sheet.isClean,
         onPressed: isReady

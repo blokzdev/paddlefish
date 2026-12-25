@@ -156,7 +156,7 @@ class _FindSheetState extends State<_FindSheet> {
     final rows = _isSearching ? _matches(context) : _details(context);
     final (add, remove) = _changes;
     return SheetBody.list(
-      title: 'Find content to redact',
+      title: 'Find text to redact',
       above: _isAllScans
           ? null
           : Padding(
@@ -441,7 +441,7 @@ Future<void> showMarked(BuildContext context, ViewerModel viewer) {
           return SpotRow(
             s,
             value: model.spots.contains(s),
-            fallback: under.isEmpty ? 'A box' : 'A box over "$under"',
+            fallback: under.isEmpty ? 'Area' : 'Area over "$under"',
             onChanged: (on) => on ? model.add([s]) : model.remove(s),
             onTap: () {
               Navigator.pop(sheet);

@@ -42,7 +42,7 @@ const tools: [string, IconName, string][] = [['mark', 'mark', 'Annotate'], ['sig
       <div class="tool" data-for="edit" hidden><p>Click the text and fix the typo</p></div>
       <div class="tool" data-for="redact" hidden><p>Drag over what is private, or choose Find</p><span class="places"></span><button class="text find" type="button">Find</button><button class="button cut" type="button">Redact</button></div>
       <div class="tool" data-for="view" hidden><p>Page color</p>
-        <div class="dots">{['white', 'warm', 'night'].map((c, i) => <button type="button" data-paper-is={c} aria-label={`${c[0].toUpperCase()}${c.slice(1)} paper`} aria-pressed={i === 0 ? 'true' : 'false'}></button>)}</div>
+        <div class="dots">{[['white', 'White'], ['warm', 'Sepia'], ['night', 'Dark']].map(([c, name], i) => <button type="button" data-paper-is={c} aria-label={name} aria-pressed={i === 0 ? 'true' : 'false'}></button>)}</div>
       </div>
       <div class="dock" role="group" aria-label="Tools">
         {tools.map(([id, icon, name], i) => <button type="button" data-tool={id} aria-pressed={i === 0 ? 'true' : 'false'}><Icon name={icon} /><span>{name}</span></button>)}

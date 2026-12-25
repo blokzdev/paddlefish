@@ -21,7 +21,7 @@ Future<void> showSelectionMenu(ViewerModel viewer, Rect from) async {
     width: 260,
     choices: [
       if (!context.isWide)
-        SheetChoice(() => viewer.markSelection(MarkTool.strikeout), MarkTool.strikeout.icon, 'Strike out'),
+        SheetChoice(() => viewer.markSelection(MarkTool.strikeout), MarkTool.strikeout.icon, 'Strikethrough'),
       if (!context.isRoomy) SheetChoice(viewer.redactSelection, Icons.visibility_off_outlined, 'Redact'),
       ?_searchFor(viewer),
       SheetChoice(all, Icons.select_all_rounded, 'Select all text'),

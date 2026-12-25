@@ -243,8 +243,8 @@ Future<void> _showReport(BuildContext context, ViewerModel viewer, RedactionRepo
         if (pages.isNotEmpty)
           _Line(
             Icons.image_outlined,
-            pages.length == 1 ? 'Page ${pages.single} is now a picture' : '${_cap(_pages(pages))} are now pictures',
-            'Text can no longer be selected there.',
+            pages.length == 1 ? 'Page ${pages.single} was converted to a picture' : '${_cap(_pages(pages))} were converted to pictures',
+            'The text of a picture cannot be selected or searched.',
           ),
         const SizedBox(height: Gap.m),
         FilledButton(

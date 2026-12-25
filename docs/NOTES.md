@@ -342,6 +342,8 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   challenge 1 (CC BY 4.0, on Zenodo): videos of 30 sheets on five tables, one of them full of pens and cables. It isn't in
   the repository. Photos of a table without a sheet and photos filled by a sheet belong to it: a rule that finds more paper
   also finds more where there is none.
+- Where paper fills the photo, its writing looks like a sheet. An unsure guess is dropped if the color is the same on both
+  sides of one of its edges (`_goesOn`). Measured: 25 of 30 wrong guesses go, and 1 good one of 6 on difficult photos.
 - The shape of a sheet can only be worked out from a photo that wasn't cropped, as the middle of the photo has to be the
   middle of what the camera saw. Test photos must not be cut out of larger ones.
 - What is see-through in a picture is black in its colors. Mind `a` when looking for ink or light.

@@ -23,7 +23,7 @@ const _shortcuts = {
     'Next and previous match': 'F3, Shift F3',
     'Add bookmark': 'Ctrl B',
     'Open context menu': 'Shift F10',
-    'Between pages and bars': 'F6',
+    'Switch between page and toolbars': 'F6',
   },
   'Zoom': {'Zoom in and out': 'Ctrl +, Ctrl −', 'Fit page': 'Ctrl 0', 'Actual size': 'Ctrl 1', 'Fit width': 'Ctrl 2'},
   'Editing': {

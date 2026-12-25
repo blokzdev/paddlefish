@@ -78,7 +78,7 @@ export async function play(page, say, { touch, moves, audit }) {
   need((await undo.isDisabled()) && (await redo.isDisabled()), 'could bring redacted words back');
 
   await tool('View');
-  await press(device.getByRole('button', { name: 'Night paper' }));
+  await press(device.getByRole('button', { name: 'Dark', exact: true }));
   need((await device.locator('.sheet').getAttribute('data-paper')) === 'night', "doesn't change the paper");
   // Below the surface the bar at the top is dark as well.
   const sea = page.locator('.more');
@@ -160,7 +160,7 @@ const scenes = {
   'Annotate': ['Highlights, drawings and comments', "doesn't highlight", (d) => d.querySelectorAll('.yellow.word').length === 3 && d.querySelectorAll('.green.word').length === 3 && d.querySelectorAll('.pink.word').length === 2],
   Redact: ['Black out', "doesn't redact", (d) => d.querySelectorAll('.word.box').length === 3 && !/555-0132|example\.com/.test(d.innerHTML)],
   Pages: ['Put pages in order', "doesn't put the pages in order", (d) => d.querySelector('.list i').textContent === '2' && d.querySelectorAll('.gone').length === 1],
-  Read: ['dark paper', "doesn't end on dark paper", (d) => d.querySelector('.sheet').dataset.paper === 'night'],
+  Read: ['dark pages', "doesn't end on dark pages", (d) => d.querySelector('.sheet').dataset.paper === 'night'],
 };
 export const names = Object.keys(scenes);
 
