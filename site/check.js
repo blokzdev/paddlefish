@@ -8,7 +8,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join } from 'node:path';
 import { chromium } from 'playwright-core';
-import { names, play, read, show } from './play.js';
+import { names, play, read, scan, show } from './play.js';
 
 const root = new URL('.', import.meta.url).pathname;
 const dist = join(root, process.env.DIST ?? 'dist');
@@ -94,7 +94,7 @@ async function look(path, { width, colorScheme, moves = false, scripts = true, o
   if (path === '/') {
     try {
       if (scripts && (only || !moves)) await show(page, say, { touch, moves, audit: moves ? undefined : audit, only });
-      if (scripts && !only) await play(page, say, { touch, moves, audit: moves ? undefined : audit });
+      if (scripts && !only) for (const use of [play, scan]) await use(page, say, { touch, moves, audit: moves ? undefined : audit });
       if (!scripts) await read(page, say);
     } catch (e) {
       say(`can't be used: ${e.message.split('\n').slice(0, 3).join(' ')}`);
@@ -105,8 +105,8 @@ async function look(path, { width, colorScheme, moves = false, scripts = true, o
 }
 
 const looks = [
-  // Seven scenes take a minute, so several browsers share them.
-  ...[1280, 390].flatMap((width) => [names.slice(0, 2), names.slice(2, 5), names.slice(5), undefined].map((only) => ['/', { width, colorScheme: 'light', moves: true, only }])),
+  // The scenes take a minute, so several browsers share them.
+  ...[1280, 390].flatMap((width) => [names.slice(0, 2), names.slice(2, 4), names.slice(4), undefined].map((only) => ['/', { width, colorScheme: 'light', moves: true, only }])),
   ['/', { width: 1280, colorScheme: 'light', scripts: false }], ['/', { width: 320, colorScheme: 'dark' }], ['/', { width: 1000, colorScheme: 'light' }],
   ...[...paths, '/lost'].flatMap((path) => [[path, { width: 1280, colorScheme: 'light' }], [path, { width: 360, colorScheme: 'dark' }]]),
 ];

@@ -28,12 +28,12 @@ quiet, smooth, streamlined, with the tool appearing exactly when it is needed.
 
 ## The website
 
-The app's own look, with more air. The first page is short: the phone, a list of what else there is, the download. Whatever
-wants a section of its own has to say something the phone can't show. Guides use the exact words of the app, so when one
-changes, look for it in `site/src/guides`.
+The app's own look, with more air. The first page is short: the phone, a list of what else there is, a scanner to try, the
+download. Whatever wants a section of its own has to say something the phone can't show. Guides use the exact words of the
+app, so when one changes, look for it in `site/src/guides`.
 
-**The phone plays, until you take it.** Seven short scenes, one for each thing people come for, on the same document and
-with the same buttons a visitor gets. A finger shows what is done.
+**The phone plays, until you take it.** Six short scenes, one for each thing people come for, on the same document and with
+the same buttons a visitor gets. A finger shows what is done.
 
 - One round by itself, then it rests. A scene that somebody picked plays alone. Its name is a tab that fills up as it
   plays, and next to the names is the button to pause. Out of sight, it stands still.
@@ -42,9 +42,20 @@ with the same buttons a visitor gets. A finger shows what is done.
 - With "reduce motion" nothing plays: picking a scene shows how it ends.
 - A scene is ten seconds at most, ends on something to look at, and shows nothing the app can't do.
 
+**Paper to PDF is done by hand.** Below the river is a table with three papers, and a phone to hold over them.
+
+- The phone's screen is a hole, so what is in it is the table itself. Corners reach for the page that is in sight and end up
+  on its own, whichever way it lies. Whoever holds still gets the picture, as with the real scanner.
+- With a mouse the phone moves. With a finger the table slides under it, because a phone would hide the table on a phone.
+  With the keyboard, or a tap, one picks a page.
+- The first page is scanned without anyone asking, once, to show what this is. The others are the visitor's.
+- It ends with what the scan is good for: one PDF, and a word that is found in it, marked as in the app.
+- It shows what Google's scanner does by itself: find the edges, take the picture, lay the page straight. No creases that
+  vanish and no stains that are wiped away.
+
 **One river runs down the page.** It stays at the foot of the screen while the document passes. The boat sails across, the
-sun goes down, and then you are below the surface, where the other tools are. At the bottom the sheet folds into the fish.
-Everything is flat cut paper, moved by scrolling or by hand.
+sun goes down, and then you are below the surface, where the other tools are. It ends at the shore, with the table. At the
+bottom the sheet folds into the fish. Everything is flat cut paper, moved by scrolling or by hand.
 
 - What can be tried is tried on the thing itself: sign the line, black out the number.
 - Motion follows the hand or the scroll, or runs once when it comes into sight. Nothing loops, except the fish's tail.

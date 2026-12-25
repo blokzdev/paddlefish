@@ -1,0 +1,99 @@
+---
+// Paper to PDF, to try: a phone over a table with three papers on it. src/play/scan.ts
+// The phone's screen is a hole, so what is in it is the table itself. Everything is in em, and smaller on small screens.
+// Without scripts it is a picture.
+---
+<section class="scan" aria-labelledby="scan">
+  <div class="wrap">
+    <h2 id="scan">Paper to PDF</h2>
+    <p class="lead">Hold your Android phone over a page. The scanner finds the edges and takes the picture. <a href="/guides/scan-to-pdf">How to scan paper</a></p>
+  </div>
+  <div class="over" role="group" aria-label="A scanner to try">
+    <div class="table">
+      <div class="papers">
+        <div class="paper receipt" data-name="receipt">
+          <span class="ink" aria-hidden="true"><b>Old Landing Store</b><span class="row"><i>Dry bag</i><i>24.00</i></span><span class="row"><i>Socks</i><i>9.50</i></span><span class="row"><i>Sun hat</i><i>18.00</i></span><span class="row sum"><i>Total</i><i>51.50</i></span><span class="code"></span></span>
+          <button type="button" aria-label="Scan the receipt" disabled></button>
+        </div>
+        <div class="paper letter" data-name="letter">
+          <span class="ink" aria-hidden="true"><span class="from"></span><b>Dear Robin,</b><span>Thank you for lending us the boat. We come back on Sunday and leave it at the old landing, with both paddles inside.</span><span>The life jackets are drying on the porch.</span><span class="hand">Maya</span></span>
+          <button type="button" aria-label="Scan the letter" disabled></button>
+        </div>
+        <div class="paper recipe" data-name="recipe">
+          <span class="ink" aria-hidden="true"><b>Pancakes</b><span class="row"><i>Flour</i><i>2 cups</i></span><span class="row"><i>Milk</i><i>1½ cups</i></span><span class="row"><i><em>Butter</em></i><i>3 spoons</i></span><span>Melt the <em>butter</em>, stir in the rest and fry until golden.</span></span>
+          <button type="button" aria-label="Scan the recipe" disabled></button>
+        </div>
+      </div>
+    </div>
+    <div class="held">
+      <div class="view" aria-hidden="true">
+        <svg class="edges"><path class="dim" /><path class="corners" /></svg>
+        <span class="hint"></span>
+        <div class="flash"></div>
+      </div>
+      <div class="base" aria-hidden="true">
+        <span class="pile"></span><span class="count"></span>
+        <svg class="shutter" viewBox="0 0 64 64"><circle cx="32" cy="32" r="23" fill="#fff" /><circle class="rim" cx="32" cy="32" r="29" pathLength="1" /><circle class="ring" cx="32" cy="32" r="29" pathLength="1" /></svg>
+      </div>
+      <div class="shot" aria-hidden="true"></div>
+      <div class="pdf" hidden>
+        <div class="find" aria-hidden="true"><span class="typed"></span><span class="hits"></span></div>
+        <div class="pages" aria-hidden="true"></div>
+        <button class="button slim again" type="button">Scan again</button>
+      </div>
+    </div>
+    <span class="unseen" role="status"></span>
+  </div>
+</section>
+<script>import '../play/scan';</script>
+<style is:global>
+  .scan {
+    padding-top: clamp(2.5rem, 5vw, 4rem);
+    .wrap { display: grid; gap: 1rem; margin-bottom: clamp(3rem, 6vw, 4.5rem) } h2 { font-size: clamp(2.3rem, 1.6rem + 3vw, 4rem) } .lead { max-width: 36rem } .lead a { white-space: nowrap }
+    .over { position: relative; font-size: 14.5px; -webkit-tap-highlight-color: transparent }
+
+    /* A table of boards. On a small screen it is wider than the screen and slides under the phone. */
+    .table { height: 38em; overflow: auto hidden; scrollbar-width: none; background: repeating-linear-gradient(#0000 0 6.2em, light-dark(#b08560, #20150f) 6.2em calc(6.2em + 2px)), light-dark(#d0a37d, #3d2a1f); border-bottom: .8em solid light-dark(#a87b56, #291b13); outline-offset: -3px } .snaps { scroll-snap-type: x proximity }
+    .papers { display: flex; align-items: center; justify-content: space-between; gap: 5em; width: max-content; height: 100%; padding: 0 calc(50% - 7.5em) 5.6em 50% }
+
+    .paper { position: relative; flex: none; border-radius: 2px; background: #fff; color: #17282d; scroll-snap-align: center; font: 400 1em/1.45 var(--body); transform: perspective(60em) rotateX(var(--lie)) rotate(var(--turn)); box-shadow: 0 1px 2px #0005, 0 .5em 1em -.4em #0007; -webkit-user-select: none; user-select: none; transition: background 500ms }
+    .paper button { position: absolute; inset: 0; width: 100%; padding: 0; border: 0; border-radius: inherit; background: none; cursor: pointer } .paper button:disabled { cursor: auto }
+    .receipt { --lie: 16deg; --turn: -13deg; width: 9.4em; height: 17.5em } .letter { --lie: 18deg; --turn: 7deg; width: 12.4em; height: 16.6em } .recipe { --lie: 16deg; --turn: -8deg; width: 14em; height: 11.6em; background: #f6ecd7; color: #3a2a1b }
+    .ink { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 1em; font-size: .78em; transition: opacity 500ms; overflow: hidden }
+    .ink b { font: 700 1.35em/1.15 var(--head); letter-spacing: -.01em; margin-bottom: .55em } .ink :is(i, em) { font-style: normal } .ink .row { display: flex; justify-content: space-between; gap: 1em } .ink em { border-radius: .15em }
+    .receipt .ink { padding: 1.3em 1em } .receipt b { text-align: center; padding-bottom: .7em; border-bottom: 1.5px dashed #17282d66 } .sum { margin-top: .5em; padding-top: .5em; border-top: 1.5px dashed #17282d66; font-weight: 600 } .code { flex: 0 1 4em; margin-top: auto; background: repeating-linear-gradient(90deg, #17282d 0 2px, #0000 2px 5px, #17282d 5px 6px, #0000 6px 10px) }
+    .letter .ink { gap: .7em; padding: 1.4em } .letter b { margin: 0; font-size: 1.15em } .from { width: 3em; height: .5em; background: #0b5561; border-radius: 1px } .hand { font: 500 2.1em/1 Hand; color: #14397d }
+    .recipe .ink { padding: 1.2em 1.5em } .recipe .row { border-bottom: 1px solid #3a2a1b26; justify-content: flex-start } .recipe .row i:first-child { width: 5.5em } .recipe .row + span:not(.row) { margin-top: .7em }
+    /* What has been scanned is turned over. */
+    .paper.done { background: light-dark(#ecdfd2, #7d6c60) } .done button { cursor: default } .done .ink { opacity: 0 }
+
+    /* The phone. What isn't in the picture is dark, up to the edges of the page. */
+    .held { position: absolute; left: 50%; top: -1.5em; width: 18.4em; height: 38em; margin-left: -9.2em; display: grid; grid-template-rows: 1fr 6.4em; border: .6em solid #10191b; border-radius: 2.9em; pointer-events: none; box-shadow: 0 2.4em 3.4em -1em #0009, 0 0 0 1px light-dark(#0000, #55676d); will-change: translate }
+    .view { grid-area: 1 / 1; position: relative; overflow: hidden; border-radius: 2.3em 2.3em 0 0 } .edges { position: absolute; inset: 0; width: 100%; height: 100% }
+    .dim { fill: #0c1517; fill-opacity: .42; fill-rule: evenodd } .corners { fill: none; stroke: #ff9361; stroke-width: 5px; stroke-linecap: round; stroke-linejoin: round }
+    .hint { position: absolute; top: 1em; left: 50%; translate: -50%; padding: .45em .95em; border-radius: 2em; background: #10191bd9; color: #fff; font-size: 1em; font-weight: 600; line-height: 1.3; white-space: nowrap } .hint:empty { display: none }
+    .base { position: relative; background: #10191b; color: #fff; border-radius: 0 0 2.3em 2.3em }
+    .shutter { position: absolute; left: 50%; top: 50%; width: 4.6em; height: 4.6em; translate: -50% -50% } .shutter :is(.rim, .ring) { fill: none; stroke: #fff; stroke-width: 3; stroke-opacity: .5 } .shutter .ring { stroke: #ff9361; stroke-width: 4.5; stroke-opacity: 1; stroke-dasharray: var(--ring, 0) 1; rotate: -90deg; transform-origin: 50% 50% }
+    .pile { position: absolute; left: 1.35em; top: 1.05em; width: 2.6em; height: 2.9em } .pile span { position: absolute; inset: 0; margin: auto; width: 2em; height: 2.6em; border-radius: 2px; background: #fff; box-shadow: 0 0 0 1px #10191b } .pile span:nth-child(2) { rotate: 9deg } .pile span:nth-child(3) { rotate: -8deg }
+    .count { position: absolute; left: 0; bottom: 1em; width: 6em; text-align: center; font-size: .9em; font-weight: 600; line-height: 1.2 }
+
+    .shot { grid-area: 1 / 1; position: relative; z-index: 1; display: grid; place-items: center } .shot::before { content: ''; position: absolute; inset: 0; border-radius: 2.3em 2.3em 0 0; background: #10191b; opacity: 0; transition: opacity 240ms } .shot.on::before { opacity: 1; transition: none }
+    .flash { position: absolute; inset: 0; background: #fff; opacity: 0 }
+
+    /* The PDF, open in the app. */
+    .pdf { position: absolute; z-index: 2; inset: 0; border-radius: 2.3em; overflow: hidden; background: light-dark(#dfe6e6, #0a1012); color: var(--ink); pointer-events: auto; animation: come 320ms var(--water) }
+    .find { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; height: 3.9em; padding: 0 1.3em; background: light-dark(#f7fafa, #162023); border-bottom: 1px solid var(--hairline); font-size: 1.05em } .find .typed::after { content: ''; display: inline-block; width: 2px; height: 1.2em; margin-left: 1px; vertical-align: -.25em; background: var(--river) } .hits { color: var(--river); font-weight: 600 }
+    .pages { display: grid; justify-items: center; gap: 1em; padding: 1em 0 6em; will-change: transform; transition: transform 900ms cubic-bezier(.5, 0, .2, 1) } .pages .paper { font-size: 1.16em; transform: none; box-shadow: 0 1px 2px #0003 }
+    .pages em { transition: background 240ms } .found em { background: #ffd84d } .found .row em { background: #ffb48f; box-shadow: 0 0 0 1.5px #eb6a2f }
+    .again { position: absolute; left: 50%; bottom: 1.1rem; translate: -50%; border: 0; cursor: pointer; white-space: nowrap; font-size: 1rem }
+
+    /* With room and a mouse, the table stays and the phone is what moves. */
+    @media (min-width: 900px) { .over { font-size: 16px } .table { height: 40em } .papers { padding-bottom: 6em } .held { top: 0 } }
+    .moves .table { overflow: hidden } .moves .papers { width: min(100%, 78em); margin-inline: auto; padding: 0 5em 6em; justify-content: space-between } .moves .receipt { margin-top: 1.5em } .moves .letter { margin-top: -2.5em } .moves .recipe { margin-top: 3em }
+    .holding, .holding .paper button { cursor: none }
+
+    @media (scripting: none) { .papers { padding-left: calc(50% - 4.7em) } }
+    @media (scripting: none) and (min-width: 900px) { .papers { width: 100%; justify-content: center; padding-inline: 0 } }
+  }
+  @media (prefers-reduced-motion: reduce) { .scan .pdf { animation: none } }
+</style>
