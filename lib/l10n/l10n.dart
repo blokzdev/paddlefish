@@ -73,6 +73,9 @@ String inCapitals(String words) => (_locale.languageCode == 'tr' ? words.replace
 String numberText(double value, int digits) =>
     NumberFormat.decimalPatternDigits(locale: _known(NumberFormat.localeExists), decimalDigits: digits).format(value);
 
+/// [share], from 0 to 1, in percent: "20%", "20 %" or "%20".
+String percentText(double share) => NumberFormat.percentPattern(_known(NumberFormat.localeExists)).format(share);
+
 /// The size of a sheet of [width] by [height] points, with its name if it has one: "A4, 210 × 297 mm".
 String paperText(double width, double height) {
   const known = {'A3': (842, 1191), 'A4': (595, 842), 'A5': (420, 595), 'Letter': (612, 792), 'Legal': (612, 1008)};

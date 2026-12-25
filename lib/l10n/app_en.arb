@@ -818,7 +818,7 @@
       }
     }
   },
-  "photoSkipped": "{name} cannot be read and was skipped.",
+  "photoSkipped": "\"{name}\" cannot be read and was skipped.",
   "@photoSkipped": {
     "placeholders": {
       "name": {
@@ -871,7 +871,7 @@
       }
     }
   },
-  "noPasswordFor": "{name}: No password was entered.",
+  "noPasswordFor": "No password was entered for \"{name}\".",
   "@noPasswordFor": {
     "placeholders": {
       "name": {
@@ -1218,8 +1218,8 @@
   "selectThePagePicture": "Select the page picture",
   "styleAppliesWholeParagraph": "Style applies to the whole paragraph.",
   "picture": "Picture",
-  "recognizingThisPage": "Recognizing the text on this page…",
-  "preparingThePage": "Preparing the page…",
+  "recognizingThisPage": "Recognizing the text on this page",
+  "preparingThePage": "Preparing the page",
   "noTextRecognizedPageText": "No text was recognized on this page. Text can be added on top.",
   "thisPageNothingEditText": "This page has nothing to edit. Text and pictures can be added.",
   "noTextRecognizedThereText": "No text was recognized there. Text can be added on top.",

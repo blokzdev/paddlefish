@@ -79,7 +79,7 @@ class StyleOptions extends StatelessWidget {
                         value: style.width,
                         min: type == MarkupType.marker ? 6 : 0.5,
                         max: type == MarkupType.marker ? 36 : 12,
-                        show: (v) => '${v.toStringAsFixed(v < 10 ? 1 : 0)} pt',
+                        show: (v) => '${numberText(v, v < 10 ? 1 : 0)} pt',
                         onDone: (v) => model.restyle(style.copyWith(width: v)),
                       ),
                       _slider(
@@ -87,7 +87,7 @@ class StyleOptions extends StatelessWidget {
                         value: style.opacity,
                         min: 0.1,
                         max: 1,
-                        show: (v) => '${(v * 100).round()}%',
+                        show: percentText,
                         onDone: (v) => model.restyle(style.copyWith(opacity: v)),
                       ),
                     ])
@@ -194,7 +194,7 @@ class SizeStepper extends StatelessWidget {
     ...[56.0, 64.0, 72.0, 96.0],
   ];
 
-  static String _show(double size) => (size * 2).round() % 2 == 0 ? '${size.round()}' : size.toStringAsFixed(1);
+  static String _show(double size) => (size * 2).round() % 2 == 0 ? '${size.round()}' : numberText(size, 1);
 
   static double? _read(String typed) {
     final size = double.tryParse(typed.trim().replaceAll(',', '.'));

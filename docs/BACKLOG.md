@@ -23,6 +23,8 @@
 - Optional sync through the user's own Drive or OneDrive.
 - More languages: Portuguese for Portugal, the Nordic ones, Czech, Romanian, Vietnamese, and those in other scripts (Phase 33).
 - The privacy policy and the terms in other languages, once a lawyer has read them.
+- Store pictures in every language, together with uploads to Google Play by GitHub: by hand it would be some 80 pictures
+  with every version. And the website in the languages that its visitors read.
 - iPhone, iPad and Mac.
 - Joined files: a chapter for each, with its own chapters under it, and keep forms fillable on copied pages.
 - Start a blank document.

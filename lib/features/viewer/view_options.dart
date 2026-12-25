@@ -98,7 +98,7 @@ class _ZoomRow extends StatelessWidget {
               child: ValueListenableBuilder(
                 valueListenable: viewer.pdf,
                 builder: (context, _, _) => Text(
-                  '${(moves.scale * 100).round()}%',
+                  percentText(moves.scale),
                   textAlign: TextAlign.center,
                   style: context.text.titleMedium!.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
                 ),

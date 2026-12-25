@@ -81,6 +81,18 @@ void main() {
     expect((await written(const Locale('fr', 'CA')))[3], 'Letter, 8,5 × 11 in');
   });
 
+  test('writes percentages as people there do', () {
+    String written(Locale l) {
+      speak(l);
+      return percentText(0.2).replaceAll(RegExp(r'\s'), ' ');
+    }
+
+    expect(written(const Locale('en')), '20%');
+    expect(written(const Locale('de')), '20 %');
+    expect(written(const Locale('fr', 'CA')), '20 %');
+    expect(written(const Locale('tr')), '%20');
+  });
+
   test('names go into sentences with the capitals of the language', () {
     expect(inSentence('Add text'), 'add text');
     speak(const Locale('de'));

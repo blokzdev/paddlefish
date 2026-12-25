@@ -257,13 +257,13 @@ After 1.1.0 is out.
 The app speaks the ten languages of its store listing: Spanish (Latin America and Spain), Portuguese (Brazil), French, German,
 Italian, Dutch, Polish, Indonesian and Turkish. After "Every screen", because longer words need the room, and after "Less,
 and clearer", so that each text is translated once.
-- [ ] All words live in one place per language. The app follows the system's language, and can be set to another
-- [ ] Dates, numbers, sums in forms and paper sizes as people there write them
-- [ ] Redacting finds each country's addresses, dates of birth, ID and tax numbers
-- [ ] Every signature style has all the letters. Two of them lack Polish and Turkish ones
-- [ ] Each language is read in the app, on its screens, by a tester who hasn't seen the English
-- [ ] A test finds missing words and words that don't fit
-- [ ] The website, the installer and the store's pictures follow
+- [x] All words live in one place per language. The app follows the system's language, and can be set to another
+- [x] Dates, numbers, sums in forms and paper sizes as people there write them
+- [x] Redacting finds each country's addresses, dates of birth, ID and tax numbers
+- [x] Every signature style has all the letters. Two of them lack Polish and Turkish ones
+- [x] Each language is read in the app, on its screens, by a tester who hasn't seen the English
+- [x] A test finds missing words and words that don't fit
+- [x] The Windows installer speaks them too. The store texts and the website say so with the release
 
 ## Phase 33 – Every script
 Japanese, Korean, Chinese, Hindi and Arabic.

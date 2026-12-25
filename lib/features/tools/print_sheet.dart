@@ -271,7 +271,7 @@ class _WatermarkState extends State<_Watermark> {
             value: _strength,
             min: _weakest,
             max: _strongest,
-            show: (v) => '${(v * 100).round()}%',
+            show: percentText,
             onChanged: (v) => setState(() => _strength = v),
           ),
         ],
