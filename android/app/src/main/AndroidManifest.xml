@@ -48,6 +48,16 @@
                 <data android:mimeType="application/pdf"/>
             </intent-filter>
         </activity>
+        <!-- Where the camera app may put the photo it was asked for, and nothing else of ours. -->
+        <provider
+            android:name=".PhotoProvider"
+            android:authorities="${applicationId}.photos"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/photo_paths"/>
+        </provider>
         <!-- The text reader comes with services that report how it is used. Paddlefish reports nothing to anyone. -->
         <service
             android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"

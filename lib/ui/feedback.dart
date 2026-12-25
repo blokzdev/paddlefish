@@ -117,12 +117,15 @@ Future<T?> attempt<T>(BuildContext context, Future<T> Function() work) async {
 /// How far a long job is, in words. The job watches [isStopped] and gives up when it can.
 class Progress extends ValueNotifier<String> {
   Progress() : super('');
-  bool get isStopped => _isStopped;
-  bool _isStopped = false;
+  bool get isStopped => _stopped.isCompleted;
+  final _stopped = Completer<void>();
   void stop() {
-    _isStopped = true;
+    _stopped.complete();
     value = 'Stopping';
   }
+
+  /// What comes of [work], or null as soon as the user stops it. Then [work] still has to end by itself.
+  Future<T?> unlessStopped<T>(Future<T> work) => Future.any([work, _stopped.future.then((_) => null)]);
 }
 
 /// Like [attempt], but holds the screen with a short explanation while slow work runs.
@@ -156,32 +159,41 @@ Future<T?> _hold<T>(
       child: Dialog(
         child: Padding(
           padding: const EdgeInsets.all(Gap.xl),
-          child: Row(
+          child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              const SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 3)),
-              const SizedBox(width: Gap.l),
-              Flexible(
-                child: progress == null
-                    ? Text(doing, style: context.text.titleMedium)
-                    : ConstrainedBox(
-                        constraints: const BoxConstraints(minWidth: 180),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(doing, style: context.text.titleMedium),
-                            ValueListenableBuilder(
-                              valueListenable: progress,
-                              builder: (context, step, _) =>
-                                  Text(step, style: context.text.bodyMedium!.copyWith(color: context.palette.quiet)),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 3)),
+                  const SizedBox(width: Gap.l),
+                  Flexible(
+                    child: progress == null
+                        ? Text(doing, style: context.text.titleMedium)
+                        : ConstrainedBox(
+                            constraints: const BoxConstraints(minWidth: 180),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(doing, style: context.text.titleMedium),
+                                ValueListenableBuilder(
+                                  valueListenable: progress,
+                                  builder: (context, step, _) => Text(
+                                    step,
+                                    style: context.text.bodyMedium!.copyWith(color: context.palette.quiet),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                      ),
+                          ),
+                  ),
+                ],
               ),
+              // Under the words, which need the whole width where the screen is small or the letters are large.
               if (progress != null && stop != null) ...[
-                const SizedBox(width: Gap.m),
+                const SizedBox(height: Gap.s),
                 ListenableBuilder(
                   listenable: progress,
                   builder: (_, _) =>

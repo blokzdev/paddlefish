@@ -45,6 +45,15 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
   bool _byMouse = false, _adds = false;
   final _pages = GlobalKey(), _everything = GlobalKey();
 
+  /// Runs while the document has only just opened. A tap then was meant for what was there before.
+  final _isNew = Timer(const Duration(milliseconds: 600), () {});
+
+  @override
+  void dispose() {
+    _isNew.cancel();
+    super.dispose();
+  }
+
   ui.Image? _takeLook({bool overlays = false}) {
     final box = (overlays ? _everything : _pages).currentContext?.findRenderObject() as RenderRepaintBoundary?;
     // In debug builds Flutter refuses to copy what is about to be painted again.
@@ -88,7 +97,7 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
         if (viewer.selection.isNotEmpty) return false;
         if (_pick(viewer, tap.localPosition)) return true;
         // With a mouse there are better ways to make room, and clicking on a page should not do anything drastic.
-        if (!_byMouse || viewer.tucked) viewer.toggleBars();
+        if ((!_byMouse || viewer.tucked) && !_isNew.isActive) viewer.toggleBars();
         return true;
       case PdfViewerGeneralTapType.doubleTap when viewer.mode == ViewerMode.edit:
         unawaited(viewer.edit.tapAt(tap.localPosition, opens: true));

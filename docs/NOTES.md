@@ -12,6 +12,8 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   sheet that changes what is picked should be opened from `viewer.desk.currentContext`.
 - `final a = x, (b, c) = y;` isn't Dart. A pattern needs a `final` of its own.
 - Changing a `ValueNotifier` in `dispose` fails while the tree is locked. Do it in a post-frame callback.
+- A closure given to `Isolate.run` inside a `State` takes the whole widget along and fails to be sent. Give a top-level
+  function what it needs.
 
 ## pdfrx
 
@@ -102,7 +104,11 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   memory and "exited unexpectedly". Remove that folder to get well again.
 - The whole suite takes six minutes. Run it in a copy of the project (`rsync` without `build` and `.git`), and work on.
 - `find.text` on a changed scan finds nothing: its words are in the page. Ask `viewer.edit.partsOn(page)`.
+- After an Android build in the same folder, every screen test fails with "ink_sparkle.frag does not contain appropriate
+  runtime stage data … Found stages: Vulkan". Delete `build/unit_test_assets`.
 - `ViewerModel` has a method called `print`. To trace something in it, use `debugPrint`.
+- A program that a test starts has to be listened to until it ends. `process.stdout.first` stops listening after the first
+  words, and the next ones end the program with "Broken pipe": here it let go of a lock, but only on a busy machine.
 
 ## Trying the app
 
@@ -173,6 +179,8 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 - Google's scanner can be tested without paper: its "Import from gallery" takes a photo and finds the page in it.
   `tool/smoke/android.py` goes that way with `test/fixtures/paper.jpg`, a letter that lies askew on a table. The emulator
   runs with `-camera-back none` for that: whatever its pretend cameras show, the scanner takes for a page after two seconds.
+- Emulators without the Play Store have no scanner of Google's, so there the test takes photos with the camera app. That one
+  needs `-camera-back emulated`, and asks its own questions the first time.
 - Google's scanner says `UNSUPPORTED` on devices with less than 1.7 GB of memory, and that is for good. Anything else may
   pass: it is fetched at the first call, which takes seconds to minutes. Asked again while it is being put together, it opens
   and says "Something went wrong. Try again later" by itself. The next try works.
@@ -304,8 +312,22 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   and on some BMPs. `tiff.dart` unpacks TIFFs before handing them over. It reads no file whose colors are stored apart.
 - `dart:ui` reads photos three times as fast with far less memory, turns them upright, and on Android 9 and up reads HEIC.
   It only works outside of an isolate, and knows no TIFF.
+- `findPaper` is measured with `tool/paper/measure.dart` on photos whose corners are known. The set is SmartDoc 2015,
+  challenge 1 (CC BY 4.0, on Zenodo): videos of 30 sheets on five tables, one of them full of pens and cables. It isn't in
+  the repository. Tune on every third photo and look at the rest. When comparing photos of a table without
+  a sheet and photos filled by a sheet belong to it: a rule that finds more paper also finds more where there is none.
+- Two signs together tell whether it's paper: how strong the sides are, and how much of them is there at all. White paper
+  on a white table has faint sides, but whole ones.
+- The shape of a sheet can only be worked out from a photo that wasn't cropped, as the middle of the photo has to be the
+  middle of what the camera saw. Test photos must not be cut out of larger ones.
 - What is see-through in a picture is black in its colors. Mind `a` when looking for ink or light.
 - Make test pictures with `convert`, but check them with Pillow: `convert` wrote a color page with one bit per color.
+- A rule tuned on one set of photos says little about others. SmartDoc has six tables and six kinds of page: 95 % there was
+  38 % on the hand-checked photos of `mapo80/DocCornerDataset` (Hugging Face, `test_reviewed`), for models too. DocAligner
+  (Apache 2.0) claims 99 % on SmartDoc, which its maker lists among the data used, and gets 70 % on the others (LCNet100,
+  4.8 MB). Such models need a margin around the photo, or they miss corners near its edge: repeat the outermost pixels, a
+  tenth of the photo on each side.
+- Two finders that work in different ways and agree are right in 98 %, far more than either is when it feels sure.
 
 ## Names and licenses
 

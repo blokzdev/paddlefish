@@ -148,6 +148,7 @@ class _TryFiles extends DesktopFiles {
 
   @override
   Future<List<String>> scan(String folder) async {
+    if (File('$_place/no-scanner').existsSync()) throw const NoScanner("Google's scanner isn't ready on this device.");
     final pages = Directory('$_place/paper').listSync().whereType<File>().toList()
       ..sort((a, b) => a.path.compareTo(b.path));
     final go = await _dialog<bool>(
@@ -162,6 +163,30 @@ class _TryFiles extends DesktopFiles {
     );
     if (go != true) return const [];
     return [for (final (i, page) in pages.indexed) page.copySync('$folder/scan-$i${p.extension(page.path)}').path];
+  }
+
+  @override
+  bool get canTakePhotos => _isTouch;
+  int _taken = 0;
+
+  /// What the camera sees is what lies in `$TRY_DIR/paper`, one after the other.
+  @override
+  Future<bool> takePhoto(String path) async {
+    final paper = Directory('$_place/paper').listSync().whereType<File>().toList()
+      ..sort((a, b) => a.path.compareTo(b.path));
+    final seen = paper[_taken++ % paper.length];
+    final go = await _dialog<bool>(
+      (context) => AlertDialog(
+        title: const Text('[System] Camera'),
+        content: Image.file(seen, height: 300),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('[Back out]')),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('[Take the photo]')),
+        ],
+      ),
+    );
+    if (go == true) seen.copySync(path);
+    return go == true;
   }
 
   @override
@@ -272,7 +297,12 @@ class _TryReader extends TextReader {
   Future<List<SeenWord>> read(ScanPicture picture) async {
     final file = File('$_place/temp/${DateTime.now().microsecondsSinceEpoch}.pgm');
     await file.writeAsBytes([...ascii.encode('P5 ${picture.width} ${picture.height} 255\n'), ...picture.pixels]);
-    final result = await Process.run('tesseract', [file.path, '-', '--psm', '3', 'tsv']);
+    final result = await Process.run(
+      'tesseract',
+      [file.path, '-', '--psm', '3', 'tsv'],
+      // Several devices at once would only wait for each other.
+      environment: const {'OMP_THREAD_LIMIT': '1'},
+    );
     await file.delete();
     final words = <SeenWord>[];
     for (final row in LineSplitter.split(result.stdout as String).skip(1)) {

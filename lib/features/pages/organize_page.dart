@@ -222,10 +222,17 @@ class _OrganizePageState extends State<OrganizePage> {
       choices: [
         if (context.services.files.canScan)
           SheetChoice(
-            () async => [?await Incoming.scan(context, usePictures: () => _addFrom(() => Incoming.pick(context), at))],
+            () async => [?await Incoming.scan(context)],
             Icons.document_scanner_outlined,
             'Scan paper',
+            detail: 'With the camera',
           ),
+        SheetChoice(
+          () async => [?await Incoming.scan(context, photos: true)],
+          Icons.photo_library_outlined,
+          'Photos of paper',
+          detail: 'Pages laid flat and made white',
+        ),
         SheetChoice(
           () => Incoming.pick(context),
           Icons.library_add_outlined,
