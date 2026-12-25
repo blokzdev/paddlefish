@@ -150,17 +150,53 @@ Future<PageReading> readPerfectly(PdfDocument real, int n, ScanPicture picture, 
     final box = text.charRects.sublist(m.start, m.end).reduce((a, b) => a.merge(b));
     final (cx, cy) = (picture.width / 2, picture.height / 2);
     words.add(
-      SeenWord(m[0]!, line, [
-        for (final (x, y) in [
-          (box.left, box.top),
-          (box.right, box.top),
-          (box.right, box.bottom),
-          (box.left, box.bottom),
-        ]) ...[
-          cx + (x * scale - cx) * cos(tilt) - ((page.height - y) * scale - cy) * sin(tilt),
-          cy + (x * scale - cx) * sin(tilt) + ((page.height - y) * scale - cy) * cos(tilt),
+      SeenWord(
+        m[0]!,
+        line,
+        [
+          for (final (x, y) in [
+            (box.left, box.top),
+            (box.right, box.top),
+            (box.right, box.bottom),
+            (box.left, box.bottom),
+          ]) ...[
+            cx + (x * scale - cx) * cos(tilt) - ((page.height - y) * scale - cy) * sin(tilt),
+            cy + (x * scale - cx) * sin(tilt) + ((page.height - y) * scale - cy) * cos(tilt),
+          ],
         ],
-      ]),
+        [
+          for (final box in text.charRects.sublist(m.start, m.end))
+            (
+              cx +
+                  ((box.left + box.right) / 2 * scale - cx) * cos(tilt) -
+                  ((page.height - (box.top + box.bottom) / 2) * scale - cy) * sin(tilt),
+              cy +
+                  ((box.left + box.right) / 2 * scale - cx) * sin(tilt) +
+                  ((page.height - (box.top + box.bottom) / 2) * scale - cy) * cos(tilt),
+            ),
+        ],
+      ),
+    );
+  }
+  return PageReading(picture, words);
+}
+
+/// [reading] by a reader that takes every second space for none.
+PageReading runTogether(ScanPicture picture, PageReading reading) {
+  final words = <SeenWord>[];
+  for (final (i, w) in reading.words.indexed) {
+    final before = words.lastOrNull;
+    if (i.isEven || before == null || before.line != w.line) {
+      words.add(w);
+      continue;
+    }
+    final [ax, ay, _, _, _, _, dx, dy] = before.corners;
+    final [_, _, bx, by, cx, cy, _, _] = w.corners;
+    words.last = SeenWord(
+      before.text + w.text,
+      w.line,
+      [ax, ay, bx, by, cx, cy, dx, dy],
+      [...before.letters, ...w.letters],
     );
   }
   return PageReading(picture, words);
@@ -179,3 +215,50 @@ PageReading slipped(ScanPicture picture, PageReading reading) => PageReading(pic
               : v - (w.corners[7] - w.corners[1]) * 0.3,
       ]),
 ]);
+
+/// How a sheet is seen whose corners are at [corners], clockwise. With x and y from 0 to 1 on the sheet, the photo has it at
+/// (a x + b y + c, d x + e y + f) / (g x + h y + 1).
+List<double> seenAs(List<(double, double)> corners) {
+  final [p, q, r, s] = corners;
+  final ex = p.$1 - q.$1 + r.$1 - s.$1, ey = p.$2 - q.$2 + r.$2 - s.$2;
+  final ax = q.$1 - r.$1, ay = q.$2 - r.$2, bx = s.$1 - r.$1, by = s.$2 - r.$2, size = ax * by - bx * ay;
+  final g = (ex * by - bx * ey) / size, h = (ax * ey - ex * ay) / size;
+  final a = q.$1 - p.$1 + g * q.$1, b = s.$1 - p.$1 + h * s.$1;
+  final d = q.$2 - p.$2 + g * q.$2, e = s.$2 - p.$2 + h * s.$2;
+  return [a, b, p.$1, d, e, p.$2, g, h];
+}
+
+/// A photo of the page that is the picture at [page], lying on a table with its corners at [on], which are shares of the
+/// photo. The light falls in from the left.
+File photoOfPaper(
+  String page,
+  String to, {
+  List<(double, double)> on = const [(0.2, 0.12), (0.74, 0.16), (0.82, 0.9), (0.12, 0.84)],
+  int width = 1500,
+  int height = 1800,
+  (int, int, int) table = (112, 78, 52),
+}) {
+  final sheet = img.decodeImage(File(page).readAsBytesSync())!.convert(format: img.Format.uint8, numChannels: 3);
+  final photo = img.Image(width: width, height: height), chance = Random(7);
+  final [a, b, c, d, e, f, g, h] = seenAs([for (final (x, y) in on) (x * width, y * height)]);
+  for (final dot in photo) {
+    final x = dot.x.toDouble(), y = dot.y.toDouble();
+    final z = (d * h - e * g) * x + (b * g - a * h) * y + a * e - b * d;
+    final u = ((e - f * h) * x + (c * h - b) * y + b * f - c * e) / z;
+    final v = ((f * g - d) * x + (a - c * g) * y + c * d - a * f) / z;
+    final light = 1.0 - 0.35 * x / width, grain = chance.nextInt(8);
+    if (u >= 0 && u < 1 && v >= 0 && v < 1) {
+      final seen = sheet.getPixelInterpolate(
+        u * (sheet.width - 1),
+        v * (sheet.height - 1),
+        interpolation: img.Interpolation.linear,
+      );
+      dot.setRgb(seen.r * 0.9 * light, seen.g * 0.88 * light, seen.b * 0.84 * light);
+    } else {
+      dot.setRgb((table.$1 + grain) * light, (table.$2 + grain) * light, (table.$3 + grain) * light);
+    }
+  }
+  return File(to)
+    ..createSync(recursive: true)
+    ..writeAsBytesSync(img.encodeJpg(photo, quality: 92));
+}

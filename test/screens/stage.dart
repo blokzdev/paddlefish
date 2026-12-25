@@ -43,6 +43,9 @@ class StageFiles extends DesktopFiles {
 
   /// Why there is no scanner, if there is none.
   String? noScanner;
+
+  /// The photo that the camera app will come back with. Null if the user backs out of it.
+  String? nextPhoto;
   final shared = <String>[];
 
   @override
@@ -55,6 +58,15 @@ class StageFiles extends DesktopFiles {
 
   @override
   bool get canScan => nextScan != null;
+
+  @override
+  bool get canTakePhotos => canScan;
+
+  @override
+  Future<bool> takePhoto(String path) async {
+    if (nextPhoto case final photo?) File(photo).copySync(path);
+    return nextPhoto != null;
+  }
 
   @override
   Future<List<String>> scan(String folder) async => [

@@ -14,7 +14,8 @@
 #   tool/try/try.sh NAME stop
 #
 # X and Y are points as seen in the picture. Each NAME is its own device: several can run side by side.
-# Its files are in build/try/NAME/files. Needs Xvfb, xdotool, ImageMagick and tesseract.
+# Its files are in build/try/NAME/files. What its camera sees is in build/try/NAME/paper, one photo after the other.
+# It has no scanner of Google's if there is a file build/try/NAME/no-scanner. Needs Xvfb, xdotool, ImageMagick and tesseract.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 root=$PWD app=build/try-app

@@ -27,12 +27,15 @@ class ScanPicture {
 
 /// One word in a picture. [corners] are x and y in pixels, clockwise from where the word's top starts.
 class SeenWord {
-  const SeenWord(this.text, this.line, this.corners);
+  const SeenWord(this.text, this.line, this.corners, [this.letters = const []]);
   final String text;
 
   /// Words with the same number stand on one line.
   final int line;
   final List<double> corners;
+
+  /// Where the middle of each letter is, if the reader says so.
+  final List<(double, double)> letters;
 }
 
 /// What was read in a [ScanPicture].

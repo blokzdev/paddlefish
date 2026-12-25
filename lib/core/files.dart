@@ -112,7 +112,7 @@ class FileAccessException implements Exception {
   String toString() => message;
 }
 
-/// Paper can't be scanned on this device, or not now.
+/// Google's scanner isn't there on this device, or not ready.
 class NoScanner extends FileAccessException {
   const NoScanner(super.message);
 }
@@ -144,6 +144,13 @@ abstract class Files {
   /// Throws [NoScanner] if there is nothing to scan with.
   /// Android may close the app to make room for the camera. Then they are there when it starts again.
   Future<List<String>> scan(String folder) async => const [];
+
+  /// Whether there is a camera to take photos with.
+  bool get canTakePhotos => false;
+
+  /// Lets the user take a photo with the camera app. It is then at [path]. False if they back out.
+  /// Android may close the app to make room for the camera. The photo is there when it starts again.
+  Future<bool> takePhoto(String path) async => false;
 
   /// Copies the document to [path], which must be inside the app's own folders.
   Future<void> fetch(DocumentSource source, String path);
@@ -264,6 +271,12 @@ class AndroidFiles extends Files {
 
   @override
   bool get canScan => true;
+
+  @override
+  bool get canTakePhotos => true;
+
+  @override
+  Future<bool> takePhoto(String path) async => (await _call<List<Object?>>('photo', path) ?? const []).isNotEmpty;
 
   @override
   Future<List<String>> scan(String folder) async => (await _call<List<Object?>>('scan', folder) ?? const []).cast();

@@ -107,7 +107,8 @@ void main() {
     final recipe = await PdfDocument.openFile('tool/store/documents/recipe.pdf');
     File(card).writeAsBytesSync(img.encodeJpg(await snap(recipe, 1, 'recipe-card', scale: 2)));
     s.stage.files.nextPick = [card, s.document('letter', 'Boat quote'), s.document('guide', 'Slow rivers')];
-    await s.stage.tapText('Combine files into a PDF');
+    await s.stage.tapText('Make a PDF');
+    await s.stage.tapText('Combine files');
     await s.stage.waitFor(find.textContaining('Make a PDF with'));
     await s.stage.settle(900);
     await s.shot('phone_combine');

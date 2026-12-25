@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -42,7 +43,10 @@ void main() {
       'import fcntl, sys; f = open(sys.argv[1], "r+"); fcntl.lockf(f, fcntl.LOCK_EX); print("held", flush=True); input()',
       claim.path,
     ]);
-    expect(await other.stdout.transform(utf8.decoder).first, contains('held'));
+    // Listened to until it ends: a program that can't get rid of what it says ends early, and lets go of the lock.
+    final isHeld = Completer<void>();
+    other.stdout.listen((_) => isHeld.isCompleted ? null : isHeld.complete());
+    await isHeld.future;
     expect(offered(), ['ended']);
     await folders.sweep();
     expect(mine.existsSync(), isTrue);

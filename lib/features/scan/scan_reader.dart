@@ -12,36 +12,37 @@ import '../../ui/feedback.dart';
 import '../viewer/viewer_model.dart';
 
 /// Reads every page of [document] that is only a picture of text, or those among [pages]. Null if the user stops it.
-Future<({int scans, List<PageReading> readings})?> readScans(
+Future<({List<int> scans, List<PageReading> readings})?> readScans(
   Services services,
   PdfDocument document,
   Progress progress, {
   Set<int>? pages,
 }) async {
-  final readings = <PageReading>[], count = document.pages.length;
-  var scans = 0;
+  final scans = <int>[], readings = <PageReading>[], count = document.pages.length;
   for (var n = 1; n <= count; n++) {
     if (progress.isStopped) return null;
     if (pages != null && !pages.contains(n)) continue;
     progress.value = count > 1 ? 'Reading page $n of $count' : 'Reading the page';
     if (!await services.engine.looksScanned(document, n)) continue;
-    scans++;
-    final reading = await readScan(services, document, n);
+    scans.add(n);
+    final reading = await readScan(services, document, n, isStopped: () => progress.isStopped);
     if (reading.words.isNotEmpty) readings.add(reading);
   }
-  return (scans: scans, readings: readings);
+  return progress.isStopped ? null : (scans: scans, readings: readings);
 }
 
-/// Reads page [n], turning it if it lies on its side or upside down.
-Future<PageReading> readScan(Services services, PdfDocument document, int n) async {
+/// Reads page [n], turning it if it clearly lies on its side or upside down.
+Future<PageReading> readScan(Services services, PdfDocument document, int n, {bool Function()? isStopped}) async {
   PageReading? best;
   var most = 0.0;
   for (final turns in const [0, 1, 3, 2]) {
+    if (best != null && (isStopped?.call() ?? false)) break;
     final picture = await services.engine.drawForReading(document, n, turns: turns);
     final reading = PageReading(picture, await services.reader.read(picture));
     final (:letters, :share) = _sense(reading);
-    final sense = letters * share;
-    if (best == null || sense > most * 1.3) (best, most) = (reading, sense);
+    final sense = letters * share, isClear = letters > 40 && share > 0.6 || letters > 15 && share > 0.9;
+    // A blurred page has some letters whichever way it is turned. Then it stays as it is.
+    if (best == null || isClear && sense > most * 1.3) (best, most) = (reading, sense);
     if (letters > 40 && share > 0.8) break;
   }
   return best!;
@@ -49,6 +50,7 @@ Future<PageReading> readScan(Services services, PdfDocument document, int n) asy
 
 final _word = RegExp(r"^\p{P}*(\p{Lu}?\p{Ll}{2,}|\p{Lu}{3,}|\p{Lo}+)(['’-]\p{L}+)*\p{P}*$", unicode: true);
 final _letter = RegExp(r'\p{L}', unicode: true);
+final _long = RegExp(r'\p{L}{4}|\p{Lo}{2}', unicode: true);
 
 /// How much of a reading makes sense: the letters in it that belong to likely words, and their share of all letters.
 /// Pages the wrong way up come out as sCrapS wi7h oDd [apitals, or as words that don't run across.
@@ -63,8 +65,13 @@ final _letter = RegExp(r'\p{L}', unicode: true);
   return (letters: good, share: all == 0 ? 0 : good / all);
 }
 
+/// What readers make of stains, pictures and smudges.
+final _nonsense = RegExp(r'[\[\]{}<>«»|\\_^~=*]|^[^\p{L}\p{N}&+–-]+$', unicode: true);
+
 /// What a scan could be called: the largest line near the top of [reading], if it looks like a title.
 String? titleOf(PageReading reading) {
+  // A name of misread letters is worse than none.
+  if (_sense(reading).share < 0.6) return null;
   String? best;
   var size = 0.0;
   for (final line in reading.words.splitBetween((a, b) => a.line != b.line)) {
@@ -73,6 +80,7 @@ String? titleOf(PageReading reading) {
       (w) => _word.hasMatch(w.text) || RegExp(r'^\p{P}*\d+\p{P}*$', unicode: true).hasMatch(w.text),
     );
     if (letters < 5 || line.length > 7 || text.length > 60 || sensible.length < line.length * 0.7) continue;
+    if (line.any((w) => _nonsense.hasMatch(w.text)) || !sensible.any((w) => _long.hasMatch(w.text))) continue;
     if (line.first.corners[1] > reading.height * 0.45) continue;
     final high = [for (final w in line) w.corners[7] - w.corners[1]].average;
     // A line has to stand out from the one before it to be more of a title.
@@ -87,19 +95,33 @@ Future<bool> makeSearchable(BuildContext context, ViewerModel viewer) async {
   viewer.markup.select(null);
   final services = context.services, session = viewer.session;
   final outcome = await attemptInSteps(context, 'Reading the text', (progress) async {
-    final seen = await readScans(services, session.document, progress);
+    final seen = await progress.unlessStopped(readScans(services, session.document, progress));
     if (seen == null) return null;
-    if (seen.readings.isEmpty) return (scans: seen.scans, pages: 0);
-    progress.value = 'Adding what was found';
-    return (scans: seen.scans, pages: (await session.addReadings(seen.readings)).pages);
+    final (:scans, :readings) = seen;
+    var pages = 0;
+    if (readings.isNotEmpty) {
+      progress.value = 'Adding what was found';
+      pages = (await session.addReadings(readings)).pages;
+    }
+    final blank = <int>[];
+    for (final n in scans) {
+      if (await services.engine.looksScanned(session.document, n)) blank.add(n);
+    }
+    viewer.reader.leaveBlank(blank);
+    return (scans: scans, pages: pages, blank: blank);
   });
   if (outcome == null || !context.mounted) return false;
-  final (:scans, :pages) = outcome;
+  final (:scans, :pages, :blank) = outcome;
+  final unread = switch (blank) {
+    [] => '',
+    [final only] => ' No words could be made out on page $only.',
+    _ => ' No words could be made out on ${blank.length} others.',
+  };
   say(context, switch (pages) {
-    0 when scans == 0 => 'There are no scans here. All the text can already be searched.',
+    0 when scans.isEmpty => 'There are no scans here. All the text can already be searched.',
     0 => 'No words could be made out on the scanned pages.',
-    1 => 'One page can now be searched, copied and redacted.',
-    _ => '$pages pages can now be searched, copied and redacted.',
+    1 => 'One page can now be searched, copied and redacted.$unread',
+    _ => '$pages pages can now be searched, copied and redacted.$unread',
   });
   return pages > 0;
 }

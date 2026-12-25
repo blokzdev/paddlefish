@@ -56,6 +56,8 @@ dependencies {
     implementation("com.google.mlkit:text-recognition:16.0.1")
     // The camera scanner of Google Play services, so Paddlefish doesn't need the camera permission.
     implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0")
+    // Hands the camera app a place for a photo.
+    implementation("androidx.core:core:1.17.0")
 }
 
 flutter {
