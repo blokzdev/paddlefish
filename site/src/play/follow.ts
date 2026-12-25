@@ -7,7 +7,7 @@ let x = 0, y = 0, vx = 0, vy = 0, tx = 0, ty = 0, side = 1, turn = 1, lean = 0, 
 let running = 0, before = 0, seen = false;
 
 function frame(now: number) {
-  const time = Math.min(0.04, (now - before) / 1000);
+  const time = Math.max(0, Math.min(0.04, (now - before) / 1000));
   before = now;
   const dx = tx - x, dy = ty - y, away = Math.hypot(dx, dy) || 1;
   // Where the free water ends it comes in gently, or it would shoot past, behind the rows.

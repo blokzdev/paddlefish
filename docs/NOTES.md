@@ -227,6 +227,9 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   landed beside every button. Place such a thing with the property `translate`.
 - `inert` keeps people and the keyboard out, but a script's `.click()` still works. That is how the show presses buttons.
 - After `cancelAnimationFrame` nothing more is drawn. Setting a flag alone still lets one frame through.
+- The time a frame is told can lie before the end of the last frame, when the device is busy. A clock that takes
+  `performance.now()` in between runs slowly or backwards. Count from frame to frame, and never less than 0. `check.js`
+  tells every frame that plays a time that is 30 ms late.
 - Links without underlines: axe (`link-in-text-block`) accepts another weight instead of 3:1 contrast to the text around it.
   It doesn't notice bold words next to the link, which look the same to someone who can't tell the colors apart.
 - Two layers of a wave that end on the same edge leave a faint line of the lower one. End the lower one a little earlier.

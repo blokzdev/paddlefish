@@ -78,7 +78,7 @@ function flow(river: HTMLElement) {
   }
 
   function frame(now: number) {
-    const time = Math.min(0.05, (now - before) / 1000);
+    const time = Math.max(0, Math.min(0.05, (now - before) / 1000));
     before = now;
     const was = scroll;
     scroll += (scrollY - scroll) * (1 - Math.exp(-time * 10));

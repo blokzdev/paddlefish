@@ -247,18 +247,19 @@ function advance() {
   return true;
 }
 function frame(now: number) {
-  spent += Math.min(50, now - before);
+  spent += Math.max(0, Math.min(50, now - before));
   before = now;
   const over = advance();
   picks[scene].style.setProperty('--done', `${Math.min(1, spent / whole)}`);
   running = 0;
   if (over && !onward) pause();
   else if (over && spent > whole + rest) scene + 1 < picks.length ? begin(scene + 1) : pause();
-  wake();
+  wake(now);
 }
-function wake() {
+/** A frame's own time can lie before the end of the one before it, so from frame to frame only those times count. */
+function wake(from = performance.now()) {
   if (running || !playing || !inSight) return;
-  before = performance.now();
+  before = from;
   running = requestAnimationFrame(frame);
 }
 

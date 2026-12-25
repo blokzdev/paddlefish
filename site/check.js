@@ -50,6 +50,11 @@ async function look(path, { width, colorScheme, moves = false, scripts = true, o
   const context = await browser.newContext({
     viewport: { width, height: 900 }, colorScheme, reducedMotion: moves ? 'no-preference' : 'reduce', hasTouch: touch, javaScriptEnabled: scripts,
   });
+  // On a busy device a frame is told a time from before the last one ended.
+  if (moves) await context.addInitScript(() => {
+    const ask = requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (draw) => ask((now) => draw(now - 30));
+  });
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
   const say = (what) => problems.push(`${path} (${width}, ${colorScheme}${moves ? ', moving' : ''}${scripts ? '' : ', no scripts'}): ${what}`);
