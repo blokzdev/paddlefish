@@ -12,8 +12,8 @@ const lead = !release
   ? 'The first version isn’t out yet. It will be on this page.'
   : `Version ${release.version} from ${day(release.date)}, free for Android and Windows.`;
 ---
-<Base title="Download Paddlefish for Windows and Android" description="Get Paddlefish, the free PDF editor for Windows 10, Windows 11 and Android. It works without the internet.">
-  <Head title="Get Paddlefish" {lead} />
+<Base title="Download Paddlefish for Windows and Android" description="Download Paddlefish, a free PDF editor for Windows 10, Windows 11 and Android. Installation, updates and file checksums.">
+  <Head title="Download Paddlefish" {lead} />
   <div class="wrap cards">
     <section class="windows" id="windows" aria-labelledby="for-windows">
       <div class="look"><Frame kind="window"><Screen name="desktop-read" alt="Paddlefish on Windows with a field guide open" widths={[480, 960, 1440]} sizes="(min-width: 800px) 480px, 80vw" first /></Frame></div>
@@ -38,39 +38,42 @@ const lead = !release
       ) : <Get only="android" />}
     </section>
   </div>
-  <p class="wrap other">There is no version for iPhone, iPad or Mac yet.</p>
+  <p class="wrap other">Not available for iPhone, iPad or Mac.</p>
   {release && (
     <div class="wrap more">
       <Prose>
         {windows && (
           <Fragment>
-            <h2 id="windows-warning">If Windows shows a warning</h2>
-            <p>Your browser or Windows may say that it doesn’t know this app, or that it “protected your PC”. That is the usual message for new apps without a paid certificate. It doesn’t mean that anything was found.</p>
+            <h2 id="windows-warning">Installing on Windows</h2>
+            <p>Your browser or Windows may warn that the app isn’t recognized. The warning appears because the installer isn’t signed with a commercial certificate. It doesn’t mean that a threat was found.</p>
             <ol>
-              <li>If your browser holds the file back, open its list of downloads and choose to <strong>keep</strong> it.</li>
-              <li>Open the file. If a blue window appears, choose <strong>More info</strong>, then <strong>Run anyway</strong>.</li>
-              <li>Paddlefish installs, and offers to become your app for PDFs.</li>
+              <li>If your browser blocks the download, open its list of downloads and choose <strong>Keep</strong>.</li>
+              <li>Open the file. If “Windows protected your PC” appears, choose <strong>More info</strong>, then <strong>Run anyway</strong>.</li>
+              <li>Follow the installer. You can make Paddlefish your default PDF app at the end.</li>
             </ol>
-            <p>If there is no <strong>Run anyway</strong>, your PC probably has Smart App Control switched on. It blocks apps it doesn’t know, without exceptions, so Paddlefish can’t be installed there yet. On a work PC, your company may have blocked it.</p>
-            <p>Only install a file that comes from this page. <a href="#check">How to check the file</a></p>
+            <p>If <strong>Run anyway</strong> is missing, Smart App Control may be on. It blocks unrecognized apps without exceptions, so Paddlefish can’t be installed on that PC. On a work PC, your organization may block it.</p>
           </Fragment>
         )}
         {android && (
           <Fragment>
             <h2>Installing on Android</h2>
             <ol>
-              <li>Open the downloaded file. Your phone asks whether your browser may install apps. Allow it.</li>
+              <li>Open the downloaded file. If your phone asks, allow your browser to install apps.</li>
               <li>Choose <strong>Install</strong>.</li>
-              <li>Afterwards, you can take the permission back in your phone’s settings for the browser.</li>
+              <li>Afterwards, you can remove that permission in your phone’s settings.</li>
             </ol>
           </Fragment>
         )}
-        <h2 id="check">Check the file</h2>
-        <p>Every file has a fingerprint. If yours matches the one below, it’s the file we built. To see it on Windows, open PowerShell and type <code>Get-FileHash</code>, a space and the name of the file.</p>
-        <ul>{files.map((f) => <li><strong>{f.name}</strong><br /><code>{f.sha256}</code></li>)}</ul>
-        <p>The files are built and published by GitHub from <a href="https://github.com/blokzdev/paddlefish">the code that anyone can read</a>. <a href="https://github.com/blokzdev/paddlefish/releases">All versions</a> are there too.</p>
         <h2>Updates</h2>
-        <p>Paddlefish doesn’t check for new versions. You’ll find them on this page. Install one over the old one. Your documents, signatures and settings stay. <a href="/whats-new">What’s new</a></p>
+        <p>Paddlefish doesn’t check for updates. Download the new version from this page and install it over the old one. Your documents, signatures and settings are kept.</p>
+        <p><a href="/whats-new">What’s new</a></p>
+        <h2>Verifying a download</h2>
+        <p>The files are built and published on GitHub from <a href="https://github.com/blokzdev/paddlefish">public source code</a>. All versions are listed <a href="https://github.com/blokzdev/paddlefish/releases">under Releases</a>.</p>
+        <details id="check">
+          <summary>SHA-256 checksums</summary>
+          <p>On Windows, run <code>Get-FileHash</code> with the name of the file in PowerShell and compare the result.</p>
+          <ul>{files.map((f) => <li><strong>{f.name}</strong><br /><code>{f.sha256}</code></li>)}</ul>
+        </details>
       </Prose>
     </div>
   )}

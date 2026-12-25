@@ -27,12 +27,10 @@
 
 The first Paddlefish, for Android and Windows.
 
-- **Read** with search, chapters, night paper and a reader view.
-- **Mark up** with highlights, drawings, comments and stamps.
-- **Fill in and sign** forms, with dates and sums worked out for you.
+- **Read** with search, chapters, page colors and a reader view.
+- **Annotate** with highlights, drawings, comments and stamps.
+- **Fill in and sign** forms. Dates and sums are calculated.
 - **Edit** text and pictures on the page, even the words in a scan.
-- **Redact** for real: what you black out is deleted from the file.
+- **Redact** text and pictures. The content is removed from the file.
 - **Scan** paper on Android, and search it.
 - **Organize** pages, combine files, set a password, and more.
-
-It all happens on your own device.

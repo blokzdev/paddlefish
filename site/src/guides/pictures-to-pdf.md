@@ -1,6 +1,6 @@
 ---
 order: 8
-name: Pictures and PDFs
+name: Convert pictures and PDFs
 title: How to turn pictures into a PDF, and a PDF into pictures
 description: Make one PDF out of your JPG and PNG pictures, or save the pages of a PDF as pictures. It works on Android and Windows.
 lead: Make one PDF from your pictures, or save pages as pictures.
@@ -8,7 +8,7 @@ screens: [phone-combine]
 alt: ["A photo of a recipe and two PDFs in a list, about to become one PDF with 8 pages"]
 ---
 
-## Pictures into a PDF
+## Pictures to PDF
 
 1. On the first screen, tap **+** and choose **Combine files**.
 2. Add your pictures and drag them into order. Each one becomes a page.
@@ -20,14 +20,14 @@ To search and copy the words in your pictures, open the three dots at the top, t
 
 If they show paper, choose **Scan from photos** instead. It [cuts out the pages and straightens them](/guides/scan-to-pdf).
 
-## A PDF into pictures
+## PDF to pictures
 
 1. Open the PDF, then the three dots at the top, then **Tools** and **Save as pictures**.
 2. Choose **JPEG** for small files, or **PNG** to keep small print crisp.
-3. Take the page you’re on, or every page.
+3. Choose the current page or all pages.
 
 For just a few of the pages, select them in **Organize pages** and choose **Extract**.
 
-## Only the words
+## PDF to text
 
 In the same place, **Save as text** saves the words of the PDF as a plain text file.

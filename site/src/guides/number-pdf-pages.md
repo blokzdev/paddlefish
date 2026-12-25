@@ -1,9 +1,9 @@
 ---
 order: 10
-name: Number the pages
+name: Page numbers and watermarks
 title: How to add page numbers or a watermark to a PDF
 description: Put page numbers or a watermark like “Draft” on every page of a PDF, and change or remove them later. It works on Android and Windows.
-lead: Put page numbers or a word like “Draft” on every page.
+lead: Add page numbers, or a watermark such as “Draft”, to every page.
 screens: [phone-numbers]
 alt: ["Choosing where the page numbers go, with a preview of the page they’ll be on"]
 ---
@@ -23,4 +23,4 @@ In the same place, choose **Watermark** and type a word or two, like “Draft”
 
 Go back to **Page numbers** or **Watermark**, change what you like, or choose **Remove**. This also works after saving, if they were added with Paddlefish.
 
-A watermark doesn’t stop anyone from copying the page. To keep something private, [redact it](/guides/redact-a-pdf) or [lock the file](/guides/lock-a-pdf).
+A watermark doesn’t stop anyone from copying the page. To keep something private, [redact it](/guides/redact-a-pdf) or [set a password](/guides/lock-a-pdf).

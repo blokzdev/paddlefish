@@ -1,23 +1,23 @@
 ---
 order: 5
 name: Redact a PDF
-title: How to redact a PDF for good
+title: How to redact a PDF
 description: Black out names, numbers and addresses in a PDF and remove them from the file. Paddlefish checks the result.
 lead: A black box drawn over text usually leaves the text in the file. Redacting removes it.
 screens: [phone-find, phone-redact]
 alt: ["A list of personal data that was found, such as email addresses and card numbers", "The report after redacting: checked, no text left under the boxes"]
 ---
 
-## Mark what should go
+## Mark the content
 
 1. Open the PDF and choose **Redact**. On a phone, it’s under the three dots at the top.
-2. Choose **Find**. Paddlefish looks for email addresses, phone, card and ID numbers, street addresses and dates of birth. Deselect what may stay, then choose **Mark**.
+2. Choose **Find**. Paddlefish looks for email addresses, phone, card and ID numbers, street addresses and dates of birth. Deselect what should stay, then choose **Mark**.
 3. Search for names there too. Paddlefish can’t tell which words are names.
 4. Go through the pages. Mark more words with **Text**, or anything else with **Area**, such as faces, stamps and handwriting.
 
 For something that repeats, such as a letterhead, mark it once and choose **All pages**.
 
-## Remove it
+## Apply and save
 
 1. Choose **Redact**. The words are removed from the file, and so are the parts of pictures below the boxes.
 2. Read the report. Paddlefish opens the result, looks under every box and tells you if anything is left.
@@ -25,12 +25,12 @@ For something that repeats, such as a letterhead, mark it once and choose **All 
 
 Hidden data is removed too: who wrote the file, when, and what is attached to it.
 
-## Check it yourself
+## Check the copy
 
 - Open the copy and try to select the text around a box.
 - Search for something you removed. There should be no match.
 - Read the pages once more. The remaining text can still give away what is missing.
 
-## Why a black box isn’t enough
+## Redacting or drawing a box
 
-A box drawn on top leaves the words below it in the file. Anyone can move the box, or select the words and copy them.
+A box drawn on top leaves the words below it in the file. They can still be selected and copied.

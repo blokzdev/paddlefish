@@ -74,3 +74,10 @@ strong { font-weight: 600 }
   html { scroll-behavior: auto }
   *, ::before, ::after { transition-duration: 0s !important; animation-duration: .01ms !important }
 }
+
+/* Folded away: questions, checksums. */
+details { border-top: 1px solid var(--hairline) } details:last-child { border-bottom: 1px solid var(--hairline) }
+summary { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 60px; padding: .8rem 0; font-weight: 600; font-size: 1.125rem; cursor: pointer; list-style: none }
+summary::-webkit-details-marker { display: none }
+summary::after { content: ''; flex: none; width: .65rem; height: .65rem; margin-right: .4rem; border: solid var(--river); border-width: 0 2px 2px 0; rotate: 45deg; translate: 0 -.2rem; transition: rotate var(--quick), translate var(--quick) }
+[open] summary::after { rotate: 225deg; translate: 0 .15rem } summary:hover { color: var(--river) }

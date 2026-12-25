@@ -3,51 +3,46 @@ import Base from '../parts/Base.astro';
 import Head from '../parts/Head.astro';
 import { release } from '../release';
 const topics: { name: string; questions: [string, string][] }[] = [
-  { name: 'Your documents', questions: [
+  { name: 'Documents', questions: [
     ['Where are my documents?', '<p>Where you saved them. Paddlefish opens files in place and doesn’t move them. The first screen is a list of what you opened, not a folder.</p><p>If a document is gone from the list, choose <strong>Open PDF</strong> and look in its folder.</p>'],
-    ['The app closed before I saved. Is my work lost?', '<p>Most likely not. Paddlefish keeps unsaved work. Open the app and choose <strong>Restore</strong>.</p>'],
+    ['Can I recover unsaved changes?', '<p>Usually, yes. If the app closed before you saved, open it again and choose <strong>Restore</strong>.</p>'],
     ['How do I get the original back?', '<p>While the document is open, the arrow at the top undoes one step at a time. Once you save and close it, the file holds your changes. To keep the original, choose <strong>Save a copy</strong> under the three dots instead of <strong>Save</strong>.</p>'],
     ['I forgot the password of a PDF. Can you open it?', '<p>No. Ask whoever sent you the file for one without a password.</p>'],
   ] },
-  { name: 'When something doesn’t work', questions: [
+  { name: 'Troubleshooting', questions: [
     ['I can’t select or search the text', '<p>The pages are pictures, for example from a scanner. Open the three dots, then <strong>Tools</strong> and <strong>Recognize text</strong>.</p><p><a href="/guides/scan-to-pdf">More on scans</a></p>'],
     ['Some text can’t be changed', '<p>Text in scripts that join their letters or run from right to left can be moved and deleted, but not typed yet. The same goes for text inside some nested drawings. You can cover it with <strong>Add text</strong>.</p>'],
-    ['The new letters look a little different', '<p>A PDF contains only the letters it uses. For others, Paddlefish takes the closest font it has. You can pick another under <strong>Style</strong>.</p>'],
-    ['Someone can’t see my annotations or answers', '<p>Some simple viewers, such as the preview in an email app, leave them out. Open the three dots, then <strong>Tools</strong> and <strong>Flatten</strong>, and send that. It makes everything part of the page.</p>'],
-    ...(release?.files.windows ? [['Windows says that it protected my PC', '<p>Windows says this about apps it doesn’t know yet. <a href="/download#windows-warning">What to do</a></p>'] as [string, string]] : []),
+    ['New text looks slightly different', '<p>A PDF contains only the letters it uses. For others, Paddlefish takes the closest font it has. You can pick another under <strong>Style</strong>.</p>'],
+    ['Others can’t see my annotations or form answers', '<p>Some simple viewers, such as the preview in an email app, leave them out. Open the three dots, then <strong>Tools</strong> and <strong>Flatten</strong>, and send that. It makes everything part of the page.</p>'],
+    ...(release?.files.windows ? [['Windows shows “Windows protected your PC”', '<p>Windows shows this message for apps it doesn’t recognize. <a href="/download#windows-warning">What to do</a></p>'] as [string, string]] : []),
   ] },
-  { name: 'The app itself', questions: [
+  { name: 'About the app', questions: [
     ['What does it cost?', '<p>Paddlefish is free.</p>'],
     ['Does it work without the internet?', '<p>Yes. Only the scanner on Android, which comes from Google, may have to download something before its first use.</p>'],
-    ['How do I get a new version?', '<p><a href="/download">Download it</a> and install it over the old one. Your documents, signatures and settings stay. Paddlefish doesn’t check for new versions. You’ll find them under <a href="/whats-new">What’s new</a>. If you got it from an app store, the store updates it.</p>'],
-    ['Is there one for iPhone, iPad or Mac?', '<p>Not yet. Paddlefish runs on Android and Windows.</p>'],
-    ['Which languages does it speak?', '<p>The app is in English for now. Your documents can be in any language.</p>'],
+    ['How do I update Paddlefish?', '<p><a href="/download">Download it</a> and install it over the old one. Your documents, signatures and settings stay. Paddlefish doesn’t check for new versions. You’ll find them under <a href="/whats-new">What’s new</a>. If you got it from an app store, the store updates it.</p>'],
+    ['Is it available for iPhone, iPad or Mac?', '<p>Not yet. Paddlefish runs on Android and Windows.</p>'],
+    ['Which languages are supported?', '<p>The app is in English for now. Your documents can be in any language.</p>'],
     ['Are there keyboard shortcuts?', '<p>Yes. With a keyboard, open the three dots and choose <strong>Keyboard shortcuts</strong>.</p>'],
-    ['How do I remove it?', '<p>Like any other app. On Android, that removes everything it kept. On Windows, it asks whether your signatures, bookmarks and settings should go too. Your documents stay where they are.</p>'],
+    ['How do I uninstall it?', '<p>Like any other app. On Android, that removes everything it kept. On Windows, it asks whether your signatures, bookmarks and settings should go too. Your documents stay where they are.</p>'],
   ] },
 ];
 ---
 <Base title="Help: Paddlefish" description="Answers about Paddlefish: finding your documents, unsaved work, scans, passwords, warnings from Windows, and what to do when something goes wrong.">
-  <Head title="Help" lead="Answers to common questions. For step-by-step instructions, see the guides."><a class="button slim" href="/guides">See the guides</a></Head>
+  <Head title="Help" lead="Answers to common questions."><a class="button slim" href="/guides">See the guides</a></Head>
   <div class="wrap">
     {topics.map(({ name, questions }) => (
       <section><h2>{name}</h2><div>{questions.map(([q, a]) => <details><summary>{q}</summary><div class="answer" set:html={a} /></details>)}</div></section>
     ))}
     <section class="else" id="else">
       <h2>Contact</h2>
-      <div><p>Write to <a href="mailto:hello@paddlefish.app">hello@paddlefish.app</a>. Tell us what you did, what happened, and whether it was on Android or Windows.</p>
-      <p>If you use GitHub, you can also <a href="https://github.com/blokzdev/paddlefish/issues">report it there</a>. Everyone can read what is on GitHub, so don’t post private documents.</p></div>
+      <div><p>Write to <a href="mailto:hello@paddlefish.app">hello@paddlefish.app</a>. Describe what you did and what happened, and say whether you use Android or Windows.</p>
+      <p>If you use GitHub, you can also <a href="https://github.com/blokzdev/paddlefish/issues">report it there</a>. GitHub is public, so don’t post private documents.</p></div>
     </section>
   </div>
 </Base>
 <style>
   .wrap:last-child { display: grid; gap: 3.5rem; padding-bottom: clamp(4rem, 9vw, 7rem) } h2 { font-size: 1.6rem }
   section { display: grid; gap: 1.2rem 3rem } @media (min-width: 860px) { section { grid-template-columns: 17rem 1fr } }
-  details { border-top: 1px solid var(--hairline) } details:last-child { border-bottom: 1px solid var(--hairline) }
-  summary { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 60px; padding: .8rem 0; font-weight: 600; font-size: 1.125rem; cursor: pointer; list-style: none }
-  summary::-webkit-details-marker { display: none }
-  summary::after { content: ''; flex: none; width: .65rem; height: .65rem; margin-right: .4rem; border: solid var(--river); border-width: 0 2px 2px 0; rotate: 45deg; translate: 0 -.2rem; transition: rotate var(--quick), translate var(--quick) }
-  [open] summary::after { rotate: 225deg; translate: 0 .15rem } summary:hover { color: var(--river) }
   .answer { max-width: 42rem; padding-bottom: 1.5rem } .answer :global(p + p) { margin-top: .8rem }
   .else p { max-width: 42rem; margin-bottom: 1.2rem }
 </style>

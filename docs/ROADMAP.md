@@ -248,10 +248,10 @@ The last phase before 1.1.0. Every screen and every word is looked at again, bef
 
 ## Phase 31 – Website, plain and professional
 After 1.1.0 is out.
-- [ ] Every page neutral and shorter: home, download, help, the comparison with Acrobat, all guides
-- [ ] Familiar page patterns, and nothing that sells or dramatizes
-- [ ] "How it talks" in `DESIGN.md` says so
-- [ ] The legal texts are read once more, next to what the app and the website do by then
+- [x] Every page neutral and shorter: home, download, help, the comparison with Acrobat, all guides
+- [x] Familiar page patterns, and nothing that sells or dramatizes
+- [x] "How it talks" in `DESIGN.md` says so
+- [x] The legal texts are read once more, next to what the app and the website do by then
 
 ## Phase 32 – Every language
 The app speaks the ten languages of its store listing: Spanish (Latin America and Spain), Portuguese (Brazil), French, German,

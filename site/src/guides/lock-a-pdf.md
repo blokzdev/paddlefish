@@ -1,9 +1,9 @@
 ---
 order: 11
-name: Lock a PDF
-title: How to put a password on a PDF, or take it off
+name: Password-protect a PDF
+title: How to password-protect a PDF, or remove a password
 description: Protect a PDF with a password and strong encryption, or remove the password from one you can open.
-lead: Set a password, so that only people who have it can open the file.
+lead: Set a password that is needed to open the file.
 screens: []
 alt: []
 ---
@@ -22,6 +22,6 @@ Open the file with its password, then choose **Tools** and **Change or remove pa
 
 ## Good to know
 
-- **A forgotten password can’t be recovered**, not even by us. Keep a copy without a password somewhere safe.
+- **A forgotten password can’t be recovered**, not even by us. Keep a copy without a password in a safe place.
 - Choose a long password. Four random words work well. The whole file is encrypted with AES-256.
 - Very old PDF apps may not open files locked this way. Current ones do.
