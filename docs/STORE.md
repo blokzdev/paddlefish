@@ -2,7 +2,7 @@
 
 Everything Google Play asks for, in the order in which the Play Console asks for it. Each text has a button to copy it.
 
-**Fits version 1.1.0.** With every version, read the texts against what's new, change what no longer fits, take new
+**Fits version 1.2.0.** With every version, read the texts against what's new, change what no longer fits, take new
 pictures if a screen changed, and raise this number. The build stops if it differs from the app's version, or if a text is
 too long for Google.
 
@@ -74,6 +74,8 @@ PRIVACY
 • No account, and no permission to use the internet
 • Documents remain on the device unless shared
 • The source code is public
+
+Languages: Deutsch, English, Español, Français, Bahasa Indonesia, Italiano, Nederlands, Polski, Português (Brasil), Türkçe
 ```
 
 ### Other languages
@@ -84,7 +86,8 @@ States, and puts them all into one file, `5 Translations.txt`. In the store list
 **Import translations with AI**, upload the file, and compare what Google filled in with the file before saving. Change it
 whenever the English text changes; the build stops if a point is missing or a text is too long. The pictures stay English.
 
-The texts are neutral and impersonal in every language: no "you", no promises. Each ends by saying that the app itself is in English. That line goes once the app speaks the language.
+The texts are neutral and impersonal in every language: no "you", no promises. They use the words of the app in that
+language. For Portugal the app speaks the Portuguese of Brazil, as the last line says.
 
 ### Pictures
 

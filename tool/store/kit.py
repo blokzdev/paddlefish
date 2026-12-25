@@ -42,7 +42,7 @@ def shape(words):
     return [line[:1] == '•' for line in words.splitlines() if line]
 
 
-# The other languages say the same, point by point, and at the end that the app is in English.
+# The other languages say the same, point by point.
 translations = (root / 'store/translations.txt').read_text()
 for language, words in re.findall(r'^=== ([^\n]+) ===\n(.*?)(?=^=== |\Z)', translations, re.M | re.S):
     parts = re.fullmatch(
@@ -50,7 +50,7 @@ for language, words in re.findall(r'^=== ([^\n]+) ===\n(.*?)(?=^=== |\Z)', trans
     )
     if not parts or any(len(part) > limit for part, (_, _, limit) in zip(parts.groups(), texts)):
         sys.exit(f'{language}: a text is missing, or too long for Google Play.')
-    if shape(parts[3])[:-1] != shape(texts[2][1]):
+    if shape(parts[3]) != shape(texts[2][1]):
         sys.exit(f"{language}: the full description doesn't have the same points as the English one.")
     print(f'{language}: fine')
 
