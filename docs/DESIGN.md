@@ -143,6 +143,9 @@ warmer (above); names of buttons and tools are the same in both.
 
 - **The privacy policy and the terms** are legal texts: numbered sections, defined terms, neutral sentences, no asides.
 
+- **Other languages** follow the same rules, with the words that Acrobat, Google and Microsoft use there, not word for word.
+  They are formal and impersonal. A button on a narrow phone has room for about 20 letters.
+
 One word for each thing:
 
 | Word | For | Instead of |

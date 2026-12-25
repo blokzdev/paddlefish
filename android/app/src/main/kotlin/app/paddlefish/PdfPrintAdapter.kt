@@ -14,7 +14,9 @@ import java.io.IOException
 import kotlin.concurrent.thread
 
 /** Hands a finished PDF to Android's print screen, which takes care of printers, pages and paper. */
-class PdfPrintAdapter private constructor(private val file: File, private val name: String) : PrintDocumentAdapter() {
+class PdfPrintAdapter private constructor(
+    private val file: File, private val name: String, private val failed: String,
+) : PrintDocumentAdapter() {
     override fun onLayout(
         old: PrintAttributes?, new: PrintAttributes?, cancel: CancellationSignal?, callback: LayoutResultCallback, extras: Bundle?,
     ) {
@@ -35,7 +37,8 @@ class PdfPrintAdapter private constructor(private val file: File, private val na
                 callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
             } catch (e: IOException) {
                 if (cancel?.isCanceled == true) return@thread callback.onWriteCancelled()
-                "This document could not be sent to the printer.".let { note(it, e); callback.onWriteFailed(it) }
+                note("The printer did not get it", e)
+                callback.onWriteFailed(failed)
             }
         }
     }
@@ -45,9 +48,10 @@ class PdfPrintAdapter private constructor(private val file: File, private val na
     }
 
     companion object {
-        fun print(activity: Activity, path: String, name: String) {
+        /** Android's print screen says [failed] if it doesn't get the document. */
+        fun print(activity: Activity, path: String, name: String, failed: String) {
             val manager = activity.getSystemService(PrintManager::class.java)
-            manager.print(name, PdfPrintAdapter(File(path), name), PrintAttributes.Builder().build())
+            manager.print(name, PdfPrintAdapter(File(path), name, failed), PrintAttributes.Builder().build())
         }
     }
 }

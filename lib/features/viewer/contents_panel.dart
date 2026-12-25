@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 
+import '../../l10n/l10n.dart';
 import '../../ui/feedback.dart';
 import '../../ui/following_list.dart';
 import '../../ui/keys.dart';
@@ -76,7 +77,7 @@ class ContentsPanel extends StatelessWidget {
                       organizePages(page, viewer);
                     },
                     icon: const Icon(Icons.grid_view_rounded),
-                    label: const Text('Organize pages'),
+                    label: Text(l10n.organizePages),
                   ),
                 ),
               ],
@@ -181,7 +182,7 @@ class PagePreview extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     button: true,
     selected: current,
-    label: 'Page $number${marked ? ', bookmarked' : ''}',
+    label: marked ? l10n.pageBookmarked(number) : l10n.pageNumber(number),
     excludeSemantics: true,
     child: InkWell(
       onTap: onTap,
@@ -317,7 +318,7 @@ class _ChaptersState extends State<_Chapters> {
                         child: node.children.isEmpty
                             ? null
                             : IconButton(
-                                tooltip: open ? 'Collapse' : 'Expand',
+                                tooltip: open ? l10n.collapse : l10n.expand,
                                 onPressed: () => setState(() {
                                   if (!_closed.remove(node)) _closed.add(node);
                                   _list();
@@ -338,7 +339,7 @@ class _ChaptersState extends State<_Chapters> {
                       ),
                       if (page != null) ...[
                         const SizedBox(width: Gap.m),
-                        Text('$page', semanticsLabel: 'Page $page', style: context.text.bodySmall),
+                        Text('$page', semanticsLabel: l10n.pageNumber(page), style: context.text.bodySmall),
                       ],
                     ],
                   ),
@@ -362,12 +363,12 @@ class _Bookmarks extends StatelessWidget {
     if (marks.isEmpty) {
       return Notice(
         icon: Icons.bookmark_outline_rounded,
-        title: 'No bookmarks yet',
+        title: l10n.noBookmarksYet,
         body: !viewer.canBookmark
-            ? 'Save this PDF before adding bookmarks.'
+            ? l10n.savePdfBeforeAddingBookmarks
             : BarRoom.of(context, viewer).bookmark
-            ? 'To add one, ${tap.toLowerCase()} the bookmark icon at the top.'
-            : 'To add one, open the menu and choose "Add bookmark".',
+            ? l10n.bookmarkHint(way)
+            : l10n.bookmarkMenuHint,
       );
     }
     return ListView(
@@ -378,13 +379,13 @@ class _Bookmarks extends StatelessWidget {
             key: ValueKey(page),
             contentPadding: const EdgeInsets.only(left: Gap.xl, right: Gap.s),
             leading: Icon(Icons.bookmark_rounded, color: context.palette.roe),
-            title: Text('Page $page'),
+            title: Text(l10n.pageNumber(page)),
             subtitle: _About(page),
             trailing: IconButton(
-              tooltip: 'Remove bookmark on page $page',
+              tooltip: l10n.removeBookmarkOn(page),
               onPressed: () {
                 viewer.toggleBookmark(page);
-                say(context, 'Bookmark removed', action: 'Undo', onAction: () => viewer.toggleBookmark(page));
+                say(context, l10n.bookmarkRemoved, action: l10n.undo, onAction: () => viewer.toggleBookmark(page));
               },
               icon: const Icon(Icons.close_rounded),
             ),

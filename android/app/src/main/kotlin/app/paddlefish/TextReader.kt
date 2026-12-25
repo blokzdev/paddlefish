@@ -27,7 +27,7 @@ class TextReader(messenger: BinaryMessenger) {
             val frame = pixels.copyOf(width * height * 3 / 2).also { it.fill(-128, width * height) }
             InputImage.fromByteArray(frame, width, height, 0, InputImage.IMAGE_FORMAT_NV21)
         } catch (e: OutOfMemoryError) {
-            result.error("reader", "Not enough memory to read this page.", null)
+            result.error("reader", "readerFull", null)
             return
         }
         val reading = try {
@@ -75,7 +75,7 @@ class TextReader(messenger: BinaryMessenger) {
     }
 
     private fun fail(result: MethodChannel.Result, cause: Exception) {
-        val message = "The text on this page could not be read."
+        val message = "pageUnread"
         note(message, cause)
         result.error("reader", message, null)
     }

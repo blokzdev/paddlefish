@@ -9,19 +9,20 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 
-import '../../core/services.dart';
 import '../../core/files.dart';
 import '../../core/library.dart';
+import '../../core/services.dart';
 import '../../core/settings.dart';
 import '../../engine/engine.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/feedback.dart';
 import '../../ui/sheet.dart';
 import '../document/session.dart';
 import '../edit/edit_model.dart';
 import '../edit/paper_color.dart';
 import '../fill/fill_model.dart';
-import '../markup/comment_sheet.dart';
 import '../library/covers.dart';
+import '../markup/comment_sheet.dart';
 import '../markup/markup_model.dart';
 import '../markup/text_lines.dart';
 import '../markup/tools.dart';
@@ -36,19 +37,23 @@ import 'search_model.dart';
 
 /// The parts of the contents.
 enum ContentsTab {
-  chapters('Chapters'),
-  pages('Pages'),
-  bookmarks('Bookmarks'),
-  marks('Annotations');
+  chapters,
+  pages,
+  bookmarks,
+  marks;
 
-  const ContentsTab(this.label);
-  final String label;
+  String get label => switch (this) {
+    chapters => l10n.chapters,
+    pages => l10n.pages,
+    bookmarks => l10n.bookmarks,
+    marks => l10n.annotations,
+  };
 }
 
 /// A line in the table of contents: how deep it is, and the page and how far down it leads.
 typedef ChapterRow = ({PdfOutlineNode node, int depth, int? page, double down});
 
-String chapterTitle(PdfOutlineNode node) => node.title.trim().isEmpty ? 'Untitled' : node.title.trim();
+String chapterTitle(PdfOutlineNode node) => node.title.trim().isEmpty ? l10n.untitled : node.title.trim();
 
 /// What the dock is offering.
 enum ViewerMode { read, markup, fill, edit, redact }
@@ -535,10 +540,10 @@ class ViewerModel extends ChangeNotifier {
     final n = spot.number, here = spot.toPage(at);
     if (!reader.isBlank(n)) {
       final reading = reader.read(n);
-      say(context, 'Recognizing the text on this page', on: reader, isStale: () => !reader.isReading(n));
+      say(context, l10n.recognizingThisPageNow, on: reader, isStale: () => !reader.isReading(n));
       if (await attempt(context, () => reading) == null || _disposed || !context.mounted) return;
     }
-    if (reader.isBlank(n)) return say(context, 'No text was recognized on this page.');
+    if (reader.isBlank(n)) return say(context, l10n.noTextRecognizedPage);
     await _swap?.future;
     if (_disposed || !pdf.isLaidOut) return;
     // The word has to be hit exactly, and a finger rarely does.
@@ -554,7 +559,7 @@ class ViewerModel extends ChangeNotifier {
   Future<void> copySelection(BuildContext context) async {
     await Clipboard.setData(ClipboardData(text: selectedText));
     await clearSelection();
-    if (context.mounted) say(context, 'Copied');
+    if (context.mounted) say(context, l10n.copied);
   }
 
   Future<void> markSelection(MarkTool tool) async {
@@ -656,7 +661,7 @@ class ViewerModel extends ChangeNotifier {
   /// Says what was just done to the document and offers to undo it, for as long as it is the last thing that was done.
   void sayDone(BuildContext context, String message) {
     final at = session.position;
-    say(context, message, action: 'Undo', onAction: undo, on: session, isStale: () => session.position != at);
+    say(context, message, action: l10n.undo, onAction: undo, on: session, isStale: () => session.position != at);
   }
 
   /// Turns marks and form answers into plain page content that can't be changed.
@@ -664,21 +669,21 @@ class ViewerModel extends ChangeNotifier {
     if (!await finishTyping() || !context.mounted) return;
     markup.select(null);
     form.leave();
-    final done = await attemptSlowly(context, 'Flattening', () async {
+    final done = await attemptSlowly(context, l10n.flattening, () async {
       if (session.fields.isEmpty && !await session.hasLooseParts(patient: true)) return false;
-      await session.edit('Flatten', session.engine.flatten);
+      await session.edit(l10n.flatten, session.engine.flatten);
       return true;
     });
     if (done == null || !context.mounted) return;
-    if (!done) return say(context, 'This document has no form answers, signatures or annotations.');
-    sayDone(context, 'Flattened. Save to finish.');
+    if (!done) return say(context, l10n.thisDocumentNoFormAnswers);
+    sayDone(context, l10n.flattenedSaveToFinish);
   }
 
   /// Empties the form.
   Future<void> clearForm(BuildContext context) async {
     form.leave();
     await attempt(context, session.clearFields);
-    if (context.mounted) sayDone(context, 'Form cleared');
+    if (context.mounted) sayDone(context, l10n.formCleared);
   }
 
   /// Puts down anything half typed, so it counts as part of the document. False if that didn't work, in which case it
@@ -698,14 +703,14 @@ class ViewerModel extends ChangeNotifier {
     if (boxes == 0) return true;
     final now = await showChoices<bool>(
       context,
-      title: boxes == 1 ? '1 marked place is not redacted' : '$boxes marked places are not redacted',
-      choices: const [
-        SheetChoice(true, Icons.verified_outlined, 'Redact', detail: 'Permanently removes the content'),
+      title: l10n.placesNotRedacted(boxes),
+      choices: [
+        SheetChoice(true, Icons.verified_outlined, l10n.redact, detail: l10n.permanentlyRemovesTheContent),
         SheetChoice(
           false,
           Icons.warning_amber_rounded,
-          'Continue without redacting',
-          detail: 'The content stays in the file',
+          l10n.continueWithoutRedacting,
+          detail: l10n.theContentStaysFile,
         ),
       ],
     );
@@ -727,11 +732,11 @@ class ViewerModel extends ChangeNotifier {
     if (session.isChangedElsewhere) {
       final copy = await showChoices<bool>(
         context,
-        title: 'This file was changed elsewhere',
-        note: '"${session.source.name}" was saved in another window or app.',
-        choices: const [
-          SheetChoice(true, Icons.save_as_outlined, 'Save a copy', detail: 'Keeps both versions'),
-          SheetChoice(false, Icons.save_outlined, 'Replace', detail: 'The other changes are lost'),
+        title: l10n.thisFileChangedElsewhere,
+        note: l10n.savedElsewhere(session.source.name),
+        choices: [
+          SheetChoice(true, Icons.save_as_outlined, l10n.saveACopy, detail: l10n.keepsBothVersions),
+          SheetChoice(false, Icons.save_outlined, l10n.replace, detail: l10n.theOtherChangesLost),
         ],
       );
       if (copy == null || !context.mounted) return false;
@@ -740,11 +745,11 @@ class ViewerModel extends ChangeNotifier {
     if (session.isSigned && !session.isRedacted && !replacing) {
       final copy = await showChoices<bool>(
         context,
-        title: 'This document has a digital signature',
-        note: 'Saving changes to the file invalidates the signature.',
+        title: l10n.thisDocumentDigitalSignature,
+        note: l10n.savingChangesFileInvalidatesSignature,
         choices: [
-          SheetChoice(true, Icons.save_as_outlined, 'Save a copy', detail: 'Keeps the signed original'),
-          const SheetChoice(false, Icons.save_outlined, 'Replace', detail: 'The signature becomes invalid'),
+          SheetChoice(true, Icons.save_as_outlined, l10n.saveACopy, detail: l10n.keepsTheSignedOriginal),
+          SheetChoice(false, Icons.save_outlined, l10n.replace, detail: l10n.theSignatureBecomesInvalid),
         ],
       );
       if (copy == null || !context.mounted) return false;
@@ -753,22 +758,17 @@ class ViewerModel extends ChangeNotifier {
     if (session.isRedacted && !replacing) {
       final copy = await showChoices<bool>(
         context,
-        title: 'Keep the original?',
+        title: l10n.keepTheOriginal,
         choices: [
-          SheetChoice(true, Icons.save_as_outlined, 'Save a redacted copy', detail: 'Keeps the original'),
-          const SheetChoice(
-            false,
-            Icons.save_outlined,
-            'Replace the original',
-            detail: 'Redacted content cannot be restored',
-          ),
+          SheetChoice(true, Icons.save_as_outlined, l10n.saveARedactedCopy, detail: l10n.keepsTheOriginal),
+          SheetChoice(false, Icons.save_outlined, l10n.replaceTheOriginal, detail: l10n.redactedContentCannotRestored),
         ],
       );
       if (copy == null || !context.mounted) return false;
       if (copy) return _saveElsewhere(context, name: _redactedName, leaving: leaving);
     }
     final isFirst = session.original == null;
-    final ok = await attemptSlowly(context, 'Saving', () async {
+    final ok = await attemptSlowly(context, l10n.saving, () async {
       await session.save();
       return true;
     });
@@ -778,15 +778,15 @@ class ViewerModel extends ChangeNotifier {
     final missing = form.isUsed ? form.missing.length : 0, wrong = form.isUsed ? form.doubtful.length : 0;
     final replaced = isFirst && session.original != null;
     final note = [
-      'Saved',
-      if (missing > 0) '${count(missing, 'required field is', 'required fields are')} empty.',
-      if (missing == 0 && wrong > 0) '${count(wrong, 'field needs', 'fields need')} correction.',
+      l10n.saved,
+      if (missing > 0) l10n.requiredEmpty(missing),
+      if (missing == 0 && wrong > 0) l10n.needCorrection(wrong),
     ].join('. ');
     if (replaced && !leaving) {
       // The first time, it may come as a surprise that there is no other version any more. Empty fields can be found at any time. The way back to the original goes with this message.
       _offerOriginal(context, note);
     } else if (missing + wrong > 0 && !leaving) {
-      say(context, note, action: 'Show', onAction: _showMissing);
+      say(context, note, action: l10n.show, onAction: _showMissing);
     } else {
       say(context, note);
     }
@@ -796,19 +796,19 @@ class ViewerModel extends ChangeNotifier {
   /// Says that something was [saved], and offers to save the file as it was before under another name. That still works
   /// when the document has been closed in the meantime, which is when many people think of it.
   void _offerOriginal(BuildContext context, String saved) {
-    final path = session.original!, name = '${copyName(session.source.title, as: 'original')}.pdf';
+    final path = session.original!, name = '${copyName(session.source.title, as: l10n.originalMark)}.pdf';
     final app = Navigator.of(context, rootNavigator: true).context, files = services.files, done = Completer<void>();
     Future<void> keeping = Future.value();
     Future<void> keep() async {
       final kept = await attempt(app, () => files.saveAs(path, name: name));
-      if (kept != null && app.mounted) say(app, 'Original kept as "${kept.name}"');
+      if (kept != null && app.mounted) say(app, l10n.originalKept(kept.name));
     }
 
     session.holdOriginal(done.future);
     say(
       context,
       saved,
-      action: 'Keep original',
+      action: l10n.keepOriginal,
       onAction: () => keeping = keep(),
       outlives: true,
       onGone: () => done.complete(keeping),
@@ -824,8 +824,8 @@ class ViewerModel extends ChangeNotifier {
   // Boxes for redacting aren't part of the document yet, but they are undone like everything else.
   bool get canUndo => redact.canUndo || session.canUndo;
   bool get canRedo => redact.canRedo || session.canRedo;
-  String? get undoLabel => redact.canUndo ? 'Marking' : session.undoLabel;
-  String? get redoLabel => redact.canRedo ? 'Marking' : session.redoLabel;
+  String? get undoLabel => redact.canUndo ? l10n.marking : session.undoLabel;
+  String? get redoLabel => redact.canRedo ? l10n.marking : session.redoLabel;
 
   /// Undoes the last thing done, counting whatever is half typed as done.
   Future<void> undo() async {
@@ -849,11 +849,11 @@ class ViewerModel extends ChangeNotifier {
         ? null
         : session.isRedacted
         ? _redactedName
-        : '${copyName(session.source.title, as: 'copy')}.pdf',
+        : '${copyName(session.source.title, as: l10n.copyMark)}.pdf',
     leaving: leaving,
   );
 
-  String get _redactedName => '${copyName(session.source.title, as: 'redacted')}.pdf';
+  String get _redactedName => '${copyName(session.source.title, as: l10n.redactedMark)}.pdf';
 
   Future<bool> _saveElsewhere(BuildContext context, {String? name, required bool leaving}) async {
     final before = services.library.find(session.source), isNew = session.source.isNew, now = DateTime.now();
@@ -871,7 +871,7 @@ class ViewerModel extends ChangeNotifier {
     if (context.mounted) {
       final name = session.source.name;
       final stays = !leaving && !isNew;
-      say(context, stays ? 'Saved. "$name" is now open.' : 'Saved as "$name"', outlives: !stays);
+      say(context, stays ? l10n.savedNowOpen(name) : l10n.savedAs(name), outlives: !stays);
     }
     notifyListeners();
     return true;
@@ -879,7 +879,7 @@ class ViewerModel extends ChangeNotifier {
 
   /// "Report" becomes "Report (copy)", and that becomes "Report (copy 2)".
   static String copyName(String title, {required String as}) {
-    final before = RegExp('^(.+) \\($as(?: (\\d+))?\\)\$').firstMatch(title);
+    final before = RegExp('^(.+) \\(${RegExp.escape(as)}(?: (\\d+))?\\)\$').firstMatch(title);
     return before == null ? '$title ($as)' : '${before[1]} ($as ${int.parse(before[2] ?? '1') + 1})';
   }
 
@@ -890,22 +890,22 @@ class ViewerModel extends ChangeNotifier {
       if (!context.mounted) return;
       final choice = await showChoices<bool>(
         context,
-        title: 'Share',
-        choices: const [
+        title: l10n.share,
+        choices: [
           SheetChoice(
             true,
             Icons.verified_outlined,
-            'Flattened copy',
-            detail: 'Answers, signatures and annotations are locked',
+            l10n.flattenedCopy,
+            detail: l10n.answersSignaturesAnnotationsLocked,
           ),
-          SheetChoice(false, Icons.edit_document, 'Editable copy', detail: 'Answers and annotations can be changed'),
+          SheetChoice(false, Icons.edit_document, l10n.editableCopy, detail: l10n.answersAnnotationsCanChanged),
         ],
       );
       if (choice == null) return;
       fixed = choice;
     }
     if (!context.mounted) return;
-    final path = await attemptSlowly(context, 'Preparing', () => session.export(fixed: fixed));
+    final path = await attemptSlowly(context, l10n.preparing, () => session.export(fixed: fixed));
     if (path != null && context.mounted) {
       await attempt(context, () => services.files.share([(name: session.source.pdfName, path: path)]));
     }
@@ -913,7 +913,7 @@ class ViewerModel extends ChangeNotifier {
 
   Future<void> print(BuildContext context) async {
     if (!await _readyToSend(context) || !context.mounted) return;
-    final path = await attemptSlowly(context, 'Preparing', session.printout);
+    final path = await attemptSlowly(context, l10n.preparing, session.printout);
     if (path != null && context.mounted) {
       await attempt(context, () => services.files.print(path, name: session.source.pdfName, page: page));
     }

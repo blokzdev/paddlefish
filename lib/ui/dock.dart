@@ -1,9 +1,10 @@
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/l10n.dart';
+import 'feedback.dart';
 import 'keys.dart';
 import 'sheet.dart';
-import 'feedback.dart';
 import 'tokens.dart';
 
 /// The one floating bar at the bottom of a document. Whatever the reader is doing, its tools are here.
@@ -78,12 +79,12 @@ class Dock extends StatelessWidget {
                     children: [
                       if (onDone != null) ...[
                         const SizedBox(width: 6),
-                        DockButton(icon: doneIcon, label: 'Done', onPressed: onDone),
+                        DockButton(icon: doneIcon, label: l10n.done, onPressed: onDone),
                         const DockDivider(),
                       ],
                       if (onClose != null) ...[
                         const SizedBox(width: 6),
-                        DockButton(icon: Icons.close_rounded, label: 'Deselect', onPressed: onClose),
+                        DockButton(icon: Icons.close_rounded, label: l10n.deselect, onPressed: onClose),
                         const DockDivider(),
                       ],
                       Flexible(

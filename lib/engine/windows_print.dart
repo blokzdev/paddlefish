@@ -6,6 +6,7 @@ import 'dart:math';
 
 import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfDocument;
 
+import '../l10n/l10n.dart';
 import 'native.dart';
 
 /// What the print dialog told us: a device context and the paper behind it, in printer dots.
@@ -117,7 +118,7 @@ void _print((int, PrintJob) message) {
       if (startDoc(dc, info) <= 0) {
         // "Microsoft Print to PDF" asks here for a name, and people may think better of it.
         if (lastError() == cancelled) return;
-        throw const EngineException('The printer did not accept this document.');
+        throw EngineException(l10n.thePrinterDidNotAccept);
       }
       final last = min(job.to, pdf.FPDF_GetPageCount(doc));
       for (var n = max(1, job.from); n <= last; n++) {
@@ -133,7 +134,7 @@ void _print((int, PrintJob) message) {
           final pxW = max(1, (outW * quality).round()), pxH = max(1, (outH * quality).round());
 
           final bitmap = pdf.FPDFBitmap_Create(pxW, pxH, 0);
-          if (bitmap == nullptr) throw EngineException('Not enough memory to print page $n.');
+          if (bitmap == nullptr) throw EngineException(l10n.noMemoryToPrint(n));
           try {
             pdf.FPDFBitmap_FillRect(bitmap, 0, 0, pxW, pxH, 0xFFFFFFFF);
             pdf.FPDF_RenderPageBitmap(bitmap, page, 0, 0, pxW, pxH, turn ? 1 : 0, FPDF_ANNOT | FPDF_PRINTING);
@@ -145,7 +146,7 @@ void _print((int, PrintJob) message) {
               ..planes = 1
               ..bitCount = 32;
             const srcCopy = 0x00CC0020;
-            if (startPage(dc) <= 0) throw const EngineException('The printer stopped responding.');
+            if (startPage(dc) <= 0) throw EngineException(l10n.thePrinterStoppedResponding);
             stretch(
               dc,
               (job.width - outW) ~/ 2,
@@ -161,7 +162,7 @@ void _print((int, PrintJob) message) {
               0,
               srcCopy,
             );
-            if (endPage(dc) <= 0) throw const EngineException('The printer stopped responding.');
+            if (endPage(dc) <= 0) throw EngineException(l10n.thePrinterStoppedResponding);
           } finally {
             pdf.FPDFBitmap_Destroy(bitmap);
           }

@@ -141,10 +141,12 @@ class MainActivity : FlutterActivity() {
                 listOf(store.rename(call.argument<String>("uri")!!, call.argument<String>("name")!!))
             }
             "print" -> try {
-                PdfPrintAdapter.print(this, call.argument<String>("path")!!, call.argument<String>("name")!!)
+                PdfPrintAdapter.print(
+                    this, call.argument<String>("path")!!, call.argument<String>("name")!!, call.argument<String>("failed")!!,
+                )
                 result.success(null)
             } catch (e: RuntimeException) {
-                "Printing is not available on this device.".let { note(it, e); result.error("print", it, null) }
+                "noPrinting".let { note(it, e); result.error("print", it, null) }
             }
             "keepAwake" -> {
                 if (call.arguments == true) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -181,9 +183,9 @@ class MainActivity : FlutterActivity() {
                 .build()
             GmsDocumentScanning.getClient(options).getStartScanIntent(this)
                 .addOnSuccessListener { if (pending === next) open(it, next) }
-                .addOnFailureListener { fail(next, "scan", NO_SCANNER, it) }
+                .addOnFailureListener { fail(next, "scan", "noScanner", it) }
         } catch (e: RuntimeException) {
-            fail(next, "scan", NO_SCANNER, e)
+            fail(next, "scan", "noScanner", e)
         }
     }
 
@@ -192,7 +194,7 @@ class MainActivity : FlutterActivity() {
             @Suppress("DEPRECATION")
             startIntentSenderForResult(scanner, REQUEST_SCAN, null, 0, 0, 0)
         } catch (e: IntentSender.SendIntentException) {
-            fail(next, "scan", NO_SCANNER, e)
+            fail(next, "scan", "noScanner", e)
         }
     }
 
@@ -209,7 +211,7 @@ class MainActivity : FlutterActivity() {
             @Suppress("DEPRECATION")
             startActivityForResult(take, REQUEST_PHOTO)
         } catch (e: RuntimeException) {
-            fail(next, "camera", "This device has no camera app. Choose existing pictures instead.", e)
+            fail(next, "camera", "noCamera", e)
         }
     }
 
@@ -224,7 +226,7 @@ class MainActivity : FlutterActivity() {
             startActivityForResult(intent, code)
         } catch (e: RuntimeException) {
             // No app for it, or one that may not be used.
-            fail(next, "no_picker", "This device has no file picker.", e)
+            fail(next, "no_picker", "noPicker", e)
         }
     }
 
@@ -352,7 +354,6 @@ class MainActivity : FlutterActivity() {
         const val REQUEST_PHOTO = 4105
 
         /** The app then does it with photos. */
-        const val NO_SCANNER = "Google's scanner isn't ready on this device."
         const val HANDLED = "app.paddlefish.handled"
         const val WAITING = "app.paddlefish.waiting"
     }

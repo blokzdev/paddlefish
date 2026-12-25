@@ -59,6 +59,17 @@ function Opened {
     throw "The installer didn't open Paddlefish."
 }
 
+# In every language, only to look at.
+foreach ($language in 'de', 'es', 'fr', 'id', 'it', 'nl', 'pl', 'pt', 'tr') {
+    Start-Process "$PWD\build\windows\Paddlefish-Setup.exe" -ArgumentList "/LANG=$language"
+    for ($i = 0; $i -lt 300 -and [Smoke.Window]::FindWindow('TWizardForm', [NullString]::Value) -eq 0; $i++) { Start-Sleep -Milliseconds 100 }
+    if ($i -eq 300) { throw "The installer never showed up in $language." }
+    Start-Sleep 1
+    Picture "setup-$language"
+    Get-Process 'Paddlefish-Setup*' | Stop-Process -Force
+    for ($i = 0; $i -lt 50 -and [Smoke.Window]::FindWindow('TWizardForm', [NullString]::Value) -ne 0; $i++) { Start-Sleep -Milliseconds 100 }
+}
+
 # The way people do it, first in light. Then an update in dark, while Paddlefish is still open.
 $theme = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
 Set-ItemProperty $theme AppsUseLightTheme 1

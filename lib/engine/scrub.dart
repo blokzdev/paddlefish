@@ -5,6 +5,7 @@ import 'dart:convert';
 
 import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfOutlineNode;
 
+import '../core/letters.dart';
 import 'plain_pdf.dart';
 import 'tidy.dart';
 
@@ -267,16 +268,16 @@ class _Blanker {
   }
 }
 
-String _squash(String s) => s.toLowerCase().replaceAll(RegExp(r'\s+'), '');
+String _squash(String s) => plainLetters(s).replaceAll(RegExp(r'\s+'), '');
 
-/// Words to look for, whatever their capitals and however the lines break. Short ones only count as whole words.
+/// Words to look for, whatever their capitals and accents and however the lines break. Short ones only count as whole words.
 class Loose {
   Loose(String words) : _pattern = _of(words.replaceAll(RegExp(r'\s+'), ''));
   final RegExp? _pattern;
 
   static RegExp? _of(String solid) {
     if (solid.length < 2) return null;
-    final source = solid.runes.map((r) => RegExp.escape(String.fromCharCode(r))).join(r'\s*');
+    final source = solid.runes.map((r) => anyFormOf(String.fromCharCode(r))).join(r'\s*');
     final edged = solid.length > 4 ? source : '(?<![\\p{L}\\d])$source(?![\\p{L}\\d])';
     return RegExp(edged, caseSensitive: false, unicode: true);
   }

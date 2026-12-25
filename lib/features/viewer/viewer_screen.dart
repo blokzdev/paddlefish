@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/services.dart';
 import '../../core/settings.dart';
 import '../../engine/engine.dart' show FieldType;
+import '../../l10n/l10n.dart';
 import '../../ui/dock.dart';
 import '../../ui/feedback.dart';
 import '../../ui/file_name.dart';
@@ -216,7 +217,7 @@ class _WayBackState extends State<_WayBack> {
                         Icon(Icons.undo_rounded, size: 20, color: context.colors.primary),
                         const SizedBox(width: Gap.s),
                         Text(
-                          from.page == viewer.page ? 'Previous view' : 'Back to page ${from.page}',
+                          from.page == viewer.page ? l10n.previousView : l10n.backToPage(from.page),
                           style: context.text.labelLarge!.copyWith(color: context.colors.primary),
                         ),
                       ],
@@ -252,7 +253,7 @@ class _TopBar extends StatelessWidget {
                   children: [
                     const SizedBox(width: Gap.xs),
                     IconButton(
-                      tooltip: 'Back',
+                      tooltip: l10n.back,
                       onPressed: () => Navigator.maybePop(context),
                       icon: const Icon(Icons.arrow_back_rounded),
                     ),
@@ -273,26 +274,26 @@ class _TopBar extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: Gap.xs),
                         child: Tooltip(
-                          message: withKeys('Save', 'Ctrl S'),
+                          message: withKeys(l10n.save, 'Ctrl S'),
                           excludeFromSemantics: true,
                           // Places marked for redaction come first, and the dock has the button for them.
                           child: viewer.mode == ViewerMode.redact && viewer.redact.spots.isNotEmpty
                               ? FilledButton.tonal(
                                   style: save,
                                   onPressed: () => viewer.save(context),
-                                  child: const Text('Save'),
+                                  child: Text(l10n.save),
                                 )
                               : FilledButton(
                                   style: save,
                                   onPressed: () => viewer.save(context),
-                                  child: const Text('Save'),
+                                  child: Text(l10n.save),
                                 ),
                         ),
                       ),
                     if (room.undo)
                       IconButton(
                         tooltip: withKeys(
-                          viewer.canUndo ? 'Undo: ${viewer.undoLabel!.toLowerCase()}' : 'Undo',
+                          viewer.canUndo ? l10n.undoStep(inSentence(viewer.undoLabel!)) : l10n.undo,
                           'Ctrl Z',
                         ),
                         onPressed: viewer.canUndo ? () => attempt(context, viewer.undo) : null,
@@ -301,7 +302,7 @@ class _TopBar extends StatelessWidget {
                     if (room.redo)
                       IconButton(
                         tooltip: withKeys(
-                          viewer.canRedo ? 'Redo: ${viewer.redoLabel!.toLowerCase()}' : 'Redo',
+                          viewer.canRedo ? l10n.redoStep(inSentence(viewer.redoLabel!)) : l10n.redo,
                           'Ctrl Y',
                         ),
                         onPressed: viewer.canRedo ? () => attempt(context, viewer.redo) : null,
@@ -309,13 +310,13 @@ class _TopBar extends StatelessWidget {
                       ),
                     if (room.search)
                       IconButton(
-                        tooltip: withKeys('Search in document', 'Ctrl F'),
+                        tooltip: withKeys(l10n.searchInDocument, 'Ctrl F'),
                         onPressed: viewer.search.open,
                         icon: const Icon(Icons.search_rounded),
                       ),
                     if (room.bookmark)
                       IconButton(
-                        tooltip: withKeys(viewer.isBookmarked ? 'Remove bookmark' : 'Add bookmark', 'Ctrl B'),
+                        tooltip: withKeys(viewer.isBookmarked ? l10n.removeBookmark : l10n.addBookmark, 'Ctrl B'),
                         onPressed: viewer.toggleBookmark,
                         isSelected: viewer.isBookmarked,
                         icon: const Icon(Icons.bookmark_outline_rounded),
@@ -323,7 +324,7 @@ class _TopBar extends StatelessWidget {
                       ),
                     Builder(
                       builder: (button) => IconButton(
-                        tooltip: 'More',
+                        tooltip: l10n.more,
                         onPressed: () => showViewerMenu(
                           context,
                           from: button.place,
@@ -353,7 +354,7 @@ class _ViewerDock extends StatelessWidget {
       return Dock(
         id: 'selection',
         children: [
-          DockButton(icon: Icons.copy_rounded, label: 'Copy', onPressed: () => viewer.copySelection(context)),
+          DockButton(icon: Icons.copy_rounded, label: l10n.copy, onPressed: () => viewer.copySelection(context)),
           for (final tool in [MarkTool.highlight, MarkTool.underline, if (wide) MarkTool.strikeout])
             DockButton(
               icon: tool.icon,
@@ -363,13 +364,13 @@ class _ViewerDock extends StatelessWidget {
             ),
           DockButton(
             icon: Icons.add_comment_outlined,
-            label: 'Comment',
+            label: l10n.comment,
             onPressed: () => viewer.commentSelection(context),
           ),
-          DockButton(icon: Icons.edit_note_rounded, label: 'Edit', onPressed: viewer.editSelection),
+          DockButton(icon: Icons.edit_note_rounded, label: l10n.edit, onPressed: viewer.editSelection),
           if (context.isRoomy)
-            DockButton(icon: Icons.visibility_off_outlined, label: 'Redact', onPressed: viewer.redactSelection),
-          DockButton(icon: Icons.more_horiz_rounded, label: 'More', onOpen: (at) => showSelectionMenu(viewer, at)),
+            DockButton(icon: Icons.visibility_off_outlined, label: l10n.redact, onPressed: viewer.redactSelection),
+          DockButton(icon: Icons.more_horiz_rounded, label: l10n.more, onOpen: (at) => showSelectionMenu(viewer, at)),
         ],
       );
     }
@@ -383,23 +384,23 @@ class _ViewerDock extends StatelessWidget {
       children: [
         DockButton(
           icon: Icons.toc_rounded,
-          label: 'Contents',
+          label: l10n.contents,
           selected: context.isWide && viewer.panel,
           onOpen: (at) => context.isWide ? viewer.togglePanel() : showContentsSheet(context, from: at),
         ),
-        DockButton(icon: Icons.draw_outlined, label: 'Annotate', onPressed: () => viewer.enter(ViewerMode.markup)),
-        DockButton(icon: Icons.edit_document, label: 'Fill & sign', onPressed: () => viewer.enter(ViewerMode.fill)),
-        DockButton(icon: Icons.edit_note_rounded, label: 'Edit', onPressed: () => viewer.enter(ViewerMode.edit)),
+        DockButton(icon: Icons.draw_outlined, label: l10n.annotate, onPressed: () => viewer.enter(ViewerMode.markup)),
+        DockButton(icon: Icons.edit_document, label: l10n.fillSign, onPressed: () => viewer.enter(ViewerMode.fill)),
+        DockButton(icon: Icons.edit_note_rounded, label: l10n.edit, onPressed: () => viewer.enter(ViewerMode.edit)),
         // Phones have this in the menu, to keep the dock calm.
         if (context.isRoomy)
           DockButton(
             icon: Icons.visibility_off_outlined,
-            label: 'Redact',
+            label: l10n.redact,
             onPressed: () => viewer.enter(ViewerMode.redact),
           ),
         DockButton(
           icon: Icons.format_size_rounded,
-          label: 'View',
+          label: l10n.view,
           onOpen: (at) => showViewOptions(context, from: at),
         ),
       ],

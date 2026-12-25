@@ -9,6 +9,7 @@ import '../../core/folders.dart';
 import '../../core/services.dart';
 import '../../engine/engine.dart';
 import '../../engine/pictures.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/feedback.dart';
 import 'paper_page.dart';
 import 'scan_reader.dart';
@@ -46,11 +47,11 @@ List<String> leftScans(Folders folders) =>
 Future<NewFile?> makeScan(BuildContext context, Future<List<String>> pages, {List<String> kept = const []}) async {
   final services = context.services;
   final now = DateTime.now().toString(), day = now.substring(0, 10);
-  return attemptInSteps(context, 'Creating PDF', stop: 'Skip', (progress) async {
+  return attemptInSteps(context, l10n.creatingPdf, stop: l10n.skip, (progress) async {
     final pictures = <Picture>[];
     for (final path in await pages) {
       final picture = await preparePicture(await File(path).readAsBytes());
-      if (picture == null) throw const EngineException('The scanned pages could not be read. Scan them again.');
+      if (picture == null) throw EngineException(l10n.theScannedPagesCouldNot);
       pictures.add(picture);
     }
     final path = services.folders.workFile();
@@ -58,7 +59,7 @@ Future<NewFile?> makeScan(BuildContext context, Future<List<String>> pages, {Lis
     final (path: searchable, :title) = await readPictures(services, path, progress);
     kept.forEach(dropFile);
     return (
-      name: title == null ? 'Scan $day ${now.substring(11, 16).replaceAll(':', '.')}' : '$title $day',
+      name: title == null ? '${l10n.scanName} $day ${now.substring(11, 16).replaceAll(':', '.')}' : '$title $day',
       path: searchable,
     );
   });

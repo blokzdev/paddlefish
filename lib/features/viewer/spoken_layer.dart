@@ -3,6 +3,7 @@ import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../../l10n/l10n.dart';
 import 'links.dart';
 import 'page_spot.dart';
 import 'reflow.dart';
@@ -86,7 +87,7 @@ class _Said {
         for (final (i, letter) in text.charRects.indexed)
           if (link.rects.any((r) => r.containsPoint(letter.center))) text.fullText[i],
       ].join().replaceAll(RegExp(r'\s+'), ' ').trim();
-      final name = words.isNotEmpty ? words : link.url?.toString() ?? 'Page ${link.dest!.pageNumber}';
+      final name = words.isNotEmpty ? words : link.url?.toString() ?? l10n.pageNumber(link.dest!.pageNumber);
       final among = said.indexWhere((s) => s.link == null && s.box.containsPoint(at));
       var next = among < 0 ? said.length : among + 1;
       while (next < said.length && said[next].link != null) {
@@ -135,7 +136,7 @@ class _Voice extends CustomPainter {
 
     for (final (spot, said) in pages) {
       final top = Rect.fromLTWH(spot.rect.left, spot.rect.top, spot.rect.width, 8);
-      say(top, said?.isEmpty ?? false ? 'Page ${spot.number}, no text' : 'Page ${spot.number}');
+      say(top, said?.isEmpty ?? false ? l10n.pageWithoutText(spot.number) : l10n.pageNumber(spot.number));
       for (final s in said ?? const <_Said>[]) {
         say(spot.box(s.box), s.words, isHeading: s.isHeading, onTap: s.link == null ? null : () => onLink(s.link!));
       }

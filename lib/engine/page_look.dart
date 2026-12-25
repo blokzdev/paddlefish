@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:image/image.dart' as img;
 import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfRect;
 
+import '../l10n/l10n.dart';
 import 'image_objects.dart';
 import 'native.dart';
 
@@ -20,7 +21,7 @@ img.Image drawSeen(FPDF_PAGE page, double scale, {bool marks = false}) {
   final box = PageOrigin.of(page), turns = pdf.FPDFPage_GetRotation(page);
   final w = max(1, (box.width * scale).round()), h = max(1, (box.height * scale).round());
   final bitmap = pdf.FPDFBitmap_Create(w, h, 0);
-  if (bitmap == nullptr) throw const EngineException('Not enough memory to display this page.');
+  if (bitmap == nullptr) throw EngineException(l10n.notEnoughMemoryDisplayPage);
   try {
     pdf.FPDFBitmap_FillRect(bitmap, 0, 0, w, h, 0xFFFFFFFF);
     // Turn the page back while drawing, so pictures of it are always in raw page directions.

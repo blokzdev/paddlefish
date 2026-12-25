@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../l10n/l10n.dart';
 import '../../ui/feedback.dart';
 import '../../ui/keys.dart';
 import '../../ui/sheet.dart';
@@ -10,7 +11,6 @@ import '../../ui/tokens.dart';
 import '../scan/scan_reader.dart';
 import '../viewer/viewer_model.dart';
 import 'finder.dart';
-import 'redact_dock.dart' show count;
 import 'redact_model.dart';
 
 /// Looks through the whole document for personal details, or for words the reader types, and marks them.
@@ -140,7 +140,7 @@ class _FindSheetState extends State<_FindSheet> {
     if (add.isEmpty && remove.isEmpty) return;
     final words = _words.text.trim();
     setState(() {
-      _did = add.isEmpty ? 'Unmarked "$words"' : 'Marked "$words" in ${count(add.length, 'place')}';
+      _did = add.isEmpty ? l10n.unmarkedText(words) : l10n.markedText(add.length, words);
       _words.clear();
       _named = null;
       _ticked.addAll([
@@ -156,7 +156,7 @@ class _FindSheetState extends State<_FindSheet> {
     final rows = _isSearching ? _matches(context) : _details(context);
     final (add, remove) = _changes;
     return SheetBody.list(
-      title: 'Find text to redact',
+      title: l10n.findTextToRedact,
       above: _isAllScans
           ? null
           : Padding(
@@ -169,11 +169,11 @@ class _FindSheetState extends State<_FindSheet> {
                 onEditingComplete: () {}, // Keeps the keyboard for the next name.
                 onSubmitted: (_) => _isSearching && _named != null ? _press() : null,
                 decoration: InputDecoration(
-                  hintText: 'Name or other text',
+                  hintText: l10n.nameOrOtherText,
                   prefixIcon: const Icon(Icons.search_rounded),
                   suffixIcon: _isSearching
                       ? IconButton(
-                          tooltip: 'Clear',
+                          tooltip: l10n.clear,
                           icon: const Icon(Icons.close_rounded),
                           onPressed: () {
                             _words.clear();
@@ -187,19 +187,19 @@ class _FindSheetState extends State<_FindSheet> {
       count: rows.length,
       item: (_, i) => rows[i],
       footer: _isAllScans
-          ? FilledButton(onPressed: _read, child: const Text('Recognize text'))
+          ? FilledButton(onPressed: _read, child: Text(l10n.recognizeText))
           : FilledButton(
               onPressed: _isSearching && add.isEmpty && remove.isEmpty ? null : _press,
               child: Text(
                 add.isNotEmpty
-                    ? 'Mark ${count(add.length, 'place')}'
+                    ? l10n.markPlaces(add.length)
                     : remove.isNotEmpty
-                    ? 'Unmark ${count(remove.length, 'place')}'
+                    ? l10n.unmarkPlaces(remove.length)
                     : !_isSearching
-                    ? 'Done'
+                    ? l10n.done
                     : (_named?.isNotEmpty ?? false)
-                    ? 'All marked'
-                    : 'Mark',
+                    ? l10n.allMarked
+                    : l10n.mark,
               ),
             ),
     );
@@ -227,12 +227,12 @@ class _FindSheetState extends State<_FindSheet> {
 
   List<Widget> _matches(BuildContext context) {
     final named = _named;
-    if (named == null) return [_waiting(context, 'Searching')];
+    if (named == null) return [_waiting(context, l10n.searching)];
     if (named.isEmpty) {
-      return [_say(context, 'Not found. Try a shorter term, such as a last name.'), ..._scans(context)];
+      return [_say(context, l10n.notFoundTryShorterTerm), ..._scans(context)];
     }
     return [
-      _padded(GroupTitle('${named.length} found')),
+      _padded(GroupTitle(l10n.found(named.length))),
       for (final s in named)
         SpotRow(s, value: _ticked.contains(s), isMarked: model.markFor(s) != null, onChanged: (on) => _tick([s], on)),
       ..._scans(context),
@@ -243,18 +243,13 @@ class _FindSheetState extends State<_FindSheet> {
     final unread = _found?.unread ?? 0;
     return [
       if (unread > 0) ...[
-        _say(
-          context,
-          '${unread == model.session.pageCount ? 'This document has' : '${count(unread, 'page')} '
-                    '${unread == 1 ? 'has' : 'have'}'} no searchable text. '
-          'The text of scans can be recognized first.',
-        ),
+        _say(context, unread == model.session.pageCount ? l10n.noTextInDocument : l10n.pagesWithoutText(unread)),
         if (!_isAllScans)
           _padded(
             TextButton(
               style: TextButton.styleFrom(padding: EdgeInsets.zero),
               onPressed: _read,
-              child: const Text('Recognize text'),
+              child: Text(l10n.recognizeText),
             ),
           ),
       ],
@@ -276,13 +271,13 @@ class _FindSheetState extends State<_FindSheet> {
         ),
       if (_error != null) ...[
         _say(context, explain(_error!)),
-        _padded(TextButton(onPressed: _look, child: const Text('Try again'))),
+        _padded(TextButton(onPressed: _look, child: Text(l10n.tryAgain))),
       ] else if (found == null)
-        _waiting(context, 'Reading page $_page of ${model.session.pageCount}')
+        _waiting(context, l10n.readingPage(_page, model.session.pageCount))
       else ...[
         ..._scans(context),
         if (found.byKind.isNotEmpty) ...[
-          _padded(const GroupTitle('Personal data'), top: Gap.s),
+          _padded(GroupTitle(l10n.personalData), top: Gap.s),
           for (final kind in Detail.values)
             if (found.byKind[kind] case final spots?) ...[
               _Group(
@@ -303,12 +298,9 @@ class _FindSheetState extends State<_FindSheet> {
                   ),
             ],
           const SizedBox(height: Gap.s),
-          _say(context, 'Names and text in photos are not detected. Review the pages before sharing them.'),
+          _say(context, l10n.namesTextPhotosNotDetected),
         ] else if (found.unread < model.session.pageCount)
-          _say(
-            context,
-            'No email addresses, phone numbers or other personal data found. Names are not detected. Search for them above.',
-          ),
+          _say(context, l10n.noEmailAddressesPhoneNumbers),
       ],
     ];
   }
@@ -388,7 +380,7 @@ class SpotRow extends StatelessWidget {
         title: Text.rich(
           TextSpan(
             children: [
-              if (spot.comment != null) const TextSpan(text: 'Comment: '),
+              if (spot.comment != null) TextSpan(text: l10n.commentReads),
               if (spot.words.isEmpty)
                 TextSpan(text: fallback)
               else ...[
@@ -403,7 +395,7 @@ class SpotRow extends StatelessWidget {
           style: context.text.bodyMedium,
         ),
         trailing: Text(
-          isMarked ? 'Marked\nPage ${spot.page}' : 'Page ${spot.page}',
+          [if (isMarked) l10n.markedLabel, l10n.pageNumber(spot.page)].join('\n'),
           textAlign: TextAlign.end,
           style: context.text.bodySmall,
         ),
@@ -423,7 +415,7 @@ Future<void> showMarked(BuildContext context, ViewerModel viewer) {
     builder: (sheet) => ListenableBuilder(
       listenable: model,
       builder: (sheet, _) => SheetBody.list(
-        title: 'Marked for redaction',
+        title: l10n.markedForRedaction,
         trailing: TextButton(
           onPressed: model.spots.isEmpty
               ? null
@@ -431,9 +423,9 @@ Future<void> showMarked(BuildContext context, ViewerModel viewer) {
                   final gone = model.spots;
                   model.clear();
                   Navigator.pop(sheet);
-                  say(context, 'Marks cleared', action: 'Undo', onAction: () => model.add(gone));
+                  say(context, l10n.marksCleared, action: l10n.undo, onAction: () => model.add(gone));
                 },
-          child: const Text('Clear all'),
+          child: Text(l10n.clearAll),
         ),
         count: all.length,
         item: (sheet, i) {
@@ -441,7 +433,7 @@ Future<void> showMarked(BuildContext context, ViewerModel viewer) {
           return SpotRow(
             s,
             value: model.spots.contains(s),
-            fallback: under.isEmpty ? 'Area' : 'Area over "$under"',
+            fallback: under.isEmpty ? l10n.area : l10n.areaOver(under),
             onChanged: (on) => on ? model.add([s]) : model.remove(s),
             onTap: () {
               Navigator.pop(sheet);

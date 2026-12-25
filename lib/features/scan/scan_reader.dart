@@ -8,6 +8,7 @@ import 'package:pdfrx/pdfrx.dart' show PdfDocument;
 import '../../core/files.dart';
 import '../../core/services.dart';
 import '../../engine/engine.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/feedback.dart';
 import '../viewer/viewer_model.dart';
 
@@ -22,7 +23,7 @@ Future<({List<int> scans, List<PageReading> readings})?> readScans(
   for (var n = 1; n <= count; n++) {
     if (progress.isStopped) return null;
     if (pages != null && !pages.contains(n)) continue;
-    progress.value = count > 1 ? 'Recognizing page $n of $count' : 'Recognizing text';
+    progress.value = count > 1 ? l10n.recognizingPage(n, count) : l10n.recognizingText;
     if (!await services.engine.looksScanned(document, n)) continue;
     scans.add(n);
     final reading = await readScan(services, document, n, isStopped: () => progress.isStopped);
@@ -94,13 +95,13 @@ Future<bool> makeSearchable(BuildContext context, ViewerModel viewer) async {
   if (!await viewer.finishTyping() || !context.mounted) return false;
   viewer.markup.select(null);
   final services = context.services, session = viewer.session;
-  final outcome = await attemptInSteps(context, 'Recognizing text', (progress) async {
+  final outcome = await attemptInSteps(context, l10n.recognizingText, (progress) async {
     final seen = await progress.unlessStopped(readScans(services, session.document, progress));
     if (seen == null) return null;
     final (:scans, :readings) = seen;
     var pages = 0;
     if (readings.isNotEmpty) {
-      progress.value = 'Adding text';
+      progress.value = l10n.addingText;
       pages = (await session.addReadings(readings)).pages;
     }
     final blank = <int>[];
@@ -114,14 +115,13 @@ Future<bool> makeSearchable(BuildContext context, ViewerModel viewer) async {
   final (:scans, :pages, :blank) = outcome;
   final unread = switch (blank) {
     [] => '',
-    [final only] => ' No text was recognized on page $only.',
-    _ => ' No text was recognized on ${blank.length} others.',
+    [final only] => ' ${l10n.noTextOnPage(only)}',
+    _ => ' ${l10n.noTextOnOthers(blank.length)}',
   };
   say(context, switch (pages) {
-    0 when scans.isEmpty => 'This document has no scans. Its text is already searchable.',
-    0 => 'No text was recognized on the scanned pages.',
-    1 => 'Text recognized on 1 page.$unread',
-    _ => 'Text recognized on $pages pages.$unread',
+    0 when scans.isEmpty => l10n.thisDocumentNoScansText,
+    0 => l10n.noTextRecognizedScannedPages,
+    _ => '${l10n.textRecognizedOn(pages)}$unread',
   });
   return pages > 0;
 }

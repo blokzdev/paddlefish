@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 
 import '../engine/engine.dart';
+import '../l10n/l10n.dart';
 import 'files.dart';
 
 /// Reads the words in a picture, on the device: with a reader inside the app on Android, and the one Windows has.
@@ -17,7 +18,7 @@ class TextReader {
         'height': picture.height,
       });
     } on PlatformException catch (e) {
-      throw FileAccessException.from(e, otherwise: 'The text on this page could not be read.');
+      throw FileAccessException.from(e, otherwise: l10n.theTextPageCouldNot);
     }
     final words = (seen!['words']! as List).cast<String>();
     final lines = seen['lines']! as List<int>, corners = seen['corners']! as List<double>;

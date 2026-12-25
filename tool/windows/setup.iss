@@ -43,30 +43,11 @@ MinVersion=10.0.17763
 Compression=lzma2/max
 SolidCompression=yes
 ChangesAssociations=yes
+ShowLanguageDialog=no
 CloseApplications=yes
 RestartApplications=no
 
-[Messages]
-SetupWindowTitle=%1
-SetupAppTitle=Paddlefish
-UninstallAppFullTitle=%1
-WizardReady=Install Paddlefish
-ReadyLabel1=Read, sign, edit and redact PDF documents on this PC.
-ReadyLabel2b=
-WizardPreparing=Paddlefish is open
-PreparingDesc=The app closes for the update. Unsaved changes can be saved first.
-ErrorCloseApplications=Paddlefish is still open. Save open documents, then try again.
-WizardInstalling=Installing Paddlefish
-InstallingLabel=This takes a few seconds.
-FinishedHeadingLabel=Paddlefish is installed
-FinishedLabelNoIcons=Open Paddlefish from the Start menu, or double-click a PDF document.
-FinishedLabel=Open Paddlefish from the Start menu, or double-click a PDF document.
-ClickFinish=
-ButtonFinish=&Done
-ExitSetupTitle=Paddlefish
-ExitSetupMessage=Paddlefish has not been installed. Cancel the installation?
-ConfirmUninstall=Remove Paddlefish from this PC? PDF documents are not deleted.
-UninstalledAll=Paddlefish was removed.
+#include "languages.iss"
 
 [InstallDelete]
 ; What an older version had and this one hasn't.
@@ -81,23 +62,28 @@ Name: "{autoprograms}\Paddlefish"; Filename: "{app}\paddlefish.exe"
 
 [Registry]
 ; Offers Paddlefish for PDFs. Windows leaves the choice itself to the person.
-Root: HKCU; Subkey: "Software\Classes\Paddlefish.pdf"; ValueType: string; ValueData: "PDF document"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\Paddlefish.pdf"; ValueType: string; ValueData: "{cm:PdfDocument}"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\Paddlefish.pdf\DefaultIcon"; ValueType: string; ValueData: "{app}\paddlefish.exe,0"
 Root: HKCU; Subkey: "Software\Classes\Paddlefish.pdf\shell\open\command"; ValueType: string; ValueData: """{app}\paddlefish.exe"" ""%1"""
 Root: HKCU; Subkey: "Software\Classes\.pdf\OpenWithProgids"; ValueType: string; ValueName: "Paddlefish.pdf"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKCU; Subkey: "Software\Paddlefish"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Paddlefish\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "Paddlefish"
-Root: HKCU; Subkey: "Software\Paddlefish\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Read, sign, edit and redact PDF documents on this PC."
+Root: HKCU; Subkey: "Software\Paddlefish\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "{code:About}"
 Root: HKCU; Subkey: "Software\Paddlefish\Capabilities\FileAssociations"; ValueType: string; ValueName: ".pdf"; ValueData: "Paddlefish.pdf"
 Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "Paddlefish"; ValueData: "Software\Paddlefish\Capabilities"; Flags: uninsdeletevalue
 
 [Run]
-Filename: "{app}\paddlefish.exe"; Description: "Open Paddlefish"; Flags: postinstall nowait skipifsilent
-Filename: "ms-settings:defaultapps?registeredAppUser=Paddlefish"; Description: "Set as default PDF app in Windows settings"; Flags: postinstall shellexec nowait skipifsilent unchecked
+Filename: "{app}\paddlefish.exe"; Description: "{cm:OpenApp}"; Flags: postinstall nowait skipifsilent
+Filename: "ms-settings:defaultapps?registeredAppUser=Paddlefish"; Description: "{cm:SetDefault}"; Flags: postinstall shellexec nowait skipifsilent unchecked
 
 [Code]
 const
   Side = 40;
+
+function About(Param: String): String;
+begin
+  Result := SetupMessage(msgReadyLabel1);
+end;
 
 procedure Place(Control: TControl; Top, Height: Integer);
 begin
@@ -108,12 +94,12 @@ end;
 procedure InitializeWizard;
 begin
   with WizardForm do begin
-    MainPanel.SetBounds(0, ScaleY(214), ClientWidth, ScaleY(66));
+    MainPanel.SetBounds(0, ScaleY(214), ClientWidth, ScaleY(80));
     Place(PageNameLabel, 0, 32);
     PageNameLabel.Font.Size := 17;
-    Place(PageDescriptionLabel, 36, 22);
+    Place(PageDescriptionLabel, 36, 40); // Two lines, which some languages need.
     PageDescriptionLabel.Font.Size := 10;
-    InnerNotebook.SetBounds(0, ScaleY(280), ClientWidth, ScaleY(80));
+    InnerNotebook.SetBounds(0, ScaleY(294), ClientWidth, ScaleY(66));
     Place(ProgressGauge, 6, 6);
     StatusLabel.Visible := False;
     FilenameLabel.Visible := False;
@@ -122,7 +108,7 @@ begin
     FinishedHeadingLabel.Font := PageNameLabel.Font;
     FinishedLabel.Font := PageDescriptionLabel.Font;
     RunList.Font := PageDescriptionLabel.Font;
-    Place(RunList, 284, 56);
+    Place(RunList, 292, 52);
 
     CancelButton.SetBounds(ClientWidth - ScaleX(Side + 96), ClientHeight - ScaleY(Side - 8 + 32), ScaleX(96), ScaleY(32));
     NextButton.SetBounds(CancelButton.Left - ScaleX(10 + 96), CancelButton.Top, ScaleX(96), ScaleY(32));
@@ -135,9 +121,9 @@ procedure CurPageChanged(Page: Integer);
 begin
   with WizardForm do case Page of
     wpReady: if PrevAppDir <> '' then begin
-      PageNameLabel.Caption := 'Update Paddlefish';
-      PageDescriptionLabel.Caption := 'To version {#Version}. Documents, signatures and settings are kept.';
-      NextButton.Caption := '&Update';
+      PageNameLabel.Caption := CustomMessage('Update');
+      PageDescriptionLabel.Caption := FmtMessage(CustomMessage('UpdateReady'), ['{#Version}']);
+      NextButton.Caption := CustomMessage('ButtonUpdate');
     end;
     // Only comes up when Paddlefish is open. Leaving it open would end in half an update, so that isn't offered.
     wpPreparing: begin
@@ -147,12 +133,12 @@ begin
       PreparingYesRadio.Visible := False;
       PreparingNoRadio.Visible := False;
       BackButton.Visible := False;
-      NextButton.Caption := '&Update';
+      NextButton.Caption := CustomMessage('ButtonUpdate');
     end;
-    wpInstalling: if PrevAppDir <> '' then PageNameLabel.Caption := 'Updating Paddlefish';
+    wpInstalling: if PrevAppDir <> '' then PageNameLabel.Caption := CustomMessage('Updating');
     wpFinished: begin
-      Place(FinishedLabel, 250, 22);
-      Place(RunList, 284, 56);
+      Place(FinishedLabel, 250, 40);
+      Place(RunList, 292, 52);
       RunList.Left := ScaleX(Side - 5);
       RunList.Invalidate; // Or Windows moves it with the piece of river that was behind it.
       NextButton.Left := CancelButton.Left;
@@ -167,8 +153,6 @@ var
 begin
   Data := ExpandConstant('{userappdata}\Paddlefish');
   if (Step = usPostUninstall) and DirExists(Data) and not UninstallSilent then
-    if MsgBox('Also delete the document history, saved signatures and settings?' + #13#10#13#10 +
-        'PDF documents are not deleted. Unsaved changes will be lost.',
-        mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+    if MsgBox(CustomMessage('DeleteData'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
       DelTree(Data, True, True, True);
 end;

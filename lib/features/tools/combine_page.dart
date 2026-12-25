@@ -5,6 +5,7 @@ import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 
 import '../../core/services.dart';
 import '../../engine/engine.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/feedback.dart';
 import '../../ui/keys.dart';
 import '../../ui/tokens.dart';
@@ -63,7 +64,7 @@ class _CombinePageState extends State<CombinePage> {
       if (f.isPicture) photos.add(n + 1);
       n += f.pageCount;
     }
-    final path = await attemptInSteps(context, 'Creating PDF', stop: 'Skip', (progress) async {
+    final path = await attemptInSteps(context, l10n.creatingPdf, stop: l10n.skip, (progress) async {
       final to = services.folders.workFile();
       await services.engine.arrange(
         from: _files.first.path,
@@ -81,16 +82,16 @@ class _CombinePageState extends State<CombinePage> {
   /// "Lunch", "Lunch and Taxi", "Lunch and 2 more".
   String get _name => switch (_files) {
     [final one] => one.name,
-    [final one, final two] when one.name.length + two.name.length < 60 => '${one.name} and ${two.name}',
-    _ => '${_files.first.name} and ${_files.length - 1} more',
+    [final one, final two] when one.name.length + two.name.length < 60 => l10n.andLast(one.name, two.name),
+    _ => l10n.andMore(_files.first.name, _files.length - 1),
   };
 
   Future<void> _leave() async {
     final sure = await confirm(
       context,
-      title: 'Discard this list?',
-      body: 'The files are not affected.',
-      action: 'Discard',
+      title: l10n.discardThisList,
+      body: l10n.theFilesNotAffected,
+      action: l10n.discard,
     );
     if (sure && mounted) Navigator.pop(context);
   }
@@ -104,14 +105,14 @@ class _CombinePageState extends State<CombinePage> {
 
   Widget _page(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('Combine files'),
+      title: Text(l10n.combineFiles),
       actions: [
         Padding(
           padding: const EdgeInsets.only(right: Gap.m),
           child: FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
             onPressed: _files.isEmpty ? null : _combine,
-            child: const Text('Create PDF'),
+            child: Text(l10n.createPdf),
           ),
         ),
       ],
@@ -123,10 +124,10 @@ class _CombinePageState extends State<CombinePage> {
           children: [
             Expanded(
               child: _files.isEmpty
-                  ? const Notice(
+                  ? Notice(
                       icon: Icons.library_add_outlined,
-                      title: 'No files added',
-                      body: 'Add PDFs and pictures, then drag to reorder.',
+                      title: l10n.noFilesAdded,
+                      body: l10n.addPdfsPicturesThenDrag,
                     )
                   : ReorderableListView.builder(
                       padding: const EdgeInsets.symmetric(vertical: Gap.s),
@@ -147,20 +148,20 @@ class _CombinePageState extends State<CombinePage> {
                   children: [
                     if (_files.where((f) => f.wasLocked).firstOrNull case final locked?)
                       Text(
-                        '"${locked.name}" is protected with a password. The new PDF will not be.',
+                        l10n.protectedInput(locked.name),
                         style: context.text.bodyMedium!.copyWith(color: context.palette.quiet),
                         textAlign: TextAlign.center,
                       ),
                     if (_files.length > 1)
                       Text(
-                        '${_files.length} files, $_pages pages',
+                        '${l10n.filesCount(_files.length)}, ${l10n.pagesCount(_pages)}',
                         style: context.text.bodyMedium!.copyWith(color: context.palette.quiet),
                         textAlign: TextAlign.center,
                       ),
                     OutlinedButton.icon(
                       onPressed: _add,
                       icon: const Icon(Icons.add_rounded),
-                      label: const Text('Add PDFs or pictures'),
+                      label: Text(l10n.addPdfsOrPictures),
                     ),
                   ],
                 ),
@@ -201,11 +202,11 @@ class _Row extends StatelessWidget {
           ),
         ),
         title: Text(file.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: Text(file.pageCount == 1 ? '1 page' : '${file.pageCount} pages'),
+        subtitle: Text(l10n.pagesCount(file.pageCount)),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            IconButton(tooltip: 'Remove ${file.name}', onPressed: onRemove, icon: const Icon(Icons.close_rounded)),
+            IconButton(tooltip: l10n.removeName(file.name), onPressed: onRemove, icon: const Icon(Icons.close_rounded)),
             ReorderableDragStartListener(
               index: index,
               child: Padding(

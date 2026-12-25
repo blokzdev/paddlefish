@@ -212,6 +212,27 @@ Android removes the internet permission in its manifest, including any a library
 Android also takes out the parts of ML Kit that report usage. The Windows reader works on a thread of its own and hands
 its answer over through a window message, because channels may only be answered on the window's thread.
 
+## Languages
+`lib/l10n/app_en.arb` has every word the app says. Each other language is a file beside it. `flutter pub get` turns them into
+`lib/l10n/gen/`, which isn't committed. Code says `l10n.save` from anywhere, also in the engine and in isolates: which
+language that is was set once, by `speak()` in `l10n.dart`. When it changes, `app.dart` rebuilds everything, so words must
+be asked for when they are shown, never kept in a `const`, a `final` or a setting.
+
+- The system's language decides, or the one picked in Settings. `localeFor` keeps the region, since it decides about dates,
+  numbers, inches and the order of day and month.
+- `app_es.arb` is Spanish for Latin America. `app_es_ES.arb` has only what Spain says differently.
+- Kotlin and C++ report problems by name. `SystemProblem` in `files.dart` has the words.
+- What is written into documents, such as names of files, is in the language of the app. What is kept in settings is not.
+- `lib/features/redact/local_patterns.dart` knows addresses, days and numbers of the countries, `lib/core/months.dart` the months
+  and `lib/core/letters.dart` which letters count as the same when people search. All of them always apply: a document can
+  be in another language than the app.
+- The privacy policy and the terms are in English.
+- Android's name in the "Open with" list is in `res/values-*/strings.xml`, its list of languages in `res/xml/locales.xml`, and
+  the installer speaks through `tool/windows/languages.iss`.
+
+`test/l10n_test.dart` finds words that a language lacks. `test/screens/languages_test.dart` opens every main screen in every
+language on a narrow phone and fails if words don't fit. One language: `LANGUAGE=de flutter test …`.
+
 ## The website
 
 `site/` is www.paddlefish.app: Astro makes plain files of it and Vercel serves them. It shares instead of copying: the

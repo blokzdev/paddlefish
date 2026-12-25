@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/services.dart';
 import '../../core/settings.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/feedback.dart';
 import '../../ui/keys.dart';
 import '../../ui/sheet.dart';
@@ -36,9 +37,9 @@ Future<void> showViewOptions(BuildContext context, {Rect? from}) async {
               child: ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: Gap.l),
                 leading: Icon(Icons.article_outlined, color: context.colors.onPrimaryContainer),
-                title: const Text('Reader view'),
+                title: Text(l10n.readerView),
                 subtitle: Text(
-                  'Text only, in any size',
+                  l10n.textOnlyAnySize,
                   style: context.text.bodySmall!.copyWith(color: context.colors.onPrimaryContainer),
                 ),
                 onTap: () => Navigator.pop(context, true),
@@ -46,12 +47,12 @@ Future<void> showViewOptions(BuildContext context, {Rect? from}) async {
             ),
             const SizedBox(height: Gap.xl),
             if (roomy) ...[
-              Text('Zoom', style: context.text.titleMedium),
+              Text(l10n.zoom, style: context.text.titleMedium),
               const SizedBox(height: Gap.s),
               _ZoomRow(viewer),
               const SizedBox(height: Gap.xl),
             ],
-            Text('Layout', style: context.text.titleMedium),
+            Text(l10n.layout, style: context.text.titleMedium),
             const SizedBox(height: Gap.s),
             Segments(
               options: {
@@ -62,7 +63,7 @@ Future<void> showViewOptions(BuildContext context, {Rect? from}) async {
               onChanged: (v) => settings.layout = v,
             ),
             const SizedBox(height: Gap.xl),
-            Text('Page color', style: context.text.titleMedium),
+            Text(l10n.pageColor, style: context.text.titleMedium),
             const SizedBox(height: Gap.s),
             Segments(
               options: {for (final v in PageTone.values) v: v.label},
@@ -89,7 +90,7 @@ class _ZoomRow extends StatelessWidget {
         Row(
           children: [
             IconButton(
-              tooltip: withKeys('Smaller', 'Ctrl −'),
+              tooltip: withKeys(l10n.smaller, 'Ctrl −'),
               onPressed: () => moves.zoom(-1),
               icon: const Icon(Icons.remove_rounded),
             ),
@@ -97,14 +98,14 @@ class _ZoomRow extends StatelessWidget {
               child: ValueListenableBuilder(
                 valueListenable: viewer.pdf,
                 builder: (context, _, _) => Text(
-                  '${(moves.scale * 100).round()}%',
+                  percentText(moves.scale),
                   textAlign: TextAlign.center,
                   style: context.text.titleMedium!.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
                 ),
               ),
             ),
             IconButton(
-              tooltip: withKeys('Larger', 'Ctrl +'),
+              tooltip: withKeys(l10n.larger, 'Ctrl +'),
               onPressed: () => moves.zoom(1),
               icon: const Icon(Icons.add_rounded),
             ),
@@ -114,8 +115,8 @@ class _ZoomRow extends StatelessWidget {
         Row(
           children: [
             for (final (label, keys, fit) in [
-              ('Fit width', 'Ctrl 2', moves.fit),
-              ('Fit page', 'Ctrl 0', () => moves.fit(whole: true)),
+              (l10n.fitWidth, 'Ctrl 2', moves.fit),
+              (l10n.fitPage, 'Ctrl 0', () => moves.fit(whole: true)),
             ]) ...[
               if (keys != 'Ctrl 2') const SizedBox(width: Gap.s),
               Expanded(
@@ -156,26 +157,26 @@ Future<void> showViewerMenu(
     // With enough room it opens right under the name.
     title: context.isRoomy ? null : session.source.title,
     choices: [
-      if (redo) SheetChoice(() => attempt(context, viewer.redo), Icons.redo_rounded, 'Redo'),
-      if (search) SheetChoice(() async => viewer.search.open(), Icons.search_rounded, 'Search in document'),
+      if (redo) SheetChoice(() => attempt(context, viewer.redo), Icons.redo_rounded, l10n.redo),
+      if (search) SheetChoice(() async => viewer.search.open(), Icons.search_rounded, l10n.searchInDocument),
       if (bookmark)
         viewer.isBookmarked
-            ? SheetChoice(() async => viewer.toggleBookmark(), Icons.bookmark_rounded, 'Remove bookmark')
-            : SheetChoice(() async => viewer.toggleBookmark(), Icons.bookmark_outline_rounded, 'Add bookmark'),
-      SheetChoice(() => organizePages(context, viewer), Icons.grid_view_rounded, 'Organize pages'),
+            ? SheetChoice(() async => viewer.toggleBookmark(), Icons.bookmark_rounded, l10n.removeBookmark)
+            : SheetChoice(() async => viewer.toggleBookmark(), Icons.bookmark_outline_rounded, l10n.addBookmark),
+      SheetChoice(() => organizePages(context, viewer), Icons.grid_view_rounded, l10n.organizePages),
       if (!context.isRoomy)
-        SheetChoice(() async => viewer.enter(ViewerMode.redact), Icons.visibility_off_outlined, 'Redact'),
+        SheetChoice(() async => viewer.enter(ViewerMode.redact), Icons.visibility_off_outlined, l10n.redact),
       SheetChoice(
         () => showTools(context, viewer, from: from),
         Icons.construction_rounded,
-        'Tools',
-        detail: 'Crop, watermark, password, ${session.pageCount > 1 ? 'split' : 'compress'} and more',
+        l10n.tools,
+        detail: session.pageCount > 1 ? l10n.toolsWithSplit : l10n.toolsWithCompress,
       ),
-      SheetChoice(() => viewer.share(context), Icons.ios_share_rounded, 'Share'),
-      if (context.services.files.canPrint) SheetChoice(() => viewer.print(context), Icons.print_outlined, 'Print'),
-      SheetChoice(() => viewer.saveCopy(context), Icons.save_as_outlined, 'Save a copy'),
-      SheetChoice(() => _showDetails(context, viewer), Icons.info_outline_rounded, 'Properties'),
-      if (hasKeyboard) SheetChoice(() => showShortcuts(context), Icons.keyboard_outlined, 'Keyboard shortcuts'),
+      SheetChoice(() => viewer.share(context), Icons.ios_share_rounded, l10n.share),
+      if (context.services.files.canPrint) SheetChoice(() => viewer.print(context), Icons.print_outlined, l10n.print),
+      SheetChoice(() => viewer.saveCopy(context), Icons.save_as_outlined, l10n.saveACopy),
+      SheetChoice(() => _showDetails(context, viewer), Icons.info_outline_rounded, l10n.properties),
+      if (hasKeyboard) SheetChoice(() => showShortcuts(context), Icons.keyboard_outlined, l10n.keyboardShortcuts),
     ],
   );
   if (choice != null && context.mounted) await choice();
@@ -186,25 +187,24 @@ Future<void> _showDetails(BuildContext context, ViewerModel viewer) async {
   final details = await attempt(context, () => session.engine.readDetails(session.document));
   if (details == null || !context.mounted) return;
   final first = session.document.pages.first;
-  String inches(double points) => (points / 72).toStringAsFixed(1);
   await showSheet<void>(
     context,
     builder: (context) => SheetBody(
-      title: 'Properties',
+      title: l10n.properties,
       children: [
         SelectionArea(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (final (label, value) in [
-                ('File', session.source.name),
-                if (session.source.folder case final folder?) ('Location', folder),
-                ('Size', session.source.isNew ? '${fileSize(session.size)}, not saved' : fileSize(session.size)),
-                ('Pages', '${session.pageCount}'),
-                ('Page size', '${inches(first.width)} × ${inches(first.height)} in'),
-                ('Password', session.needsPassword ? 'Yes' : 'No'),
+                (l10n.file, session.source.name),
+                if (session.source.folder case final folder?) (l10n.location, folder),
+                (l10n.size, session.source.isNew ? l10n.sizeNotSaved(fileSize(session.size)) : fileSize(session.size)),
+                (l10n.pages, '${session.pageCount}'),
+                (l10n.pageSize, paperText(first.width, first.height)),
+                (l10n.password, session.needsPassword ? l10n.yes : l10n.no),
                 for (final MapEntry(:key, :value) in details.entries)
-                  (key, key == 'Created' ? _day(context, value) : value),
+                  (_nameOf(key), key == 'Created' ? _day(context, value) : value),
               ])
                 _Detail(label, value),
             ],
@@ -214,6 +214,17 @@ Future<void> _showDetails(BuildContext context, ViewerModel viewer) async {
     ),
   );
 }
+
+/// What we call the details that [Engine.readDetails] finds.
+String _nameOf(String detail) => switch (detail) {
+  'Title' => l10n.title,
+  'Author' => l10n.author,
+  'Subject' => l10n.subject,
+  'Keywords' => l10n.keywords,
+  'Application' => l10n.application,
+  'Created' => l10n.created,
+  _ => detail,
+};
 
 String _day(BuildContext context, String written) {
   final day = DateTime.tryParse(written);

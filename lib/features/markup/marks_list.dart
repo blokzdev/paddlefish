@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../engine/engine.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/feedback.dart';
 import '../../ui/tokens.dart';
 import '../viewer/viewer_model.dart';
@@ -52,17 +53,17 @@ class _MarksListState extends State<MarksList> {
     if (_error != null) {
       return Notice(
         icon: Icons.error_outline_rounded,
-        title: 'The annotations could not be loaded',
+        title: l10n.theAnnotationsCouldNotLoaded,
         body: explain(_error!),
       );
     }
     final marks = _marks;
     if (marks == null) return const Center(child: CircularProgressIndicator());
     if (marks.isEmpty) {
-      return const Notice(
+      return Notice(
         icon: Icons.draw_outlined,
-        title: 'No annotations yet',
-        body: 'Highlights, drawings and comments are listed here.',
+        title: l10n.noAnnotationsYet,
+        body: l10n.highlightsDrawingsCommentsListedHere,
       );
     }
     return ListView.builder(
@@ -83,7 +84,10 @@ class _MarksListState extends State<MarksList> {
             if (heading)
               Padding(
                 padding: const EdgeInsets.fromLTRB(Gap.xl, Gap.l, Gap.xl, Gap.xs),
-                child: Text('Page ${m.page}', style: context.text.labelMedium!.copyWith(color: context.palette.quiet)),
+                child: Text(
+                  l10n.pageNumber(m.page),
+                  style: context.text.labelMedium!.copyWith(color: context.palette.quiet),
+                ),
               ),
             ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: Gap.xl),

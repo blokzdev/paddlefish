@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../l10n/l10n.dart';
 import '../../ui/link.dart';
 import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
@@ -21,10 +22,10 @@ Future<void> showSelectionMenu(ViewerModel viewer, Rect from) async {
     width: 260,
     choices: [
       if (!context.isWide)
-        SheetChoice(() => viewer.markSelection(MarkTool.strikeout), MarkTool.strikeout.icon, 'Strikethrough'),
-      if (!context.isRoomy) SheetChoice(viewer.redactSelection, Icons.visibility_off_outlined, 'Redact'),
+        SheetChoice(() => viewer.markSelection(MarkTool.strikeout), MarkTool.strikeout.icon, l10n.strikethrough),
+      if (!context.isRoomy) SheetChoice(viewer.redactSelection, Icons.visibility_off_outlined, l10n.redact),
       ?_searchFor(viewer),
-      SheetChoice(all, Icons.select_all_rounded, 'Select all text'),
+      SheetChoice(all, Icons.select_all_rounded, l10n.selectAllText),
     ],
   );
   if (choice != null && context.mounted) await choice();
@@ -39,7 +40,7 @@ SheetChoice<Function()>? _searchFor(ViewerModel viewer) {
       viewer.search.open(text);
     },
     Icons.search_rounded,
-    'Search for this',
+    l10n.searchForThis,
   );
 }
 
@@ -76,26 +77,26 @@ Future<void> showPageMenu(ViewerModel viewer, Offset at) async {
         ? markChoices(context, viewer, mark)
         : words.isNotEmpty
         ? [
-            SheetChoice(() => viewer.copySelection(context), Icons.copy_rounded, 'Copy'),
+            SheetChoice(() => viewer.copySelection(context), Icons.copy_rounded, l10n.copy),
             for (final tool in const [MarkTool.highlight, MarkTool.underline, MarkTool.strikeout])
               SheetChoice(() => viewer.markSelection(tool), tool.icon, tool.label),
-            SheetChoice(() => viewer.commentSelection(context), Icons.add_comment_outlined, 'Comment'),
-            SheetChoice(viewer.editSelection, Icons.edit_note_rounded, 'Edit'),
-            SheetChoice(viewer.redactSelection, Icons.visibility_off_outlined, 'Redact'),
+            SheetChoice(() => viewer.commentSelection(context), Icons.add_comment_outlined, l10n.comment),
+            SheetChoice(viewer.editSelection, Icons.edit_note_rounded, l10n.edit),
+            SheetChoice(viewer.redactSelection, Icons.visibility_off_outlined, l10n.redact),
             ?_searchFor(viewer),
           ]
         : [
             if (url != null) ...[
-              SheetChoice(() => openLink(context, url), Icons.open_in_new_rounded, 'Open link'),
-              SheetChoice(() => copyLink(context, url), Icons.link_rounded, 'Copy link'),
+              SheetChoice(() => openLink(context, url), Icons.open_in_new_rounded, l10n.openLink),
+              SheetChoice(() => copyLink(context, url), Icons.link_rounded, l10n.copyLink),
             ],
             if (viewer.canBookmark)
               viewer.bookmarks.contains(page)
-                  ? SheetChoice(() => viewer.toggleBookmark(page), Icons.bookmark_rounded, 'Remove bookmark')
-                  : SheetChoice(() => viewer.toggleBookmark(page), Icons.bookmark_outline_rounded, 'Add bookmark'),
-            SheetChoice(() => askPage(context, viewer), Icons.tag_rounded, 'Go to page'),
-            SheetChoice(() => openReader(context, viewer), Icons.article_outlined, 'Reader view'),
-            SheetChoice(viewer.pdf.textSelectionDelegate.selectAllText, Icons.select_all_rounded, 'Select all text'),
+                  ? SheetChoice(() => viewer.toggleBookmark(page), Icons.bookmark_rounded, l10n.removeBookmark)
+                  : SheetChoice(() => viewer.toggleBookmark(page), Icons.bookmark_outline_rounded, l10n.addBookmark),
+            SheetChoice(() => askPage(context, viewer), Icons.tag_rounded, l10n.goToPage),
+            SheetChoice(() => openReader(context, viewer), Icons.article_outlined, l10n.readerView),
+            SheetChoice(viewer.pdf.textSelectionDelegate.selectAllText, Icons.select_all_rounded, l10n.selectAllText),
           ],
   );
   if (choice != null && context.mounted) await choice();

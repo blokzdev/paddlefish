@@ -9,12 +9,12 @@ import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 
 import '../../core/services.dart';
 import '../../engine/engine.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/dock.dart';
 import '../../ui/feedback.dart';
 import '../../ui/keys.dart';
 import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
-import '../redact/redact_dock.dart' show count;
 import '../tools/exports.dart';
 import '../tools/incoming.dart';
 import '../viewer/viewer_model.dart';
@@ -137,17 +137,17 @@ class _OrganizePageState extends State<OrganizePage> {
       for (final l in _leaves) ...[l, if (_picked.contains(l.id)) _Leaf(_nextId++, l.slot, l.document)],
     ]);
     _isDealt = true;
-    say(context, '${count(many, 'page')} duplicated', action: 'Undo', onAction: _undo);
+    say(context, l10n.pagesDuplicated(many), action: l10n.undo, onAction: _undo);
   }
 
   void _delete() {
     final many = _picked.length;
-    if (many == _leaves.length) return say(context, 'A document needs at least one page.');
+    if (many == _leaves.length) return say(context, l10n.aDocumentNeedsAtLeast);
     _change([
       for (final l in _leaves)
         if (!_picked.contains(l.id)) l,
     ]);
-    say(context, '${count(many, 'page')} deleted', action: 'Undo', onAction: _undo);
+    say(context, l10n.pagesDeleted(many), action: l10n.undo, onAction: _undo);
   }
 
   /// Puts [moving] before the page now at [gap].
@@ -175,10 +175,10 @@ class _OrganizePageState extends State<OrganizePage> {
     final gap = await showChoices<Future<int?> Function()>(
       context,
       from: from,
-      title: one ? 'Move page' : 'Move ${_picked.length} pages',
+      title: one ? l10n.movePage : l10n.movePages(_picked.length),
       choices: [
-        SheetChoice(() async => 0, Icons.first_page_rounded, 'To the beginning'),
-        SheetChoice(() async => count, Icons.last_page_rounded, 'To the end'),
+        SheetChoice(() async => 0, Icons.first_page_rounded, l10n.toTheBeginning),
+        SheetChoice(() async => count, Icons.last_page_rounded, l10n.toTheEnd),
         SheetChoice(
           () async {
             int? place(String typed) => switch (int.tryParse(typed.trim())) {
@@ -187,17 +187,17 @@ class _OrganizePageState extends State<OrganizePage> {
             };
             final typed = await askText(
               context,
-              title: 'Move before page',
-              hint: 'From 1 to $count',
-              action: 'Move',
+              title: l10n.moveBeforePage,
+              hint: l10n.fromTo(count),
+              action: l10n.move,
               keyboard: TextInputType.number,
-              check: (typed) => place(typed) == null ? 'Enter a number from 1 to $count' : null,
+              check: (typed) => place(typed) == null ? l10n.enterFromTo(count) : null,
             );
             return typed == null ? null : place(typed)! - 1;
           },
           Icons.input_rounded,
-          'Before another page',
-          detail: hasKeyboard ? 'Pages can also be dragged' : 'Pages can also be held and dragged',
+          l10n.beforeAnotherPage,
+          detail: hasKeyboard ? l10n.pagesCanAlsoDragged : l10n.pagesCanAlsoHeldDragged,
         ),
       ],
     );
@@ -217,23 +217,23 @@ class _OrganizePageState extends State<OrganizePage> {
     final choice = await showChoices<Future<List<Incoming>> Function()?>(
       context,
       from: from,
-      title: 'Add pages',
-      note: last < 0 ? 'Added at the end. To add pages elsewhere, select a page first.' : 'Added after page $at',
+      title: l10n.addPages,
+      note: last < 0 ? l10n.addedAtEndAddPages : l10n.addedAfter(at),
       choices: [
         if (context.services.files.canScan)
-          SheetChoice(() async => [?await Incoming.scan(context)], Icons.document_scanner_outlined, 'Scan paper'),
+          SheetChoice(() async => [?await Incoming.scan(context)], Icons.document_scanner_outlined, l10n.scanPaper),
         SheetChoice(
           () async => [?await Incoming.scan(context, photos: true)],
           Icons.photo_library_outlined,
-          'Scan from photos',
+          l10n.scanFromPhotos,
         ),
         SheetChoice(
           () => Incoming.pick(context),
           Icons.library_add_outlined,
-          'From files',
-          detail: 'PDFs and pictures',
+          l10n.fromFiles,
+          detail: l10n.pdfsAndPictures,
         ),
-        const SheetChoice(_noFiles, Icons.note_add_outlined, 'Blank page'),
+        SheetChoice(_noFiles, Icons.note_add_outlined, l10n.blankPage),
       ],
     );
     if (choice != null && mounted) await _addFrom(choice, at);
@@ -301,17 +301,17 @@ class _OrganizePageState extends State<OrganizePage> {
       from: from,
       width: 280,
       choices: [
-        SheetChoice(() => _turn(1), Icons.rotate_right_rounded, 'Rotate right'),
-        SheetChoice(() => _turn(-1), Icons.rotate_left_rounded, 'Rotate left'),
-        SheetChoice(_duplicate, Icons.copy_all_rounded, 'Duplicate'),
-        SheetChoice(() => _askWhere(from: from), Icons.low_priority_rounded, 'Move'),
-        SheetChoice(() => _add(from: from), Icons.add_rounded, 'Add pages after'),
+        SheetChoice(() => _turn(1), Icons.rotate_right_rounded, l10n.rotateRight),
+        SheetChoice(() => _turn(-1), Icons.rotate_left_rounded, l10n.rotateLeft),
+        SheetChoice(_duplicate, Icons.copy_all_rounded, l10n.duplicate),
+        SheetChoice(() => _askWhere(from: from), Icons.low_priority_rounded, l10n.move),
+        SheetChoice(() => _add(from: from), Icons.add_rounded, l10n.addPagesAfter),
         SheetChoice(
           () => _export(from: from),
           Icons.file_copy_outlined,
-          some ? 'Save or share these pages' : 'Save or share this page',
+          some ? l10n.saveShareThesePages : l10n.saveSharePage,
         ),
-        SheetChoice(_delete, Icons.delete_outline_rounded, 'Delete', danger: true),
+        SheetChoice(_delete, Icons.delete_outline_rounded, l10n.delete, danger: true),
       ],
     );
     if (mounted) choice?.call();
@@ -322,8 +322,8 @@ class _OrganizePageState extends State<OrganizePage> {
   Future<void> _done() async {
     if (!_changed) return Navigator.pop(context);
     final viewer = widget.viewer, leaves = _leaves;
-    final ok = await attemptSlowly(context, 'Updating pages', () async {
-      await _session.rearrange('Organize pages', [for (final l in leaves) l.slot]);
+    final ok = await attemptSlowly(context, l10n.updatingPages, () async {
+      await _session.rearrange(l10n.organizePages, [for (final l in leaves) l.slot]);
       return true;
     });
     if (ok == null || !mounted) return;
@@ -345,9 +345,9 @@ class _OrganizePageState extends State<OrganizePage> {
   Future<void> _leave() async {
     final sure = await confirm(
       context,
-      title: 'Discard page changes?',
-      body: 'The document remains as it was.',
-      action: 'Discard',
+      title: l10n.discardPageChanges,
+      body: l10n.theDocumentRemainsAs,
+      action: l10n.discard,
     );
     if (sure && mounted) Navigator.pop(context);
   }
@@ -492,7 +492,7 @@ class _OrganizePageState extends State<OrganizePage> {
             backgroundColor: context.palette.desk,
             appBar: AppBar(
               leading: IconButton(
-                tooltip: some ? 'Clear selection' : 'Close',
+                tooltip: some ? l10n.clearSelection : l10n.close,
                 onPressed: () => Navigator.maybePop(context),
                 icon: const Icon(Icons.close_rounded),
               ),
@@ -501,18 +501,20 @@ class _OrganizePageState extends State<OrganizePage> {
                 builder: (context, box) => FittedBox(
                   fit: BoxFit.scaleDown,
                   // With undo and redo beside it, a small phone has room for one word.
-                  child: Text(some ? '${_picked.length} selected' : (box.maxWidth < 130 ? 'Pages' : 'Organize pages')),
+                  child: Text(
+                    some ? l10n.selectedCount(_picked.length) : (box.maxWidth < 130 ? l10n.pages : l10n.organizePages),
+                  ),
                 ),
               ),
               actions: [
                 if (_past.isNotEmpty || _future.isNotEmpty) ...[
                   IconButton(
-                    tooltip: 'Undo',
+                    tooltip: l10n.undo,
                     onPressed: _past.isEmpty ? null : () => _step(_past, _future),
                     icon: const Icon(Icons.undo_rounded),
                   ),
                   IconButton(
-                    tooltip: 'Redo',
+                    tooltip: l10n.redo,
                     onPressed: _future.isEmpty ? null : () => _step(_future, _past),
                     icon: const Icon(Icons.redo_rounded),
                   ),
@@ -522,7 +524,7 @@ class _OrganizePageState extends State<OrganizePage> {
                   child: FilledButton(
                     style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
                     onPressed: _busy ? null : _done,
-                    child: const Text('Done'),
+                    child: Text(l10n.done),
                   ),
                 ),
               ],
@@ -530,7 +532,7 @@ class _OrganizePageState extends State<OrganizePage> {
             body: Stack(
               children: [
                 Positioned.fill(child: _table()),
-                if (_busy) const Center(child: CircularProgressIndicator(semanticsLabel: 'Adding pages')),
+                if (_busy) Center(child: CircularProgressIndicator(semanticsLabel: l10n.addingPages)),
                 Positioned(
                   left: Gap.s,
                   right: Gap.s,
@@ -551,31 +553,31 @@ class _OrganizePageState extends State<OrganizePage> {
         ? [
             // A phone has room for one of these. It gets everywhere, too.
             if (context.isRoomy)
-              DockButton(icon: Icons.rotate_left_rounded, label: 'Rotate left', onPressed: () => _turn(-1)),
+              DockButton(icon: Icons.rotate_left_rounded, label: l10n.rotateLeft, onPressed: () => _turn(-1)),
             DockButton(
               icon: Icons.rotate_right_rounded,
-              label: context.isRoomy ? 'Rotate right' : 'Rotate',
-              name: 'Rotate right',
+              label: context.isRoomy ? l10n.rotateRight : l10n.rotate,
+              name: l10n.rotateRight,
               onPressed: () => _turn(1),
             ),
             DockButton(
               icon: Icons.low_priority_rounded,
-              label: 'Move',
+              label: l10n.move,
               onOpen: (at) => _askWhere(from: at),
             ),
-            DockButton(icon: Icons.delete_outline_rounded, label: 'Delete', onPressed: _delete),
+            DockButton(icon: Icons.delete_outline_rounded, label: l10n.delete, onPressed: _delete),
             DockButton(
               icon: Icons.file_copy_outlined,
-              label: 'Extract',
-              name: 'Save or share these pages',
+              label: l10n.extract,
+              name: l10n.saveShareThesePages,
               onOpen: (at) => _export(from: at),
             ),
-            DockButton(icon: Icons.copy_all_rounded, label: 'Duplicate', onPressed: _duplicate),
-            _addButton('Add'),
+            DockButton(icon: Icons.copy_all_rounded, label: l10n.duplicate, onPressed: _duplicate),
+            _addButton(l10n.add),
           ]
         : [
-            _addButton('Add pages'),
-            DockButton(icon: Icons.select_all_rounded, label: 'Select all', onPressed: _pickAll),
+            _addButton(l10n.addPages),
+            DockButton(icon: Icons.select_all_rounded, label: l10n.selectAll, onPressed: _pickAll),
           ],
   );
 
@@ -650,9 +652,9 @@ class _OrganizePageState extends State<OrganizePage> {
           Positioned.fill(
             child: Semantics(
               customSemanticsActions: {
-                if (i > 0) const CustomSemanticsAction(label: 'Move earlier'): () => _moveTo(i - 1, {leaf.id}),
+                if (i > 0) CustomSemanticsAction(label: l10n.moveEarlier): () => _moveTo(i - 1, {leaf.id}),
                 if (i < _leaves.length - 1)
-                  const CustomSemanticsAction(label: 'Move later'): () => _moveTo(i + 2, {leaf.id}),
+                  CustomSemanticsAction(label: l10n.moveLater): () => _moveTo(i + 2, {leaf.id}),
               },
               child: _PageDraggable(
                 data: leaf.id,
@@ -788,7 +790,11 @@ class _Tile extends StatelessWidget {
     return Semantics(
       button: true,
       selected: picked,
-      label: number == null ? null : 'Page $number${slot.page == null ? ', empty' : ''}',
+      label: switch (number) {
+        null => null,
+        final n when slot.page == null => l10n.emptyPage(n),
+        final n => l10n.pageNumber(n),
+      },
       excludeSemantics: true,
       onTap: onTap,
       child: InkWell(

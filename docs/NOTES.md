@@ -88,6 +88,12 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   parentRenderObject)"). Always wrap, and change what is passed in.
 - A message that was said on a page may outlive it, and its `ScaffoldMessenger` too. Ask `mounted` before touching it.
 
+- Moving words out of the code by a script also moves patterns and names of PDF fields ("AFNumber", "[A-Za-z]"). They look
+  like texts, and tests in English still pass.
+- Closures given to `Isolate.run` inside of a `State` drag the whole screen along and fail. Use functions outside of classes.
+- `intl` knows the days of a language only after `GlobalMaterialLocalizations` was loaded for it.
+- "i".toUpperCase() is wrong in Turkish, and "İ".toLowerCase() has two characters. `inCapitals` and `plainLetters` know.
+
 ## Test documents
 
 - `tool/make_fixtures.py` rewrites every fixture, and not to the same bytes. Keep the one you meant to change and
@@ -111,6 +117,8 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 - Never run `flutter test` twice at once in one folder. Both write `build/test_cache`, and from then on the compiler eats all
   memory and "exited unexpectedly". Remove that folder to get well again.
 - The whole suite takes six minutes. Run it in a copy of the project (`rsync` without `build` and `.git`), and work on.
+- After a change to `pubspec.yaml` all tests build `build/unit_test_assets` first. Several runs at once in one folder get in each
+  other's way there: run one small test alone, then the others.
 - `find.text` on a changed scan finds nothing: its words are in the page. Ask `viewer.edit.partsOn(page)`.
 - After an Android build in the same folder, every screen test fails with "ink_sparkle.frag does not contain appropriate
   runtime stage data … Found stages: Vulkan". Delete `build/unit_test_assets`.

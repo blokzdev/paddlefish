@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../engine/engine.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/dock.dart';
 import '../../ui/feedback.dart';
 import '../../ui/keys.dart';
@@ -40,7 +41,7 @@ class StyleOptions extends StatelessWidget {
         const DockDivider(),
         DockButton(
           icon: Icons.tune_rounded,
-          label: 'Adjust',
+          label: l10n.adjust,
           selected: model.isAdjusting,
           onPressed: model.toggleAdjusting,
         ),
@@ -74,19 +75,19 @@ class StyleOptions extends StatelessWidget {
                   children: [
                     for (final slider in [
                       _slider(
-                        label: 'Thickness',
+                        label: l10n.thickness,
                         value: style.width,
                         min: type == MarkupType.marker ? 6 : 0.5,
                         max: type == MarkupType.marker ? 36 : 12,
-                        show: (v) => '${v.toStringAsFixed(v < 10 ? 1 : 0)} pt',
+                        show: (v) => '${numberText(v, v < 10 ? 1 : 0)} pt',
                         onDone: (v) => model.restyle(style.copyWith(width: v)),
                       ),
                       _slider(
-                        label: 'Opacity',
+                        label: l10n.opacity,
                         value: style.opacity,
                         min: 0.1,
                         max: 1,
-                        show: (v) => '${(v * 100).round()}%',
+                        show: percentText,
                         onDone: (v) => model.restyle(style.copyWith(opacity: v)),
                       ),
                     ])
@@ -101,7 +102,7 @@ class StyleOptions extends StatelessWidget {
                     child: MergeSemantics(
                       child: Row(
                         children: [
-                          Expanded(child: Text('Fill', style: context.text.bodyMedium)),
+                          Expanded(child: Text(l10n.fillColor, style: context.text.bodyMedium)),
                           Switch(
                             value: style.filled,
                             onChanged: (v) => model.restyle(style.copyWith(filled: v)),
@@ -133,10 +134,10 @@ class StyleOptions extends StatelessWidget {
 
   List<Widget> _textRows(BuildContext context, ToolStyle style) => [
     OptionRow([
-      for (final (font, label) in const [
+      for (final (font, label) in [
         (MarkupFont.sans, 'Sans'),
         (MarkupFont.serif, 'Serif'),
-        (MarkupFont.hand, 'Hand'),
+        (MarkupFont.hand, l10n.hand),
       ])
         OptionPill(
           selected: style.font == font,
@@ -162,9 +163,9 @@ class StyleOptions extends StatelessWidget {
       ),
       IconButton(
         tooltip: switch (style.align) {
-          MarkupAlign.left => 'Aligned left',
-          MarkupAlign.center => 'Centered',
-          MarkupAlign.right => 'Aligned right',
+          MarkupAlign.left => l10n.alignedLeft,
+          MarkupAlign.center => l10n.centered,
+          MarkupAlign.right => l10n.alignedRight,
         },
         onPressed: () => model.restyle(
           style.copyWith(align: MarkupAlign.values[(style.align.index + 1) % MarkupAlign.values.length]),
@@ -193,7 +194,7 @@ class SizeStepper extends StatelessWidget {
     ...[56.0, 64.0, 72.0, 96.0],
   ];
 
-  static String _show(double size) => (size * 2).round() % 2 == 0 ? '${size.round()}' : size.toStringAsFixed(1);
+  static String _show(double size) => (size * 2).round() % 2 == 0 ? '${size.round()}' : numberText(size, 1);
 
   static double? _read(String typed) {
     final size = double.tryParse(typed.trim().replaceAll(',', '.'));
@@ -203,11 +204,11 @@ class SizeStepper extends StatelessWidget {
   Future<void> _ask(BuildContext context) async {
     final typed = await askText(
       context,
-      title: 'Text size',
-      action: 'Set',
+      title: l10n.textSize,
+      action: l10n.setSize,
       initial: _show(size),
       keyboard: const TextInputType.numberWithOptions(decimal: true),
-      check: (typed) => _read(typed) == null ? 'Enter a size from 4 to 200.' : null,
+      check: (typed) => _read(typed) == null ? l10n.textSizeRange : null,
     );
     if (typed != null) onChanged(_read(typed)!);
   }
@@ -226,13 +227,13 @@ class SizeStepper extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         IconButton(
-          tooltip: 'Smaller text',
+          tooltip: l10n.smallerText,
           onPressed: smaller == null ? null : () => onChanged(smaller),
           icon: const Icon(Icons.text_decrease_rounded),
         ),
         Semantics(
           button: true,
-          label: 'Text size ${_show(size)}',
+          label: l10n.textSizeIs(_show(size)),
           excludeSemantics: true,
           onTap: () => _ask(context),
           child: InkWell(
@@ -246,7 +247,7 @@ class SizeStepper extends StatelessWidget {
           ),
         ),
         IconButton(
-          tooltip: 'Larger text',
+          tooltip: l10n.largerText,
           onPressed: larger == null ? null : () => onChanged(larger),
           icon: const Icon(Icons.text_increase_rounded),
         ),
@@ -363,14 +364,14 @@ class ToolHint extends StatelessWidget {
           height: 48,
           child: Center(
             child: Text(switch (tool) {
-              MarkTool.date => '$tap to place the date',
-              MarkTool.note => '$tap to place the comment',
-              _ => '$tap to place the text',
+              MarkTool.date => l10n.placeDate(way),
+              MarkTool.note => l10n.placeComment(way),
+              _ => l10n.placeText(way),
             }, style: context.text.bodyMedium),
           ),
         ),
       ),
     const DockDivider(),
-    DockButton(icon: Icons.palette_outlined, label: 'Style', onPressed: model.showOptions),
+    DockButton(icon: Icons.palette_outlined, label: l10n.style, onPressed: model.showOptions),
   ]);
 }

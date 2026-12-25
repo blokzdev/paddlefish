@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 
+import '../../core/letters.dart';
 import '../../engine/engine.dart' show PdfRect;
 import 'page_moves.dart';
 
@@ -101,7 +102,8 @@ class SearchModel extends ChangeNotifier {
   }
 
   /// What to look for when someone types [text]. Any run of spaces matches any other, a word may be split over two
-  /// lines, and it doesn't matter which kind of quote or dash was used.
+  /// lines, and capitals, accents and the kind of quote or dash
+  /// don't matter.
   static RegExp? patternFor(String text) {
     final words = text.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
     if (words.isEmpty) return null;
@@ -110,7 +112,7 @@ class SearchModel extends ChangeNotifier {
       "'" || '‘' || '’' => "['‘’]",
       '"' || '“' || '”' => '["“”]',
       '-' || '‐' || '‑' || '–' || '—' => '[-‐‑–—\u00ad]',
-      _ => RegExp.escape(c),
+      _ => anyFormOf(c),
     };
     String word(String w) {
       final out = StringBuffer();

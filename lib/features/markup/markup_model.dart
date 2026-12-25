@@ -7,6 +7,7 @@ import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 
 import '../../core/settings.dart';
 import '../../engine/engine.dart';
+import '../../l10n/l10n.dart';
 import '../document/session.dart';
 import '../viewer/page_spot.dart';
 import 'text_lines.dart';
@@ -123,7 +124,7 @@ class MarkupModel extends ChangeNotifier {
     } else if (selected case final m?) {
       var next = style.applyTo(m);
       if (m.type == MarkupType.text) next = await fitText(next);
-      await _change('Change style', MarkupChange(remove: [m], add: [next]));
+      await _change(l10n.changeStyle, MarkupChange(remove: [m], add: [next]));
     } else {
       notifyListeners();
     }
@@ -229,7 +230,7 @@ class MarkupModel extends ChangeNotifier {
       _nudged = null;
       _letGo();
     }
-    final label = marks.length == 1 ? 'Delete ${marks.first.type.label.toLowerCase()}' : 'Erase';
+    final label = marks.length == 1 ? l10n.deleteStep(inSentence(marks.first.type.label)) : l10n.erase;
     await _change(label, MarkupChange(remove: marks));
   }
 
@@ -238,7 +239,7 @@ class MarkupModel extends ChangeNotifier {
     if (spot == null) return;
     final box = spot.keepIn(spot.box(m.rect).shift(Offset(16 * spot.zoom, 16 * spot.zoom)));
     final copy = m.fitInto(spot.boxToPage(box)).copyWith(id: Markup.newId(), modified: DateTime.now());
-    await add(copy, label: 'Duplicate', pick: true);
+    await add(copy, label: l10n.duplicate, pick: true);
   }
 
   Markup? _copied;
@@ -254,7 +255,7 @@ class MarkupModel extends ChangeNotifier {
     } else {
       await add(
         m.copyWith(id: Markup.newId(), page: page, modified: DateTime.now()),
-        label: 'Paste',
+        label: l10n.paste,
         pick: true,
       );
     }
@@ -266,7 +267,7 @@ class MarkupModel extends ChangeNotifier {
   Future<void> comment(Markup m, String text) => text.isEmpty && m.type == MarkupType.note
       ? delete([m])
       : _change(
-          'Comment',
+          l10n.comment,
           MarkupChange(
             remove: [m],
             add: [m.copyWith(text: text, modified: DateTime.now())],
@@ -275,7 +276,7 @@ class MarkupModel extends ChangeNotifier {
 
   /// Moves or reshapes a mark to where the user dragged it.
   Future<void> reshape(Markup from, Markup to) async =>
-      _change('Move', MarkupChange(remove: [from], add: [to.type == MarkupType.text ? await fitText(to) : to]));
+      _change(l10n.move, MarkupChange(remove: [from], add: [to.type == MarkupType.text ? await fitText(to) : to]));
 
   // Making marks ------------------------------------------------------------------------------------------------------
 
@@ -363,7 +364,7 @@ class MarkupModel extends ChangeNotifier {
               ? null
               : m.copyWith(strokes: left, rect: boundsOf(left.expand((s) => s)), modified: DateTime.now());
           await _change(
-            'Erase',
+            l10n.erase,
             MarkupChange(remove: [m], add: [?rest]),
             during: swipe,
           );
@@ -533,7 +534,7 @@ class MarkupModel extends ChangeNotifier {
         marks.add(newMark(tool, spot).copyWith(quads: quads, rect: _around(quads), text: words));
       }
     }
-    if (marks.isNotEmpty) await _change(comment.isEmpty ? tool.type!.label : 'Comment', MarkupChange(add: marks));
+    if (marks.isNotEmpty) await _change(comment.isEmpty ? tool.type!.label : l10n.comment, MarkupChange(add: marks));
   }
 
   // Text boxes --------------------------------------------------------------------------------------------------------
@@ -566,7 +567,7 @@ class MarkupModel extends ChangeNotifier {
     final fitted = await fitText(m);
     if (was != null && was.text == fitted.text && was.extras == fitted.extras) return;
     draft.value = fitted;
-    await _change(was == null ? 'Text' : 'Edit text', MarkupChange(remove: [?was], add: [fitted]));
+    await _change(was == null ? l10n.text : l10n.editText, MarkupChange(remove: [?was], add: [fitted]));
   }
 
   /// Grows or shrinks a text box to exactly hold its words, keeping its top left corner where the reader sees it.

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
 import 'package:material_ui/material_ui.dart';
 
 import '../../engine/engine.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/feedback.dart';
 import '../../ui/follows_caret.dart';
 import '../../ui/takes_focus.dart';
@@ -90,7 +91,7 @@ Future<void> actOn(BuildContext context, ViewerModel viewer, PdfField field) asy
     case FieldType.checkbox || FieldType.radio:
       await form.toggle(field);
     case FieldType.dropdown || FieldType.list:
-      if (field.options.isEmpty) return say(context, 'This field has no options.');
+      if (field.options.isEmpty) return say(context, l10n.thisFieldNoOptions);
       final spot = PageSpot.of(viewer.pdf, field.page), corner = viewer.pdf.localToGlobal(Offset.zero);
       final pick = await pickOption(
         context,

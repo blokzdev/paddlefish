@@ -7,6 +7,7 @@ import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 
 import '../../core/services.dart';
 import '../../core/settings.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/feedback.dart';
 import '../../ui/keys.dart';
 import '../../ui/tokens.dart';
@@ -75,7 +76,7 @@ class _ReaderPageState extends State<ReaderPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          scan.data == true ? 'This page is a scan. Its text must be recognized first.' : 'This page has no text.',
+          scan.data == true ? l10n.thisPageScanTextMust : l10n.thisPageNoText,
           style: context.text.bodyMedium!.copyWith(color: ink.withValues(alpha: 0.75)),
         ),
         if (scan.data == true)
@@ -84,7 +85,7 @@ class _ReaderPageState extends State<ReaderPage> {
             child: FilledButton.icon(
               onPressed: _readScans,
               icon: const Icon(Icons.document_scanner_outlined),
-              label: const Text('Recognize text'),
+              label: Text(l10n.recognizeText),
             ),
           ),
       ],
@@ -167,12 +168,12 @@ class _ReaderPageState extends State<ReaderPage> {
                   ),
                   actions: [
                     IconButton(
-                      tooltip: withKeys('Smaller text', 'Ctrl −'),
+                      tooltip: withKeys(l10n.smallerText, 'Ctrl −'),
                       onPressed: settings.readerSize <= Settings.smallestReader ? null : () => _resize(-1.5),
                       icon: const Icon(Icons.text_decrease_rounded),
                     ),
                     IconButton(
-                      tooltip: withKeys('Larger text', 'Ctrl +'),
+                      tooltip: withKeys(l10n.largerText, 'Ctrl +'),
                       onPressed: settings.readerSize >= Settings.largestReader ? null : () => _resize(1.5),
                       icon: const Icon(Icons.text_increase_rounded),
                     ),
@@ -221,7 +222,7 @@ class _ReaderPageState extends State<ReaderPage> {
                 child: Padding(
                   padding: const EdgeInsets.only(top: Gap.xl, bottom: Gap.m),
                   child: Text(
-                    'Page $number',
+                    l10n.pageNumber(number),
                     style: context.text.labelSmall!.copyWith(color: ink.withValues(alpha: 0.7)),
                   ),
                 ),

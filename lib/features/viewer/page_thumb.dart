@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../l10n/l10n.dart';
 import '../../ui/feedback.dart';
 import '../../ui/tokens.dart';
 import 'page_moves.dart';
@@ -47,14 +48,14 @@ class _PageThumbState extends State<PageThumb> {
               child: Semantics(
                 container: true,
                 slider: true,
-                label: 'Page',
-                value: '$shown of $count',
-                increasedValue: last < count ? '${last + 1} of $count' : null,
-                decreasedValue: first > 1 ? '${first - 1} of $count' : null,
+                label: l10n.page,
+                value: l10n.nOf(shown, count),
+                increasedValue: last < count ? l10n.nOf('${last + 1}', count) : null,
+                decreasedValue: first > 1 ? l10n.nOf('${first - 1}', count) : null,
                 onIncrease: last < count ? () => viewer.moves.step(1) : null,
                 onDecrease: first > 1 ? () => viewer.moves.step(-1) : null,
                 onTap: () => askPage(context, viewer),
-                onTapHint: 'go to a page',
+                onTapHint: l10n.hintGoToPage,
                 excludeSemantics: true,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
@@ -108,11 +109,11 @@ Future<void> askPage(BuildContext context, ViewerModel viewer) async {
   };
   final typed = await askText(
     context,
-    title: 'Go to page',
+    title: l10n.goToPage,
     hint: '1 to $count',
-    action: 'Go',
+    action: l10n.go,
     keyboard: TextInputType.number,
-    check: (typed) => read(typed) == null ? 'Enter a number from 1 to $count' : null,
+    check: (typed) => read(typed) == null ? l10n.enterFromTo(count) : null,
   );
   if (typed != null) viewer.moves.jump(() => viewer.moves.goTo(read(typed)!));
 }

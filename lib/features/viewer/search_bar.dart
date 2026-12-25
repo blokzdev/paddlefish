@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../l10n/l10n.dart';
 import '../../ui/keys.dart';
 import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
@@ -51,17 +52,17 @@ class _ViewerSearchBarState extends State<ViewerSearchBar> {
     final status = !search.hasWords
         ? ''
         : found > 0
-        ? '${(search.current ?? 0) + 1} of $found${search.isBusy ? '+' : ''}'
+        ? l10n.nOf('${(search.current ?? 0) + 1}', '$found${search.isBusy ? '+' : ''}')
         : search.isDone
-        ? 'No matches'
-        : 'Searching';
+        ? l10n.noMatches
+        : l10n.searching;
     final bar = CallbackShortcuts(
       bindings: {const SingleActivator(LogicalKeyboardKey.enter, shift: true): () => search.step(-1)},
       child: Row(
         children: [
           const SizedBox(width: Gap.xs),
           IconButton(
-            tooltip: withKeys('Close search', 'Esc'),
+            tooltip: withKeys(l10n.closeSearch, 'Esc'),
             onPressed: search.close,
             icon: const Icon(Icons.arrow_back_rounded),
           ),
@@ -88,13 +89,13 @@ class _ViewerSearchBarState extends State<ViewerSearchBar> {
                           : item,
                   ],
                 ),
-                decoration: const InputDecoration(
-                  hintText: 'Search in document',
+                decoration: InputDecoration(
+                  hintText: l10n.searchInDocument,
                   hintMaxLines: 1,
                   filled: false,
                   border: InputBorder.none,
                   focusedBorder: InputBorder.none,
-                  contentPadding: EdgeInsets.symmetric(horizontal: Gap.s),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: Gap.s),
                 ),
                 onChanged: (_) => search.look(),
                 onSubmitted: (_) {
@@ -110,7 +111,7 @@ class _ViewerSearchBarState extends State<ViewerSearchBar> {
             child: found == 0
                 ? Text(status, style: context.text.bodySmall)
                 : Tooltip(
-                    message: 'List all matches',
+                    message: l10n.listAllMatches,
                     excludeFromSemantics: true,
                     child: Builder(
                       builder: (button) => TextButton(
@@ -120,18 +121,18 @@ class _ViewerSearchBarState extends State<ViewerSearchBar> {
                           textStyle: context.text.labelMedium,
                         ),
                         onPressed: () => showMatches(context, from: button.place),
-                        child: Text(status, semanticsLabel: '$status. List all matches'),
+                        child: Text(status, semanticsLabel: '$status. ${l10n.listAllMatches}'),
                       ),
                     ),
                   ),
           ),
           IconButton(
-            tooltip: withKeys('Previous match', 'Shift F3'),
+            tooltip: withKeys(l10n.previousMatch, 'Shift F3'),
             onPressed: found == 0 ? null : () => search.step(-1),
             icon: const Icon(Icons.keyboard_arrow_up_rounded),
           ),
           IconButton(
-            tooltip: withKeys('Next match', 'F3'),
+            tooltip: withKeys(l10n.nextMatch, 'F3'),
             onPressed: found == 0 ? null : () => search.step(1),
             icon: const Icon(Icons.keyboard_arrow_down_rounded),
           ),
@@ -154,10 +155,10 @@ class _ViewerSearchBarState extends State<ViewerSearchBar> {
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: Gap.m),
-                      child: Text('Scanned pages are not searchable yet.', style: context.text.bodyMedium),
+                      child: Text(l10n.scannedPagesNotSearchableYet, style: context.text.bodyMedium),
                     ),
                   ),
-                  TextButton(onPressed: _readScans, child: const Text('Recognize text')),
+                  TextButton(onPressed: _readScans, child: Text(l10n.recognizeText)),
                 ],
               ),
             ),

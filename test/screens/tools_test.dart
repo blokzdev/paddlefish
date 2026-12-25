@@ -199,7 +199,7 @@ void main() {
     await stage.waitFor(find.text('Password required'));
     await stage.tapText('Cancel');
     await stage.waitFor(find.text('One file cannot be added'));
-    expect(find.text('Contract: No password was entered.'), findsOneWidget);
+    expect(find.text('No password was entered for "Contract".'), findsOneWidget);
     await stage.tapText('OK');
     await stage.tapTip('Remove Extra');
 

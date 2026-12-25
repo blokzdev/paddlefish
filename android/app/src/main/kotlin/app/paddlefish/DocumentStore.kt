@@ -66,7 +66,7 @@ class DocumentStore(private val context: Context) {
         val arriving = File(folder, "arriving")
         try {
             input(uri).use { from -> arriving.outputStream().use { from.copyTo(it) } }
-            if (!arriving.renameTo(copy)) throw IOException("This document could not be stored.")
+            if (!arriving.renameTo(copy)) throw Problem("notStored")
         } catch (e: Exception) {
             arriving.delete()
             // Started again from the list of recent apps, Android hands over the same document, but not the permission.
@@ -123,7 +123,7 @@ class DocumentStore(private val context: Context) {
                 .onSuccess { if (it != null) return it }
                 .onFailure { if (cause == null) cause = it }
         }
-        throw IOException("This location is read-only. Use \"Save a copy\".", cause)
+        throw Problem("readOnlyPlace", cause)
     }
 
     /** Gives a document another name. Some places call it something else afterwards, so the way to it can change too. */
@@ -131,7 +131,7 @@ class DocumentStore(private val context: Context) {
         val uri = source.toUri()
         val renamed = runCatching { DocumentsContract.renameDocument(resolver, uri, safeName(name)) }.getOrElse {
             if (it is FileNotFoundException) throw it
-            throw IOException("Files in this location cannot be renamed. Save a copy with another name.", it)
+            throw Problem("noRename", it)
         } ?: uri
         if (renamed != uri) keepAccess(renamed)
         return describe(renamed, writable = true)
@@ -143,7 +143,7 @@ class DocumentStore(private val context: Context) {
         for ((name, path) in files) {
             // Where the name is taken, the system finds another.
             val made = DocumentsContract.createDocument(resolver, parent, mime, safeName(name))
-                ?: throw IOException("This folder is read-only. Choose another.")
+                ?: throw Problem("readOnlyFolder")
             fillNew(path, made)
         }
         return describe(parent, writable = false)["name"] as String
@@ -157,17 +157,19 @@ class DocumentStore(private val context: Context) {
         }
     }
 
+    /** The name of what went wrong. Its words, in every language, are in `SystemProblem` in `lib/core/files.dart`. */
     fun explain(error: Throwable): String = when (error) {
         is FileNotFoundException ->
             // Old apps hand over only the place of a file, where Android doesn't let us look.
-            if (error.comesFrom(OsConstants.EACCES)) "Android does not allow access to this file. Choose it with \"Open PDF\"."
-            else "This file was moved or deleted."
-        is SecurityException -> "Permission to open this file has expired. Open it again."
+            if (error.comesFrom(OsConstants.EACCES)) "noAccess"
+            else "gone"
+        is SecurityException -> "expired"
         is IOException -> when {
-            error.comesFrom(OsConstants.ENOSPC) -> "Not enough storage space on this device."
-            else -> error.message?.takeIf { it.endsWith(".") } ?: "This file could not be read or written."
+            error.comesFrom(OsConstants.ENOSPC) -> "full"
+            error is Problem -> error.name
+            else -> "fileFailed"
         }
-        else -> "This file could not be accessed."
+        else -> "noFile"
     }
 
     private fun Throwable.comesFrom(number: Int) =
@@ -199,3 +201,6 @@ class DocumentStore(private val context: Context) {
         return title.trimEnd() + kind
     }
 }
+
+/** Something with a [name] in `SystemProblem`. */
+private class Problem(val name: String, cause: Throwable? = null) : IOException(name, cause)

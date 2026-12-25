@@ -15,6 +15,7 @@ import '../../core/files.dart';
 import '../../core/library.dart';
 import '../../core/services.dart';
 import '../../engine/engine.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/feedback.dart';
 import '../../ui/keys.dart';
 import '../../ui/sheet.dart';
@@ -44,8 +45,8 @@ Future<void> _handOver(
           title: title,
           note: note,
           choices: [
-            SheetChoice(true, Icons.save_outlined, 'Save', detail: several ? 'Choose a folder' : files.single.name),
-            const SheetChoice(false, Icons.ios_share_rounded, 'Share'),
+            SheetChoice(true, Icons.save_outlined, l10n.save, detail: several ? l10n.chooseAFolder : files.single.name),
+            SheetChoice(false, Icons.ios_share_rounded, l10n.share),
           ],
         );
   // The other app may read them later. The work folder is swept now and then.
@@ -58,7 +59,7 @@ Future<void> _handOver(
     if (several) {
       final folder = await attempt(context, () => services.files.saveAll(files, kind: kind));
       if (folder != null && context.mounted) {
-        say(context, '${files.length} files saved in "$folder"', action: atOnce ? 'Share' : null, onAction: share);
+        say(context, l10n.filesSavedIn(files.length, folder), action: atOnce ? l10n.share : null, onAction: share);
         if (atOnce) return;
       }
     } else {
@@ -69,11 +70,11 @@ Future<void> _handOver(
         final canOpen = open != null && kind == FileKind.pdf;
         say(
           context,
-          'Saved as "${saved.name}"',
+          l10n.savedAs(saved.name),
           action: canOpen
-              ? 'Open'
+              ? l10n.open
               : atOnce
-              ? 'Share'
+              ? l10n.share
               : null,
           onAction: canOpen ? () => open(saved) : share,
         );
@@ -86,8 +87,8 @@ Future<void> _handOver(
     final again = context;
     say(
       context,
-      several ? 'The files were not saved' : 'The file was not saved',
-      action: 'Go back',
+      several ? l10n.theFilesWereNotSaved : l10n.theFileNotSaved,
+      action: l10n.goBack,
       onAction: () {
         if (!again.mounted) return;
         _handOver(again, files, kind: kind, title: title, note: note, locked: locked, saves: saves, open: open);
@@ -118,9 +119,9 @@ Future<void> _remember(Services services, DocumentSource source, String path, {r
 /// the way pages do.
 String _nameOf(List<int> pages, int last) {
   String pad(int n) => '$n'.padLeft('$last'.length, '0');
-  if (pages.length == 1) return 'page ${pad(pages.single)}';
+  if (pages.length == 1) return l10n.filePage(pad(pages.single));
   final inRow = Iterable<int>.generate(pages.length).every((i) => pages[i] == pages.first + i);
-  return inRow ? 'pages ${pad(pages.first)} to ${pad(pages.last)}' : '${pages.length} pages';
+  return inRow ? l10n.filePages(pad(pages.first), pad(pages.last)) : l10n.filePageCount(pages.length);
 }
 
 // Some pages ----------------------------------------------------------------------------------------------------------
@@ -139,43 +140,52 @@ Future<void> exportPages(
   final kind = await showChoices<FileKind>(
     context,
     from: from,
-    title: one ? 'Page ${numbers.single} as a new file' : '${plan.length} pages as new files',
-    note: 'The open document is not changed.',
+    title: one ? l10n.pageAsFile(numbers.single) : l10n.pagesAsFiles(plan.length),
+    note: l10n.theOpenDocumentNotChanged,
     choices: [
-      SheetChoice(FileKind.pdf, Icons.picture_as_pdf_outlined, one ? 'PDF' : 'One PDF'),
-      SheetChoice(FileKind.jpeg, Icons.image_outlined, one ? 'JPEG picture' : 'JPEG pictures', detail: 'Smaller'),
-      SheetChoice(FileKind.png, Icons.image_outlined, one ? 'PNG picture' : 'PNG pictures', detail: 'Sharper'),
+      SheetChoice(FileKind.pdf, Icons.picture_as_pdf_outlined, one ? l10n.pdf : l10n.onePdf),
+      SheetChoice(
+        FileKind.jpeg,
+        Icons.image_outlined,
+        one ? l10n.jpegPicture : l10n.jpegPictures,
+        detail: l10n.smallerFile,
+      ),
+      SheetChoice(FileKind.png, Icons.image_outlined, one ? l10n.pngPicture : l10n.pngPictures, detail: l10n.sharper),
     ],
   );
   if (kind == null || !context.mounted) return;
   final last = max(session.pageCount, numbers.fold(0, max)), title = session.source.title;
-  final files = await attemptSlowly(context, 'Creating ${one || kind == FileKind.pdf ? 'file' : 'pictures'}', () async {
-    Future<List<String>> arrange(String from) async {
-      final to = services.folders.workFile();
-      await services.engine.arrange(from: from, plan: plan, to: to);
-      return [to];
-    }
+  final files = await attemptSlowly(
+    context,
+    one || kind == FileKind.pdf ? l10n.creatingFile : l10n.creatingPictures,
+    () async {
+      Future<List<String>> arrange(String from) async {
+        final to = services.folders.workFile();
+        await services.engine.arrange(from: from, plan: plan, to: to);
+        return [to];
+      }
 
-    if (kind == FileKind.pdf) {
-      final made = await session.derive(arrange);
-      return [(name: '$title, ${_nameOf(numbers, last)}.pdf', path: made.single)];
-    }
-    final loose = await session.derive(arrange, unlocked: true), document = await PdfDocument.openFile(loose.single);
-    try {
-      return await _picture(services, document, {
-        for (final (i, n) in numbers.indexed) i + 1: '$title, ${_nameOf([n], last)}',
-      }, kind);
-    } finally {
-      await document.dispose();
-      File(loose.single).deleteSync();
-    }
-  });
+      if (kind == FileKind.pdf) {
+        final made = await session.derive(arrange);
+        return [(name: '$title, ${_nameOf(numbers, last)}.pdf', path: made.single)];
+      }
+      final loose = await session.derive(arrange, unlocked: true), document = await PdfDocument.openFile(loose.single);
+      try {
+        return await _picture(services, document, {
+          for (final (i, n) in numbers.indexed) i + 1: '$title, ${_nameOf([n], last)}',
+        }, kind);
+      } finally {
+        await document.dispose();
+        File(loose.single).deleteSync();
+      }
+    },
+  );
   if (files == null || !context.mounted) return;
   await _handOver(
     context,
     files,
     kind: kind,
-    title: files.length == 1 ? 'File ready' : '${files.length} pictures ready',
+    title: files.length == 1 ? l10n.fileReady : l10n.picturesReady(files.length),
     locked: kind == FileKind.pdf && session.needsPassword,
     open: open,
   );
@@ -188,12 +198,12 @@ Future<void> exportPictures(BuildContext context, ViewerModel viewer) async {
   var kind = FileKind.jpeg;
   final all = await showChoices<bool>(
     context,
-    title: 'Save as pictures',
+    title: l10n.saveAsPictures,
     header: StatefulBuilder(
       builder: (context, setState) => Padding(
         padding: const EdgeInsets.fromLTRB(Gap.xl, Gap.xs, Gap.xl, Gap.s),
         child: Segments(
-          options: const {FileKind.jpeg: 'JPEG, smaller', FileKind.png: 'PNG, sharper'},
+          options: {FileKind.jpeg: l10n.jpegSmaller, FileKind.png: l10n.pngSharper},
           value: kind,
           onChanged: (v) => setState(() => kind = v),
         ),
@@ -203,29 +213,23 @@ Future<void> exportPictures(BuildContext context, ViewerModel viewer) async {
       SheetChoice(
         false,
         Icons.image_outlined,
-        count == 1 ? 'Create picture' : 'This page',
-        detail: count == 1 ? null : 'Page ${viewer.page}',
+        count == 1 ? l10n.createPicture : l10n.thisPage,
+        detail: count == 1 ? null : l10n.pageNumber(viewer.page),
       ),
-      if (count > 1)
-        SheetChoice(
-          true,
-          Icons.photo_library_outlined,
-          'All pages',
-          detail: '$count pictures. To choose pages, use "Organize pages".',
-        ),
+      if (count > 1) SheetChoice(true, Icons.photo_library_outlined, l10n.allPages, detail: l10n.allPictures(count)),
     ],
   );
   if (all == null || !context.mounted) return;
   final title = session.source.title;
   final made = await attemptSlowly(
     context,
-    all ? 'Creating pictures' : 'Creating picture',
+    all ? l10n.creatingPictures : l10n.creatingPicture,
     () => _picture(services, session.document, {
       for (final n in all ? [for (var n = 1; n <= count; n++) n] : [viewer.page]) n: '$title, ${_nameOf([n], count)}',
     }, kind),
   );
   if (made == null || !context.mounted) return;
-  final ready = made.length == 1 ? 'Picture ready' : '${made.length} pictures ready';
+  final ready = l10n.picturesReady(made.length);
   await _handOver(context, made, kind: kind, title: ready, saves: true);
 }
 
@@ -248,7 +252,7 @@ Future<void> _draw(PdfPage page, FileKind kind, String path) async {
     fullHeight: page.height * scale,
     backgroundColor: 0xFFFFFFFF,
   );
-  if (image == null) throw EngineException('Page ${page.pageNumber} could not be drawn.');
+  if (image == null) throw EngineException(l10n.pageNotDrawn(page.pageNumber));
   final pixels = Uint8List.fromList(image.pixels), width = image.width, height = image.height;
   image.dispose();
   final png = kind == FileKind.png;
@@ -268,10 +272,10 @@ Future<void> _draw(PdfPage page, FileKind kind, String path) async {
 
 Future<void> exportText(BuildContext context, ViewerModel viewer) async {
   final session = viewer.session, services = context.services;
-  final path = await attemptSlowly(context, 'Recognizing text', () async {
+  final path = await attemptSlowly(context, l10n.recognizingText, () async {
     final pages = [for (final page in session.document.pages) (await page.loadStructuredText()).fullText.trim()];
     if (pages.every((t) => t.isEmpty)) {
-      throw const EngineException('This document has no text. If it is a scan, use "Recognize text" first.');
+      throw EngineException(l10n.thisDocumentNoTextIf);
     }
     final path = services.folders.workFile('txt');
     await File(path).writeAsString(pages.join('\n\n'));
@@ -279,7 +283,7 @@ Future<void> exportText(BuildContext context, ViewerModel viewer) async {
   });
   if (path == null || !context.mounted) return;
   final file = (name: '${session.source.title}.txt', path: path);
-  await _handOver(context, [file], kind: FileKind.text, title: 'Text file ready', saves: true);
+  await _handOver(context, [file], kind: FileKind.text, title: l10n.textFileReady, saves: true);
 }
 
 // Parts ---------------------------------------------------------------------------------------------------------------
@@ -296,55 +300,55 @@ Future<void> splitDocument(BuildContext context, ViewerModel viewer) async {
     if (page > (chapters.lastOrNull?.page ?? 0)) chapters.add((page: page, title: node.title.trim()));
   }
   if (!context.mounted) return;
-  String pages(int from, int to) => from == to ? 'page $from' : 'pages $from to $to';
+  String pages(int from, int to) => from == to ? '$from' : '$from–$to';
   List<_Part> every(int size) => [
     for (var n = 1; n <= count; n += size) (name: null, from: n, to: min(count, n + size - 1)),
   ];
 
   final choice = await showChoices<Future<List<_Part>?> Function()>(
     context,
-    title: 'Split',
+    title: l10n.split,
     choices: [
       if (here > 1)
         SheetChoice(
           () async => [(name: null, from: 1, to: here - 1), (name: null, from: here, to: count)],
           Icons.vertical_split_outlined,
-          'Before this page',
-          detail: '${_cap(pages(1, here - 1))}, then ${pages(here, count)}',
+          l10n.beforeThisPage,
+          detail: l10n.splitInto(here - 1, pages(1, here - 1), pages(here, count)),
         ),
       if (chapters.length > 1)
         SheetChoice(
           () async => [
-            if (chapters.first.page > 1) (name: 'Start', from: 1, to: chapters.first.page - 1),
+            if (chapters.first.page > 1) (name: l10n.partStart, from: 1, to: chapters.first.page - 1),
             for (final (i, c) in chapters.indexed)
               (name: c.title, from: c.page, to: i + 1 < chapters.length ? chapters[i + 1].page - 1 : count),
           ],
           Icons.toc_rounded,
-          'By chapter',
-          detail: '${chapters.length} chapters',
+          l10n.byChapter,
+          detail: l10n.chaptersCount(chapters.length),
         ),
-      SheetChoice(() async => every(1), Icons.filter_1_rounded, 'Single pages', detail: '$count PDFs'),
+      SheetChoice(() async => every(1), Icons.filter_1_rounded, l10n.singlePages, detail: l10n.pdfsCount(count)),
       if (count > 2)
         SheetChoice(
           () async {
             final answer = await askText(
               context,
-              title: 'Pages per PDF',
-              hint: 'For example 10',
-              action: 'Split',
+              title: l10n.pagesPerPdf,
+              hint: l10n.forExample10,
+              action: l10n.split,
               keyboard: TextInputType.number,
             );
             final size = int.tryParse(answer ?? '');
             return size == null || size < 1 ? null : every(size);
           },
           Icons.view_week_outlined,
-          'By number of pages',
+          l10n.byNumberOfPages,
         ),
     ],
   );
   final parts = await choice?.call();
   if (parts == null || !context.mounted) return;
-  if (parts.length < 2) return say(context, 'The document has too few pages for that.');
+  if (parts.length < 2) return say(context, l10n.theDocumentTooFewPages);
   final title = session.source.title, width = '${parts.length}'.length;
   String nameOf(int i, _Part part) => switch (part.name) {
     final name? => '$title, ${'${i + 1}'.padLeft(width, '0')} ${_fileName(name)}.pdf',
@@ -352,7 +356,7 @@ Future<void> splitDocument(BuildContext context, ViewerModel viewer) async {
   };
   final made = await attemptSlowly(
     context,
-    'Splitting',
+    l10n.splitting,
     () => session.derive((from) async {
       final made = <String>[];
       try {
@@ -374,15 +378,13 @@ Future<void> splitDocument(BuildContext context, ViewerModel viewer) async {
   );
   if (made == null || !context.mounted) return;
   final files = [for (final (i, part) in parts.indexed) (name: nameOf(i, part), path: made[i])];
-  await _handOver(context, files, kind: FileKind.pdf, title: '${files.length} PDFs ready');
+  await _handOver(context, files, kind: FileKind.pdf, title: l10n.pdfsReady(files.length));
 }
-
-String _cap(String s) => s[0].toUpperCase() + s.substring(1);
 
 /// Drops what file systems refuse.
 String _fileName(String s) {
   final clean = Files.cleanName(s);
-  return clean.isEmpty ? 'Part' : clean.substring(0, min(clean.length, 80)).trim();
+  return clean.isEmpty ? l10n.part : clean.substring(0, min(clean.length, 80)).trim();
 }
 
 // Smaller copies ------------------------------------------------------------------------------------------------------
@@ -391,15 +393,15 @@ Future<void> makeSmaller(BuildContext context, ViewerModel viewer) async {
   final session = viewer.session, services = context.services;
   final choice = await showChoices<(int dpi, int quality)>(
     context,
-    title: 'Compress',
-    choices: const [
-      SheetChoice((200, 82), Icons.print_outlined, 'High quality', detail: 'For printing'),
-      SheetChoice((144, 72), Icons.devices_rounded, 'Medium quality', detail: 'For email and screens'),
-      SheetChoice((96, 55), Icons.compress_rounded, 'Smallest size', detail: 'Pictures lose sharpness'),
+    title: l10n.compress,
+    choices: [
+      SheetChoice((200, 82), Icons.print_outlined, l10n.highQuality, detail: l10n.forPrinting),
+      SheetChoice((144, 72), Icons.devices_rounded, l10n.mediumQuality, detail: l10n.forEmailAndScreens),
+      SheetChoice((96, 55), Icons.compress_rounded, l10n.smallestSize, detail: l10n.picturesLoseSharpness),
     ],
   );
   if (choice == null || !context.mounted) return;
-  final made = await attemptSlowly(context, 'Compressing', () async {
+  final made = await attemptSlowly(context, l10n.compressing, () async {
     var before = 0;
     final made = await session.derive((from) async {
       final to = services.folders.workFile();
@@ -412,23 +414,23 @@ Future<void> makeSmaller(BuildContext context, ViewerModel viewer) async {
   if (made == null || !context.mounted) return;
   if (made.after > made.before * 0.97) {
     await File(made.path).delete();
-    if (context.mounted) say(context, 'This PDF cannot be compressed further.');
+    if (context.mounted) say(context, l10n.thisPdfCannotCompressedFurther);
     return;
   }
   await _handOver(
     context,
-    [(name: '${session.source.title} (small).pdf', path: made.path)],
+    [(name: '${session.source.title} (${l10n.smallMark}).pdf', path: made.path)],
     kind: FileKind.pdf,
-    title: '${fileSize(made.after)} instead of ${fileSize(made.before)}',
-    note: 'The open document is not changed.',
+    title: l10n.insteadOf(fileSize(made.after), fileSize(made.before)),
+    note: l10n.theOpenDocumentNotChanged,
     locked: session.needsPassword,
     open: viewer.onOpenAnother,
   );
 }
 
 String fileSize(int bytes) => switch (bytes) {
-  < 1000 => '$bytes bytes',
-  < 1000 * 1000 => '${(bytes / 1000).round()} KB',
-  < 10 * 1000 * 1000 => '${(bytes / 1000 / 1000).toStringAsFixed(1)} MB',
-  _ => '${(bytes / 1000 / 1000).round()} MB',
+  < 1000 => l10n.sizeBytes('$bytes'),
+  < 1000 * 1000 => l10n.sizeKb('${(bytes / 1000).round()}'),
+  < 10 * 1000 * 1000 => l10n.sizeMb(numberText(bytes / 1000 / 1000, 1)),
+  _ => l10n.sizeMb('${(bytes / 1000 / 1000).round()}'),
 };

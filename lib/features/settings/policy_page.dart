@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../l10n/l10n.dart';
 import '../../ui/prose.dart';
 import '../../ui/scrolls_by_key.dart';
 import '../../ui/tokens.dart';
@@ -11,8 +12,8 @@ class PolicyPage extends StatefulWidget {
   const PolicyPage._(this.title, this.file);
   final String title, file;
 
-  static Route<void> privacy() => _route('Privacy policy', 'docs/PRIVACY.md');
-  static Route<void> terms() => _route('Terms of use', 'docs/TERMS.md');
+  static Route<void> privacy() => _route(l10n.privacyPolicy, 'docs/PRIVACY.md');
+  static Route<void> terms() => _route(l10n.termsOfUse, 'docs/TERMS.md');
   static Route<void> _route(String title, String file) => MaterialPageRoute(builder: (_) => PolicyPage._(title, file));
 
   @override

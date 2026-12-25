@@ -18,6 +18,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../engine/native.dart' show dropFile;
 import '../engine/windows_print.dart';
+import '../l10n/l10n.dart';
 
 /// Where a document lives outside the app: a path, or a content URI on Android.
 @immutable
@@ -46,7 +47,7 @@ class DocumentSource {
     final id = Uri.decodeComponent(uri.split('/').last), at = id.indexOf(':');
     if (!uri.contains('com.android.externalstorage.documents') || at < 0) return null;
     final path = p.posix.dirname(id.substring(at + 1));
-    return path == '.' ? 'Main storage' : path;
+    return path == '.' ? l10n.mainStorage : path;
   }
 
   /// The name without its extension.
@@ -75,37 +76,82 @@ class DocumentSource {
 typedef NewFile = ({String name, String path});
 
 enum FileKind {
-  pdf('PDF', 'application/pdf', ['pdf']),
-  pages('PDFs and pictures', 'application/pdf|image/*', [
-    'pdf',
-    'jpg',
-    'jpeg',
-    'png',
-    'webp',
-    'bmp',
-    'gif',
-    'tif',
-    'tiff',
-  ]),
-  image('Images', 'image/*', ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'gif', 'tif', 'tiff']),
-  jpeg('JPEG picture', 'image/jpeg', ['jpg']),
-  png('PNG picture', 'image/png', ['png']),
-  text('Text', 'text/plain', ['txt']);
+  pdf('application/pdf', ['pdf']),
+  pages('application/pdf|image/*', ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'bmp', 'gif', 'tif', 'tiff']),
+  image('image/*', ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'gif', 'tif', 'tiff']),
+  jpeg('image/jpeg', ['jpg']),
+  png('image/png', ['png']),
+  text('text/plain', ['txt']);
 
-  const FileKind(this.label, this.mime, this.extensions);
+  const FileKind(this.mime, this.extensions);
 
   /// Kinds of content, with a bar between them if there are more.
-  final String label, mime;
+  final String mime;
+
+  String get label => switch (this) {
+    pdf => l10n.pdf,
+    pages => l10n.pdfsAndPictures,
+    image => l10n.images,
+    jpeg => l10n.jpegPicture,
+    png => l10n.pngPicture,
+    text => l10n.text,
+  };
   final List<String> extensions;
+}
+
+/// What the system's side of the app can run into. It only knows the names; the words are ours, in every language.
+enum SystemProblem {
+  notStored,
+  readOnlyPlace,
+  noRename,
+  readOnlyFolder,
+  noAccess,
+  gone,
+  expired,
+  full,
+  fileFailed,
+  noFile,
+  noPrinting,
+  noPrinter,
+  noCamera,
+  noPicker,
+  noScanner,
+  readerFull,
+  pageUnread,
+  noTextReader;
+
+  /// The words for the problem called [name]. Null if there is none.
+  static String? said(String? name) => values.asNameMap()[name]?._words;
+
+  String get _words => switch (this) {
+    notStored => l10n.notStored,
+    readOnlyPlace => l10n.readOnlyPlace,
+    noRename => l10n.noRename,
+    readOnlyFolder => l10n.readOnlyFolder,
+    noAccess => l10n.noAccess,
+    gone => l10n.gone,
+    expired => l10n.expired,
+    full => l10n.notEnoughStorage,
+    fileFailed => l10n.fileFailed,
+    noFile => l10n.noFile,
+    noPrinting => l10n.noPrinting,
+    noPrinter => l10n.noPrinter,
+    noCamera => l10n.noCamera,
+    noPicker => l10n.noPicker,
+    noScanner => l10n.noScanner,
+    readerFull => l10n.notEnoughMemoryReadPage,
+    pageUnread => l10n.theTextPageCouldNot,
+    noTextReader => l10n.noTextReader,
+  };
 }
 
 class FileAccessException implements Exception {
   const FileAccessException(this.message);
 
-  /// What the system's side of the app said, or [otherwise] if that isn't meant for people: when our own code there
+  /// What the system's side of the app ran into, or [otherwise] if it isn't a [SystemProblem]: when our own code there
   /// breaks, Flutter passes on what the language has to say about it.
-  FileAccessException.from(PlatformException e, {String otherwise = 'An error occurred. Try again.'})
-    : message = e.code == 'error' ? otherwise : e.message ?? otherwise;
+  FileAccessException.from(PlatformException e, {String? otherwise})
+    : message = SystemProblem.said(e.message) ?? otherwise ?? l10n.errorTryAgain;
 
   final String message;
   @override
@@ -124,7 +170,7 @@ extension Fullness on FileSystemException {
 
 abstract class Files {
   /// What to say when [Fullness.isFull]. The system's side of the app says the same.
-  static const noSpace = 'Not enough storage space on this device.';
+  static String get noSpace => l10n.notEnoughStorage;
 
   static Files create() => Platform.isAndroid ? AndroidFiles() : DesktopFiles();
 
@@ -169,9 +215,9 @@ abstract class Files {
 
   /// What is wrong with [name] for a file, if anything.
   static String? checkName(String name) => name.trim().isEmpty
-      ? 'Enter a name.'
+      ? l10n.enterAName
       : name.contains(_refused)
-      ? 'A name cannot contain any of these characters: \\ / : * ? " < > |'
+      ? l10n.aNameCannotContainAny
       : null;
 
   /// Differs from before once another window or app has changed [source]. Null if we can't tell.
@@ -185,7 +231,7 @@ abstract class Files {
   Future<String?> saveAll(List<NewFile> files, {required FileKind kind});
 
   Future<void> share(List<NewFile> files, {FileKind kind = FileKind.pdf}) async {
-    const unavailable = FileAccessException('Sharing is not available on this device.');
+    final unavailable = FileAccessException(l10n.sharingNotAvailableDevice);
     final named = await _underTheirNames(files);
     try {
       final result = await SharePlus.instance.share(
@@ -239,7 +285,9 @@ class AndroidFiles extends Files {
   AndroidFiles() {
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'incoming') _incoming.add(_sources(call.arguments));
-      if (call.method == 'refused') _incoming.addError(FileAccessException(call.arguments as String));
+      if (call.method == 'refused') {
+        _incoming.addError(FileAccessException(SystemProblem.said(call.arguments as String) ?? l10n.errorTryAgain));
+      }
     });
   }
 
@@ -255,7 +303,7 @@ class AndroidFiles extends Files {
     try {
       return await _channel.invokeMethod<T>(method, arguments);
     } on PlatformException catch (e) {
-      throw e.code == 'scan' ? NoScanner(e.message!) : FileAccessException.from(e);
+      throw e.code == 'scan' ? NoScanner(l10n.noScanner) : FileAccessException.from(e);
     }
   }
 
@@ -332,7 +380,7 @@ class AndroidFiles extends Files {
 
   @override
   Future<void> print(String path, {required String name, required int page}) =>
-      _call<void>('print', {'path': path, 'name': name});
+      _call<void>('print', {'path': path, 'name': name, 'failed': l10n.notSentToPrinter});
 }
 
 class DesktopFiles extends Files {
@@ -399,7 +447,7 @@ class DesktopFiles extends Files {
     final to = p.join(p.dirname(source.uri), name);
     // Only the size of its letters may differ, which on Windows is still the same file.
     if (to.toLowerCase() != source.uri.toLowerCase() && File(to).existsSync()) {
-      throw FileAccessException('A file named "$name" already exists in that folder.');
+      throw FileAccessException(l10n.nameTaken(name));
     }
     await _guard(source, () => File(source.uri).rename(to));
     return DocumentSource.file(to);
@@ -409,11 +457,9 @@ class DesktopFiles extends Files {
     try {
       await body();
     } on PathNotFoundException {
-      throw FileAccessException('"${source.name}" has been moved or deleted.');
+      throw FileAccessException(l10n.fileGone(source.name));
     } on FileSystemException catch (e) {
-      throw FileAccessException(
-        e.isFull ? Files.noSpace : '"${source.name}" cannot be accessed. It may be read-only or open in another app.',
-      );
+      throw FileAccessException(e.isFull ? Files.noSpace : l10n.fileLocked(source.name));
     }
   }
 
@@ -473,7 +519,7 @@ class DesktopFiles extends Files {
         ),
       );
     } on PlatformException catch (e) {
-      throw FileAccessException.from(e, otherwise: 'Printing failed.');
+      throw FileAccessException.from(e, otherwise: l10n.printingFailed);
     } finally {
       await doc.dispose();
     }

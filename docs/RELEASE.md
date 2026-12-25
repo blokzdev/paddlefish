@@ -12,6 +12,7 @@ Every change goes to `main` through a pull request with green checks. What else 
 | Changed | Goes along, in the same pull request | Reaches people with |
 | --- | --- | --- |
 | The app: a fix or a feature | tests; a line in `docs/CHANGES.md` for the next version; the website's guide, if it describes this | a release |
+| A text in the app | the same key in every `lib/l10n/app_*.arb` (a test notices), and `test/screens/languages_test.dart` | a release |
 | How a screen looks | new pictures for the website (`tool/site/pictures.sh`) and the store (the top of `tool/store/render.js` says how), if it is on one | a release |
 | The store's texts | `docs/STORE.md` **and** every language in `store/translations.txt` | Google Play, by hand; no release needed |
 | The icon | `node tool/brand/render.js` makes every size, for the app, the installer and the store | a release, and Google Play by hand |

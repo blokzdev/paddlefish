@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/l10n.dart';
 import 'tokens.dart';
 
 /// Shows something small over the current screen: a sheet from the bottom on phones, and where there is room a card beside
@@ -247,7 +248,7 @@ class _CardRoute<T> extends PopupRoute<T> {
   @override
   bool get barrierDismissible => true;
   @override
-  String get barrierLabel => 'Close';
+  String get barrierLabel => l10n.close;
   @override
   Duration get transitionDuration => Motion.quick;
 

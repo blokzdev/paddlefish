@@ -10,30 +10,48 @@ import 'dart:typed_data';
 
 import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfPoint, PdfRect;
 
+import '../l10n/l10n.dart';
+
 export 'package:pdfrx_engine/pdfrx_engine.dart' show PdfPoint, PdfRect;
 
 enum MarkupType {
-  highlight('Highlight'),
-  underline('Underline'),
-  strikeout('Strikethrough'),
-  squiggly('Wavy line'),
-  pen('Drawing'),
-  marker('Marker'),
-  rectangle('Box'),
-  ellipse('Oval'),
-  line('Line'),
-  arrow('Arrow'),
-  text('Text'),
-  note('Comment'),
-  image('Picture'),
-  stamp('Stamp'),
-  signature('Signature'),
+  highlight,
+  underline,
+  strikeout,
+  squiggly,
+  pen,
+  marker,
+  rectangle,
+  ellipse,
+  line,
+  arrow,
+  text,
+  note,
+  image,
+  stamp,
+  signature,
 
   /// Something another app made that we can show, move and delete, but not restyle.
-  other('Annotation');
+  other;
 
-  const MarkupType(this.label);
-  final String label;
+  String get label => switch (this) {
+    highlight => l10n.highlightMark,
+    underline => l10n.underlineMark,
+    strikeout => l10n.strikethroughMark,
+    squiggly => l10n.wavyLine,
+    pen => l10n.drawing,
+    marker => l10n.marker,
+    rectangle => l10n.box,
+    ellipse => l10n.oval,
+    line => l10n.line,
+    arrow => l10n.arrow,
+    text => l10n.text,
+    note => l10n.comment,
+    image => l10n.picture,
+    stamp => l10n.stamp,
+    signature => l10n.signature,
+    other => l10n.annotation,
+  };
 
   bool get isTextMark => index <= squiggly.index;
   bool get isInk => this == pen || this == marker;

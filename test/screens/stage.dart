@@ -15,6 +15,7 @@ import 'package:paddlefish/core/services.dart';
 import 'package:paddlefish/core/settings.dart';
 import 'package:paddlefish/core/text_reader.dart';
 import 'package:paddlefish/engine/engine.dart';
+import 'package:paddlefish/l10n/l10n.dart';
 import 'package:paddlefish/features/viewer/viewer_model.dart';
 import 'package:path/path.dart' as p;
 import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfDocument;
@@ -130,6 +131,7 @@ class Stage {
     void Function(Folders)? before,
     TextReader reader = const TextReader(),
     List<String>? nextScan,
+    String language = 'en',
   }) async {
     await loadFonts();
     await startEngine();
@@ -144,7 +146,9 @@ class Stage {
     final services = Services(
       files: files,
       folders: folders,
-      settings: Settings(await SharedPreferences.getInstance())..theme = theme,
+      settings: Settings(await SharedPreferences.getInstance())
+        ..theme = theme
+        ..language = language,
       library: Library(folders),
       engine: const Engine(testFonts),
       reader: reader,
@@ -222,8 +226,8 @@ class Stage {
 
   Future<void> openDocument(String path) async {
     files.nextPick = [path];
-    await tapText('Open PDF');
-    await waitFor(find.byTooltip('Back'));
+    await tapText(l10n.openPdf);
+    await waitFor(find.byTooltip(l10n.back));
     await settle(900);
   }
 
