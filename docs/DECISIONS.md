@@ -117,3 +117,4 @@ Append only. To overturn a row, add a new one that says why.
 | 111 | Spanish is written for Latin America, and Spain gets only what differs. Portuguese is that of Brazil | Most people who read them there live there, and the store listing has the same two |
 | 112 | The privacy policy and the terms stay in English in the app | A translation would have to be as reliable as the original. One text serves app, website and stores (67) |
 | 113 | Searching and redacting ignore accents | Scans lose them and people don't type them. Someone who redacts "Muñoz" also means "Munoz"; a word too many shows before it is applied, a missed one doesn't |
+| 114 | The store's texts are in the app's languages, its pictures in English for now | Pictures in every language would be some 80 uploads by hand with each version. They come once GitHub uploads to Google Play |

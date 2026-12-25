@@ -132,7 +132,7 @@ class SettingsPage extends StatelessWidget {
                     applicationIcon: const Padding(padding: EdgeInsets.all(Gap.m), child: PaddlefishMark(size: 64)),
                   ),
                 ),
-                ListTile(contentPadding: inset, title: Text(l10n.version), subtitle: const Text('1.1.0')),
+                ListTile(contentPadding: inset, title: Text(l10n.version), subtitle: const Text('1.2.0')),
               ],
             ),
           ),
