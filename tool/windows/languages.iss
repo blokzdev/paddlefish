@@ -164,18 +164,18 @@ pt.ExitSetupMessage=O Paddlefish não foi instalado. Cancelar a instalação?
 pt.ConfirmUninstall=Remover o Paddlefish deste PC? Os documentos PDF não são excluídos.
 pt.UninstalledAll=O Paddlefish foi removido.
 
-tr.WizardReady=Paddlefish’i yükle
+tr.WizardReady=Paddlefish’i kur
 tr.ReadyLabel1=Bu bilgisayarda PDF belgelerini okuyun, imzalayın, düzenleyin ve karartın.
 tr.WizardPreparing=Paddlefish açık
 tr.PreparingDesc=Uygulama güncelleme için kapatılır. Değişiklikler önce kaydedilebilir.
 tr.ErrorCloseApplications=Paddlefish hâlâ açık. Açık belgeleri kaydedip yeniden deneyin.
-tr.WizardInstalling=Paddlefish yükleniyor
+tr.WizardInstalling=Paddlefish kuruluyor
 tr.InstallingLabel=Bu birkaç saniye sürer.
-tr.FinishedHeadingLabel=Paddlefish yüklendi
+tr.FinishedHeadingLabel=Paddlefish kuruldu
 tr.FinishedLabel=Paddlefish’i Başlat menüsünden açın veya bir PDF belgesine çift tıklayın.
 tr.FinishedLabelNoIcons=Paddlefish’i Başlat menüsünden açın veya bir PDF belgesine çift tıklayın.
 tr.ButtonFinish=&Bitti
-tr.ExitSetupMessage=Paddlefish yüklenmedi. Yükleme iptal edilsin mi?
+tr.ExitSetupMessage=Paddlefish kurulmadı. Kurulum iptal edilsin mi?
 tr.ConfirmUninstall=Paddlefish bu bilgisayardan kaldırılsın mı? PDF belgeleri silinmez.
 tr.UninstalledAll=Paddlefish kaldırıldı.
 
