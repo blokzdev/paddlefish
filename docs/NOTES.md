@@ -238,6 +238,12 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 - The time a frame is told can lie before the end of the last frame, when the device is busy. A clock that takes
   `performance.now()` in between runs slowly or backwards. Count from frame to frame, and never less than 0. `check.js`
   tells every frame that plays a time that is 30 ms late.
+- axe wants every visible word inside a button in its name, also those that are `aria-hidden`. Lay an empty button over it.
+- `Input.synthesizeScrollGesture` scrolls nothing in a headless browser. Touches sent one by one with
+  `Input.dispatchTouchEvent` do scroll, by themselves and with scroll snapping.
+- A rule for "reduce motion" with `transition-duration: .01ms` on everything gives every property a transition. Whoever
+  changes a class and measures right away gets the old places. With `0s` there is none.
+- Scroll snapping also moves things when the page has just loaded. Turn it on when somebody slides.
 - Links without underlines: axe (`link-in-text-block`) accepts another weight instead of 3:1 contrast to the text around it.
   It doesn't notice bold words next to the link, which look the same to someone who can't tell the colors apart.
 - Two layers of a wave that end on the same edge leave a faint line of the lower one. End the lower one a little earlier.
@@ -258,6 +264,8 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 - Guard scroll effects with `@supports (animation-timeline: view())` and `prefers-reduced-motion`, or it stays unfinished.
 - Other browsers: `apt-get install webkit2gtk-driver xvfb` gives Safari's engine and a WebDriver for it. Firefox from
   mozilla.org can be driven by `puppeteer-core`. A word clicked in the document is drawn anew, so look it up again.
+  Leave WebKit's drawing alone: with `WEBKIT_DISABLE_COMPOSITING_MODE` or `WEBKIT_DISABLE_DMABUF_RENDERER` it has no
+  perspective, and tilted things are in other places than in Safari. `matchMedia('(-webkit-transform-3d)')` tells.
 - Preloading the fonts delays the first view on a slow phone (by 40 to 180 ms, measured twice) and gains nothing one could
   see. Measure with HTTP/2 and compression, as Vercel serves it: a plain local server shows jumps that aren't there.
 - The first build makes some 150 pictures and takes a minute. Later ones take seconds, thanks to `node_modules/.astro`.
