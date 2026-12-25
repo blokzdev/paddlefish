@@ -3,6 +3,14 @@
 <!-- For the people who use Paddlefish. A release and Google Play show the part with its version (500 characters at most),
      and the website every version that is out. What's coming can be written down here as it is done. -->
 
+## 1.2.0
+
+- **Ten languages:** German, Spanish, French, Indonesian, Italian, Dutch, Polish, Portuguese, Turkish and English. The app
+  follows the system, or the choice in Settings.
+- **Dates, numbers and paper sizes** as they are written in each country.
+- **Redaction** finds addresses, ID and tax numbers of more countries.
+- **Search** ignores accents: "Munoz" also finds "Muñoz".
+
 ## 1.1.0
 
 - **Scan paper on every device.** Photos are straightened and cleaned.

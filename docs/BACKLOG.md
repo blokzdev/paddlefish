@@ -21,7 +21,8 @@
   for part of a text, and seeing the original while changing it.
 - Cropping a picture that is part of the page (pages can be cropped, pictures can't).
 - Optional sync through the user's own Drive or OneDrive.
-- Languages other than English.
+- More languages: Portuguese for Portugal, the Nordic ones, Czech, Romanian, Vietnamese, and those in other scripts (Phase 33).
+- The privacy policy and the terms in other languages, once a lawyer has read them.
 - iPhone, iPad and Mac.
 - Joined files: a chapter for each, with its own chapters under it, and keep forms fillable on copied pages.
 - Start a blank document.

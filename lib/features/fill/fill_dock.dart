@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../engine/engine.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/dock.dart';
 import '../../ui/keys.dart';
 import '../../ui/tokens.dart';
@@ -30,13 +31,13 @@ class FillDock extends StatelessWidget {
           : model.options
           ? StyleOptions(model: model)
           : tool == MarkTool.sign
-          ? DockHint(hasKeyboard ? 'Click or press Enter to place the signature' : '$tap to place the signature')
+          ? DockHint(l10n.placeSignature(way))
           : ToolHint(model: model, tool: tool),
       children: [
         if (form.hasFields)
           DockButton(
             icon: Icons.checklist_rounded,
-            label: 'Next field',
+            label: l10n.nextField,
             keys: 'Tab',
             onPressed: () {
               model.take(null);
@@ -67,16 +68,16 @@ class FillDock extends StatelessWidget {
   }
 
   Widget _fieldDock(BuildContext context, ViewerModel viewer, PdfField field) {
-    final form = viewer.form, isTicked = field.checked;
+    final form = viewer.form, isTicked = field.checked, isPicked = field.type == FieldType.radio && isTicked;
     // Icons show how things are. Words say what a tap does.
     final (icon, label) = switch (field.type) {
       _ when form.wantsSignature(field) => (MarkTool.sign.icon, MarkTool.sign.label),
-      FieldType.checkbox when isTicked => (Icons.check_box_rounded, 'Uncheck'),
-      FieldType.checkbox => (Icons.check_box_outline_blank_rounded, 'Check'),
-      FieldType.radio when isTicked => (Icons.radio_button_checked_rounded, 'Clear'),
-      FieldType.radio => (Icons.radio_button_off_rounded, 'Choose'),
-      FieldType.dropdown || FieldType.list => (Icons.arrow_drop_down_circle_outlined, 'Choose'),
-      _ when field.rules.hint == FieldHint.date => (Icons.today_rounded, 'Calendar'),
+      FieldType.checkbox when isTicked => (Icons.check_box_rounded, l10n.uncheck),
+      FieldType.checkbox => (Icons.check_box_outline_blank_rounded, l10n.checkBox),
+      FieldType.radio when isPicked => (Icons.radio_button_checked_rounded, l10n.clearChoice),
+      FieldType.radio => (Icons.radio_button_off_rounded, l10n.choose),
+      FieldType.dropdown || FieldType.list => (Icons.arrow_drop_down_circle_outlined, l10n.choose),
+      _ when field.rules.hint == FieldHint.date => (Icons.today_rounded, l10n.calendar),
       _ => (null, ''),
     };
     return Dock(
@@ -85,14 +86,14 @@ class FillDock extends StatelessWidget {
       children: [
         DockButton(
           icon: Icons.keyboard_arrow_up_rounded,
-          label: 'Previous field',
+          label: l10n.previousField,
           keys: 'Shift Tab',
           compact: true,
           onPressed: () => form.step(-1),
         ),
         DockButton(
           icon: Icons.keyboard_arrow_down_rounded,
-          label: 'Next field',
+          label: l10n.nextField,
           keys: 'Tab',
           compact: true,
           onPressed: () => form.step(1),
@@ -102,11 +103,11 @@ class FillDock extends StatelessWidget {
           DockButton(
             icon: icon,
             label: label,
-            keys: hasKeyboard && !form.isTyping && label != 'Clear' ? 'Space' : null,
+            keys: hasKeyboard && !form.isTyping && !isPicked ? 'Space' : null,
             onPressed: () => actOn(context, viewer, field),
           ),
         if (field.type == FieldType.text && form.wantsSignature(field) && form.isBlank(field))
-          DockButton(icon: Icons.keyboard_rounded, label: 'Type', onPressed: () => form.typeInstead(field)),
+          DockButton(icon: Icons.keyboard_rounded, label: l10n.type, onPressed: () => form.typeInstead(field)),
       ],
     );
   }
@@ -141,22 +142,29 @@ class _About extends StatelessWidget {
       final pattern = field.rules.datePattern, isOff = !pattern.contains('mmm') && typed.contains(RegExp('[A-Za-z]'));
       final isHalf = form.isTyping && typed.length < pattern.length && !isOff;
       final doubt = isHalf ? null : field.rules.doubt(written, counts: form.isNumber(field));
+      // Whether what it says is about other fields.
+      var isElsewhere = false;
+      String elsewhere(String status) {
+        isElsewhere = true;
+        return status;
+      }
+
       final status = switch (field.rules.datePattern) {
-        _ when over => 'Too long to display',
+        _ when over => l10n.tooLongToDisplay,
         _ when doubt != null => doubt,
-        _ when form.isTyping && most != null && most - typed.length < 6 => '${typed.length} of $most characters',
+        _ when form.isTyping && most != null && most - typed.length < 6 => l10n.charactersOf(typed.length, most),
         final pattern when form.isTyping && typed.isEmpty && pattern.isNotEmpty => field.rules.dateHint,
-        _ when needed > 0 => '$needed required left',
-        _ when left > 0 => '$left empty',
-        _ => wrong == 0 ? 'Complete' : '$wrong to correct',
+        _ when needed > 0 => elsewhere(l10n.requiredLeft(needed)),
+        _ when left > 0 => elsewhere(l10n.emptyLeft(left)),
+        _ => wrong == 0 ? l10n.formComplete : elsewhere(l10n.toCorrect(wrong)),
       };
       final isWrong = over || doubt != null;
-      final onward = !isWrong && RegExp(r'( left| empty| correct)$').hasMatch(status);
+      final onward = !isWrong && isElsewhere;
       final about = Padding(
         padding: const EdgeInsets.symmetric(horizontal: Gap.s),
         child: ConstrainedBox(
           // Always as wide, whatever it says, or the arrows would move away from under someone's finger.
-          constraints: BoxConstraints(minHeight: 48).tighten(
+          constraints: const BoxConstraints(minHeight: 48).tighten(
             width: switch ((MediaQuery.sizeOf(context).width >= 480, isAlone)) {
               (true, true) => 260,
               (true, false) => 200,
@@ -194,11 +202,11 @@ class _About extends StatelessWidget {
       return !onward
           ? about
           : Tooltip(
-              message: 'Go to the next field',
+              message: l10n.goNextField,
               excludeFromSemantics: true,
               child: Semantics(
                 button: true,
-                onTapHint: 'go to the next field',
+                onTapHint: l10n.hintNextField,
                 child: InkWell(borderRadius: BorderRadius.circular(Corner.m), onTap: form.goOn, child: about),
               ),
             );

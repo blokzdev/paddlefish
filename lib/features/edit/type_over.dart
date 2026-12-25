@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../engine/engine.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/feedback.dart';
 import '../../ui/follows_caret.dart';
 import '../../ui/keys.dart';
@@ -111,7 +112,7 @@ class _TypeOverState extends State<TypeOver> with WidgetsBindingObserver, AboveD
     if (picked.isCollapsed || picked.end - picked.start >= _text.text.length) return;
     if (!viewer.settings.isNews('whole paragraph')) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) say(context, 'Style applies to the whole paragraph.');
+      if (mounted) say(context, l10n.styleAppliesWholeParagraph);
     });
   }
 

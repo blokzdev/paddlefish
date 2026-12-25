@@ -12,6 +12,7 @@ import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 import '../../core/files.dart';
 import '../../core/folders.dart';
 import '../../engine/engine.dart';
+import '../../l10n/l10n.dart';
 
 /// Asks for a password. [wrong] is true when the last one didn't work. Null means the user gave up.
 typedef AskPassword = Future<String?> Function({required bool wrong});
@@ -89,13 +90,13 @@ class DocumentSession extends ChangeNotifier {
       );
       if (doc.pages.isEmpty) {
         await doc.dispose();
-        throw const EngineException('This PDF has no pages. It may be damaged.');
+        throw EngineException(l10n.thisPdfNoPagesMay);
       }
       return (doc, used);
     } on PdfPasswordException {
       throw const PasswordNeeded();
     } on PdfException {
-      throw const EngineException('This file is damaged or is not a PDF.');
+      throw EngineException(l10n.thisFileDamagedNotPdf);
     }
   }
 
@@ -217,12 +218,12 @@ class DocumentSession extends ChangeNotifier {
   }
 
   /// Fills [field], and whatever the form works out from it.
-  Future<void> fill(PdfField field, FieldChange change) => _fillAll('Fill ${field.label.toLowerCase()}', () {
+  Future<void> fill(PdfField field, FieldChange change) => _fillAll(l10n.fillField(field.label), () {
     return [(field, change), ..._totalsAfter(field, change)];
   });
 
   /// Empties every field that can be filled in.
-  Future<void> clearFields() => _fillAll('Clear form', () {
+  Future<void> clearFields() => _fillAll(l10n.clearForm, () {
     final done = <String>{}, clear = <FieldFill>[];
     for (final f in fields) {
       if (f.isEmpty || !(f.isFillable || f.rules.total != null)) continue;
@@ -341,7 +342,7 @@ class DocumentSession extends ChangeNotifier {
   int get position => _position;
 
   /// Whether something was redacted since the document was opened or last saved.
-  bool get isRedacted => _isRedactedForGood || _undo.any((s) => s.label == redacted);
+  bool get isRedacted => _isRedactedForGood || _undo.any((s) => s.redacts);
 
   /// Set when the way back from a redaction has been dropped, while the file on the device still has everything.
   bool _isRedactedForGood = false;
@@ -467,6 +468,7 @@ class DocumentSession extends ChangeNotifier {
     String label,
     Future<T> Function(String from, String to) work, {
     bool pagesStay = false,
+    bool redacts = false,
     bool Function(T result)? changed,
   }) => _serial(() async {
     final before = _folders.workFile(), after = _folders.workFile();
@@ -486,17 +488,17 @@ class DocumentSession extends ChangeNotifier {
     // The new version comes back without its password, so put it on again when saving.
     if (_password != null) _newLock ??= (password: _password);
     await _reopen(after, pagesStay: pagesStay);
-    _push(_SnapshotStep(label, before, pagesStay: pagesStay));
+    _push(_SnapshotStep(label, before, pagesStay: pagesStay, redacts: redacts));
     return result;
   });
 
-  static const redacted = 'Redact';
-
-  /// Takes [what] out for good, along with the document's hidden details. See [Engine.redactFile].
-  Future<RedactionReport> redact(Redaction what, {String label = redacted}) => _remake(
-    label,
-    (from, to) => engine.redactFile(from: from, password: _password, what: what, to: to),
+  /// Takes [what] out for good, along with the document's hidden details. See [Engine.redactFile]. Without [what], those
+  /// are all that goes.
+  Future<RedactionReport> redact(Redaction? what) => _remake(
+    what == null ? l10n.removeHiddenData : l10n.redact,
+    (from, to) => engine.redactFile(from: from, password: _password, what: what ?? const Redaction({}), to: to),
     pagesStay: true,
+    redacts: what != null,
   );
 
   /// Changes the text or a picture of a page. See [Engine.editPage].
@@ -515,7 +517,7 @@ class DocumentSession extends ChangeNotifier {
 
   /// Puts text behind scanned pages. Returns how much of it was not there before. See [Engine.addReadings].
   Future<Added> addReadings(List<PageReading> readings) => _remake(
-    'Recognize text',
+    l10n.recognizeText,
     (from, to) => engine.addReadings(from: from, password: _password, readings: readings, to: to),
     pagesStay: readings.every((r) => r.turns == _document.pages[r.page - 1].rotation.index),
     changed: (added) => added.words > 0,
@@ -594,7 +596,7 @@ class DocumentSession extends ChangeNotifier {
   Future<void> setPassword(String? password) => _serial(() async {
     final before = _newLock;
     _newLock = (password: password);
-    _push(_LockStep(password == null ? 'Remove password' : 'Set password', before));
+    _push(_LockStep(password == null ? l10n.removePassword : l10n.setPassword, before));
   });
 
   Future<void> _refresh(Set<int>? pages) => _document.reloadPages(pageNumbersToReload: pages?.toList());
@@ -609,7 +611,7 @@ class DocumentSession extends ChangeNotifier {
       final kept = _undo.whereType<_SnapshotStep>().toList();
       final size = kept.fold(0, (n, s) => n + s.size);
       if (kept.length <= 3 || kept.length <= 30 && size <= 500 << 20) break;
-      if (kept.first.label == redacted) _isRedactedForGood = true;
+      if (kept.first.redacts) _isRedactedForGood = true;
       _discard(_undo, keep: _undo.length - 1 - _undo.indexOf(kept.first));
     }
     _changed();
@@ -651,7 +653,7 @@ class DocumentSession extends ChangeNotifier {
         final here = _folders.workFile();
         await engine.save(_document, here);
         await _reopen(step.file, pagesStay: step.pagesStay);
-        back = _SnapshotStep(step.label, here, pagesStay: step.pagesStay);
+        back = _SnapshotStep(step.label, here, pagesStay: step.pagesStay, redacts: step.redacts);
     }
     from.removeLast();
     back.from = _position;
@@ -854,7 +856,7 @@ class DocumentSession extends ChangeNotifier {
   /// that says it is redacted. Nor while it is being saved, as people work on in the meantime.
   Future<bool> _store(Future<bool> Function(String path) put) async {
     final position = _position;
-    _sealing = _undo.lastWhereOrNull((s) => s.label == redacted);
+    _sealing = _undo.lastWhereOrNull((s) => s.redacts);
     try {
       final path = await export();
       try {
@@ -985,6 +987,9 @@ sealed class _Step {
   _Step(this.label);
   final String label;
 
+  /// Whether it took something out that must not come back once the document is saved.
+  bool get redacts => false;
+
   /// History position to return to when this step is taken.
   int from = 0;
 }
@@ -1001,11 +1006,13 @@ class _FieldStep extends _Step {
 }
 
 class _SnapshotStep extends _Step {
-  _SnapshotStep(super.label, this.file, {this.pagesStay = false});
+  _SnapshotStep(super.label, this.file, {this.pagesStay = false, this.redacts = false});
   final String file;
 
   /// Whether every page is the same size and in the same place on both sides of this step.
   final bool pagesStay;
+  @override
+  final bool redacts;
   late final int size = File(file).existsSync() ? File(file).lengthSync() : 0;
 }
 

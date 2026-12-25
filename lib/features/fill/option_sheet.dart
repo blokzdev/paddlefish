@@ -4,6 +4,8 @@ import 'package:collection/collection.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/letters.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/keys.dart';
 import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
@@ -43,11 +45,11 @@ class _OptionSheetState extends State<_OptionSheet> {
   }
 
   void _look(String words) {
-    final wanted = words.trim().toLowerCase();
-    bool starts(int i) => widget.options[i].trim().toLowerCase().startsWith(wanted);
+    final wanted = plainLetters(words.trim());
+    bool starts(int i) => plainLetters(widget.options[i].trim()).startsWith(wanted);
     final found = [
       for (final (i, o) in widget.options.indexed)
-        if (o.toLowerCase().contains(wanted)) i,
+        if (plainLetters(o).contains(wanted)) i,
     ];
     setState(() {
       _shown = [...found.where(starts), ...found.whereNot(starts)];
@@ -88,7 +90,7 @@ class _OptionSheetState extends State<_OptionSheet> {
       // A letter goes to the next one that starts with it.
       for (var i = 1; i <= _shown.length; i++) {
         final next = (_at + i) % _shown.length;
-        if (!widget.options[_shown[next]].toLowerCase().startsWith(typed.toLowerCase())) continue;
+        if (!plainLetters(widget.options[_shown[next]]).startsWith(plainLetters(typed))) continue;
         _move(next);
         break;
       }
@@ -118,7 +120,7 @@ class _OptionSheetState extends State<_OptionSheet> {
                   // On a phone the keyboard would cover half the list.
                   autofocus: hasKeyboard,
                   onChanged: _look,
-                  decoration: const InputDecoration(hintText: 'Search', prefixIcon: Icon(Icons.search_rounded)),
+                  decoration: InputDecoration(hintText: l10n.search, prefixIcon: const Icon(Icons.search_rounded)),
                 ),
               )
             : null,

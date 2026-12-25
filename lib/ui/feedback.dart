@@ -7,11 +7,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/files.dart';
 import '../engine/engine.dart';
+import '../l10n/l10n.dart';
 import 'dock.dart';
 import 'tokens.dart';
 
 /// What to tell the user when [error] stops them.
-String explain(Object error) => reasonFor(error) ?? 'An error occurred. No changes were made.';
+String explain(Object error) => reasonFor(error) ?? l10n.errorNoChanges;
 
 /// What [error] says to people, or null if it only means something to us.
 String? reasonFor(Object error) => switch (error) {
@@ -140,7 +141,7 @@ class Progress extends ValueNotifier<String> {
   final _stopped = Completer<void>();
   void stop() {
     _stopped.complete();
-    value = 'Stopping';
+    value = l10n.stopping;
   }
 
   /// What comes of [work], or null as soon as the user stops it. Then [work] still has to end by itself.
@@ -156,10 +157,10 @@ Future<T?> attemptInSteps<T>(
   BuildContext context,
   String doing,
   Future<T> Function(Progress progress) work, {
-  String stop = 'Stop',
+  String? stop,
 }) {
   final progress = Progress();
-  return _hold(context, doing, progress, stop, () => attempt(context, () => work(progress)));
+  return _hold(context, doing, progress, stop ?? l10n.stop, () => attempt(context, () => work(progress)));
 }
 
 Future<T?> _hold<T>(
@@ -295,7 +296,7 @@ Future<bool> confirm(
         body: Text(body),
         actions: [
           // Enter does what was asked for, but nothing that is lost for good.
-          TextButton(autofocus: danger, onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          TextButton(autofocus: danger, onPressed: () => Navigator.pop(context, false), child: Text(l10n.cancel)),
           FilledButton(
             autofocus: !danger,
             style: danger
@@ -421,7 +422,7 @@ class _AskTextState extends State<_AskText> {
                 errorText: _error,
                 suffixIcon: widget.secret
                     ? IconButton(
-                        tooltip: _hidden ? 'Show password' : 'Hide password',
+                        tooltip: _hidden ? l10n.showPassword : l10n.hidePassword,
                         icon: Icon(_hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined),
                         onPressed: () => setState(() => _hidden = !_hidden),
                       )
@@ -442,7 +443,7 @@ class _AskTextState extends State<_AskText> {
                 scrollPadding: EdgeInsets.fromLTRB(20, 20, 20, _differ ? 48 : 20),
                 decoration: InputDecoration(
                   hintText: widget.again,
-                  errorText: _differ ? 'The entries do not match' : null,
+                  errorText: _differ ? l10n.theEntriesDoNotMatch : null,
                 ),
               ),
             ],
@@ -450,7 +451,7 @@ class _AskTextState extends State<_AskText> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.cancel)),
         ListenableBuilder(
           listenable: Listenable.merge([_text, _second]),
           builder: (_, _) => FilledButton(onPressed: _isAnswered ? _done : null, child: Text(widget.action)),
@@ -530,12 +531,12 @@ class Broken extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('This cannot be displayed', style: theme.textTheme.titleLarge, textAlign: TextAlign.center),
+                Text(l10n.thisCannotBeDisplayed, style: theme.textTheme.titleLarge, textAlign: TextAlign.center),
                 const SizedBox(height: Gap.s),
-                Text('Go back and try again.', style: theme.textTheme.bodyMedium, textAlign: TextAlign.center),
+                Text(l10n.goBackTryAgain, style: theme.textTheme.bodyMedium, textAlign: TextAlign.center),
                 if (navigator != null && navigator.canPop()) ...[
                   const SizedBox(height: Gap.l),
-                  FilledButton(onPressed: navigator.maybePop, child: const Text('Go back')),
+                  FilledButton(onPressed: navigator.maybePop, child: Text(l10n.goBack)),
                 ],
               ],
             ),

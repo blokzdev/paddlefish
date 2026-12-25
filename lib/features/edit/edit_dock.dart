@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../engine/engine.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/dock.dart';
 import '../../ui/keys.dart';
 import '../../ui/tokens.dart';
@@ -26,13 +27,13 @@ class EditDock extends StatelessWidget {
       children: [
         DockButton(
           icon: Icons.text_fields_rounded,
-          label: 'Add text',
+          label: l10n.addText,
           selected: model.isPlacing,
           onPressed: model.isBusy ? null : model.place,
         ),
         DockButton(
           icon: Icons.add_photo_alternate_outlined,
-          label: 'Add picture',
+          label: l10n.addPicture,
           onPressed: model.isBusy ? null : () => addPicture(context, viewer),
         ),
       ],
@@ -42,20 +43,20 @@ class EditDock extends StatelessWidget {
   /// What to do next, for those who haven't done it yet or tried something that can't be done.
   static String? _hint(ViewerModel viewer) {
     final model = viewer.edit;
-    if (model.isPlacing) return '$tap to place the text';
+    if (model.isPlacing) return l10n.placeText(way);
     final parts = model.partsOn(viewer.page);
-    if (viewer.reader.isReading(viewer.page)) return 'Recognizing the text on this page…';
-    if (parts == null) return 'Preparing the page…';
+    if (viewer.reader.isReading(viewer.page)) return l10n.recognizingThisPage;
+    if (parts == null) return l10n.preparingThePage;
     if (parts.texts.isEmpty) {
       if (viewer.reader.isBlank(viewer.page)) {
-        return 'No text was recognized on this page. Text can be added on top.';
+        return l10n.noTextRecognizedPageText;
       }
-      if (parts.pictures.isEmpty) return 'This page has nothing to edit. Text and pictures can be added.';
+      if (parts.pictures.isEmpty) return l10n.thisPageNothingEditText;
     }
     return switch (model.miss) {
-      Miss.scan => 'No text was recognized there. Text can be added on top.',
-      Miss.empty => 'Nothing to edit there. $tap framed content.',
-      null => model.hasPicked ? null : '$tap text or a picture to edit it',
+      Miss.scan => l10n.noTextRecognizedThereText,
+      Miss.empty => l10n.nothingToEditThere(way),
+      null => model.hasPicked ? null : l10n.editHint(way),
     };
   }
 
@@ -63,45 +64,49 @@ class EditDock extends StatelessWidget {
     id: 'edit typing',
     above: model.options ? _TextOptions(model: model) : null,
     children: [
-      DockButton(icon: Icons.close_rounded, label: 'Cancel', onPressed: model.isBusy ? null : viewer.cancelWords),
+      DockButton(icon: Icons.close_rounded, label: l10n.cancel, onPressed: model.isBusy ? null : viewer.cancelWords),
       model.isBusy
           ? const _Working()
-          : DockButton(icon: Dock.doneIcon, label: 'Done', selected: true, onPressed: viewer.finishWords),
+          : DockButton(icon: Dock.doneIcon, label: l10n.done, selected: true, onPressed: viewer.finishWords),
       const DockDivider(),
       _styleButton(model),
     ],
   );
 
-  static Widget _styleButton(EditModel model) =>
-      DockButton(icon: Icons.palette_outlined, label: 'Style', selected: model.options, onPressed: model.toggleOptions);
+  static Widget _styleButton(EditModel model) => DockButton(
+    icon: Icons.palette_outlined,
+    label: l10n.style,
+    selected: model.options,
+    onPressed: model.toggleOptions,
+  );
 
   static Widget _pickedDock(BuildContext context, ViewerModel viewer) {
     final model = viewer.edit, busy = model.isBusy, part = model.picked, text = part?.text;
     return Dock(
       id: 'edit picked',
       above: part == null
-          ? DockHint('${model.picks.length} selected. Drag one to move all.')
+          ? DockHint(l10n.pickedToMove(model.picks.length))
           : model.options && text != null
           ? _TextOptions(model: model)
           : null,
       children: [
         busy
             ? const _Working()
-            : DockButton(icon: Icons.close_rounded, label: 'Deselect', onPressed: () => model.pick(null)),
+            : DockButton(icon: Icons.close_rounded, label: l10n.deselect, onPressed: () => model.pick(null)),
         const DockDivider(),
         if (text != null) ...[
           if (text.canType)
-            DockButton(icon: Icons.edit_outlined, label: 'Edit', onPressed: busy ? null : model.startTyping),
+            DockButton(icon: Icons.edit_outlined, label: l10n.edit, onPressed: busy ? null : model.startTyping),
           _styleButton(model),
         ] else if (part != null) ...[
           DockButton(
             icon: Icons.image_search_rounded,
-            label: 'Replace',
+            label: l10n.replace,
             onPressed: busy ? null : () => replacePicture(context, viewer, part),
           ),
-          DockButton(icon: Icons.rotate_right_rounded, label: 'Rotate', onPressed: busy ? null : model.turn),
+          DockButton(icon: Icons.rotate_right_rounded, label: l10n.rotate, onPressed: busy ? null : model.turn),
         ],
-        DockButton(icon: Icons.delete_outline_rounded, label: 'Delete', onPressed: busy ? null : model.delete),
+        DockButton(icon: Icons.delete_outline_rounded, label: l10n.delete, onPressed: busy ? null : model.delete),
       ],
     );
   }
@@ -113,7 +118,7 @@ class _Working extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'Editing the page',
+    label: l10n.editingThePage,
     liveRegion: true,
     child: const SizedBox(
       width: 52,
@@ -165,8 +170,8 @@ class _TextOptions extends StatelessWidget {
                     ),
                   ),
                 const DockDivider(),
-                toggle(Icons.format_bold_rounded, 'Bold', look.bold, look.copyWith(bold: !look.bold)),
-                toggle(Icons.format_italic_rounded, 'Italic', look.italic, look.copyWith(italic: !look.italic)),
+                toggle(Icons.format_bold_rounded, l10n.bold, look.bold, look.copyWith(bold: !look.bold)),
+                toggle(Icons.format_italic_rounded, l10n.italic, look.italic, look.copyWith(italic: !look.italic)),
               ]),
             Row(
               mainAxisSize: MainAxisSize.min,

@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/files.dart';
 import '../../core/services.dart';
 import '../../engine/engine.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/feedback.dart';
 import '../../ui/prose.dart';
 import '../../ui/sheet.dart';
@@ -45,7 +46,7 @@ Future<void> signAt(ViewerModel viewer, PageSpot spot, Offset at) async {
   final mark = signature.markIn(spot.keepIn(box), spot, author: viewer.settings.author);
   form.lastSigned = mark.id;
   viewer.markup.take(null);
-  await viewer.markup.add(mark, label: 'Sign', pick: true);
+  await viewer.markup.add(mark, label: l10n.sign, pick: true);
 }
 
 /// Puts the signature in hand in the middle of what can be seen, from where the arrow keys can move it.
@@ -75,7 +76,7 @@ Future<void> signField(ViewerModel viewer, PdfField field) async {
   );
   await viewer.markup.add(
     signature.markIn(spot.keepIn(box), spot, author: viewer.settings.author),
-    label: 'Sign',
+    label: l10n.sign,
     instead: form.signatureIn(field),
   );
 }
@@ -106,7 +107,15 @@ class _SignatureSheetState extends State<_SignatureSheet> {
   bool _busy = false;
   String? _problem;
 
-  static const _hands = ['Dancing Script', 'Mrs Saint Delafield', 'Homemade Apple', 'Caveat'];
+  /// The hands that can write the name. Two of them don't know the letters of Polish and Turkish.
+  List<String> get _hands => [
+    'Dancing Script',
+    if (!_name.text.contains(RegExp('[\u0100-\u0130\u0132-\u0140\u0143-\u024F]'))) ...[
+      'Mrs Saint Delafield',
+      'Homemade Apple',
+    ],
+    'Caveat',
+  ];
 
   /// Pen width on the pad, in pixels.
   static const _pen = 3.0;
@@ -135,7 +144,7 @@ class _SignatureSheetState extends State<_SignatureSheet> {
       return signature;
     });
     if (!mounted) return;
-    if (made == null) return setState(() => _problem = 'The signature is too small. Try again.');
+    if (made == null) return setState(() => _problem = l10n.theSignatureTooSmallTry);
     Navigator.pop(context, made);
   }
 
@@ -179,7 +188,7 @@ class _SignatureSheetState extends State<_SignatureSheet> {
         if (!mounted) return;
         setState(() {
           _picture = ink;
-          _problem = ink == null ? "No signature found. Use a clear photo of dark ink on plain paper." : null;
+          _problem = ink == null ? l10n.noSignatureFoundUseClear : null;
         });
       } finally {
         if (mounted) setState(() => _busy = false);
@@ -189,16 +198,16 @@ class _SignatureSheetState extends State<_SignatureSheet> {
 
   @override
   Widget build(BuildContext context) => SheetBody(
-    title: _making ? 'Signature' : 'Sign',
+    title: _making ? l10n.signature : l10n.sign,
     trailing: !_making
         ? null
         : Row(
             mainAxisSize: .min,
             children: [
               if (_shelf.all.isNotEmpty)
-                TextButton(onPressed: () => setState(() => _making = false), child: const Text('Show saved')),
+                TextButton(onPressed: () => setState(() => _making = false), child: Text(l10n.showSaved)),
               IconButton(
-                tooltip: 'About signatures',
+                tooltip: l10n.aboutSignatures,
                 onPressed: () => _explain(context),
                 icon: const Icon(Icons.info_outline_rounded),
               ),
@@ -212,17 +221,7 @@ class _SignatureSheetState extends State<_SignatureSheet> {
 
   static Future<void> _explain(BuildContext context) => showSheet<void>(
     context,
-    builder: (context) => const SheetBody(
-      title: 'About signatures',
-      children: [
-        Prose(
-          'A picture of the signature is placed on the page. This is sufficient for many documents.\n\n'
-          'It is not a certified digital signature, which proves who signed and that nothing has changed since. Some '
-          'documents require one, or a signature in ink, or a witness.\n\n'
-          'If in doubt, ask the recipient.',
-        ),
-      ],
-    ),
+    builder: (context) => SheetBody(title: l10n.aboutSignatures, children: [Prose(l10n.aPictureSignaturePlacedPage)]),
   );
 
   List<Widget> _saved(BuildContext context) => [
@@ -234,7 +233,7 @@ class _SignatureSheetState extends State<_SignatureSheet> {
             Expanded(
               child: Semantics(
                 button: true,
-                label: 'Use this signature',
+                label: l10n.useThisSignature,
                 child: _Paper(
                   onTap: () => Navigator.pop(context, s),
                   child: Padding(
@@ -255,7 +254,7 @@ class _SignatureSheetState extends State<_SignatureSheet> {
               ),
             ),
             IconButton(
-              tooltip: 'Delete signature',
+              tooltip: l10n.deleteSignature,
               onPressed: () => _delete(s),
               icon: const Icon(Icons.delete_outline_rounded),
             ),
@@ -265,16 +264,16 @@ class _SignatureSheetState extends State<_SignatureSheet> {
     TextButton.icon(
       onPressed: () => setState(() => _making = true),
       icon: const Icon(Icons.add_rounded),
-      label: const Text('New signature or initials'),
+      label: Text(l10n.newSignatureOrInitials),
     ),
   ];
 
   Future<void> _delete(Signature s) async {
     final sure = await confirm(
       context,
-      title: 'Delete signature?',
-      body: 'Signed documents are not affected.',
-      action: 'Delete',
+      title: l10n.deleteSignatureQuestion,
+      body: l10n.signedDocumentsNotAffected,
+      action: l10n.delete,
     );
     if (!sure || !mounted) return;
     await attempt(context, () async => _shelf.remove(s));
@@ -283,7 +282,7 @@ class _SignatureSheetState extends State<_SignatureSheet> {
 
   List<Widget> _maker(BuildContext context) => [
     Segments(
-      options: const {_Way.draw: 'Draw', _Way.type: 'Type', _Way.picture: 'Picture'},
+      options: {_Way.draw: l10n.draw, _Way.type: l10n.type, _Way.picture: l10n.picture},
       value: _way,
       onChanged: (v) => setState(() {
         _way = v;
@@ -313,15 +312,15 @@ class _SignatureSheetState extends State<_SignatureSheet> {
             // Something to write on, a little above the bottom.
             Positioned(left: 24, right: 24, bottom: 48, child: Container(height: 1, color: const Color(0xFFC9D3D6))),
             if (_strokes.isEmpty)
-              const Positioned(
+              Positioned(
                 left: 24,
                 bottom: 20,
                 child: ExcludeSemantics(
-                  child: Text('Sign above the line', style: TextStyle(color: Color(0xFF66777D), fontSize: 13)),
+                  child: Text(l10n.signAboveTheLine, style: const TextStyle(color: Color(0xFF66777D), fontSize: 13)),
                 ),
               ),
             Semantics(
-              label: 'Signature pad',
+              label: l10n.signaturePad,
               child: _Pad(pad: widget.pad, color: _color, pen: _pen, onChanged: () => setState(() => _problem = null)),
             ),
           ],
@@ -334,12 +333,12 @@ class _SignatureSheetState extends State<_SignatureSheet> {
         _inks(),
         const Spacer(),
         IconButton(
-          tooltip: 'Undo stroke',
+          tooltip: l10n.undoStroke,
           onPressed: _strokes.isEmpty ? null : () => setState(_strokes.removeLast),
           icon: const Icon(Icons.undo_rounded),
         ),
         IconButton(
-          tooltip: 'Clear',
+          tooltip: l10n.clear,
           onPressed: _strokes.isEmpty ? null : () => setState(_strokes.clear),
           icon: const Icon(Icons.delete_outline_rounded),
         ),
@@ -355,9 +354,12 @@ class _SignatureSheetState extends State<_SignatureSheet> {
         textCapitalization: TextCapitalization.words,
         maxLength: 40,
         onSubmitted: (_) => _ready ? unawaited(_use()) : null,
-        decoration: const InputDecoration(hintText: 'Name or initials', counterText: ''),
+        decoration: InputDecoration(hintText: l10n.nameOrInitials, counterText: ''),
         onChanged: (_) {
-          setState(() => _problem = null);
+          setState(() {
+            _problem = null;
+            _hand = min(_hand, _hands.length - 1);
+          });
           // Above a keyboard there may be room for the name and one signature. Nobody should have to type blind.
           WidgetsBinding.instance.addPostFrameCallback((_) {
             final chosen = _chosen.currentContext;
@@ -383,7 +385,7 @@ class _SignatureSheetState extends State<_SignatureSheet> {
   Widget _style(int i, String family) => Semantics(
     button: true,
     selected: i == _hand,
-    label: 'Style ${i + 1}',
+    label: l10n.styleNumber(i + 1),
     excludeSemantics: true,
     child: _Paper(
       selected: i == _hand,
@@ -396,7 +398,7 @@ class _SignatureSheetState extends State<_SignatureSheet> {
               // Some of these reach well above and below their line.
               padding: const EdgeInsets.symmetric(horizontal: Gap.xl, vertical: Gap.m),
               child: Text(
-                _name.text.trim().isEmpty ? 'Name' : _name.text.trim(),
+                _name.text.trim().isEmpty ? l10n.name : _name.text.trim(),
                 style: TextStyle(
                   fontFamily: family,
                   fontSize: 34,
@@ -416,21 +418,21 @@ class _SignatureSheetState extends State<_SignatureSheet> {
       height: 190,
       child: _Paper(
         child: _busy
-            ? const Center(child: CircularProgressIndicator(semanticsLabel: 'Finding the signature'))
+            ? Center(child: CircularProgressIndicator(semanticsLabel: l10n.findingTheSignature))
             : _picture == null
-            ? const Center(
+            ? Center(
                 child: Padding(
-                  padding: EdgeInsets.all(Gap.xl),
+                  padding: const EdgeInsets.all(Gap.xl),
                   child: Text(
-                    'Sign on plain paper and take a photo. The background is removed.',
+                    l10n.signPlainPaperTakePhoto,
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Color(0xFF45555B)),
+                    style: const TextStyle(color: Color(0xFF45555B)),
                   ),
                 ),
               )
             : Padding(
                 padding: const EdgeInsets.all(Gap.l),
-                child: Image.memory(_picture!.png, semanticLabel: 'Signature'),
+                child: Image.memory(_picture!.png, semanticLabel: l10n.signature),
               ),
       ),
     ),
@@ -438,7 +440,7 @@ class _SignatureSheetState extends State<_SignatureSheet> {
     TextButton.icon(
       onPressed: _busy ? null : _pickPicture,
       icon: const Icon(Icons.image_outlined),
-      label: Text(_picture == null ? 'Choose picture' : 'Choose another picture'),
+      label: Text(_picture == null ? l10n.choosePicture : l10n.chooseAnotherPicture),
     ),
   ];
 
@@ -461,7 +463,7 @@ class _Footer extends StatelessWidget {
   @override
   Widget build(BuildContext context) => FooterRow(
     aside: Tooltip(
-      message: 'Save this signature on this device',
+      message: l10n.saveSignatureDevice,
       child: MergeSemantics(
         child: InkWell(
           borderRadius: BorderRadius.circular(Corner.m),
@@ -472,9 +474,9 @@ class _Footer extends StatelessWidget {
               ExcludeFocus(
                 child: Checkbox(value: keep, onChanged: (v) => onKeep(v!)),
               ),
-              const Padding(
-                padding: EdgeInsets.only(right: Gap.l),
-                child: Text('Save'),
+              Padding(
+                padding: const EdgeInsets.only(right: Gap.l),
+                child: Text(l10n.save),
               ),
             ],
           ),
@@ -483,7 +485,7 @@ class _Footer extends StatelessWidget {
     ),
     child: FilledButton(
       onPressed: onUse,
-      child: const Text('Use signature', textAlign: TextAlign.center),
+      child: Text(l10n.useSignature, textAlign: TextAlign.center),
     ),
   );
 }

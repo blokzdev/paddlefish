@@ -7,10 +7,10 @@ import '../../core/files.dart';
 import '../../core/library.dart';
 import '../../core/services.dart';
 import '../../engine/native.dart' show EngineException;
+import '../../l10n/l10n.dart';
 import '../../ui/feedback.dart';
 import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
-import '../redact/redact_dock.dart' show count;
 import '../viewer/page_moves.dart';
 import '../viewer/viewer_model.dart';
 import '../viewer/viewer_screen.dart';
@@ -103,9 +103,8 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
       final viewer = ViewerModel(_services, session, start: Place(known?.page ?? 1, at: Offset(0, known?.down ?? 0)));
       viewer.markup.onError = (e) => mounted ? say(context, explain(e)) : null;
       viewer.onNote = (note) => mounted ? say(context, note) : null;
-      viewer.onCover = (redact) => mounted
-          ? say(context, 'The content below is covered, not removed.', action: 'Redact', onAction: redact)
-          : null;
+      viewer.onCover = (redact) =>
+          mounted ? say(context, l10n.theContentBelowCoveredNot, action: l10n.redact, onAction: redact) : null;
       viewer.onOpenAnother = _openAnother;
       viewer.onClose = _close;
       setState(() => _viewer = viewer);
@@ -136,9 +135,9 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
     if (boxes > 0) {
       final leave = await confirm(
         context,
-        title: 'Close without redacting?',
-        body: '${count(boxes, 'place is', 'places are')} marked but not redacted.',
-        action: 'Close',
+        title: l10n.closeWithoutRedacting,
+        body: l10n.markedNotRedacted(boxes),
+        action: l10n.close,
       );
       if (!leave || !mounted) return false;
       _viewer!.redact.clear();
@@ -147,36 +146,36 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
     final isNew = session.source.isNew;
     final choice = await showChoices<Future<bool> Function()>(
       context,
-      title: isNew ? 'Save new PDF?' : 'Save changes?',
+      title: isNew ? l10n.saveNewPdf : l10n.saveChanges,
       choices: [
         if (isNew)
           SheetChoice(
             () => _viewer!.save(context, leaving: true),
             Icons.save_outlined,
-            'Save',
-            detail: 'Choose a location',
+            l10n.save,
+            detail: l10n.chooseALocation,
           ),
         // Asks what to do with the original after redacting, so there is only one way to save here.
         if (session.source.canWrite && !session.isRedacted)
           SheetChoice(
             () => _viewer!.save(context, leaving: true),
             Icons.save_outlined,
-            'Save',
-            detail: 'Replaces "${session.source.name}"',
+            l10n.save,
+            detail: l10n.replacesFile(session.source.name),
           ),
         if (!isNew)
           SheetChoice(
             () => _viewer!.saveCopy(context, leaving: true),
             Icons.save_as_outlined,
-            session.isRedacted ? 'Save a redacted copy' : 'Save a copy',
-            detail: 'Keeps the original',
+            session.isRedacted ? l10n.saveARedactedCopy : l10n.saveACopy,
+            detail: l10n.keepsTheOriginal,
           ),
         if (session.source.canWrite && session.isRedacted)
           SheetChoice(
             () => _viewer!.save(context, leaving: true, replacing: true),
             Icons.save_outlined,
-            'Replace the original',
-            detail: 'Redacted content cannot be restored',
+            l10n.replaceTheOriginal,
+            detail: l10n.redactedContentCannotRestored,
           ),
         SheetChoice(
           () async {
@@ -184,8 +183,8 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
             return true;
           },
           Icons.delete_outline_rounded,
-          isNew ? 'Discard' : 'Discard changes',
-          detail: isNew ? 'No other copy exists' : null,
+          isNew ? l10n.discard : l10n.discardChanges,
+          detail: isNew ? l10n.noOtherCopyShort : null,
           danger: true,
         ),
       ],
@@ -217,7 +216,7 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
           ? const _Opening()
           : Notice(
               icon: Icons.report_gmailerrorred_rounded,
-              title: 'This document cannot be opened',
+              title: l10n.thisDocumentCannotOpened,
               body: explain(_error!),
               actions: [
                 if (entry != null)
@@ -226,13 +225,13 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
                       _services.library.remove(entry);
                       Navigator.pop(context);
                     },
-                    child: const Text('Remove from list'),
+                    child: Text(l10n.removeFromList),
                   ),
                 // Another try helps with a file that is out of reach, not with one that is damaged.
                 if (_error is EngineException)
-                  FilledButton(onPressed: _openAnother, child: const Text('Open another PDF'))
+                  FilledButton(onPressed: _openAnother, child: Text(l10n.openAnotherPdf))
                 else
-                  FilledButton(onPressed: _open, child: const Text('Try again')),
+                  FilledButton(onPressed: _open, child: Text(l10n.tryAgain)),
               ],
             ),
     );
@@ -264,7 +263,6 @@ class _OpeningState extends State<_Opening> {
   }
 
   @override
-  Widget build(BuildContext context) => _slow
-      ? const Center(child: CircularProgressIndicator(semanticsLabel: 'Opening document'))
-      : const SizedBox.shrink();
+  Widget build(BuildContext context) =>
+      _slow ? Center(child: CircularProgressIndicator(semanticsLabel: l10n.openingDocument)) : const SizedBox.shrink();
 }

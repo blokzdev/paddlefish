@@ -26,10 +26,25 @@ void main() {
   Future<Object?> read() => const TextReader().read(ScanPicture(1, Uint8List(4), 2, 2, 0));
 
   test('what our own code says reaches the reader', () async {
-    answer(files, () => throw PlatformException(code: 'file', message: 'This file was moved or deleted.'));
-    answer(reader, () => throw PlatformException(code: 'reader', message: 'There is not enough memory.'));
+    answer(files, () => throw PlatformException(code: 'file', message: 'gone'));
+    answer(reader, () => throw PlatformException(code: 'reader', message: 'readerFull'));
     expect(await said(() => AndroidFiles().pick(FileKind.pdf)), 'This file was moved or deleted.');
-    expect(await said(read), 'There is not enough memory.');
+    expect(await said(read), 'Not enough memory to read this page.');
+  });
+
+  test('every problem that the system may name has words', () {
+    final native = [
+      for (final folder in ['android/app/src/main/kotlin', 'windows/runner'])
+        for (final file in Directory(folder).listSync(recursive: true).whereType<File>())
+          if (file.path.endsWith('.kt') || file.path.endsWith('.cpp')) file.readAsStringSync(),
+    ].join();
+    for (final problem in SystemProblem.values) {
+      expect(native, contains('"${problem.name}"'), reason: 'or nothing ever says it');
+      expect(SystemProblem.said(problem.name), endsWith('.'));
+    }
+    final named = RegExp(r'(?:Problem\(|error\("\w+", |Error\("\w+", |fail\(next, "\w+", )"(\w+)"').allMatches(native);
+    expect(named.map((m) => m[1]).toSet().difference(SystemProblem.values.asNameMap().keys.toSet()), isEmpty);
+    expect(named, isNotEmpty);
   });
 
   test('what is written over on Android comes back if that stops halfway', () async {
@@ -41,17 +56,16 @@ void main() {
     var room = true, roomToKeep = true;
     messenger.setMockMethodCallHandler(files, (call) async {
       final path = (call.arguments as Map)['path'] as String;
-      const full = 'Not enough storage space on this device.';
       switch (call.method) {
         case 'fetch' when !theirs.existsSync():
-          throw PlatformException(code: 'file', message: 'This file was moved or deleted.');
+          throw PlatformException(code: 'file', message: 'gone');
         case 'fetch' when !roomToKeep:
-          throw PlatformException(code: 'file', message: full);
+          throw PlatformException(code: 'file', message: 'full');
         case 'fetch':
           theirs.copySync(path);
         case 'store' when path == ours.path && !room:
           theirs.writeAsStringSync('as it');
-          throw PlatformException(code: 'file', message: full);
+          throw PlatformException(code: 'file', message: 'full');
         case 'store':
           File(path).copySync(theirs.path);
       }
@@ -125,7 +139,7 @@ void main() {
       android.incoming,
       emitsInOrder([
         [const DocumentSource(uri: 'content://a/1', name: 'Bill.pdf')],
-        emitsError(isA<FileAccessException>().having((e) => e.message, 'message', 'No permission.')),
+        emitsError(isA<FileAccessException>().having((e) => e.message, 'message', startsWith('Permission'))),
       ]),
     );
     Future<void> call(String method, Object arguments) => messenger.handlePlatformMessage(
@@ -136,7 +150,7 @@ void main() {
     await call('incoming', [
       {'uri': 'content://a/1', 'name': 'Bill.pdf', 'write': false},
     ]);
-    await call('refused', 'No permission.');
+    await call('refused', 'expired');
     await heard;
   });
 }

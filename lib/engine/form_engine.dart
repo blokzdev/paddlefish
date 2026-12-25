@@ -6,6 +6,7 @@ import 'dart:math';
 
 import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfRect;
 
+import '../l10n/l10n.dart';
 import 'form_labels.dart';
 import 'form_rules.dart';
 import 'native.dart';
@@ -78,7 +79,7 @@ R _withForm<R>(FPDF_DOCUMENT doc, R Function(FPDF_FORMHANDLE form) body) => usin
   final info = a<FPDF_FORMFILLINFO>();
   info.ref.version = 1;
   final form = pdf.FPDFDOC_InitFormFillEnvironment(doc, info);
-  if (form == nullptr) throw const EngineException('This form cannot be filled in.');
+  if (form == nullptr) throw EngineException(l10n.thisFormCannotFilled);
   try {
     return body(form);
   } finally {
@@ -229,8 +230,8 @@ String _humanize(String name) {
       .toLowerCase()
       .replaceAll(RegExp(r'^\w (?=\w{2})| ?\d+$'), '')
       .trim();
-  if (words.startsWith(RegExp(r'init(ial)?s?$'))) return 'Initials';
-  return words.isEmpty ? 'Field' : words[0].toUpperCase() + words.substring(1);
+  if (words.startsWith(RegExp(r'init(ial)?s?$'))) return l10n.initials;
+  return words.isEmpty ? l10n.field : words[0].toUpperCase() + words.substring(1);
 }
 
 /// Fills fields one after the other. PDFium redraws them exactly as the form's author styled them. [pages] are any others
@@ -269,7 +270,7 @@ const _staysOn = 1 << 14, _isRadio = 1 << 15;
 void _fill(FPDF_FORMHANDLE form, FPDF_PAGE page, FPDF_ANNOTATION annot, PdfField field, FieldChange change) {
   if (change.text case final text?) {
     if (pdf.FORM_SetFocusedAnnot(form, annot) == 0) {
-      throw EngineException('"${field.label}" cannot be edited.');
+      throw EngineException(l10n.fieldLocked(field.label));
     }
     pdf.FORM_SelectAllText(form, page);
     using((a) => pdf.FORM_ReplaceSelection(form, page, a.wide(text)));
@@ -308,7 +309,7 @@ void _onFields(
     try {
       body(form, (field) {
         final page = open[field.page]!, annot = _locate(form, page, field);
-        if (annot == nullptr) throw EngineException('"${field.label}" could not be found on this page.');
+        if (annot == nullptr) throw EngineException(l10n.fieldMissing(field.label));
         held.add(annot);
         return (page: page, annot: annot);
       });
@@ -371,7 +372,7 @@ void flattenPages(FPDF_DOCUMENT doc, Iterable<int> pages, {bool forPrinter = fal
     });
     // They go in as a drawing at the end. A page cut off in the middle of an instruction swallows that.
     if (done == FLATTEN_FAIL || hasMore && !withPage(doc, n, _endsInDrawing)) {
-      throw EngineException('Page $n is damaged and cannot be flattened. No changes were made.');
+      throw EngineException(l10n.pageDamaged(n));
     }
   }
 }

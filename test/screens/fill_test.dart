@@ -45,7 +45,7 @@ void main() {
     // Undo counts what's being typed as done.
     await stage.tap(find.byIcon(Icons.undo_rounded));
     expect(find.text('zoe@example.com'), findsNothing);
-    await stage.tapTip('Redo: fill email');
+    await stage.tapTip('Redo: fill Email');
     await stage.tapText('Done');
 
     // Tick boxes and lists answer to a plain tap.

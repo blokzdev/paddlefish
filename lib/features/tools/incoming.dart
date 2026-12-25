@@ -8,6 +8,7 @@ import '../../core/files.dart';
 import '../../core/services.dart';
 import '../../engine/engine.dart';
 import '../../engine/pictures.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/feedback.dart';
 import '../document/password.dart';
 import '../document/session.dart';
@@ -36,7 +37,7 @@ class Incoming {
     if (!context.mounted) return null;
     if (isPdf) return _pdf(context, source, path);
     final pictures = await preparePictures(await File(path).readAsBytes());
-    if (pictures.isEmpty) throw EngineException('"${source.name}" cannot be read.');
+    if (pictures.isEmpty) throw EngineException(l10n.cannotRead(source.name));
     await services.engine.fromPictures(pictures, path);
     return Incoming(source.title, path, await PdfDocument.openFile(path), isPicture: true);
   }
@@ -79,13 +80,9 @@ class Incoming {
     final sources = await context.services.files.pick(FileKind.pages, many: true);
     if (sources.isEmpty || !context.mounted) return const [];
     final missed = <String>[];
-    final taken = await attemptSlowly(context, 'Loading files', () => _takeAll(context, sources, missed));
+    final taken = await attemptSlowly(context, l10n.loadingFiles, () => _takeAll(context, sources, missed));
     if (missed.isNotEmpty && taken != null && context.mounted) {
-      await tell(
-        context,
-        title: missed.length == 1 ? 'One file cannot be added' : '${missed.length} files cannot be added',
-        body: missed.join('\n\n'),
-      );
+      await tell(context, title: l10n.filesNotAdded(missed.length), body: missed.join('\n\n'));
     }
     return taken ?? const [];
   }
@@ -104,7 +101,7 @@ class Incoming {
         if (one != null) {
           taken.add(one);
         } else if (sources.length > 1) {
-          missed.add('${source.title}: No password was entered.');
+          missed.add(l10n.noPasswordFor(source.title));
         }
       } catch (e, stack) {
         final reason = reasonFor(e);

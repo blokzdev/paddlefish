@@ -1,0 +1,1783 @@
+{
+  "@@locale": "en",
+  "emailTo": "To {address}",
+  "@emailTo": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "openSite": "Open {site}?",
+  "@openSite": {
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "copiedText": "Copied {text}",
+  "@copiedText": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "pageUnreadable": "Page {page} could not be read.",
+  "@pageUnreadable": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "noFontHas": "No font on this device contains \"{text}\". No changes were made.",
+  "@noFontHas": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "fieldLocked": "\"{field}\" cannot be edited.",
+  "@fieldLocked": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "fieldMissing": "\"{field}\" could not be found on this page.",
+  "@fieldMissing": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "pageDamaged": "Page {page} is damaged and cannot be flattened. No changes were made.",
+  "@pageDamaged": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "noMemoryToPrint": "Not enough memory to print page {page}.",
+  "@noMemoryToPrint": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "useFormat": "Use {format}",
+  "@useFormat": {
+    "placeholders": {
+      "format": {
+        "type": "String"
+      }
+    }
+  },
+  "forExample": "e.g. {example}",
+  "@forExample": {
+    "placeholders": {
+      "example": {
+        "type": "String"
+      }
+    }
+  },
+  "contentStays": "Some content on page {page} could not be removed. No changes were made.",
+  "@contentStays": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "hiddenContentStays": "Some content outside the visible area of page {page} could not be removed. No changes were made.",
+  "@hiddenContentStays": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "pageNotEditable": "Page {page} cannot be edited. No changes were made.",
+  "@pageNotEditable": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "textReads": "Text: {text}",
+  "@textReads": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "placeText": "{way, select, click{Click to place the text} other{Tap to place the text}}",
+  "@placeText": {
+    "placeholders": {
+      "way": {
+        "type": "String"
+      }
+    }
+  },
+  "nothingToEditThere": "{way, select, click{Nothing to edit there. Click framed content.} other{Nothing to edit there. Tap framed content.}}",
+  "@nothingToEditThere": {
+    "placeholders": {
+      "way": {
+        "type": "String"
+      }
+    }
+  },
+  "editHint": "{way, select, click{Click text or a picture to edit it} other{Tap text or a picture to edit it}}",
+  "@editHint": {
+    "placeholders": {
+      "way": {
+        "type": "String"
+      }
+    }
+  },
+  "pickedToMove": "{count} selected. Drag one to move all.",
+  "@pickedToMove": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "moveText": "Move text",
+  "movePicture": "Move picture",
+  "moveParts": "Move {count} parts",
+  "@moveParts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deletePicture": "Delete picture",
+  "deleteParts": "Delete {count} parts",
+  "@deleteParts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "keyCtrl": "Ctrl",
+  "keyShift": "Shift",
+  "keySpace": "Space",
+  "keyEnter": "Enter",
+  "keyDelete": "Delete",
+  "keyHome": "Home",
+  "keyEnd": "End",
+  "keyPageDown": "PgDn",
+  "keyPageUp": "PgUp",
+  "keyArrows": "Arrows",
+  "keyClick": "click",
+  "styleNumber": "Style {number}",
+  "@styleNumber": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "placeSignature": "{way, select, click{Click or press Enter to place the signature} other{Tap to place the signature}}",
+  "@placeSignature": {
+    "placeholders": {
+      "way": {
+        "type": "String"
+      }
+    }
+  },
+  "charactersOf": "{used} of {most} characters",
+  "@charactersOf": {
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "most": {
+        "type": "int"
+      }
+    }
+  },
+  "requiredLeft": "{count} required left",
+  "@requiredLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "emptyLeft": "{count} empty",
+  "@emptyLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "toCorrect": "{count} to correct",
+  "@toCorrect": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "unmarkedText": "Unmarked \"{text}\"",
+  "@unmarkedText": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "markedText": "{count, plural, =1{Marked \"{text}\" in 1 place} other{Marked \"{text}\" in {count} places}}",
+  "@markedText": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "markPlaces": "{count, plural, =1{Mark 1 place} other{Mark {count} places}}",
+  "@markPlaces": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "unmarkPlaces": "{count, plural, =1{Unmark 1 place} other{Unmark {count} places}}",
+  "@unmarkPlaces": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noTextInDocument": "This document has no searchable text. The text of scans can be recognized first.",
+  "pagesWithoutText": "{count, plural, =1{1 page has no searchable text. The text of scans can be recognized first.} other{{count} pages have no searchable text. The text of scans can be recognized first.}}",
+  "@pagesWithoutText": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "readingPage": "Reading page {page} of {count}",
+  "@readingPage": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pageNumber": "Page {page}",
+  "@pageNumber": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "markedLabel": "Marked",
+  "areaOver": "Area over \"{text}\"",
+  "@areaOver": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "found": "{count} found",
+  "@found": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "markWords": "{way, select, click{Click a word, or drag over several, to mark it} other{Tap a word, or swipe over several, to mark it}}",
+  "@markWords": {
+    "placeholders": {
+      "way": {
+        "type": "String"
+      }
+    }
+  },
+  "markedMore": "{count, plural, =1{Marked in 1 more place. Check for other spellings.} other{Marked in {count} more places. Check for other spellings.}}",
+  "@markedMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "markedNotRedacted": "{count, plural, =1{1 place is marked but not redacted.} other{{count} places are marked but not redacted.}}",
+  "@markedNotRedacted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "placesMarked": "{count, plural, =1{1 place marked} other{{count} places marked}}",
+  "@placesMarked": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "attachedFiles": "{count, plural, =1{1 attached file.} other{{count} attached files.}}",
+  "@attachedFiles": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "redactedLinks": "{count, plural, =1{1 link with a redacted word in the address.} other{{count} links with a redacted word in the address.}}",
+  "@redactedLinks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trimmedOn": "{count, plural, =1{Content outside the visible area of page {pages}.} other{Content outside the visible area of pages {pages}.}}",
+  "@trimmedOn": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
+  "redactedPlaces": "{count, plural, =1{Redacted 1 place} other{Redacted {count} places}}",
+  "@redactedPlaces": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "checkPages": "{count, plural, =1{Check page {pages}} other{Check pages {pages}}}",
+  "@checkPages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
+  "pictureParts": "Parts of {count} pictures were removed. Make sure that nothing remains beside them.",
+  "@pictureParts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "checkPicturesOn": "{count, plural, =1{Make sure that the redacted content does not appear in them on page {pages}.} other{Make sure that the redacted content does not appear in them on pages {pages}.}}",
+  "@checkPicturesOn": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
+  "becamePictures": "{count, plural, =1{Page {pages} was converted to a picture} other{Pages {pages} were converted to pictures}}",
+  "@becamePictures": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
+  "foundOn": "{count, plural, =1{\"{text}\" on page {pages}} other{\"{text}\" on pages {pages}}}",
+  "@foundOn": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "pages": {
+        "type": "String"
+      },
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "andLast": "{list} and {last}",
+  "@andLast": {
+    "placeholders": {
+      "list": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
+  "andMore": "{list} and {count} more",
+  "@andMore": {
+    "placeholders": {
+      "list": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "markedReads": "Marked for redaction: {text}",
+  "@markedReads": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "alsoIn": "{count, plural, =1{\"{text}\" is in 1 more place} other{\"{text}\" is in {count} more places}}",
+  "@alsoIn": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "markIt": "Mark it",
+  "noNameContains": "No document name contains \"{text}\".",
+  "@noNameContains": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "newNotSaved": "\"{name}\" was not saved",
+  "@newNotSaved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "unsavedChangesIn": "Unsaved changes in \"{name}\"",
+  "@unsavedChangesIn": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scannedPagesNotSaved": "{count, plural, =1{1 scanned page was not saved} other{{count} scanned pages were not saved}}",
+  "@scannedPagesNotSaved": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "discardPages": "{count, plural, =1{Discard this page?} other{Discard these pages?}}",
+  "@discardPages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "photosNotSaved": "{count, plural, =1{1 photo was not saved} other{{count} photos were not saved}}",
+  "@photosNotSaved": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "discardPhotos": "{count, plural, =1{Discard this photo?} other{Discard these photos?}}",
+  "@discardPhotos": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notSavedAsPdf": "{count, plural, =1{It has not been saved as a PDF.} other{They have not been saved as a PDF.}}",
+  "@notSavedAsPdf": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "moreFor": "More for {name}",
+  "@moreFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "daysAgo": "{count, plural, =1{1 day ago} other{{count} days ago}}",
+  "@daysAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "protectedWith": "\"{name}\" is protected with a password.",
+  "@protectedWith": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "fillField": "Fill {field}",
+  "@fillField": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "replacesFile": "Replaces \"{name}\"",
+  "@replacesFile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "enterFromTo": "Enter a number from 1 to {count}",
+  "@enterFromTo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fromTo": "From 1 to {count}",
+  "@fromTo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "nOf": "{number} of {count}",
+  "@nOf": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      },
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "pageWithoutText": "Page {page}, no text",
+  "@pageWithoutText": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "placesNotRedacted": "{count, plural, =1{1 marked place is not redacted} other{{count} marked places are not redacted}}",
+  "@placesNotRedacted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "savedElsewhere": "\"{name}\" was saved in another window or app.",
+  "@savedElsewhere": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "originalKept": "Original kept as \"{name}\"",
+  "@originalKept": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "savedNowOpen": "Saved. \"{name}\" is now open.",
+  "@savedNowOpen": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "savedAs": "Saved as \"{name}\"",
+  "@savedAs": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "requiredEmpty": "{count, plural, =1{1 required field is empty.} other{{count} required fields are empty.}}",
+  "@requiredEmpty": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "needCorrection": "{count, plural, =1{1 field needs correction.} other{{count} fields need correction.}}",
+  "@needCorrection": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "toolsWithSplit": "Crop, watermark, password, split and more",
+  "toolsWithCompress": "Crop, watermark, password, compress and more",
+  "sizeNotSaved": "{size}, not saved",
+  "@sizeNotSaved": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "backToPage": "Back to page {page}",
+  "@backToPage": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "undoStep": "Undo: {step}",
+  "@undoStep": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "redoStep": "Redo: {step}",
+  "@redoStep": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "pageBookmarked": "Page {page}, bookmarked",
+  "@pageBookmarked": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "bookmarkHint": "{way, select, click{To add one, click the bookmark icon at the top.} other{To add one, tap the bookmark icon at the top.}}",
+  "@bookmarkHint": {
+    "placeholders": {
+      "way": {
+        "type": "String"
+      }
+    }
+  },
+  "removeBookmarkOn": "Remove bookmark on page {page}",
+  "@removeBookmarkOn": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "matches": "{count, plural, =1{1 match} other{{count} matches}}",
+  "@matches": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "copyMark": "copy",
+  "originalMark": "original",
+  "redactedMark": "redacted",
+  "smallMark": "small",
+  "textSizeIs": "Text size {size}",
+  "@textSizeIs": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "placeDate": "{way, select, click{Click to place the date} other{Tap to place the date}}",
+  "@placeDate": {
+    "placeholders": {
+      "way": {
+        "type": "String"
+      }
+    }
+  },
+  "placeComment": "{way, select, click{Click to place the comment} other{Tap to place the comment}}",
+  "@placeComment": {
+    "placeholders": {
+      "way": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteStep": "Delete {what}",
+  "@deleteStep": {
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "recognizingPage": "Recognizing page {page} of {count}",
+  "@recognizingPage": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noTextOnPage": "No text was recognized on page {page}.",
+  "@noTextOnPage": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "noTextOnOthers": "No text was recognized on {count} others.",
+  "@noTextOnOthers": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "textRecognizedOn": "{count, plural, =1{Text recognized on 1 page.} other{Text recognized on {count} pages.}}",
+  "@textRecognizedOn": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scanName": "Scan",
+  "pageReplaced": "Page {page} replaced",
+  "@pageReplaced": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "photoSkipped": "{name} cannot be read and was skipped.",
+  "@photoSkipped": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "thisPhotoSkipped": "The photo cannot be read and was skipped.",
+  "pageRemoved": "Page {page} removed",
+  "@pageRemoved": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "originalsNotAffected": "The original pictures are not affected.",
+  "pageOf": "Page {page} of {count}",
+  "@pageOf": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pageNeedsLook": "Page {page}, check this page",
+  "@pageNeedsLook": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "cannotRead": "\"{name}\" cannot be read.",
+  "@cannotRead": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "filesNotAdded": "{count, plural, =1{One file cannot be added} other{{count} files cannot be added}}",
+  "@filesNotAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noPasswordFor": "{name}: No password was entered.",
+  "@noPasswordFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "protectedInput": "\"{name}\" is protected with a password. The new PDF will not be.",
+  "@protectedInput": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "filesCount": "{count, plural, =1{1 file} other{{count} files}}",
+  "@filesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pagesCount": "{count, plural, =1{1 page} other{{count} pages}}",
+  "@pagesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "removeName": "Remove {name}",
+  "@removeName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "filesSavedIn": "{count} files saved in \"{folder}\"",
+  "@filesSavedIn": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "pageAsFile": "Page {page} as a new file",
+  "@pageAsFile": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "pagesAsFiles": "{count} pages as new files",
+  "@pagesAsFiles": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "creatingFile": "Creating file",
+  "picturesReady": "{count, plural, =1{Picture ready} other{{count} pictures ready}}",
+  "@picturesReady": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "allPictures": "{count} pictures. To choose pages, use \"Organize pages\".",
+  "@allPictures": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pageNotDrawn": "Page {page} could not be drawn.",
+  "@pageNotDrawn": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "pdfsCount": "{count, plural, =1{1 PDF} other{{count} PDFs}}",
+  "@pdfsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pdfsReady": "{count} PDFs ready",
+  "@pdfsReady": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "insteadOf": "{after} instead of {before}",
+  "@insteadOf": {
+    "placeholders": {
+      "after": {
+        "type": "String"
+      },
+      "before": {
+        "type": "String"
+      }
+    }
+  },
+  "chaptersCount": "{count} chapters",
+  "@chaptersCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "splitInto": "{count, plural, =1{Page {first}, then {rest}} other{Pages {first}, then {rest}}}",
+  "@splitInto": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "first": {
+        "type": "String"
+      },
+      "rest": {
+        "type": "String"
+      }
+    }
+  },
+  "filePage": "page {page}",
+  "@filePage": {
+    "placeholders": {
+      "page": {
+        "type": "String"
+      }
+    }
+  },
+  "filePages": "pages {first} to {last}",
+  "@filePages": {
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
+  "filePageCount": "{count} pages",
+  "@filePageCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sizeBytes": "{size} bytes",
+  "@sizeBytes": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "sizeKb": "{size} KB",
+  "@sizeKb": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "sizeMb": "{size} MB",
+  "@sizeMb": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "jpegSmaller": "JPEG, smaller",
+  "pngSharper": "PNG, sharper",
+  "jpegPictures": "JPEG pictures",
+  "pngPictures": "PNG pictures",
+  "pdf": "PDF",
+  "jpegPicture": "JPEG picture",
+  "pngPicture": "PNG picture",
+  "movePages": "Move {count} pages",
+  "@movePages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "addedAfter": "Added after page {page}",
+  "@addedAfter": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "emptyPage": "Page {page}, empty",
+  "@emptyPage": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "selectedCount": "{count} selected",
+  "@selectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pagesDuplicated": "{count, plural, =1{1 page duplicated} other{{count} pages duplicated}}",
+  "@pagesDuplicated": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pagesDeleted": "{count, plural, =1{1 page deleted} other{{count} pages deleted}}",
+  "@pagesDeleted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "keeping": "Keeping {width}% of the width and {height}% of the height",
+  "@keeping": {
+    "placeholders": {
+      "width": {
+        "type": "int"
+      },
+      "height": {
+        "type": "int"
+      }
+    }
+  },
+  "nameTaken": "A file named \"{name}\" already exists in that folder.",
+  "@nameTaken": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "fileGone": "\"{name}\" has been moved or deleted.",
+  "@fileGone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "fileLocked": "\"{name}\" cannot be accessed. It may be read-only or open in another app.",
+  "@fileLocked": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notEnoughStorage": "Not enough storage space on this device.",
+  "errorTryAgain": "An error occurred. Try again.",
+  "thisTypeLinkNotSupported": "This type of link is not supported.",
+  "sendAnEmail": "Send an email?",
+  "openEmailApp": "Open email app",
+  "callThisNumber": "Call this number?",
+  "call": "Call",
+  "open": "Open",
+  "noAppDeviceCanOpen": "No app on this device can open this link.",
+  "close": "Close",
+  "done": "Done",
+  "deselect": "Deselect",
+  "errorNoChanges": "An error occurred. No changes were made.",
+  "stopping": "Stopping",
+  "stop": "Stop",
+  "cancel": "Cancel",
+  "showPassword": "Show password",
+  "hidePassword": "Hide password",
+  "theEntriesDoNotMatch": "The entries do not match",
+  "thisCannotBeDisplayed": "This cannot be displayed",
+  "goBackTryAgain": "Go back and try again.",
+  "goBack": "Go back",
+  "theTextPageCouldNot": "The text on this page could not be read.",
+  "thisPdfProtectedWithPassword": "This PDF is protected with a password.",
+  "thisFileNotReadablePdf": "This file is not a readable PDF.",
+  "aNewDocumentCouldNot": "A new document could not be created.",
+  "thereMayNotEnoughStorage": "There may not be enough storage space to save this file.",
+  "thisDocumentCouldNotSaved": "This document could not be saved.",
+  "thisScriptNotSupportedNo": "This script is not supported. No changes were made.",
+  "thisFormCannotFilled": "This form cannot be filled in.",
+  "initials": "Initials",
+  "field": "Field",
+  "thePrinterDidNotAccept": "The printer did not accept this document.",
+  "thePrinterStoppedResponding": "The printer stopped responding.",
+  "notEnoughMemoryDisplayPage": "Not enough memory to display this page.",
+  "watermark": "Watermark",
+  "notAValidDate": "Not a valid date",
+  "enterANumber": "Enter a number",
+  "annotationStays": "An annotation in a redacted place could not be removed. No changes were made.",
+  "notEnoughMemoryReadPage": "Not enough memory to read this page.",
+  "thisPartPageCannotEdited": "This part of the page cannot be edited. No changes were made.",
+  "thisTextCannotEditedBecause": "This text cannot be edited, because some of its characters cannot be read.",
+  "theTextPagePartLayered": "The text on this page is part of a layered picture and cannot be edited. Text can be added on top.",
+  "addText": "Add text",
+  "deleteText": "Delete text",
+  "editText": "Edit text",
+  "theTextOverlapsOtherContent": "The text overlaps other content. Reduce its size or move it.",
+  "aSimilarFontUsedBecause": "A similar font was used, because the original lacks some characters.",
+  "theContentBelowMovedDown": "The content below was moved down.",
+  "styleText": "Style text",
+  "changeWidth": "Change width",
+  "resizePicture": "Resize picture",
+  "rotatePicture": "Rotate picture",
+  "replacePicture": "Replace picture",
+  "addPicture": "Add picture",
+  "resize": "Resize",
+  "delete": "Delete",
+  "edit": "Edit",
+  "style": "Style",
+  "replace": "Replace",
+  "rotate": "Rotate",
+  "addTextHere": "Add text here",
+  "selectThePagePicture": "Select the page picture",
+  "styleAppliesWholeParagraph": "Style applies to the whole paragraph.",
+  "picture": "Picture",
+  "recognizingThisPage": "Recognizing the text on this page…",
+  "preparingThePage": "Preparing the page…",
+  "noTextRecognizedPageText": "No text was recognized on this page. Text can be added on top.",
+  "thisPageNothingEditText": "This page has nothing to edit. Text and pictures can be added.",
+  "noTextRecognizedThereText": "No text was recognized there. Text can be added on top.",
+  "editingThePage": "Editing the page",
+  "bold": "Bold",
+  "italic": "Italic",
+  "search": "Search",
+  "sign": "Sign",
+  "theSignatureTooSmallTry": "The signature is too small. Try again.",
+  "noSignatureFoundUseClear": "No signature found. Use a clear photo of dark ink on plain paper.",
+  "signature": "Signature",
+  "showSaved": "Show saved",
+  "aboutSignatures": "About signatures",
+  "aPictureSignaturePlacedPage": "A picture of the signature is placed on the page. This is sufficient for many documents.\n\nIt is not a certified digital signature, which proves who signed and that nothing has changed since. Some documents require one, or a signature in ink, or a witness.\n\nIf in doubt, ask the recipient.",
+  "useThisSignature": "Use this signature",
+  "deleteSignature": "Delete signature",
+  "newSignatureOrInitials": "New signature or initials",
+  "deleteSignatureQuestion": "Delete signature?",
+  "signedDocumentsNotAffected": "Signed documents are not affected.",
+  "draw": "Draw",
+  "type": "Type",
+  "signAboveTheLine": "Sign above the line",
+  "signaturePad": "Signature pad",
+  "undoStroke": "Undo stroke",
+  "clear": "Clear",
+  "nameOrInitials": "Name or initials",
+  "name": "Name",
+  "findingTheSignature": "Finding the signature",
+  "signPlainPaperTakePhoto": "Sign on plain paper and take a photo. The background is removed.",
+  "choosePicture": "Choose picture",
+  "chooseAnotherPicture": "Choose another picture",
+  "saveSignatureDevice": "Save this signature on this device",
+  "save": "Save",
+  "useSignature": "Use signature",
+  "nextField": "Next field",
+  "uncheck": "Uncheck",
+  "checkBox": "Check",
+  "clearChoice": "Clear",
+  "choose": "Choose",
+  "calendar": "Calendar",
+  "previousField": "Previous field",
+  "tooLongToDisplay": "Too long to display",
+  "formComplete": "Complete",
+  "goNextField": "Go to the next field",
+  "hintNextField": "go to the next field",
+  "thisFieldNoOptions": "This field has no options.",
+  "findTextToRedact": "Find text to redact",
+  "nameOrOtherText": "Name or other text",
+  "recognizeText": "Recognize text",
+  "allMarked": "All marked",
+  "mark": "Mark",
+  "searching": "Searching",
+  "notFoundTryShorterTerm": "Not found. Try a shorter term, such as a last name.",
+  "tryAgain": "Try again",
+  "personalData": "Personal data",
+  "namesTextPhotosNotDetected": "Names and text in photos are not detected. Review the pages before sharing them.",
+  "noEmailAddressesPhoneNumbers": "No email addresses, phone numbers or other personal data found. Names are not detected. Search for them above.",
+  "commentReads": "Comment: ",
+  "markedForRedaction": "Marked for redaction",
+  "marksCleared": "Marks cleared",
+  "undo": "Undo",
+  "clearAll": "Clear all",
+  "area": "Area",
+  "find": "Find",
+  "text": "Text",
+  "page": "Page",
+  "markTheWholePage": "Mark the whole page",
+  "unmarkThePage": "Unmark the page",
+  "dragMarkArea": "Drag to mark an area",
+  "markAll": "Mark all",
+  "markTheseWordsEverywhere": "Mark these words everywhere",
+  "allPages": "All pages",
+  "markPlaceEveryPage": "Mark this place on every page",
+  "markedOnEveryPage": "Marked on every page",
+  "unmark": "Unmark",
+  "unmarkThisPlace": "Unmark this place",
+  "noOtherOccurrences": "No other occurrences",
+  "redact": "Redact",
+  "redacting": "Redacting",
+  "removingHiddenData": "Removing hidden data",
+  "hiddenDataRemovedSaveFinish": "Hidden data removed. Save to finish.",
+  "authorDatesOtherDocumentData": "Author, dates and other document data.",
+  "hiddenDataRemoved": "Hidden data removed",
+  "saveACopy": "Save a copy",
+  "saveARedactedCopy": "Save a redacted copy",
+  "alsoFoundElsewhere": "Also found elsewhere",
+  "markThese": "Mark these",
+  "partPictureRemovedMakeSure": "Part of a picture was removed. Make sure that nothing remains beside it.",
+  "picturesDrawingsWereNotSearched": "Pictures and drawings were not searched",
+  "verified": "Verified",
+  "noTextRemainsRedactedPlaces": "No text remains in the redacted places.",
+  "removed": "Removed",
+  "alsoRemoved": "Also removed",
+  "theTextPictureCannotSelected": "The text of a picture cannot be selected or searched.",
+  "hintPick": "pick it",
+  "useTwoFingersMoveZoom": "Use two fingers to move or zoom the page.",
+  "createPdf": "Create PDF",
+  "scanPaper": "Scan paper",
+  "scanFromPhotos": "Scan from photos",
+  "combineFiles": "Combine files",
+  "pdfsAndPictures": "PDFs and pictures",
+  "openPdf": "Open PDF",
+  "noDocumentsYet": "No documents yet",
+  "openPdfReadEditSign": "Open a PDF to read, edit or sign it, or create a new one.",
+  "noStarredDocuments": "No starred documents",
+  "noMatches": "No matches",
+  "starHint": "To add one, open its menu and choose \"Star\".",
+  "searchDocuments": "Search documents",
+  "settings": "Settings",
+  "closeSearch": "Close search",
+  "searchByName": "Search by name",
+  "recent": "Recent",
+  "starred": "Starred",
+  "discardThisPdf": "Discard this PDF?",
+  "discardChangesQuestion": "Discard changes?",
+  "noOtherCopy": "No other copy exists.",
+  "theLastSavedVersionKept": "The last saved version is kept.",
+  "discard": "Discard",
+  "restore": "Restore",
+  "rename": "Rename",
+  "removeStar": "Remove star",
+  "star": "Star",
+  "share": "Share",
+  "removeFromList": "Remove from list",
+  "deletesBookmarksNotFile": "Deletes its bookmarks, not the file",
+  "removedFromList": "Removed from list",
+  "today": "Today",
+  "yesterday": "Yesterday",
+  "passwordRequired": "Password required",
+  "incorrectPassword": "Incorrect password",
+  "password": "Password",
+  "setPassword": "Set password",
+  "newPasswordNote": "Required to open this PDF. A forgotten password cannot be recovered.",
+  "repeatPassword": "Repeat password",
+  "thisPdfNoPagesMay": "This PDF has no pages. It may be damaged.",
+  "thisFileDamagedNotPdf": "This file is damaged or is not a PDF.",
+  "clearForm": "Clear form",
+  "removePassword": "Remove password",
+  "theContentBelowCoveredNot": "The content below is covered, not removed.",
+  "closeWithoutRedacting": "Close without redacting?",
+  "saveNewPdf": "Save new PDF?",
+  "saveChanges": "Save changes?",
+  "chooseALocation": "Choose a location",
+  "keepsTheOriginal": "Keeps the original",
+  "replaceTheOriginal": "Replace the original",
+  "redactedContentCannotRestored": "Redacted content cannot be restored",
+  "discardChanges": "Discard changes",
+  "noOtherCopyShort": "No other copy exists",
+  "thisDocumentCannotOpened": "This document cannot be opened",
+  "openAnotherPdf": "Open another PDF",
+  "openingDocument": "Opening document",
+  "hintGoToPage": "go to a page",
+  "goToPage": "Go to page",
+  "go": "Go",
+  "thisPageScanTextMust": "This page is a scan. Its text must be recognized first.",
+  "thisPageNoText": "This page has no text.",
+  "smallerText": "Smaller text",
+  "largerText": "Larger text",
+  "untitled": "Untitled",
+  "recognizingThisPageNow": "Recognizing the text on this page",
+  "noTextRecognizedPage": "No text was recognized on this page.",
+  "copied": "Copied",
+  "flattening": "Flattening",
+  "flatten": "Flatten",
+  "thisDocumentNoFormAnswers": "This document has no form answers, signatures or annotations.",
+  "flattenedSaveToFinish": "Flattened. Save to finish.",
+  "formCleared": "Form cleared",
+  "permanentlyRemovesTheContent": "Permanently removes the content",
+  "continueWithoutRedacting": "Continue without redacting",
+  "theContentStaysFile": "The content stays in the file",
+  "thisFileChangedElsewhere": "This file was changed elsewhere",
+  "keepsBothVersions": "Keeps both versions",
+  "theOtherChangesLost": "The other changes are lost",
+  "thisDocumentDigitalSignature": "This document has a digital signature",
+  "savingChangesFileInvalidatesSignature": "Saving changes to the file invalidates the signature.",
+  "keepsTheSignedOriginal": "Keeps the signed original",
+  "theSignatureBecomesInvalid": "The signature becomes invalid",
+  "keepTheOriginal": "Keep the original?",
+  "saving": "Saving",
+  "show": "Show",
+  "keepOriginal": "Keep original",
+  "marking": "Marking",
+  "flattenedCopy": "Flattened copy",
+  "answersSignaturesAnnotationsLocked": "Answers, signatures and annotations are locked",
+  "editableCopy": "Editable copy",
+  "answersAnnotationsCanChanged": "Answers and annotations can be changed",
+  "preparing": "Preparing",
+  "readerView": "Reader view",
+  "textOnlyAnySize": "Text only, in any size",
+  "zoom": "Zoom",
+  "layout": "Layout",
+  "pageColor": "Page color",
+  "smaller": "Smaller",
+  "larger": "Larger",
+  "fitWidth": "Fit width",
+  "fitPage": "Fit page",
+  "redo": "Redo",
+  "searchInDocument": "Search in document",
+  "removeBookmark": "Remove bookmark",
+  "addBookmark": "Add bookmark",
+  "organizePages": "Organize pages",
+  "tools": "Tools",
+  "print": "Print",
+  "properties": "Properties",
+  "keyboardShortcuts": "Keyboard shortcuts",
+  "file": "File",
+  "location": "Location",
+  "size": "Size",
+  "pages": "Pages",
+  "pageSize": "Page size",
+  "yes": "Yes",
+  "no": "No",
+  "thisPageCannotDisplayed": "This page cannot be displayed",
+  "closeTheList": "Close the list",
+  "strikethrough": "Strikethrough",
+  "selectAllText": "Select all text",
+  "searchForThis": "Search for this",
+  "copy": "Copy",
+  "comment": "Comment",
+  "openLink": "Open link",
+  "copyLink": "Copy link",
+  "previousView": "Previous view",
+  "back": "Back",
+  "more": "More",
+  "contents": "Contents",
+  "annotate": "Annotate",
+  "fillSign": "Fill & sign",
+  "view": "View",
+  "collapse": "Collapse",
+  "expand": "Expand",
+  "noBookmarksYet": "No bookmarks yet",
+  "savePdfBeforeAddingBookmarks": "Save this PDF before adding bookmarks.",
+  "bookmarkMenuHint": "To add one, open the menu and choose \"Add bookmark\".",
+  "bookmarkRemoved": "Bookmark removed",
+  "listAllMatches": "List all matches",
+  "previousMatch": "Previous match",
+  "nextMatch": "Next match",
+  "scannedPagesNotSearchableYet": "Scanned pages are not searchable yet.",
+  "appearance": "Appearance",
+  "system": "System",
+  "light": "Light",
+  "dark": "Dark",
+  "general": "General",
+  "authorName": "Author name",
+  "notSet": "Not set",
+  "savedWithCommentsOtherAnnotations": "Saved with comments and other annotations. Visible to anyone who opens the PDF.",
+  "nameOptional": "Name (optional)",
+  "keepScreenOn": "Keep screen on",
+  "privacy": "Privacy",
+  "clearHistory": "Clear history",
+  "clearHistoryQuestion": "Clear history?",
+  "recentDocumentsStarsBookmarksRemoved": "Recent documents, stars and bookmarks are removed. The files are not deleted.",
+  "privacyPolicy": "Privacy policy",
+  "about": "About",
+  "help": "Help",
+  "contactSupport": "Contact support",
+  "termsOfUse": "Terms of use",
+  "thirdPartyLicenses": "Third-party licenses",
+  "version": "Version",
+  "documents": "Documents",
+  "openAPdf": "Open a PDF",
+  "closeTheDocument": "Close the document",
+  "navigation": "Navigation",
+  "nextAndPreviousScreen": "Next and previous screen",
+  "nextAndPreviousPage": "Next and previous page",
+  "firstAndLastPage": "First and last page",
+  "nextAndPreviousMatch": "Next and previous match",
+  "openContextMenu": "Open context menu",
+  "switchBetweenPageToolbars": "Switch between page and toolbars",
+  "zoomInAndOut": "Zoom in and out",
+  "actualSize": "Actual size",
+  "editing": "Editing",
+  "copyTextOrAnnotation": "Copy text or annotation",
+  "pasteAnnotation": "Paste annotation",
+  "moveAnnotation": "Move annotation",
+  "moveFurther": "Move further",
+  "deleteAnnotation": "Delete annotation",
+  "editTextAndPictures": "Edit text and pictures",
+  "selectSeveral": "Select several",
+  "nextAndPreviousText": "Next and previous text",
+  "editSelectedText": "Edit selected text",
+  "boldAndItalic": "Bold and italic",
+  "finishTyping": "Finish typing",
+  "moveSelection": "Move selection",
+  "moveBetweenPages": "Move between pages",
+  "selectAPage": "Select a page",
+  "selectARange": "Select a range",
+  "selectAll": "Select all",
+  "rotateRightAndLeft": "Rotate right and left",
+  "forms": "Forms",
+  "nextAndPreviousField": "Next and previous field",
+  "checkChooseOrSign": "Check, choose or sign",
+  "leaveAField": "Leave a field",
+  "date": "Date",
+  "moveStart": "Move start",
+  "moveEnd": "Move end",
+  "insert": "Insert",
+  "reply": "Reply",
+  "duplicate": "Duplicate",
+  "fromThisDevice": "From this device",
+  "stamp": "Stamp",
+  "approvedDraftPaidMore": "Approved, Draft, Paid and more",
+  "editComment": "Edit comment",
+  "addComment": "Add comment",
+  "changeStyle": "Change style",
+  "thisPictureFormatNotSupported": "This picture format is not supported.",
+  "writeAComment": "Write a comment",
+  "stampApproved": "Approved",
+  "stampRejected": "Rejected",
+  "stampDraft": "Draft",
+  "stampFinal": "Final",
+  "confidential": "Confidential",
+  "stampUrgent": "Urgent",
+  "stampReviewed": "Reviewed",
+  "stampPaid": "Paid",
+  "stampCopy": "Copy",
+  "stampVoid": "Void",
+  "customStamp": "Custom stamp",
+  "use": "Use",
+  "received": "Received",
+  "theAnnotationsCouldNotLoaded": "The annotations could not be loaded",
+  "noAnnotationsYet": "No annotations yet",
+  "highlightsDrawingsCommentsListedHere": "Highlights, drawings and comments are listed here.",
+  "adjust": "Adjust",
+  "thickness": "Thickness",
+  "opacity": "Opacity",
+  "fillColor": "Fill",
+  "hand": "Hand",
+  "alignedLeft": "Aligned left",
+  "centered": "Centered",
+  "alignedRight": "Aligned right",
+  "textSize": "Text size",
+  "setSize": "Set",
+  "textSizeRange": "Enter a size from 4 to 200.",
+  "erase": "Erase",
+  "paste": "Paste",
+  "move": "Move",
+  "topLeftCorner": "Top left corner",
+  "topRightCorner": "Top right corner",
+  "bottomRightCorner": "Bottom right corner",
+  "bottomLeftCorner": "Bottom left corner",
+  "movesWithArrowKeys": "Moves with the arrow keys",
+  "corners": "Corners",
+  "thisPhotoCannotOpened": "This photo cannot be opened",
+  "thePhotoWithFrameAround": "The photo, with a frame around the paper",
+  "automatic": "Automatic",
+  "wholePhoto": "Whole photo",
+  "recognizingText": "Recognizing text",
+  "addingText": "Adding text",
+  "thisDocumentNoScansText": "This document has no scans. Its text is already searchable.",
+  "noTextRecognizedScannedPages": "No text was recognized on the scanned pages.",
+  "creatingPdf": "Creating PDF",
+  "skip": "Skip",
+  "theScannedPagesCouldNot": "The scanned pages could not be read. Scan them again.",
+  "loadingPictures": "Loading pictures",
+  "thesePicturesCannotRead": "These pictures cannot be read.",
+  "add": "Add",
+  "onePhotoEachPage": "One photo for each page",
+  "pagesCroppedStraightenedCleaned": "Pages are cropped, straightened and cleaned.",
+  "takeAPhoto": "Take a photo",
+  "choosePhotos": "Choose photos",
+  "inProgress": "In progress",
+  "blurredPhotoRetake": "Blurred photo. Retake",
+  "blurredPhotoRemove": "Blurred photo. Remove",
+  "checkCorners": "Check corners",
+  "enhance": "Enhance",
+  "enhanceThePage": "Enhance the page",
+  "retake": "Retake",
+  "retakeThisPhoto": "Retake this photo",
+  "remove": "Remove",
+  "takePhotoNextPage": "Take a photo of the next page",
+  "addPictures": "Add pictures",
+  "loadingFiles": "Loading files",
+  "pageNumbersAdded": "Page numbers added",
+  "pageNumbersChanged": "Page numbers changed",
+  "pageNumbersRemoved": "Page numbers removed",
+  "watermarkAdded": "Watermark added",
+  "watermarkChanged": "Watermark changed",
+  "watermarkRemoved": "Watermark removed",
+  "updatingPages": "Updating pages",
+  "pageNumbers": "Page numbers",
+  "apply": "Apply",
+  "bottom": "Bottom",
+  "top": "Top",
+  "left": "Left",
+  "center": "Center",
+  "right": "Right",
+  "skipFirstPage": "Skip first page",
+  "watermarkText": "Watermark text",
+  "diagonal": "Diagonal",
+  "horizontal": "Horizontal",
+  "discardThisList": "Discard this list?",
+  "theFilesNotAffected": "The files are not affected.",
+  "noFilesAdded": "No files added",
+  "addPdfsPicturesThenDrag": "Add PDFs and pictures, then drag to reorder.",
+  "addPdfsOrPictures": "Add PDFs or pictures",
+  "chooseAFolder": "Choose a folder",
+  "theFilesWereNotSaved": "The files were not saved",
+  "theFileNotSaved": "The file was not saved",
+  "theOpenDocumentNotChanged": "The open document is not changed.",
+  "smallerFile": "Smaller",
+  "sharper": "Sharper",
+  "fileReady": "File ready",
+  "saveAsPictures": "Save as pictures",
+  "createPicture": "Create picture",
+  "thisPage": "This page",
+  "creatingPictures": "Creating pictures",
+  "creatingPicture": "Creating picture",
+  "thisDocumentNoTextIf": "This document has no text. If it is a scan, use \"Recognize text\" first.",
+  "textFileReady": "Text file ready",
+  "split": "Split",
+  "beforeThisPage": "Before this page",
+  "partStart": "Start",
+  "byChapter": "By chapter",
+  "singlePages": "Single pages",
+  "pagesPerPdf": "Pages per PDF",
+  "forExample10": "For example 10",
+  "byNumberOfPages": "By number of pages",
+  "theDocumentTooFewPages": "The document has too few pages for that.",
+  "splitting": "Splitting",
+  "part": "Part",
+  "compress": "Compress",
+  "highQuality": "High quality",
+  "forPrinting": "For printing",
+  "mediumQuality": "Medium quality",
+  "forEmailAndScreens": "For email and screens",
+  "smallestSize": "Smallest size",
+  "picturesLoseSharpness": "Pictures lose sharpness",
+  "compressing": "Compressing",
+  "thisPdfCannotCompressedFurther": "This PDF cannot be compressed further.",
+  "crop": "Crop",
+  "changeThisDocument": "Change this document",
+  "makeScansSearchable": "Make scans searchable",
+  "changeOrRemovePassword": "Change or remove password",
+  "removeHiddenData": "Remove hidden data",
+  "authorDatesAttachments": "Author, dates, attachments",
+  "lockFormAnswersAnnotations": "Lock form answers and annotations",
+  "createNewFile": "Create new file",
+  "saveAsText": "Save as text",
+  "passwordSetSaveApply": "Password set. Save to apply it.",
+  "changePassword": "Change password",
+  "anyoneCanThenOpenFile": "Anyone can then open the file",
+  "passwordRemovedSaveApply": "Password removed. Save to apply it.",
+  "aDocumentNeedsAtLeast": "A document needs at least one page.",
+  "movePage": "Move page",
+  "toTheBeginning": "To the beginning",
+  "toTheEnd": "To the end",
+  "moveBeforePage": "Move before page",
+  "beforeAnotherPage": "Before another page",
+  "pagesCanAlsoDragged": "Pages can also be dragged",
+  "pagesCanAlsoHeldDragged": "Pages can also be held and dragged",
+  "addPages": "Add pages",
+  "addedAtEndAddPages": "Added at the end. To add pages elsewhere, select a page first.",
+  "fromFiles": "From files",
+  "blankPage": "Blank page",
+  "rotateRight": "Rotate right",
+  "rotateLeft": "Rotate left",
+  "addPagesAfter": "Add pages after",
+  "saveShareThesePages": "Save or share these pages",
+  "saveSharePage": "Save or share this page",
+  "discardPageChanges": "Discard page changes?",
+  "theDocumentRemainsAs": "The document remains as it was.",
+  "clearSelection": "Clear selection",
+  "addingPages": "Adding pages",
+  "extract": "Extract",
+  "moveEarlier": "Move earlier",
+  "moveLater": "Move later",
+  "checkingAllPages": "Checking all pages",
+  "thesePagesAreEmpty": "These pages are empty.",
+  "thisPageIsEmpty": "This page is empty.",
+  "somePagesNoMarginsTrim": "Some pages have no margins to trim.",
+  "thisPageNoMarginsTrim": "This page has no margins to trim.",
+  "cropping": "Cropping",
+  "trimMargins": "Trim margins",
+  "reset": "Reset",
+  "croppedContentHiddenNotDeleted": "Cropped content is hidden, not deleted. It can be restored here.",
+  "mainStorage": "Main storage",
+  "enterAName": "Enter a name.",
+  "aNameCannotContainAny": "A name cannot contain any of these characters: \\ / : * ? \" < > |",
+  "sharingNotAvailableDevice": "Sharing is not available on this device.",
+  "printingFailed": "Printing failed.",
+  "notStored": "This document could not be stored.",
+  "readOnlyPlace": "This location is read-only. Use \"Save a copy\".",
+  "noRename": "Files in this location cannot be renamed. Save a copy with another name.",
+  "readOnlyFolder": "This folder is read-only. Choose another.",
+  "noAccess": "Android does not allow access to this file. Choose it with \"Open PDF\".",
+  "gone": "This file was moved or deleted.",
+  "expired": "Permission to open this file has expired. Open it again.",
+  "fileFailed": "This file could not be read or written.",
+  "noFile": "This file could not be accessed.",
+  "noPrinting": "Printing is not available on this device.",
+  "noPrinter": "No printer is set up on this computer.",
+  "noCamera": "This device has no camera app. Choose existing pictures instead.",
+  "noPicker": "This device has no file picker.",
+  "noScanner": "Google's scanner isn't ready on this device.",
+  "noTextReader": "Windows has no text reader installed. Add a language with \"Optical character recognition\" in Settings, under Time & language.",
+  "notSentToPrinter": "This document could not be sent to the printer.",
+  "images": "Images",
+  "continuous": "Continuous",
+  "singlePage": "Single page",
+  "twoPages": "Two pages",
+  "white": "White",
+  "sepia": "Sepia",
+  "highlight": "Highlight",
+  "underline": "Underline",
+  "wavyLine": "Wavy line",
+  "drawing": "Drawing",
+  "marker": "Marker",
+  "box": "Box",
+  "oval": "Oval",
+  "line": "Line",
+  "arrow": "Arrow",
+  "annotation": "Annotation",
+  "strike": "Strike",
+  "squiggle": "Squiggle",
+  "pen": "Pen",
+  "eraser": "Eraser",
+  "checkMark": "Check",
+  "cross": "X",
+  "dot": "Dot",
+  "shapes": "Shapes",
+  "black": "Black",
+  "blue": "Blue",
+  "yellow": "Yellow",
+  "lightGreen": "Light green",
+  "lightBlue": "Light blue",
+  "pink": "Pink",
+  "lightOrange": "Light orange",
+  "lilac": "Lilac",
+  "red": "Red",
+  "green": "Green",
+  "orange": "Orange",
+  "purple": "Purple",
+  "gray": "Gray",
+  "color": "Color",
+  "emailAddresses": "Email addresses",
+  "phoneNumbers": "Phone numbers",
+  "streetAddresses": "Street addresses",
+  "cardNumbers": "Card numbers",
+  "bankAccounts": "Bank accounts",
+  "idNumbers": "ID and account numbers",
+  "datesOfBirth": "Dates of birth",
+  "dates": "Dates",
+  "webAddresses": "Web addresses",
+  "chapters": "Chapters",
+  "bookmarks": "Bookmarks",
+  "annotations": "Annotations",
+  "onePdf": "One PDF",
+  "saved": "Saved",
+  "title": "Title",
+  "author": "Author",
+  "subject": "Subject",
+  "keywords": "Keywords",
+  "application": "Application",
+  "created": "Created",
+  "language": "Language",
+  "systemDefault": "System default",
+  "highlightMark": "Highlight",
+  "underlineMark": "Underline",
+  "strikethroughMark": "Strikethrough"
+}

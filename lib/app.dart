@@ -8,6 +8,7 @@ import 'core/files.dart';
 import 'core/services.dart';
 import 'features/document/document_page.dart';
 import 'features/library/library_page.dart';
+import 'l10n/l10n.dart';
 import 'ui/feedback.dart';
 import 'ui/tokens.dart';
 
@@ -19,7 +20,7 @@ class PaddlefishApp extends StatefulWidget {
   State<PaddlefishApp> createState() => _PaddlefishAppState();
 }
 
-class _PaddlefishAppState extends State<PaddlefishApp> {
+class _PaddlefishAppState extends State<PaddlefishApp> with WidgetsBindingObserver {
   final _navigator = GlobalKey<NavigatorState>();
   late final AppLifecycleListener _lifecycle;
   final _sweeper = MessageSweeper();
@@ -28,6 +29,9 @@ class _PaddlefishAppState extends State<PaddlefishApp> {
   @override
   void initState() {
     super.initState();
+    speak(_wanted);
+    widget.services.settings.addListener(_listen);
+    WidgetsBinding.instance.addObserver(this);
     _lifecycle = AppLifecycleListener(
       onExitRequested: () async => await widget.services.mayLeave() ? AppExitResponse.exit : AppExitResponse.cancel,
       onResume: widget.services.library.refresh,
@@ -46,9 +50,29 @@ class _PaddlefishAppState extends State<PaddlefishApp> {
   @override
   void dispose() {
     PlatformDispatcher.instance.onError = null;
+    widget.services.settings.removeListener(_listen);
+    WidgetsBinding.instance.removeObserver(this);
     _lifecycle.dispose();
     _incoming.cancel();
     super.dispose();
+  }
+
+  Locale get _wanted => localeFor(widget.services.settings.language, PlatformDispatcher.instance.locales);
+
+  @override
+  void didChangeLocales(List<Locale>? locales) => _listen();
+
+  /// Speaks the reader's language from now on. What is open stays open, and is only written anew.
+  void _listen() {
+    if (_wanted == locale) return;
+    speak(_wanted);
+    void rewrite(Element element) {
+      element.markNeedsBuild();
+      element.visitChildren(rewrite);
+    }
+
+    (context as Element).visitChildren(rewrite);
+    setState(() {});
   }
 
   /// Shows the first of [sources]. A document that is already open gets a chance to save first.
@@ -74,6 +98,9 @@ class _PaddlefishAppState extends State<PaddlefishApp> {
       listenable: widget.services.settings,
       builder: (context, _) => MaterialApp(
         title: 'Paddlefish',
+        locale: locale,
+        supportedLocales: [locale],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         navigatorKey: _navigator,
         navigatorObservers: [_sweeper],
         debugShowCheckedModeBanner: false,

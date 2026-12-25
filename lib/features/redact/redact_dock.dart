@@ -1,6 +1,8 @@
+import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../engine/engine.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/dock.dart';
 import '../../ui/feedback.dart';
 import '../../ui/keys.dart';
@@ -11,8 +13,6 @@ import 'find_sheet.dart';
 import 'redact_model.dart';
 
 /// "1 box", "4 boxes".
-String count(int n, String one, [String? many]) => '$n ${n == 1 ? one : many ?? '${one}s'}';
-
 class RedactDock extends StatelessWidget {
   const RedactDock({super.key});
 
@@ -25,23 +25,23 @@ class RedactDock extends StatelessWidget {
       onDone: () => _done(context, viewer),
       above: marked == 0 ? DockHint(_hint(viewer)) : _Marked(viewer),
       children: [
-        DockButton(icon: Icons.manage_search_rounded, label: 'Find', onPressed: () => showFind(context, viewer)),
+        DockButton(icon: Icons.manage_search_rounded, label: l10n.find, onPressed: () => showFind(context, viewer)),
         DockButton(
           icon: Icons.text_fields_rounded,
-          label: 'Text',
+          label: l10n.text,
           selected: model.tool == RedactTool.text,
           onPressed: () => model.tool = RedactTool.text,
         ),
         DockButton(
           icon: Icons.crop_square_rounded,
-          label: 'Area',
+          label: l10n.area,
           selected: model.tool == RedactTool.area,
           onPressed: () => model.tool = RedactTool.area,
         ),
         DockButton(
           icon: Icons.insert_drive_file_outlined,
-          label: 'Page',
-          name: model.wholePage(viewer.moves.largest) == null ? 'Mark the whole page' : 'Unmark the page',
+          label: l10n.page,
+          name: model.wholePage(viewer.moves.largest) == null ? l10n.markTheWholePage : l10n.unmarkThePage,
           onPressed: () => model.toggleWhole(viewer.moves.largest),
         ),
       ],
@@ -49,9 +49,9 @@ class RedactDock extends StatelessWidget {
   }
 
   static String _hint(ViewerModel viewer) {
-    if (viewer.redact.tool == RedactTool.area) return 'Drag to mark an area';
-    if (viewer.reader.isReading(viewer.page)) return 'Recognizing the text on this page…';
-    return '$tap a word, or ${hasKeyboard ? 'drag' : 'swipe'} over several, to mark it';
+    if (viewer.redact.tool == RedactTool.area) return l10n.dragMarkArea;
+    if (viewer.reader.isReading(viewer.page)) return l10n.recognizingThisPage;
+    return l10n.markWords(way);
   }
 
   /// What can be done with one box.
@@ -64,25 +64,25 @@ class RedactDock extends StatelessWidget {
         if (!spot.isBox)
           DockButton(
             icon: Icons.done_all_rounded,
-            label: 'Mark all',
-            name: 'Mark these words everywhere',
+            label: l10n.markAll,
+            name: l10n.markTheseWordsEverywhere,
             onPressed: () => _markEverywhere(context, model, spot),
           )
         else if (viewer.session.pageCount > 1)
           DockButton(
             icon: Icons.copy_all_rounded,
-            label: 'All pages',
-            name: 'Mark this place on every page',
+            label: l10n.allPages,
+            name: l10n.markPlaceEveryPage,
             onPressed: () {
               model.onEveryPage(spot);
-              say(context, 'Marked on every page', action: 'Undo', onAction: viewer.undo);
+              say(context, l10n.markedOnEveryPage, action: l10n.undo, onAction: viewer.undo);
             },
           ),
         DockButton(
           icon: Icons.remove_circle_outline_rounded,
-          label: 'Unmark',
+          label: l10n.unmark,
           keys: 'Delete',
-          name: 'Unmark this place',
+          name: l10n.unmarkThisPlace,
           onPressed: () => model.remove(spot),
         ),
       ],
@@ -93,24 +93,14 @@ class RedactDock extends StatelessWidget {
     final others = await model.othersLike(spot);
     model.add(others);
     if (!context.mounted) return;
-    say(
-      context,
-      others.isEmpty
-          ? 'No other occurrences'
-          : 'Marked in ${count(others.length, 'more place')}. Check for other spellings.',
-    );
+    say(context, others.isEmpty ? l10n.noOtherOccurrences : l10n.markedMore(others.length));
   }
 
   void _done(BuildContext context, ViewerModel viewer) {
     final marked = viewer.redact.spots.length, stays = Navigator.of(context).context;
     viewer.enter(ViewerMode.read);
     if (marked == 0) return;
-    say(
-      stays,
-      '${count(marked, 'place is', 'places are')} marked but not redacted.',
-      action: 'Redact',
-      onAction: () => applyRedactions(stays, viewer),
-    );
+    say(stays, l10n.markedNotRedacted(marked), action: l10n.redact, onAction: () => applyRedactions(stays, viewer));
   }
 }
 
@@ -133,7 +123,7 @@ class _Marked extends StatelessWidget {
               children: [
                 Flexible(
                   child: Text(
-                    '${count(viewer.redact.spots.length, 'place')} marked',
+                    l10n.placesMarked(viewer.redact.spots.length),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -144,7 +134,7 @@ class _Marked extends StatelessWidget {
           ),
         ),
         const SizedBox(width: Gap.s),
-        FilledButton(onPressed: () => applyRedactions(context, viewer), child: const Text('Redact')),
+        FilledButton(onPressed: () => applyRedactions(context, viewer), child: Text(l10n.redact)),
       ],
     ),
   );
@@ -156,7 +146,7 @@ Future<bool> applyRedactions(BuildContext context, ViewerModel viewer) async {
   context = Navigator.of(context).context;
   ScaffoldMessenger.of(context).hideCurrentSnackBar();
   final boxes = viewer.redact.spots.length;
-  final report = await attemptSlowly(context, 'Redacting', viewer.redact.apply);
+  final report = await attemptSlowly(context, l10n.redacting, viewer.redact.apply);
   if (report == null) return false;
   viewer.enter(ViewerMode.read);
   if (context.mounted) await _showReport(context, viewer, report, boxes);
@@ -165,16 +155,12 @@ Future<bool> applyRedactions(BuildContext context, ViewerModel viewer) async {
 
 /// Takes out what the document says without showing it.
 Future<void> removeHiddenDetails(BuildContext context, ViewerModel viewer) async {
-  final report = await attemptSlowly(
-    context,
-    'Removing hidden data',
-    () => viewer.session.redact(const Redaction({}), label: 'Remove hidden data'),
-  );
+  final report = await attemptSlowly(context, l10n.removingHiddenData, () => viewer.session.redact(null));
   if (report == null || !context.mounted) return;
   if (report.attachments > 0 || report.links > 0 || report.trimmed.isNotEmpty || report.pictured.isNotEmpty) {
     return _showReport(context, viewer, report, 0);
   }
-  viewer.sayDone(context, 'Hidden data removed. Save to finish.');
+  viewer.sayDone(context, l10n.hiddenDataRemovedSaveFinish);
 }
 
 /// Says what is gone after redacting [boxes] places, or only removing hidden details.
@@ -182,24 +168,24 @@ Future<void> _showReport(BuildContext context, ViewerModel viewer, RedactionRepo
   final pages = report.pictured, elsewhere = report.elsewhere, trimmed = report.trimmed;
   final painted = report.painted.length, onPictures = report.painted.toSet().toList(), unsearched = report.unsearched;
   final also = [
-    'Author, dates and other document data.',
-    if (report.attachments > 0) '${count(report.attachments, 'attached file')}.',
-    if (report.links > 0) '${count(report.links, 'link')} with a redacted word in the address.',
-    if (trimmed.isNotEmpty) 'Content outside the visible area of ${_pages(trimmed)}.',
+    l10n.authorDatesOtherDocumentData,
+    if (report.attachments > 0) l10n.attachedFiles(report.attachments),
+    if (report.links > 0) l10n.redactedLinks(report.links),
+    if (trimmed.isNotEmpty) l10n.trimmedOn(trimmed.length, pageList(trimmed)),
   ].join(' ');
   return showSheet<void>(
     context,
     builder: (sheet) => SheetBody(
-      title: boxes == 0 ? 'Hidden data removed' : 'Redacted ${count(boxes, 'place')}',
+      title: boxes == 0 ? l10n.hiddenDataRemoved : l10n.redactedPlaces(boxes),
       // In sight however long the report is, as nothing is saved yet.
       footer: FooterRow(
-        aside: TextButton(onPressed: () => Navigator.pop(sheet), child: const Text('Close')),
+        aside: TextButton(onPressed: () => Navigator.pop(sheet), child: Text(l10n.close)),
         child: FilledButton(
           onPressed: () {
             Navigator.pop(sheet);
             viewer.saveCopy(context);
           },
-          child: Text(boxes == 0 ? 'Save a copy' : 'Save a redacted copy', textAlign: TextAlign.center),
+          child: Text(boxes == 0 ? l10n.saveACopy : l10n.saveARedactedCopy, textAlign: TextAlign.center),
         ),
       ),
       children: [
@@ -207,8 +193,8 @@ Future<void> _showReport(BuildContext context, ViewerModel viewer, RedactionRepo
         if (elsewhere.isNotEmpty) ...[
           _Line(
             Icons.error_outline_rounded,
-            'Also found elsewhere',
-            elsewhere.entries.take(4).map((e) => '"${e.key}" on ${_pages(e.value)}').join('\n'),
+            l10n.alsoFoundElsewhere,
+            elsewhere.entries.take(4).map((e) => l10n.foundOn(e.value.length, pageList(e.value), e.key)).join('\n'),
             color: sheet.palette.roeText,
           ),
           Padding(
@@ -223,7 +209,7 @@ Future<void> _showReport(BuildContext context, ViewerModel viewer, RedactionRepo
                   }
                   viewer.enter(ViewerMode.redact);
                 },
-                child: const Text('Mark these'),
+                child: Text(l10n.markThese),
               ),
             ),
           ),
@@ -231,48 +217,57 @@ Future<void> _showReport(BuildContext context, ViewerModel viewer, RedactionRepo
         if (painted > 0)
           _Line(
             Icons.visibility_outlined,
-            'Check ${_pages(onPictures)}',
-            painted == 1
-                ? 'Part of a picture was removed. Make sure that nothing remains beside it.'
-                : 'Parts of $painted pictures were removed. Make sure that nothing remains beside them.',
+            l10n.checkPages(onPictures.length, pageList(onPictures)),
+            painted == 1 ? l10n.partPictureRemovedMakeSure : l10n.pictureParts(painted),
             color: sheet.palette.roeText,
           ),
         if (unsearched.isNotEmpty)
           _Line(
             Icons.image_search_rounded,
-            'Pictures and drawings were not searched',
-            'Make sure that the redacted content does not appear in them on ${_pages(unsearched)}.',
+            l10n.picturesDrawingsWereNotSearched,
+            l10n.checkPicturesOn(unsearched.length, pageList(unsearched)),
             color: sheet.palette.roeText,
           ),
         if (boxes > painted)
-          _Line(
-            Icons.verified_outlined,
-            'Verified',
-            'No text remains in the redacted places.',
-            color: sheet.palette.good,
-          ),
-        _Line(Icons.info_outline_rounded, boxes == 0 ? 'Removed' : 'Also removed', also),
+          _Line(Icons.verified_outlined, l10n.verified, l10n.noTextRemainsRedactedPlaces, color: sheet.palette.good),
+        _Line(Icons.info_outline_rounded, boxes == 0 ? l10n.removed : l10n.alsoRemoved, also),
         if (pages.isNotEmpty)
           _Line(
             Icons.image_outlined,
-            pages.length == 1
-                ? 'Page ${pages.single} was converted to a picture'
-                : '${_cap(_pages(pages))} were converted to pictures',
-            'The text of a picture cannot be selected or searched.',
+            l10n.becamePictures(pages.length, pageList(pages)),
+            l10n.theTextPictureCannotSelected,
           ),
       ],
     ),
   );
 }
 
-/// "page 3", "pages 3, 5 and 9", or "30 pages".
-String _pages(List<int> pages) => switch (pages) {
-  [final one] => 'page $one',
-  _ when pages.length > 8 => '${pages.length} pages',
-  _ => 'pages ${pages.take(pages.length - 1).join(', ')} and ${pages.last}',
-};
-
-String _cap(String s) => s[0].toUpperCase() + s.substring(1);
+/// "3", "3 to 5 and 9" written as "3–5 and 9", or as many as can be taken in at a glance "and 14 more".
+String pageList(List<int> pages) {
+  final runs = <(int, int)>[];
+  for (final n in pages.sorted((a, b) => a - b)) {
+    if (runs.lastOrNull case (final first, final last)? when n <= last + 1) {
+      runs.last = (first, n);
+    } else {
+      runs.add((n, n));
+    }
+  }
+  final shown = [
+    for (final (first, last) in runs)
+      ...last == first
+          ? ['$first']
+          : last == first + 1
+          ? ['$first', '$last']
+          : ['$first–$last'],
+  ];
+  if (shown.length == 1) return shown.single;
+  if (shown.length <= 8) return l10n.andLast(shown.take(shown.length - 1).join(', '), shown.last);
+  final told = runs.take(7).toList();
+  return l10n.andMore(
+    [for (final (first, last) in told) first == last ? '$first' : '$first–$last'].join(', '),
+    pages.length - told.fold(0, (n, r) => n + r.$2 - r.$1 + 1),
+  );
+}
 
 class _Line extends StatelessWidget {
   const _Line(this.icon, this.title, this.body, {this.color});

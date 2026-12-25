@@ -5,8 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 import '../../core/files.dart';
+import '../../core/letters.dart';
 import '../../core/library.dart';
 import '../../core/services.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/feedback.dart';
 import '../../ui/file_name.dart';
 import '../../ui/mark.dart';
@@ -72,12 +74,12 @@ class _LibraryPageState extends State<LibraryPage> {
     final start = await showChoices<VoidCallback>(
       context,
       from: from,
-      title: 'Create PDF',
+      title: l10n.createPdf,
       choices: [
         if (context.services.files.canScan)
-          SheetChoice(() => _scan(scanPaper(context)), Icons.document_scanner_outlined, 'Scan paper'),
-        SheetChoice(() => _scan(scanPhotos(context)), Icons.photo_library_outlined, 'Scan from photos'),
-        SheetChoice(_combine, Icons.library_add_outlined, 'Combine files', detail: 'PDFs and pictures'),
+          SheetChoice(() => _scan(scanPaper(context)), Icons.document_scanner_outlined, l10n.scanPaper),
+        SheetChoice(() => _scan(scanPhotos(context)), Icons.photo_library_outlined, l10n.scanFromPhotos),
+        SheetChoice(_combine, Icons.library_add_outlined, l10n.combineFiles, detail: l10n.pdfsAndPictures),
       ],
     );
     if (mounted) start?.call();
@@ -115,10 +117,10 @@ class _LibraryPageState extends State<LibraryPage> {
       listenable: Listenable.merge([library, _query]),
       builder: (context, _) {
         final all = library.entries;
-        final words = _query.text.toLowerCase().trim();
+        final words = plainLetters(_query.text).trim();
         final shown = [
           for (final e in all)
-            if ((!_starredOnly || e.starred) && e.source.name.toLowerCase().contains(words)) e,
+            if ((!_starredOnly || e.starred) && plainLetters(e.source.name).contains(words)) e,
         ];
         return PopScope(
           canPop: !_searching,
@@ -146,7 +148,7 @@ class _LibraryPageState extends State<LibraryPage> {
                             Builder(
                               builder: (button) => FloatingActionButton(
                                 heroTag: 'make',
-                                tooltip: 'Create PDF',
+                                tooltip: l10n.createPdf,
                                 backgroundColor: context.palette.raised,
                                 foregroundColor: context.colors.primary,
                                 onPressed: () => _make(from: button.place),
@@ -158,7 +160,7 @@ class _LibraryPageState extends State<LibraryPage> {
                               heroTag: 'open',
                               onPressed: _pick,
                               icon: const Icon(Icons.folder_open_rounded),
-                              label: const Text('Open PDF'),
+                              label: Text(l10n.openPdf),
                             ),
                           ],
                         ),
@@ -177,18 +179,18 @@ class _LibraryPageState extends State<LibraryPage> {
                             hasScrollBody: false,
                             child: Notice(
                               leading: const PaddlefishMark(size: 112),
-                              title: 'No documents yet',
-                              body: 'Open a PDF to read, edit or sign it, or create a new one.',
+                              title: l10n.noDocumentsYet,
+                              body: l10n.openPdfReadEditSign,
                               actions: [
                                 FilledButton.icon(
                                   onPressed: _pick,
                                   icon: const Icon(Icons.folder_open_rounded),
-                                  label: const Text('Open PDF'),
+                                  label: Text(l10n.openPdf),
                                 ),
                                 Builder(
                                   builder: (button) => TextButton(
                                     onPressed: () => _make(from: button.place),
-                                    child: const Text('Create PDF'),
+                                    child: Text(l10n.createPdf),
                                   ),
                                 ),
                               ],
@@ -201,10 +203,8 @@ class _LibraryPageState extends State<LibraryPage> {
                               hasScrollBody: false,
                               child: Notice(
                                 icon: words.isEmpty ? Icons.star_outline_rounded : Icons.search_off_rounded,
-                                title: words.isEmpty ? 'No starred documents' : 'No matches',
-                                body: words.isEmpty
-                                    ? 'To add one, open its menu and choose "Star".'
-                                    : 'No document name contains "${_query.text.trim()}".',
+                                title: words.isEmpty ? l10n.noStarredDocuments : l10n.noMatches,
+                                body: words.isEmpty ? l10n.starHint : l10n.noNameContains(_query.text.trim()),
                               ),
                             )
                           else
@@ -264,12 +264,12 @@ class _LibraryPageState extends State<LibraryPage> {
         ),
         if (hasDocuments)
           IconButton(
-            tooltip: 'Search documents',
+            tooltip: l10n.searchDocuments,
             onPressed: () => setState(() => _searching = true),
             icon: const Icon(Icons.search_rounded),
           ),
         IconButton(
-          tooltip: 'Settings',
+          tooltip: l10n.settings,
           onPressed: () => Navigator.push(context, SettingsPage.route()),
           icon: const Icon(Icons.settings_outlined),
         ),
@@ -281,7 +281,7 @@ class _LibraryPageState extends State<LibraryPage> {
     padding: const EdgeInsets.fromLTRB(Gap.s, Gap.m, Gap.l, Gap.s),
     child: Row(
       children: [
-        IconButton(tooltip: 'Close search', onPressed: _endSearch, icon: const Icon(Icons.arrow_back_rounded)),
+        IconButton(tooltip: l10n.closeSearch, onPressed: _endSearch, icon: const Icon(Icons.arrow_back_rounded)),
         Flexible(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
@@ -291,7 +291,7 @@ class _LibraryPageState extends State<LibraryPage> {
                 focusNode: focus,
                 textInputAction: TextInputAction.search,
                 onSubmitted: (_) => shown.length == 1 ? _open(shown.single.source) : null,
-                decoration: const InputDecoration(hintText: 'Search by name', isDense: true),
+                decoration: InputDecoration(hintText: l10n.searchByName, isDense: true),
               ),
             ),
           ),
@@ -307,7 +307,7 @@ class _LibraryPageState extends State<LibraryPage> {
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: MediaQuery.textScalerOf(context).scale(260)),
         child: Segments(
-          options: const {false: 'Recent', true: 'Starred'},
+          options: {false: l10n.recent, true: l10n.starred},
           value: _starredOnly,
           onChanged: (v) => setState(() => _starredOnly = v),
         ),
@@ -316,17 +316,17 @@ class _LibraryPageState extends State<LibraryPage> {
   );
 
   Widget _recoveredCard(RecoveredDocument r) => _keptCard(
-    r.source.isNew ? '"${r.source.title}" was not saved' : 'Unsaved changes in "${r.source.title}"',
-    question: r.source.isNew ? 'Discard this PDF?' : 'Discard changes?',
-    loss: r.source.isNew ? 'No other copy exists.' : 'The last saved version is kept.',
+    r.source.isNew ? l10n.newNotSaved(r.source.title) : l10n.unsavedChangesIn(r.source.title),
+    question: r.source.isNew ? l10n.discardThisPdf : l10n.discardChangesQuestion,
+    loss: r.source.isNew ? l10n.noOtherCopy : l10n.theLastSavedVersionKept,
     onDiscard: r.discard,
     onContinue: () => _open(r.source, recovered: r),
   );
 
   Widget _scansCard() => _keptCard(
-    _scans.length == 1 ? '1 scanned page was not saved' : '${_scans.length} scanned pages were not saved',
-    question: _scans.length == 1 ? 'Discard this page?' : 'Discard these pages?',
-    loss: 'No other copy exists.',
+    l10n.scannedPagesNotSaved(_scans.length),
+    question: l10n.discardPages(_scans.length),
+    loss: l10n.noOtherCopy,
     onDiscard: () {
       for (final path in _scans) {
         File(path).deleteSync();
@@ -338,9 +338,9 @@ class _LibraryPageState extends State<LibraryPage> {
   Widget _draftCard(PaperDraft draft) {
     final count = draft.sheets.length;
     return _keptCard(
-      count == 1 ? '1 photo was not saved' : '$count photos were not saved',
-      question: count == 1 ? 'Discard this photo?' : 'Discard these photos?',
-      loss: '${count == 1 ? 'It has' : 'They have'} not been saved as a PDF.',
+      l10n.photosNotSaved(count),
+      question: l10n.discardPhotos(count),
+      loss: l10n.notSavedAsPdf(count),
       onDiscard: draft.drop,
       onContinue: () => _scan(Navigator.push(context, PaperPage.route(draft: draft))),
     );
@@ -366,13 +366,13 @@ class _LibraryPageState extends State<LibraryPage> {
           children: [
             TextButton(
               onPressed: () async {
-                if (!await confirm(context, title: question, body: loss, action: 'Discard') || !mounted) return;
+                if (!await confirm(context, title: question, body: loss, action: l10n.discard) || !mounted) return;
                 onDiscard();
                 setState(_lookForLeftovers);
               },
-              child: const Text('Discard'),
+              child: Text(l10n.discard),
             ),
-            TextButton(onPressed: onContinue, child: const Text('Restore')),
+            TextButton(onPressed: onContinue, child: Text(l10n.restore)),
           ],
         ),
       ],
@@ -382,8 +382,8 @@ class _LibraryPageState extends State<LibraryPage> {
   Future<void> _rename(LibraryEntry e) async {
     final typed = await askText(
       context,
-      title: 'Rename',
-      action: 'Rename',
+      title: l10n.rename,
+      action: l10n.rename,
       initial: e.source.title,
       check: Files.checkName,
     );
@@ -401,16 +401,11 @@ class _LibraryPageState extends State<LibraryPage> {
       title: e.source.title,
       choices: [
         e.starred
-            ? const SheetChoice('star', Icons.star_rounded, 'Remove star')
-            : const SheetChoice('star', Icons.star_outline_rounded, 'Star'),
-        const SheetChoice('share', Icons.ios_share_rounded, 'Share'),
-        if (e.source.canWrite) const SheetChoice('rename', Icons.drive_file_rename_outline_rounded, 'Rename'),
-        const SheetChoice(
-          'remove',
-          Icons.playlist_remove_rounded,
-          'Remove from list',
-          detail: 'Deletes its bookmarks, not the file',
-        ),
+            ? SheetChoice('star', Icons.star_rounded, l10n.removeStar)
+            : SheetChoice('star', Icons.star_outline_rounded, l10n.star),
+        SheetChoice('share', Icons.ios_share_rounded, l10n.share),
+        if (e.source.canWrite) SheetChoice('rename', Icons.drive_file_rename_outline_rounded, l10n.rename),
+        SheetChoice('remove', Icons.playlist_remove_rounded, l10n.removeFromList, detail: l10n.deletesBookmarksNotFile),
       ],
     );
     if (choice == null || !mounted) return;
@@ -431,8 +426,8 @@ class _LibraryPageState extends State<LibraryPage> {
         library.remove(e);
         say(
           context,
-          'Removed from list',
-          action: 'Undo',
+          l10n.removedFromList,
+          action: l10n.undo,
           onAction: () {
             library.put(e);
             if (picture != null) library.saveCover(e, picture);
@@ -463,13 +458,13 @@ class DocumentCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cover = context.services.library.cover(entry);
-    final line = [if (entry.page > 1) 'Page ${entry.page}', _when(entry.openedAt)].join(' · ');
+    final line = [if (entry.page > 1) l10n.pageNumber(entry.page), _when(entry.openedAt)].join(' · ');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // A screen reader hears of one thing to open, and of its menu next to it.
         Semantics(
-          label: [entry.source.title, if (entry.starred) 'Starred', line].join('\n'),
+          label: [entry.source.title, if (entry.starred) l10n.starred, line].join('\n'),
           button: true,
           onTap: onOpen,
           onLongPress: () => onMore(context.place),
@@ -568,7 +563,7 @@ class DocumentCard extends StatelessWidget {
             ),
             Builder(
               builder: (button) => IconButton(
-                tooltip: 'More for ${entry.source.title}',
+                tooltip: l10n.moreFor(entry.source.title),
                 onPressed: () => onMore(button.place),
                 icon: const Icon(Icons.more_vert_rounded, size: 20),
               ),
@@ -582,12 +577,11 @@ class DocumentCard extends StatelessWidget {
   static String _when(DateTime at) {
     final now = DateTime.now();
     final days = DateTime(now.year, now.month, now.day).difference(DateTime(at.year, at.month, at.day)).inDays;
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     return switch (days) {
-      <= 0 => 'Today',
-      1 => 'Yesterday',
-      < 7 => '$days days ago',
-      _ => '${at.day} ${months[at.month - 1]}${at.year == now.year ? '' : ' ${at.year}'}',
+      <= 0 => l10n.today,
+      1 => l10n.yesterday,
+      < 7 => l10n.daysAgo(days),
+      _ => dayText(at, withYear: at.year != now.year),
     };
   }
 }

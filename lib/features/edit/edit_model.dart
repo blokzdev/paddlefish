@@ -7,6 +7,7 @@ import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 
 import '../../engine/engine.dart';
 import '../../engine/pictures.dart' show Picture;
+import '../../l10n/l10n.dart';
 import '../document/session.dart';
 import '../markup/tools.dart' show inkColors;
 import '../scan/page_reader.dart';
@@ -361,7 +362,7 @@ class EditModel extends ChangeNotifier {
     }
     final block = t.block, text = t.text.trimRight();
     final ok = await _apply(
-      block == null ? 'Add text' : (text.isEmpty ? 'Delete text' : 'Edit text'),
+      block == null ? l10n.addText : (text.isEmpty ? l10n.deleteText : l10n.editText),
       block == null
           ? AddText(t.page, text, t.look, t.at, width: t.width, turns: t.turns)
           : text.isEmpty
@@ -465,12 +466,12 @@ class EditModel extends ChangeNotifier {
 
   void _note(EditReport report) {
     if (report.runsInto) {
-      onNote('The text overlaps other content. Reduce its size or move it.');
+      onNote(l10n.theTextOverlapsOtherContent);
     } else if (report.otherFont) {
-      onNote('A similar font was used, because the original lacks some characters.');
+      onNote(l10n.aSimilarFontUsedBecause);
     } else if (report.madeRoom && !_hasToldOfRoom) {
       _hasToldOfRoom = true;
-      onNote('The content below was moved down.');
+      onNote(l10n.theContentBelowMovedDown);
     }
   }
 
@@ -500,7 +501,7 @@ class EditModel extends ChangeNotifier {
     if (_done case final done?) await done;
     final part = picked ?? before, block = part?.text;
     if (look == null || block == null) return;
-    if (look != block.look) await _apply('Style text', ChangeText(part!.page, block, look: look));
+    if (look != block.look) await _apply(l10n.styleText, ChangeText(part!.page, block, look: look));
     if (_restyle == look) _restyle = null;
     notifyListeners();
   }
@@ -540,7 +541,7 @@ class EditModel extends ChangeNotifier {
   /// Moves what is picked, by points on its page.
   Future<void> move(double dx, double dy) async {
     if (_picked.isEmpty || dx.abs() + dy.abs() < 0.2) return;
-    await _change('Move', (part) {
+    await _change((text: l10n.moveText, picture: l10n.movePicture, parts: l10n.moveParts), (part) {
       final r = part.rect;
       return part.text != null
           ? ChangeText(part.page, part.text!, dx: dx, dy: dy)
@@ -551,40 +552,44 @@ class EditModel extends ChangeNotifier {
   Future<void> delete() async {
     await landNudge();
     if (_picked.isEmpty) return;
-    await _change(
-      'Delete',
-      (part) => part.text != null ? RemoveText(part.page, part.text!) : RemovePicture(part.page, part.picture!),
-    );
+    await _change((
+      text: l10n.deleteText,
+      picture: l10n.deletePicture,
+      parts: l10n.deleteParts,
+    ), (part) => part.text != null ? RemoveText(part.page, part.text!) : RemovePicture(part.page, part.picture!));
   }
 
   /// Does the same to everything that is picked, as one step.
-  Future<void> _change(String verb, PageEdit Function(EditPart) edit) => _picked.length == 1
-      ? _apply('$verb ${_picked.single.text == null ? 'picture' : 'text'}', edit(_picked.single))
-      : _apply('$verb ${_picked.length} parts', Several(_picked.first.page, _picked.map(edit).toList()));
+  Future<void> _change(
+    ({String text, String picture, String Function(int count) parts}) name,
+    PageEdit Function(EditPart) edit,
+  ) => _picked.length == 1
+      ? _apply(_picked.single.text == null ? name.picture : name.text, edit(_picked.single))
+      : _apply(name.parts(_picked.length), Several(_picked.first.page, _picked.map(edit).toList()));
 
   Future<void> setWidth(double width) async {
     final part = picked, block = part?.text;
-    if (block != null) await _apply('Change width', ChangeText(part!.page, block, width: width));
+    if (block != null) await _apply(l10n.changeWidth, ChangeText(part!.page, block, width: width));
   }
 
   Future<void> resize(PdfRect to) async {
     final part = picked, picture = part?.picture;
-    if (picture != null) await _apply('Resize picture', ChangePicture(part!.page, picture, to: to));
+    if (picture != null) await _apply(l10n.resizePicture, ChangePicture(part!.page, picture, to: to));
   }
 
   Future<void> turn() async {
     await landNudge();
     final part = picked, picture = part?.picture;
-    if (picture != null) await _apply('Rotate picture', ChangePicture(part!.page, picture, turn: true));
+    if (picture != null) await _apply(l10n.rotatePicture, ChangePicture(part!.page, picture, turn: true));
   }
 
   Future<void> swap(Picture by, {required int turns}) async {
     final part = picked, picture = part?.picture;
-    if (picture != null) await _apply('Replace picture', SwapPicture(part!.page, picture, by, turns: turns));
+    if (picture != null) await _apply(l10n.replacePicture, SwapPicture(part!.page, picture, by, turns: turns));
   }
 
   Future<void> addPicture(int page, Picture picture, PdfRect to, {required int turns}) =>
-      _apply('Add picture', AddPicture(page, picture, to, turns: turns));
+      _apply(l10n.addPicture, AddPicture(page, picture, to, turns: turns));
 
   // Coming and going --------------------------------------------------------------------------------------------------
 

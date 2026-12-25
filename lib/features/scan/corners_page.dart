@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../engine/paper.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/feedback.dart';
 import '../../ui/tokens.dart';
 
@@ -99,7 +100,12 @@ class _CornersPageState extends State<CornersPage> {
 
   void _done() => Navigator.pop(context, _corners);
 
-  static const _names = ['Top left corner', 'Top right corner', 'Bottom right corner', 'Bottom left corner'];
+  static List<String> get _names => [
+    l10n.topLeftCorner,
+    l10n.topRightCorner,
+    l10n.bottomRightCorner,
+    l10n.bottomLeftCorner,
+  ];
   static final _ways = {
     LogicalKeyboardKey.arrowLeft: const Offset(-1, 0),
     LogicalKeyboardKey.arrowRight: const Offset(1, 0),
@@ -126,7 +132,7 @@ class _CornersPageState extends State<CornersPage> {
           _pull(way * (HardwareKeyboard.instance.isShiftPressed ? 8 : 1), size);
           return KeyEventResult.handled;
         },
-        child: Semantics(label: _names[i], hint: 'Moves with the arrow keys', child: const SizedBox.expand()),
+        child: Semantics(label: _names[i], hint: l10n.movesWithArrowKeys, child: const SizedBox.expand()),
       ),
     );
   }
@@ -147,18 +153,18 @@ class _CornersPageState extends State<CornersPage> {
       backgroundColor: context.palette.desk,
       appBar: AppBar(
         leading: IconButton(
-          tooltip: 'Close',
+          tooltip: l10n.close,
           onPressed: () => Navigator.pop(context),
           icon: const Icon(Icons.close_rounded),
         ),
-        title: const Text('Corners'),
+        title: Text(l10n.corners),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: Gap.m),
             child: FilledButton(
               style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
               onPressed: photo == null ? null : _done,
-              child: const Text('Done'),
+              child: Text(l10n.done),
             ),
           ),
         ],
@@ -173,9 +179,9 @@ class _CornersPageState extends State<CornersPage> {
                 if (trouble != null) {
                   return Notice(
                     icon: Icons.report_gmailerrorred_rounded,
-                    title: 'This photo cannot be opened',
+                    title: l10n.thisPhotoCannotOpened,
                     body: explain(trouble),
-                    actions: [FilledButton(onPressed: _open, child: const Text('Try again'))],
+                    actions: [FilledButton(onPressed: _open, child: Text(l10n.tryAgain))],
                   );
                 }
                 if (photo == null) return const Center(child: CircularProgressIndicator());
@@ -195,7 +201,7 @@ class _CornersPageState extends State<CornersPage> {
                     child: Padding(
                       padding: const EdgeInsets.all(edge),
                       child: Semantics(
-                        label: 'The photo, with a frame around the paper',
+                        label: l10n.thePhotoWithFrameAround,
                         image: true,
                         child: CustomPaint(
                           painter: _CornersPainter(
@@ -242,12 +248,12 @@ class _CornersPageState extends State<CornersPage> {
               TextButton.icon(
                 onPressed: _corners == found ? null : () => setState(() => _corners = found),
                 icon: const Icon(Icons.document_scanner_outlined),
-                label: const Text('Automatic'),
+                label: Text(l10n.automatic),
               ),
             TextButton.icon(
               onPressed: _corners == wholePhoto ? null : () => setState(() => _corners = wholePhoto),
               icon: const Icon(Icons.crop_free_rounded),
-              label: const Text('Whole photo'),
+              label: Text(l10n.wholePhoto),
             ),
           ],
         ),

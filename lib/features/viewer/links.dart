@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../../l10n/l10n.dart';
 import '../../ui/feedback.dart';
 import '../../ui/link.dart';
 import 'page_spot.dart';
@@ -29,5 +30,5 @@ Future<Uri?> addressAt(ViewerModel viewer, Offset at) async {
 Future<void> copyLink(BuildContext context, Uri url) async {
   final plain = const {'mailto', 'tel'}.contains(url.scheme) ? Uri.decodeComponent(url.path) : '$url';
   await Clipboard.setData(ClipboardData(text: plain));
-  if (context.mounted) say(context, 'Copied $plain');
+  if (context.mounted) say(context, l10n.copiedText(plain));
 }

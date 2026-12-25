@@ -15,6 +15,7 @@ import 'package:collection/collection.dart';
 import 'package:image/image.dart' as img;
 import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfOutlineNode, PdfRect;
 
+import '../l10n/l10n.dart';
 import 'chapters.dart';
 import 'cutter.dart';
 import 'image_objects.dart';
@@ -392,7 +393,7 @@ List<PdfRect> _removeMarks(FPDF_PAGE page, List<PdfRect> areas, {bool edges = fa
       pdf.FPDFPage_CloseAnnot(annot);
     }
     if (gone && !takeOff(page, i)) {
-      throw const EngineException('An annotation in a redacted place could not be removed. No changes were made.');
+      throw EngineException(l10n.annotationStays);
     }
   }
   return fields;
@@ -440,13 +441,11 @@ bool isOn(PdfRect area, PdfRect mark) {
           if (unread.isNotEmpty || _hasShapesLikeWords(page, areas)) unsearched.add(number);
         }
         if (letters.any((l) => l.isUnder(areas))) {
-          throw EngineException('Some content on page $number could not be removed. No changes were made.');
+          throw EngineException(l10n.contentStays(number));
         }
         final outside = beyond(_sheet(page));
         if (letters.any((l) => l.isBeyond(outside))) {
-          throw EngineException(
-            'Some content outside the visible area of page $number could not be removed. No changes were made.',
-          );
+          throw EngineException(l10n.hiddenContentStays(number));
         }
         var all = '${String.fromCharCodes([for (final l in letters) l.code])} | ${onTop[number] ?? ''}';
         for (final some in [whole, parts]) {

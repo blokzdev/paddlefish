@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 
+import '../../l10n/l10n.dart';
 import '../../ui/following_list.dart';
 import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
@@ -42,16 +43,14 @@ class SearchResults extends StatelessWidget {
               Expanded(
                 child: Text(
                   matches.isEmpty
-                      ? (search.isDone || !search.hasWords ? 'No matches' : 'Searching')
-                      : matches.length == 1
-                      ? '1 match'
-                      : '${matches.length} matches',
+                      ? (search.isDone || !search.hasWords ? l10n.noMatches : l10n.searching)
+                      : l10n.matches(matches.length),
                   style: context.text.titleMedium,
                 ),
               ),
               if (onPicked == null)
                 IconButton(
-                  tooltip: 'Close the list',
+                  tooltip: l10n.closeTheList,
                   onPressed: context.viewer.toggleMatches,
                   icon: const Icon(Icons.close_rounded),
                 ),

@@ -1,16 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../l10n/l10n.dart';
 import '../../ui/feedback.dart';
 
 /// Asks for the password of a locked document called [name].
 Future<String?> askPassword(BuildContext context, String name, {required bool wrong}) async => context.mounted
     ? askText(
         context,
-        title: 'Password required',
-        body: '"$name" is protected with a password.',
-        error: wrong ? 'Incorrect password' : null,
-        hint: 'Password',
-        action: 'Open',
+        title: l10n.passwordRequired,
+        body: l10n.protectedWith(name),
+        error: wrong ? l10n.incorrectPassword : null,
+        hint: l10n.password,
+        action: l10n.open,
         secret: true,
       )
     : null;
@@ -18,10 +19,10 @@ Future<String?> askPassword(BuildContext context, String name, {required bool wr
 /// Asks for a new password, twice, since a slip would lock the owner out for good.
 Future<String?> askNewPassword(BuildContext context) => askText(
   context,
-  title: 'Set password',
-  body: 'Required to open this PDF. A forgotten password cannot be recovered.',
-  hint: 'Password',
-  again: 'Repeat password',
-  action: 'Set password',
+  title: l10n.setPassword,
+  body: l10n.newPasswordNote,
+  hint: l10n.password,
+  again: l10n.repeatPassword,
+  action: l10n.setPassword,
   secret: true,
 );

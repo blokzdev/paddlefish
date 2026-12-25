@@ -1,13 +1,17 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../l10n/l10n.dart';
 import '../../ui/sheet.dart';
 
 /// Asks for a few words to go with a mark. However the sheet is closed, what was written is kept: losing it would be
 /// worse than an undo too many.
-Future<String> askComment(BuildContext context, {String title = 'Comment', String initial = '', String? note}) async {
+Future<String> askComment(BuildContext context, {String? title, String initial = '', String? note}) async {
   var text = initial;
-  await showSheet<void>(context, builder: (_) => _CommentSheet(title, initial, note, (words) => text = words));
+  await showSheet<void>(
+    context,
+    builder: (_) => _CommentSheet(title ?? l10n.comment, initial, note, (words) => text = words),
+  );
   return text.trim();
 }
 
@@ -34,7 +38,7 @@ class _CommentSheetState extends State<_CommentSheet> {
   Widget build(BuildContext context) => SheetBody(
     title: widget.title,
     note: widget.note,
-    footer: FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Done')),
+    footer: FilledButton(onPressed: () => Navigator.pop(context), child: Text(l10n.done)),
     children: [
       CallbackShortcuts(
         bindings: {const SingleActivator(LogicalKeyboardKey.enter, control: true): () => Navigator.pop(context)},
@@ -44,7 +48,7 @@ class _CommentSheetState extends State<_CommentSheet> {
           minLines: 3,
           maxLines: 8,
           textCapitalization: TextCapitalization.sentences,
-          decoration: const InputDecoration(hintText: 'Write a comment'),
+          decoration: InputDecoration(hintText: l10n.writeAComment),
           onChanged: widget.onChanged,
         ),
       ),

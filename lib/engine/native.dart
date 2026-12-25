@@ -7,11 +7,14 @@ library;
 import 'dart:ffi';
 import 'dart:io';
 import 'dart:math';
+import 'dart:ui' show Locale;
 
 import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:pdfium_dart/pdfium_dart.dart';
 import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfDocument, PdfRect, Pdfrx, PdfrxEntryFunctions;
+
+import '../l10n/l10n.dart';
 
 export 'package:ffi/ffi.dart' show Arena, using, calloc, malloc, Utf8, StringUtf8Pointer, Utf8Pointer;
 export 'package:pdfium_dart/pdfium_dart.dart';
@@ -29,15 +32,17 @@ class EngineException implements Exception {
 
 /// Runs [work] on the PDFium worker. [work] must be a static or top-level function.
 Future<R> onEngine<M, R>(R Function(M message) work, M message) async {
-  final (failure, result) = await PdfrxEntryFunctions.instance.compute(_run<M, R>, (work, message));
+  final (failure, result) = await PdfrxEntryFunctions.instance.compute(_run<M, R>, (work, message, locale));
   if (failure != null) throw failure;
   return result as R;
 }
 
 /// The worker turns errors into a kind of its own. Ours are written for people to read, so they come back as they are.
-(EngineException?, R?) _run<M, R>((R Function(M), M) job) {
+(EngineException?, R?) _run<M, R>((R Function(M), M, Locale) job) {
+  final (work, message, language) = job;
+  speak(language);
   try {
-    return (null, job.$1(job.$2));
+    return (null, work(message));
   } on EngineException catch (e) {
     return (e, null);
   }
@@ -80,7 +85,7 @@ String readWide(int Function(Pointer<UnsignedShort> buffer, int bytes) get) => u
 /// Opens page [number] (1-based) for the duration of [body].
 R withPage<R>(FPDF_DOCUMENT doc, int number, R Function(FPDF_PAGE page) body) {
   final page = pdf.FPDF_LoadPage(doc, number - 1);
-  if (page == nullptr) throw EngineException('Page $number could not be read.');
+  if (page == nullptr) throw EngineException(l10n.pageUnreadable(number));
   try {
     return body(page);
   } finally {
@@ -90,7 +95,7 @@ R withPage<R>(FPDF_DOCUMENT doc, int number, R Function(FPDF_PAGE page) body) {
 
 R withTextPage<R>(FPDF_PAGE page, R Function(FPDF_TEXTPAGE text) body) {
   final text = pdf.FPDFText_LoadPage(page);
-  if (text == nullptr) throw const EngineException('The text on this page could not be read.');
+  if (text == nullptr) throw EngineException(l10n.theTextPageCouldNot);
   try {
     return body(text);
   } finally {
@@ -131,9 +136,7 @@ R withFile<R>(String path, R Function(FPDF_DOCUMENT doc) body, {String? password
   final doc = using((a) => pdf.FPDF_LoadDocument(a.bytes(path), password == null ? nullptr : a.bytes(password)));
   if (doc == nullptr) {
     throw EngineException(
-      pdf.FPDF_GetLastError() == FPDF_ERR_PASSWORD
-          ? 'This PDF is protected with a password.'
-          : 'This file is not a readable PDF.',
+      pdf.FPDF_GetLastError() == FPDF_ERR_PASSWORD ? l10n.thisPdfProtectedWithPassword : l10n.thisFileNotReadablePdf,
     );
   }
   try {
@@ -145,7 +148,7 @@ R withFile<R>(String path, R Function(FPDF_DOCUMENT doc) body, {String? password
 
 R withNewDocument<R>(R Function(FPDF_DOCUMENT doc) body) {
   final doc = pdf.FPDF_CreateNewDocument();
-  if (doc == nullptr) throw const EngineException('A new document could not be created.');
+  if (doc == nullptr) throw EngineException(l10n.aNewDocumentCouldNot);
   try {
     return body(doc);
   } finally {
@@ -195,12 +198,10 @@ void saveDocument(FPDF_DOCUMENT doc, String path, {bool keepSecurity = true, boo
     sink.flushSync();
     if (!ok || failure != null) {
       throw EngineException(
-        failure is FileSystemException
-            ? 'There may not be enough storage space to save this file.'
-            : 'This document could not be saved.',
+        failure is FileSystemException ? l10n.thereMayNotEnoughStorage : l10n.thisDocumentCouldNotSaved,
       );
     }
-    if (sink.lengthSync() == 0) throw const EngineException('This document could not be saved.');
+    if (sink.lengthSync() == 0) throw EngineException(l10n.thisDocumentCouldNotSaved);
     isWhole = true;
   } finally {
     callback.close();

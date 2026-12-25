@@ -11,6 +11,7 @@ import 'dart:typed_data';
 
 import 'package:collection/collection.dart';
 
+import '../l10n/l10n.dart';
 import 'fonts.dart';
 import 'image_objects.dart';
 import 'markup.dart';
@@ -109,7 +110,7 @@ class EditReport {
 }
 
 class _TooOdd extends EngineException {
-  const _TooOdd() : super('This part of the page cannot be edited. No changes were made.');
+  _TooOdd() : super(l10n.thisPartPageCannotEdited);
 }
 
 const _still = Matrix(1, 0, 0, 1, 0, 0);
@@ -190,13 +191,13 @@ EditReport _make({
       file.dropUnused();
       file.save(to);
       withFile(to, (after) {
-        if (!looksTheSame(after, before, edit.page, areas)) throw const _TooOdd();
+        if (!looksTheSame(after, before, edit.page, areas)) throw _TooOdd();
       });
       return report;
     });
   } catch (e) {
     if (File(to).existsSync()) File(to).deleteSync();
-    if (e is CannotFollow) throw const _TooOdd();
+    if (e is CannotFollow) throw _TooOdd();
     rethrow;
   } finally {
     if (File(work).existsSync()) File(work).deleteSync();
@@ -241,7 +242,7 @@ int settleScans({
   file.save(to);
   withFile(to, (after) {
     for (final n in pages) {
-      if (!looksTheSame(after, before, n, const [])) throw const _TooOdd();
+      if (!looksTheSame(after, before, n, const [])) throw _TooOdd();
     }
   });
   return settled;
@@ -456,7 +457,7 @@ class _Editor {
     if (block == null || !code.hasText) throw const CannotFollow();
     final change = edit.look ?? was.look, text = (edit.text ?? was.text).replaceAll('\r\n', '\n').trimRight();
     if (text != was.text && text.isNotEmpty && !block.canType) {
-      throw const EngineException('This text cannot be edited, because some of its characters cannot be read.');
+      throw EngineException(l10n.thisTextCannotEditedBecause);
     }
 
     // What there is now.
@@ -585,11 +586,11 @@ class _Editor {
       }
     }
     if (needsShaping(rune)) {
-      throw const EngineException('This script is not supported. No changes were made.');
+      throw EngineException(l10n.thisScriptNotSupportedNo);
     }
     final Typeface type = ink.look.type;
     final face = FontShelf.instance.covering(rune, fonts.face(type, bold: ink.look.bold, italic: ink.look.italic));
-    if (face == null) throw EngineException('No font on this device contains "$text". No changes were made.');
+    if (face == null) throw EngineException(l10n.noFontHas(text));
     return _Glyph(ink, face.advance(rune) * ink.look.size, face: face.path, rune: rune);
   }
 
@@ -1122,7 +1123,7 @@ class _Editor {
     final block = edit.block, sheet = _scans[scan.picture] ??= _openScan(scan.picture);
     final text = (edit.text ?? block.text).replaceAll('\r\n', '\n').trimRight(), look = edit.look ?? block.look;
     if (text != block.text && text.isNotEmpty && !block.canType) {
-      throw const EngineException('This text cannot be edited, because some of its characters cannot be read.');
+      throw EngineException(l10n.thisTextCannotEditedBecause);
     }
     final words = text.isEmpty
         ? const <PlacedWord>[]
@@ -1241,9 +1242,7 @@ class _Editor {
   }
 
   ScanSheet _openScan(int index) {
-    const layered = EngineException(
-      'The text on this page is part of a layered picture and cannot be edited. Text can be added on top.',
-    );
+    final layered = EngineException(l10n.theTextPagePartLayered);
     if (picturesOn(objects).length != code.pictures.length) throw const CannotFollow();
     final Drawn(:data, :pen) = code.pictures[index];
     if (data == null) throw const CannotFollow();

@@ -4,13 +4,13 @@ import 'dart:math';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../l10n/l10n.dart';
 import '../../ui/feedback.dart';
 import '../../ui/tokens.dart';
 import '../viewer/page_spot.dart';
 import '../viewer/page_touch.dart';
 import '../viewer/pick_frame.dart';
 import '../viewer/viewer_model.dart';
-import 'redact_dock.dart';
 import 'redact_model.dart';
 
 /// Shows what is marked for redaction, in every mode, so a box is never mistaken for the real thing.
@@ -42,8 +42,12 @@ class RedactLayer extends StatelessWidget {
                       child: Semantics(
                         button: true,
                         selected: s == picked,
-                        label: i > 0 ? null : 'Marked for redaction${s.words.isEmpty ? '' : ': ${s.words}'}',
-                        onTapHint: 'pick it',
+                        label: i > 0
+                            ? null
+                            : s.words.isEmpty
+                            ? l10n.markedForRedaction
+                            : l10n.markedReads(s.words),
+                        onTapHint: l10n.hintPick,
                         onTap: () {
                           if (!active) viewer.enter(ViewerMode.redact);
                           model.pick(s);
@@ -102,7 +106,7 @@ class _TouchState extends State<_Touch> {
   void _end(PageStroke s) {
     if (s.travelled > 6) {
       if (s.travelled > 40 && s.kind == PointerDeviceKind.touch && viewer.settings.isNews('two fingers')) {
-        say(context, 'Use two fingers to move or zoom the page.');
+        say(context, l10n.useTwoFingersMoveZoom);
       }
       return unawaited(_offerMore(model.drop(s.spot, s.from, s.at)));
     }
@@ -132,8 +136,8 @@ class _TouchState extends State<_Touch> {
     if (!mounted || others.isEmpty || model.spots.lastOrNull == null || !model.spots.contains(spot)) return;
     say(
       context,
-      '"${spot.words}" is in ${count(others.length, 'more place')}',
-      action: 'Mark ${others.length == 1 ? 'it' : 'all'}',
+      l10n.alsoIn(others.length, spot.words),
+      action: others.length == 1 ? l10n.markIt : l10n.markAll,
       onAction: () => model.add(others),
     );
   }
@@ -214,7 +218,7 @@ class _BoxFrameState extends State<_BoxFrame> with WidgetsBindingObserver, Above
     final box = (_now ?? _box).inflate(4);
     final grab = Rect.fromCenter(center: box.center, width: max(44, box.width), height: max(44, box.height));
     Widget handle(Offset at, Alignment corner) =>
-        PickHandle(at: at, label: 'Resize', onStart: _begin, onDrag: (d) => _resize(corner, d), onEnd: _land);
+        PickHandle(at: at, label: l10n.resize, onStart: _begin, onDrag: (d) => _resize(corner, d), onEnd: _land);
     return Stack(
       children: [
         PickBorder(box),

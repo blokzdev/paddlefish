@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 
 import '../../engine/engine.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/feedback.dart';
 import '../../ui/labeled_slider.dart';
 import '../../ui/sheet.dart';
@@ -19,7 +20,7 @@ Future<void> addPageNumbers(BuildContext context, ViewerModel viewer) => _ask(
   viewer,
   PrintKind.numbers,
   (isThere) => _Numbers(viewer: viewer, isThere: isThere),
-  (added: 'Page numbers added', changed: 'Page numbers changed', removed: 'Page numbers removed'),
+  (added: l10n.pageNumbersAdded, changed: l10n.pageNumbersChanged, removed: l10n.pageNumbersRemoved),
 );
 
 /// Prints words across every page, or changes the ones we printed before.
@@ -28,7 +29,7 @@ Future<void> addWatermark(BuildContext context, ViewerModel viewer) => _ask(
   viewer,
   PrintKind.watermark,
   (isThere) => _Watermark(viewer: viewer, isThere: isThere),
-  (added: 'Watermark added', changed: 'Watermark changed', removed: 'Watermark removed'),
+  (added: l10n.watermarkAdded, changed: l10n.watermarkChanged, removed: l10n.watermarkRemoved),
 );
 
 /// Shows [sheet], which answers with the words for each page, and prints them. No words at all takes them off.
@@ -50,8 +51,8 @@ Future<void> _ask(
       : isThere
       ? done.changed
       : done.added;
-  final ok = await attemptSlowly(context, 'Updating pages', () async {
-    await session.print(kind == PrintKind.numbers ? 'Page numbers' : 'Watermark', kind, words);
+  final ok = await attemptSlowly(context, l10n.updatingPages, () async {
+    await session.print(kind == PrintKind.numbers ? l10n.pageNumbers : l10n.watermark, kind, words);
     return true;
   });
   if (ok != null && context.mounted) viewer.sayDone(context, said);
@@ -63,7 +64,7 @@ class _Remove extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      TextButton(onPressed: () => Navigator.pop(context, const <int, PrintedWords>{}), child: const Text('Remove'));
+      TextButton(onPressed: () => Navigator.pop(context, const <int, PrintedWords>{}), child: Text(l10n.remove));
 }
 
 enum _Format {
@@ -74,9 +75,9 @@ enum _Format {
 
   String of(int n, int last) => switch (this) {
     plain => '$n',
-    word => 'Page $n',
-    total => '$n of $last',
-    wordTotal => 'Page $n of $last',
+    word => l10n.pageNumber(n),
+    total => l10n.nOf('$n', last),
+    wordTotal => l10n.pageOf(n, last),
   };
 }
 
@@ -127,9 +128,9 @@ class _NumbersState extends State<_Numbers> {
     final viewer = widget.viewer, count = viewer.session.pageCount, words = _words;
     final shown = words.containsKey(viewer.page) ? viewer.page : words.keys.first;
     return SheetBody(
-      title: 'Page numbers',
+      title: l10n.pageNumbers,
       trailing: widget.isThere ? const _Remove() : null,
-      footer: FilledButton(onPressed: _finish, child: Text(widget.isThere ? 'Apply' : 'Add')),
+      footer: FilledButton(onPressed: _finish, child: Text(widget.isThere ? l10n.apply : l10n.add)),
       children: [
         _Preview(
           document: viewer.session.document,
@@ -139,13 +140,13 @@ class _NumbersState extends State<_Numbers> {
         ),
         const SizedBox(height: Gap.l),
         Segments(
-          options: const {false: 'Bottom', true: 'Top'},
+          options: {false: l10n.bottom, true: l10n.top},
           value: _top,
           onChanged: (v) => setState(() => _top = v),
         ),
         const SizedBox(height: Gap.s),
         Segments(
-          options: {0.0: 'Left', 0.5: 'Center', 1.0: 'Right'},
+          options: {0.0: l10n.left, 0.5: l10n.center, 1.0: l10n.right},
           value: _across,
           onChanged: (v) => setState(() => _across = v),
         ),
@@ -158,7 +159,7 @@ class _NumbersState extends State<_Numbers> {
         if (count > 1)
           SwitchListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: Gap.xs),
-            title: const Text('Skip first page'),
+            title: Text(l10n.skipFirstPage),
             value: _skipFirst,
             onChanged: (v) => setState(() => _skipFirst = v),
           ),
@@ -198,7 +199,7 @@ class _WatermarkState extends State<_Watermark> {
     final saved = _saved(widget.viewer, _style);
     _text.text = switch (saved['text']) {
       final String words when words.isNotEmpty => words,
-      _ => 'Confidential',
+      _ => l10n.confidential,
     };
     _slanted = saved['slanted'] != false;
     _color = inkColors.contains(saved['color']) ? saved['color'] as int : inkColors[1];
@@ -234,11 +235,11 @@ class _WatermarkState extends State<_Watermark> {
     return ListenableBuilder(
       listenable: _text,
       builder: (context, _) => SheetBody(
-        title: 'Watermark',
+        title: l10n.watermark,
         trailing: widget.isThere ? const _Remove() : null,
         footer: FilledButton(
           onPressed: _text.text.trim().isEmpty ? null : _finish,
-          child: Text(widget.isThere ? 'Apply' : 'Add'),
+          child: Text(widget.isThere ? l10n.apply : l10n.add),
         ),
         children: [
           _Preview(document: viewer.session.document, number: viewer.page, words: _words),
@@ -247,11 +248,11 @@ class _WatermarkState extends State<_Watermark> {
             controller: _text,
             maxLength: 60,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(hintText: 'Watermark text', counterText: ''),
+            decoration: InputDecoration(hintText: l10n.watermarkText, counterText: ''),
           ),
           const SizedBox(height: Gap.s),
           Segments(
-            options: const {true: 'Diagonal', false: 'Horizontal'},
+            options: {true: l10n.diagonal, false: l10n.horizontal},
             value: _slanted,
             onChanged: (v) => setState(() => _slanted = v),
           ),
@@ -266,7 +267,7 @@ class _WatermarkState extends State<_Watermark> {
             ),
           ),
           LabeledSlider(
-            label: 'Opacity',
+            label: l10n.opacity,
             value: _strength,
             min: _weakest,
             max: _strongest,

@@ -3,6 +3,9 @@
 /// Forms carry this in small scripts. We recognize the ones Acrobat writes itself, and never run any.
 library;
 
+import '../core/months.dart';
+import '../l10n/l10n.dart';
+
 /// What belongs in a text field.
 enum FieldHint { any, date, number, phone, email }
 
@@ -43,16 +46,23 @@ class FieldRules {
   final FieldTotal? total;
 
   static final _date = RegExp(r'''AFDate_\w+Ex\(\s*["']([^"']+)["']''');
-  static final _email = RegExp(r'\be-?mail\b|\bcorreo\b|\bcourriel\b', caseSensitive: false);
-  static final _phone = RegExp(r'\b(tele)?phone\b|\bmobile\b|\bfax\b|\btel[eé]f', caseSensitive: false);
-  static final _day = RegExp(r'^date\b|\bdate$|\bdate of\b|^fecha\b|^datum\b', caseSensitive: false);
+  static final _email = RegExp(r'\be-?(mail|posta?)\b|\bcorreo\b|\bcourriel\b|\bsurel\b', caseSensitive: false);
+  static final _phone = RegExp(
+    r'\b(tele)?phone\b|\bmobiel\b|\bmobile\b|\bfaks?\b|\bfax\b|\btel\b|\bt[eé]l[eéè](f|ph)|\bcellulare\b|\bcelular\b|\btelepon\b|'
+    r'\bmobil|\bhandy\b|\bkom[oó]rk',
+    caseSensitive: false,
+  );
+  static final _day = RegExp(
+    r'^date\b|\bdate$|\bdate of\b|^fecha\b|^data\b|^datum\b|datum$|^tanggal\b|^tarih|\btarihi?$',
+    caseSensitive: false,
+  );
   // "Firma" alone is a company in German, and a signature in Spanish and Italian.
   static final _signature = RegExp(
-    r'\bsignature\b|\bsign here\b|\bfirma del?\b|\bunterschrift\b|\bassinatura\b|\bhandtekening\b|\bunderskrift\b',
+    r'\bsignature\b|\bsign here\b|\bfirma del?\b|\bunterschrift\b|\bassinatura\b|\bhandtekening\b|\bunderskrift\b|\bpodpis\b|\btanda ?tangan\b|\bimza',
     caseSensitive: false,
   );
   static final _notSignature = RegExp(
-    r'\b(date|name|title|printed?|fecha|nombre|datum|nome|nom|naam|navn)\b',
+    r'\b(date|name|title|printed?|fecha|nombre|datum|data|nome|nom|naam|navn|nama|tanggal|tarihi?|nazwisko|ad[ıi]?)\b',
     caseSensitive: false,
   );
   static final _written = RegExp(
@@ -90,28 +100,36 @@ class FieldRules {
   }
 
   /// How a date is to be typed. Nobody knows what `mmm` stands for, so that is shown with a date.
-  String get dateHint => datePattern.contains('mmm') ? 'e.g. ${write(DateTime(2026, 1, 31))}' : datePattern;
+  String get dateHint => datePattern.contains('mmm') ? l10n.forExample(write(DateTime(2026, 1, 31))!) : datePattern;
 
   /// What seems wrong with an answer, in a few words. Null if nothing does. [counts] says that something adds it up.
   String? doubt(String written, {bool counts = false}) {
     if (written.trim().isEmpty) return null;
     if (hint == FieldHint.date && datePattern.isNotEmpty && read(written) == null) {
-      return datePattern.contains('mmm') ? 'Not a valid date' : 'Use $datePattern';
+      return datePattern.contains('mmm') ? l10n.notAValidDate : l10n.useFormat(datePattern);
     }
     if ((counts || hint == FieldHint.number) &&
         !RegExp(r'^[^\p{L}]*\d[^\p{L}]*\p{L}{0,3}$', unicode: true).hasMatch(written)) {
-      return 'Enter a number';
+      return l10n.enterANumber;
     }
     return null;
   }
 
   /// The day someone wrote, if it can be told.
   DateTime? read(String written) {
-    final parts = RegExp(r'\d+|[a-z]{3,}', caseSensitive: false).allMatches(written).map((m) => m[0]!.toLowerCase());
-    final order = RegExp('y+|m+|d+').allMatches(datePattern.isEmpty ? 'mm/dd/yyyy' : datePattern).map((m) => m[0]![0]);
-    if (parts.length != 3 || order.length != 3) return null;
-    final by = Map.fromIterables(order, parts), month = by['m']!;
-    final m = int.tryParse(month) ?? _months.indexWhere(month.startsWith) + 1;
+    final parts = RegExp(r'\d+|\p{L}{3,}', unicode: true).allMatches(written).map((m) => m[0]!).toList();
+    if (parts.length != 3) return null;
+    // Where the form leaves it open, a name is the month, four digits are the year, and the rest is as at home.
+    final names = parts.indexWhere((p) => p.startsWith(RegExp(r'\p{L}', unicode: true)));
+    final order = switch (datePattern) {
+      '' when parts.first.length == 4 => 'ymd',
+      '' when names == 0 || names < 0 && writesMonthFirst => 'mdy',
+      '' => 'dmy',
+      final p => RegExp('y+|m+|d+').allMatches(p).map((m) => m[0]![0]).join(),
+    };
+    if (order.length != 3) return null;
+    final by = Map.fromIterables(order.split(''), parts), month = by['m'] ?? '';
+    final m = int.tryParse(month) ?? _names.indexWhere((n) => n.hasMatch(month)) + 1;
     final d = int.tryParse(by['d'] ?? ''), y = int.tryParse(by['y'] ?? '');
     if (d == null || y == null || m < 1 || m > 12 || d < 1 || d > 31) return null;
     final year = y < 100 ? y + (y > DateTime.now().year % 100 + 20 ? 1900 : 2000) : y;
@@ -119,6 +137,7 @@ class FieldRules {
     return year < 1900 || year > 2100 || day.day != d ? null : day;
   }
 
+  static final _names = [for (final m in months) RegExp('^(?:$m)\$', caseSensitive: false, unicode: true)];
   static const _months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 }
 

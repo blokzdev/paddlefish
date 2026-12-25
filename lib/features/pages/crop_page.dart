@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 
+import '../../l10n/l10n.dart';
 import '../../ui/feedback.dart';
 import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
@@ -112,9 +113,9 @@ class _CropPageState extends State<CropPage> {
   Future<bool> _fit() async {
     final count = _session.pageCount, forAll = _which == _Which.all && count > 1;
     final found = forAll
-        ? await attemptInSteps(context, 'Checking all pages', (progress) async {
+        ? await attemptInSteps(context, l10n.checkingAllPages, (progress) async {
             final found = await _session.findPrint([for (var n = 1; n <= count; n++) n], (page) {
-              if (!progress.isStopped) progress.value = 'Page $page of $count';
+              if (!progress.isStopped) progress.value = l10n.pageOf(page, count);
               return !progress.isStopped;
             });
             return progress.isStopped ? null : (found,);
@@ -123,9 +124,9 @@ class _CropPageState extends State<CropPage> {
     if (found == null || !mounted) return false;
     final part = found.$1?.inflate(0.02).intersect(_whole);
     if (part == null) {
-      say(context, forAll ? 'These pages are empty.' : 'This page is empty.');
+      say(context, forAll ? l10n.thesePagesAreEmpty : l10n.thisPageIsEmpty);
     } else if (_isWhole(part)) {
-      say(context, forAll ? 'Some pages have no margins to trim.' : 'This page has no margins to trim.');
+      say(context, forAll ? l10n.somePagesNoMarginsTrim : l10n.thisPageNoMarginsTrim);
     }
     setState(() {
       _frame = part ?? _whole;
@@ -144,8 +145,8 @@ class _CropPageState extends State<CropPage> {
   Future<void> _crop() async {
     final pages = _which == _Which.all ? [for (var n = 1; n <= _session.pageCount; n++) n] : [_number];
     final frame = _frame;
-    final ok = await attemptSlowly(context, 'Cropping', () async {
-      await _session.edit('Crop', (doc) => _session.engine.crop(doc, pages, frame), pages: pages.toSet());
+    final ok = await attemptSlowly(context, l10n.cropping, () async {
+      await _session.edit(l10n.crop, (doc) => _session.engine.crop(doc, pages, frame), pages: pages.toSet());
       return true;
     });
     if (ok != null && mounted) Navigator.pop(context);
@@ -170,18 +171,18 @@ class _CropPageState extends State<CropPage> {
       backgroundColor: context.palette.desk,
       appBar: AppBar(
         leading: IconButton(
-          tooltip: 'Close',
+          tooltip: l10n.close,
           onPressed: () => Navigator.pop(context),
           icon: const Icon(Icons.close_rounded),
         ),
-        title: const Text('Crop'),
+        title: Text(l10n.crop),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: Gap.m),
             child: FilledButton(
               style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
               onPressed: ready ? _crop : null,
-              child: const Text('Crop'),
+              child: Text(l10n.crop),
             ),
           ),
         ],
@@ -197,9 +198,9 @@ class _CropPageState extends State<CropPage> {
                 if (trouble != null) {
                   return Notice(
                     icon: Icons.report_gmailerrorred_rounded,
-                    title: 'This page cannot be displayed',
+                    title: l10n.thisPageCannotDisplayed,
                     body: explain(trouble),
-                    actions: [FilledButton(onPressed: _open, child: const Text('Try again'))],
+                    actions: [FilledButton(onPressed: _open, child: Text(l10n.tryAgain))],
                   );
                 }
                 if (copy == null) return const Center(child: CircularProgressIndicator());
@@ -220,10 +221,8 @@ class _CropPageState extends State<CropPage> {
                       child: SizedBox.fromSize(
                         size: size,
                         child: Semantics(
-                          label: 'Page $_number',
-                          value:
-                              'Keeping ${(_frame.width * 100).round()}% of the width '
-                              'and ${(_frame.height * 100).round()}% of the height',
+                          label: l10n.pageNumber(_number),
+                          value: l10n.keeping((_frame.width * 100).round(), (_frame.height * 100).round()),
                           excludeSemantics: true,
                           child: Stack(
                             fit: StackFit.expand,
@@ -259,7 +258,7 @@ class _CropPageState extends State<CropPage> {
                       children: [
                         if (_session.pageCount > 1) ...[
                           Segments(
-                            options: const {_Which.this_: 'This page', _Which.all: 'All pages'},
+                            options: {_Which.this_: l10n.thisPage, _Which.all: l10n.allPages},
                             value: _which,
                             onChanged: _choose,
                           ),
@@ -272,7 +271,7 @@ class _CropPageState extends State<CropPage> {
                             TextButton.icon(
                               onPressed: copy == null ? null : _fit,
                               icon: const Icon(Icons.fit_screen_outlined),
-                              label: const Text('Trim margins'),
+                              label: Text(l10n.trimMargins),
                             ),
                             TextButton.icon(
                               onPressed: copy == null || _frame == _whole
@@ -282,12 +281,12 @@ class _CropPageState extends State<CropPage> {
                                       _isFitted = false;
                                     }),
                               icon: const Icon(Icons.crop_free_rounded),
-                              label: const Text('Reset'),
+                              label: Text(l10n.reset),
                             ),
                           ],
                         ),
                         Text(
-                          'Cropped content is hidden, not deleted. It can be restored here.',
+                          l10n.croppedContentHiddenNotDeleted,
                           style: context.text.bodySmall,
                           textAlign: TextAlign.center,
                         ),

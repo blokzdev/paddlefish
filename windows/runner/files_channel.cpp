@@ -60,7 +60,7 @@ void FilesChannel::ChoosePrinter(
   if (dialog.hDevMode) ::GlobalFree(dialog.hDevMode);
   if (dialog.hDevNames) ::GlobalFree(dialog.hDevNames);
   if (FAILED(shown)) {
-    result->Error("print", "No printer is set up on this computer.");
+    result->Error("print", "noPrinter");
     return;
   }
   if (dialog.dwResultAction != PD_RESULT_PRINT || !dialog.hDC) {

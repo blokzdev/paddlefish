@@ -10,6 +10,7 @@ import 'package:collection/collection.dart';
 import 'package:image/image.dart' as img;
 import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfRect;
 
+import '../l10n/l10n.dart';
 import 'fonts.dart' show Turn;
 import 'native.dart';
 import 'page_code.dart';
@@ -116,7 +117,7 @@ ScanPicture drawForReading(FPDF_DOCUMENT doc, int number, {int turns = 0}) => wi
   // Android's reader wants even sizes, and Windows' at least 40 pixels.
   final w = max(25, (upright.width * scale / 2).round()) * 2, h = max(25, (upright.height * scale / 2).round()) * 2;
   final bitmap = pdf.FPDFBitmap_Create(w, h, 0);
-  if (bitmap == nullptr) throw const EngineException('Not enough memory to read this page.');
+  if (bitmap == nullptr) throw EngineException(l10n.notEnoughMemoryReadPage);
   try {
     pdf.FPDFBitmap_FillRect(bitmap, 0, 0, w, h, 0xFFFFFFFF);
     pdf.FPDF_RenderPageBitmap(bitmap, page, 0, 0, w, h, turns & 3, 0);
@@ -181,7 +182,7 @@ Added addReadings({
   );
   odd.addAll(changed);
   if (odd.isNotEmpty && odd.length == readings.length) {
-    throw EngineException('Page ${odd.first.page} cannot be edited. No changes were made.');
+    throw EngineException(l10n.pageNotEditable(odd.first.page));
   }
   if (changed.isEmpty) return (words: words, pages: pages);
   final others = [

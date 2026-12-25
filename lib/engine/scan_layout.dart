@@ -5,6 +5,7 @@ import 'dart:math';
 
 import 'package:collection/collection.dart';
 
+import '../l10n/l10n.dart';
 import 'fonts.dart';
 import 'markup.dart';
 import 'native.dart';
@@ -100,10 +101,10 @@ List<PlacedWord> placeWords(
     final line = replaces == null ? (words.lastOrNull?.line ?? 0) : old[replaces].line;
     changedLines.add(line);
     if (text.runes.any(needsShaping)) {
-      throw const EngineException('This script is not supported. No changes were made.');
+      throw EngineException(l10n.thisScriptNotSupportedNo);
     }
     final drawn = DrawnWord.of(text, look, fonts);
-    if (drawn == null) throw EngineException('No font on this device contains "$text". No changes were made.');
+    if (drawn == null) throw EngineException(l10n.noFontHas(text));
     words.add(
       PlacedWord._(
         text,

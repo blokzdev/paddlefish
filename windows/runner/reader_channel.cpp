@@ -51,10 +51,8 @@ OcrEngine FindReader() {
 Outcome Read(const std::vector<uint8_t>& pixels, int width, int height) {
   const OcrEngine reader = FindReader();
   if (!reader) {
-    return {{},
-            "Windows has no text reader installed. Add a language with "
-            "\"Optical character recognition\" in Settings, under Time & "
-            "language."};
+    // The names are in SystemProblem in lib/core/files.dart, with their words.
+    return {{}, "noTextReader"};
   }
   const auto picture = SoftwareBitmap::CreateCopyFromBuffer(
       CryptographicBuffer::CreateFromByteArray(pixels),
@@ -131,7 +129,7 @@ ReaderChannel::ReaderChannel(flutter::BinaryMessenger* messenger, HWND window)
         winrt::init_apartment();
         outcome = Read(pixels, width, height);
       } catch (const winrt::hresult_error&) {
-        outcome.problem = "The text on this page could not be read.";
+        outcome.problem = "pageUnread";
       }
       {
         const std::lock_guard<std::mutex> hold(finished->lock);

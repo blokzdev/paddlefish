@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../l10n/l10n.dart';
 import '../../ui/sheet.dart';
 import '../markup/markup_dock.dart';
 import '../viewer/page_spot.dart';
@@ -26,19 +27,19 @@ Future<void> showEditMenu(ViewerModel viewer, Offset at, {EditPart? on}) async {
     width: 260,
     choices: [
       if (model.picks.length > 1)
-        SheetChoice(model.delete, Icons.delete_outline_rounded, 'Delete')
+        SheetChoice(model.delete, Icons.delete_outline_rounded, l10n.delete)
       else if (part?.text case final text?) ...[
-        if (text.canType) SheetChoice(() => model.startTyping(at: spot?.toPage(local)), Icons.edit_outlined, 'Edit'),
-        SheetChoice(() => model.options ? null : model.toggleOptions(), Icons.palette_outlined, 'Style'),
-        SheetChoice(model.delete, Icons.delete_outline_rounded, 'Delete'),
+        if (text.canType) SheetChoice(() => model.startTyping(at: spot?.toPage(local)), Icons.edit_outlined, l10n.edit),
+        SheetChoice(() => model.options ? null : model.toggleOptions(), Icons.palette_outlined, l10n.style),
+        SheetChoice(model.delete, Icons.delete_outline_rounded, l10n.delete),
       ] else if (part != null) ...[
-        SheetChoice(() => replacePicture(context, viewer, part), Icons.image_search_rounded, 'Replace'),
-        SheetChoice(model.turn, Icons.rotate_right_rounded, 'Rotate'),
-        SheetChoice(model.delete, Icons.delete_outline_rounded, 'Delete'),
+        SheetChoice(() => replacePicture(context, viewer, part), Icons.image_search_rounded, l10n.replace),
+        SheetChoice(model.turn, Icons.rotate_right_rounded, l10n.rotate),
+        SheetChoice(model.delete, Icons.delete_outline_rounded, l10n.delete),
       ] else ...[
-        if (spot != null) SheetChoice(() => model.startNew(spot, local), Icons.text_fields_rounded, 'Add text here'),
-        SheetChoice(() => addPicture(context, viewer, at: local), Icons.add_photo_alternate_outlined, 'Add picture'),
-        if (paper != null) SheetChoice(() => model.pick(paper), Icons.wallpaper_rounded, 'Select the page picture'),
+        if (spot != null) SheetChoice(() => model.startNew(spot, local), Icons.text_fields_rounded, l10n.addTextHere),
+        SheetChoice(() => addPicture(context, viewer, at: local), Icons.add_photo_alternate_outlined, l10n.addPicture),
+        if (paper != null) SheetChoice(() => model.pick(paper), Icons.wallpaper_rounded, l10n.selectThePagePicture),
       ],
     ],
   );

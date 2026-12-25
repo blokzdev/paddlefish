@@ -11,10 +11,11 @@ import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 
 import '../../core/settings.dart';
 import '../../engine/engine.dart' show MarkupType;
-import '../document/session.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/feedback.dart';
 import '../../ui/keys.dart';
 import '../../ui/tokens.dart';
+import '../document/session.dart';
 import '../edit/edit_layer.dart';
 import '../edit/edit_menu.dart';
 import '../fill/form_layer.dart';
@@ -273,7 +274,7 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
               ),
               errorBannerBuilder: (context, error, _, _) => Notice(
                 icon: Icons.report_gmailerrorred_rounded,
-                title: 'This page cannot be displayed',
+                title: l10n.thisPageCannotDisplayed,
                 body: explain(error),
               ),
             ),

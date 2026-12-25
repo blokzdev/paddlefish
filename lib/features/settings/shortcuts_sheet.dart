@@ -1,72 +1,80 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../l10n/l10n.dart';
+import '../../ui/keys.dart';
 import '../../ui/scrolls_by_key.dart';
 import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
 
-const _shortcuts = {
-  'Documents': {
-    'Open a PDF': 'Ctrl O',
-    'Create PDF': 'Ctrl N',
-    'Save': 'Ctrl S',
-    'Save a copy': 'Ctrl Shift S',
-    'Print': 'Ctrl P',
-    'Close the document': 'Ctrl W',
+/// By group: what each does, and the keys.
+Map<String, Map<String, String>> get _shortcuts => {
+  l10n.documents: {
+    l10n.openAPdf: 'Ctrl O',
+    l10n.createPdf: 'Ctrl N',
+    l10n.save: 'Ctrl S',
+    l10n.saveACopy: 'Ctrl Shift S',
+    l10n.print: 'Ctrl P',
+    l10n.closeTheDocument: 'Ctrl W',
   },
-  'Navigation': {
-    'Next and previous screen': 'Space, Shift Space',
-    'Next and previous page': 'Ctrl PgDn, Ctrl PgUp',
-    'First and last page': 'Home, End',
-    'Go to page': 'Ctrl G',
-    'Previous view': 'Alt ←',
-    'Search': 'Ctrl F',
-    'Next and previous match': 'F3, Shift F3',
-    'Add bookmark': 'Ctrl B',
-    'Open context menu': 'Shift F10',
-    'Switch between page and toolbars': 'F6',
+  l10n.navigation: {
+    l10n.nextAndPreviousScreen: 'Space, Shift Space',
+    l10n.nextAndPreviousPage: 'Ctrl PgDn, Ctrl PgUp',
+    l10n.firstAndLastPage: 'Home, End',
+    l10n.goToPage: 'Ctrl G',
+    l10n.previousView: 'Alt ←',
+    l10n.search: 'Ctrl F',
+    l10n.nextAndPreviousMatch: 'F3, Shift F3',
+    l10n.addBookmark: 'Ctrl B',
+    l10n.openContextMenu: 'Shift F10',
+    l10n.switchBetweenPageToolbars: 'F6',
   },
-  'Zoom': {'Zoom in and out': 'Ctrl +, Ctrl −', 'Fit page': 'Ctrl 0', 'Actual size': 'Ctrl 1', 'Fit width': 'Ctrl 2'},
-  'Editing': {
-    'Undo': 'Ctrl Z',
-    'Redo': 'Ctrl Y',
-    'Copy text or annotation': 'Ctrl C',
-    'Paste annotation': 'Ctrl V',
-    'Move annotation': 'Arrows',
-    'Move further': 'Shift and arrows',
-    'Delete annotation': 'Delete',
+  l10n.zoom: {
+    l10n.zoomInAndOut: 'Ctrl +, Ctrl −',
+    l10n.fitPage: 'Ctrl 0',
+    l10n.actualSize: 'Ctrl 1',
+    l10n.fitWidth: 'Ctrl 2',
   },
-  'Edit text and pictures': {
-    'Select several': 'Shift click',
-    'Next and previous text': 'Tab, Shift Tab',
-    'Edit selected text': 'Enter',
-    'Bold and italic': 'Ctrl B, Ctrl I',
-    'Finish typing': 'Esc',
-    'Move selection': 'Arrows',
+  l10n.editing: {
+    l10n.undo: 'Ctrl Z',
+    l10n.redo: 'Ctrl Y',
+    l10n.copyTextOrAnnotation: 'Ctrl C',
+    l10n.pasteAnnotation: 'Ctrl V',
+    l10n.moveAnnotation: 'Arrows',
+    l10n.moveFurther: 'Shift Arrows',
+    l10n.deleteAnnotation: 'Delete',
   },
-  'Organize pages': {
-    'Move between pages': 'Arrows, Home, End',
-    'Select a page': 'Space',
-    'Select a range': 'Shift and arrows, Shift click',
-    'Select all': 'Ctrl A',
-    'Rotate right and left': 'Ctrl R, Ctrl Shift R',
-    'Done': 'Ctrl S',
-    'Delete': 'Delete',
+  l10n.editTextAndPictures: {
+    l10n.selectSeveral: 'Shift Click',
+    l10n.nextAndPreviousText: 'Tab, Shift Tab',
+    l10n.editSelectedText: 'Enter',
+    l10n.boldAndItalic: 'Ctrl B, Ctrl I',
+    l10n.finishTyping: 'Esc',
+    l10n.moveSelection: 'Arrows',
   },
-  'Forms': {'Next and previous field': 'Tab, Shift Tab', 'Check, choose or sign': 'Space', 'Leave a field': 'Esc'},
+  l10n.organizePages: {
+    l10n.moveBetweenPages: 'Arrows, Home, End',
+    l10n.selectAPage: 'Space',
+    l10n.selectARange: 'Shift Arrows, Shift Click',
+    l10n.selectAll: 'Ctrl A',
+    l10n.rotateRightAndLeft: 'Ctrl R, Ctrl Shift R',
+    l10n.done: 'Ctrl S',
+    l10n.delete: 'Delete',
+  },
+  l10n.forms: {l10n.nextAndPreviousField: 'Tab, Shift Tab', l10n.checkChooseOrSign: 'Space', l10n.leaveAField: 'Esc'},
 };
 
 Future<void> showShortcuts(BuildContext context) => showSheet<void>(
   context,
   builder: (context) => SheetBody(
-    title: 'Keyboard shortcuts',
+    title: l10n.keyboardShortcuts,
     children: [
       ScrollsByKey(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final MapEntry(key: group, value: keys) in _shortcuts.entries) ...[
+            for (final (i, MapEntry(key: group, value: keys)) in _shortcuts.entries.indexed) ...[
               Padding(
-                padding: EdgeInsets.only(top: group == _shortcuts.keys.first ? 0 : Gap.l, bottom: Gap.xs),
+                padding: EdgeInsets.only(top: i == 0 ? 0 : Gap.l, bottom: Gap.xs),
                 child: GroupTitle(group),
               ),
               for (final MapEntry(key: does, value: keys) in keys.entries)
@@ -77,7 +85,7 @@ Future<void> showShortcuts(BuildContext context) => showSheet<void>(
                       children: [
                         Expanded(child: Text(does, style: context.text.bodyMedium)),
                         const SizedBox(width: Gap.m),
-                        Text(keys, style: context.text.labelMedium!.copyWith(color: context.palette.quiet)),
+                        Text(keyNames(keys), style: context.text.labelMedium!.copyWith(color: context.palette.quiet)),
                       ],
                     ),
                   ),

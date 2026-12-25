@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/settings.dart';
 import '../../engine/engine.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/feedback.dart';
 import '../../ui/takes_focus.dart';
 import '../../ui/tokens.dart';
@@ -149,7 +150,7 @@ class _DrawSurfaceState extends State<_DrawSurface> {
       if (viewer.form.fieldAt(s.at) case final field? when fillWith(context, viewer, tool, field)) return;
     }
     if (s.travelled > 40 && s.kind == PointerDeviceKind.touch && viewer.settings.isNews('two fingers')) {
-      say(context, 'Use two fingers to move or zoom the page.');
+      say(context, l10n.useTwoFingersMoveZoom);
     }
     switch (tool) {
       case MarkTool.eraser:
@@ -267,7 +268,7 @@ class _DrawSurfaceState extends State<_DrawSurface> {
       Rect.fromLTWH(at.dx - textBoxPadding * zoom, at.dy - size.height / 2, size.width, size.height),
     );
     model.take(null);
-    await model.add(await model.fitText(base.copyWith(rect: spot.boxToPage(box))), label: 'Date', pick: true);
+    await model.add(await model.fitText(base.copyWith(rect: spot.boxToPage(box))), label: l10n.date, pick: true);
   }
 
   Future<void> _placeNote(PageSpot spot, Offset at) async {
@@ -481,16 +482,16 @@ class _PickedFrameState extends State<_PickedFrame> with WidgetsBindingObserver,
             onMenu: (at) => showPageMenu(viewer, at),
           ),
         if (m.type.isLine) ...[
-          handle(spot.point(m.strokes.first.first), 'Move start', (d) => _moveEnd(0, d)),
-          handle(spot.point(m.strokes.first.last), 'Move end', (d) => _moveEnd(mark.strokes.first.length - 1, d)),
+          handle(spot.point(m.strokes.first.first), l10n.moveStart, (d) => _moveEnd(0, d)),
+          handle(spot.point(m.strokes.first.last), l10n.moveEnd, (d) => _moveEnd(mark.strokes.first.length - 1, d)),
         ] else if (m.type == MarkupType.text)
-          handle(box.centerRight, 'Change width', (d) => _resize(Alignment.centerRight, d), isBar: true)
+          handle(box.centerRight, l10n.changeWidth, (d) => _resize(Alignment.centerRight, d), isBar: true)
         else if (m.type.canResize && isSmall)
           // Handles on every corner would bury something this small, so one stands beside it.
-          handle(grab.bottomRight + const Offset(8, 8), 'Resize', (d) => _resize(Alignment.bottomRight, d))
+          handle(grab.bottomRight + const Offset(8, 8), l10n.resize, (d) => _resize(Alignment.bottomRight, d))
         else if (m.type.canResize)
           for (final c in const [Alignment.topLeft, Alignment.topRight, Alignment.bottomLeft, Alignment.bottomRight])
-            handle(c.withinRect(box), 'Resize', (d) => _resize(c, d)),
+            handle(c.withinRect(box), l10n.resize, (d) => _resize(c, d)),
       ],
     );
   }

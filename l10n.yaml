@@ -1,0 +1,8 @@
+# Everything the app says, one file per language. See "Languages" in docs/ARCHITECTURE.md.
+arb-dir: lib/l10n
+template-arb-file: app_en.arb
+output-localization-file: gen.dart
+output-dir: lib/l10n/gen
+output-class: L10n
+nullable-getter: false
+untranslated-messages-file: build/untranslated.json

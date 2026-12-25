@@ -2,22 +2,30 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart' show ThemeMode;
 import 'package:shared_preferences/shared_preferences.dart';
 
-enum PageLayout {
-  scroll('Continuous'),
-  single('Single page'),
-  spread('Two pages');
+import '../l10n/l10n.dart';
 
-  const PageLayout(this.label);
-  final String label;
+enum PageLayout {
+  scroll,
+  single,
+  spread;
+
+  String get label => switch (this) {
+    scroll => l10n.continuous,
+    single => l10n.singlePage,
+    spread => l10n.twoPages,
+  };
 }
 
 enum PageTone {
-  paper('White'),
-  sepia('Sepia'),
-  night('Dark');
+  paper,
+  sepia,
+  night;
 
-  const PageTone(this.label);
-  final String label;
+  String get label => switch (this) {
+    paper => l10n.white,
+    sepia => l10n.sepia,
+    night => l10n.dark,
+  };
 }
 
 /// Choices that apply everywhere. Saved as soon as they change.
@@ -42,6 +50,14 @@ class Settings extends ChangeNotifier {
 
   ThemeMode get theme => _enum('theme', ThemeMode.values);
   set theme(ThemeMode v) => _set('theme', v.name);
+
+  /// One of the tags in [languages], or null for the device's own language.
+  String? get language => _prefs.getString('language');
+  set language(String? v) {
+    if (v != null) return _set('language', v);
+    _prefs.remove('language');
+    notifyListeners();
+  }
 
   PageLayout get layout => _enum('layout', PageLayout.values);
   set layout(PageLayout v) => _set('layout', v.name);

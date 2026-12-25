@@ -4,31 +4,51 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/settings.dart';
 import '../../engine/engine.dart';
+import '../../l10n/l10n.dart';
 
 /// Tools that leave marks on a page. Tools in the same [group] share a place in the dock.
 enum MarkTool {
-  highlight(Icons.border_color_rounded, 'Highlight', ToolGroup.words, MarkupType.highlight),
-  underline(Icons.format_underlined_rounded, 'Underline', ToolGroup.words, MarkupType.underline),
-  strikeout(Icons.format_strikethrough_rounded, 'Strike', ToolGroup.words, MarkupType.strikeout),
-  squiggly(Icons.waves_rounded, 'Squiggle', ToolGroup.words, MarkupType.squiggly),
-  pen(Icons.draw_rounded, 'Pen', ToolGroup.draw, MarkupType.pen),
-  marker(Icons.brush_rounded, 'Marker', ToolGroup.draw, MarkupType.marker),
-  eraser(Icons.auto_fix_normal_rounded, 'Eraser', ToolGroup.draw, null),
-  rectangle(Icons.crop_square_rounded, 'Box', ToolGroup.shapes, MarkupType.rectangle),
-  ellipse(Icons.circle_outlined, 'Oval', ToolGroup.shapes, MarkupType.ellipse),
-  line(Icons.horizontal_rule_rounded, 'Line', ToolGroup.shapes, MarkupType.line),
-  arrow(Icons.north_east_rounded, 'Arrow', ToolGroup.shapes, MarkupType.arrow),
-  text(Icons.text_fields_rounded, 'Text', ToolGroup.text, MarkupType.text),
-  note(Icons.add_comment_outlined, 'Comment', ToolGroup.note, MarkupType.note),
-  tick(Icons.check_rounded, 'Check', ToolGroup.ticks, MarkupType.pen),
-  cross(Icons.close_rounded, 'X', ToolGroup.ticks, MarkupType.pen),
-  dot(Icons.circle, 'Dot', ToolGroup.ticks, MarkupType.pen),
-  date(Icons.today_rounded, 'Date', ToolGroup.date, MarkupType.text),
-  sign(Icons.gesture_rounded, 'Sign', ToolGroup.sign, MarkupType.signature);
+  highlight(Icons.border_color_rounded, ToolGroup.words, MarkupType.highlight),
+  underline(Icons.format_underlined_rounded, ToolGroup.words, MarkupType.underline),
+  strikeout(Icons.format_strikethrough_rounded, ToolGroup.words, MarkupType.strikeout),
+  squiggly(Icons.waves_rounded, ToolGroup.words, MarkupType.squiggly),
+  pen(Icons.draw_rounded, ToolGroup.draw, MarkupType.pen),
+  marker(Icons.brush_rounded, ToolGroup.draw, MarkupType.marker),
+  eraser(Icons.auto_fix_normal_rounded, ToolGroup.draw, null),
+  rectangle(Icons.crop_square_rounded, ToolGroup.shapes, MarkupType.rectangle),
+  ellipse(Icons.circle_outlined, ToolGroup.shapes, MarkupType.ellipse),
+  line(Icons.horizontal_rule_rounded, ToolGroup.shapes, MarkupType.line),
+  arrow(Icons.north_east_rounded, ToolGroup.shapes, MarkupType.arrow),
+  text(Icons.text_fields_rounded, ToolGroup.text, MarkupType.text),
+  note(Icons.add_comment_outlined, ToolGroup.note, MarkupType.note),
+  tick(Icons.check_rounded, ToolGroup.ticks, MarkupType.pen),
+  cross(Icons.close_rounded, ToolGroup.ticks, MarkupType.pen),
+  dot(Icons.circle, ToolGroup.ticks, MarkupType.pen),
+  date(Icons.today_rounded, ToolGroup.date, MarkupType.text),
+  sign(Icons.gesture_rounded, ToolGroup.sign, MarkupType.signature);
 
-  const MarkTool(this.icon, this.label, this.group, this.type);
+  const MarkTool(this.icon, this.group, this.type);
   final IconData icon;
-  final String label;
+  String get label => switch (this) {
+    highlight => l10n.highlight,
+    underline => l10n.underline,
+    strikeout => l10n.strike,
+    squiggly => l10n.squiggle,
+    pen => l10n.pen,
+    marker => l10n.marker,
+    eraser => l10n.eraser,
+    rectangle => l10n.box,
+    ellipse => l10n.oval,
+    line => l10n.line,
+    arrow => l10n.arrow,
+    text => l10n.text,
+    note => l10n.comment,
+    tick => l10n.checkMark,
+    cross => l10n.cross,
+    dot => l10n.dot,
+    date => l10n.date,
+    sign => l10n.sign,
+  };
   final ToolGroup group;
 
   /// What it draws. Null for the eraser.
@@ -39,17 +59,25 @@ enum MarkTool {
 }
 
 enum ToolGroup {
-  words('Highlight'),
-  draw('Draw'),
-  shapes('Shapes'),
-  text('Text'),
-  note('Comment'),
-  ticks('Check'),
-  date('Date'),
-  sign('Sign');
+  words,
+  draw,
+  shapes,
+  text,
+  note,
+  ticks,
+  date,
+  sign;
 
-  const ToolGroup(this.label);
-  final String label;
+  String get label => switch (this) {
+    words => l10n.highlight,
+    draw => l10n.draw,
+    shapes => l10n.shapes,
+    text => l10n.text,
+    note => l10n.comment,
+    ticks => l10n.checkMark,
+    date => l10n.date,
+    sign => l10n.sign,
+  };
 
   /// The groups offered while marking up. The rest belong to filling in a form.
   static const markup = [words, draw, shapes, text, note];
@@ -157,22 +185,22 @@ const inkColors = [0x1B2A30, 0xD33A2C, 0x1D5FBF, 0x1F7A4D, 0xE07B1A, 0x7A3FB8, 0
 
 const signatureInks = [0x14213D, 0x1D3FA8];
 
-const _names = {
-  0x14213D: 'Black',
-  0x1D3FA8: 'Blue',
-  0xFFD84D: 'Yellow',
-  0x8FE388: 'Light green',
-  0x7CD5F5: 'Light blue',
-  0xFF9EC4: 'Pink',
-  0xFFB35C: 'Light orange',
-  0xC7A6FF: 'Lilac',
-  0x1B2A30: 'Black',
-  0xD33A2C: 'Red',
-  0x1D5FBF: 'Blue',
-  0x1F7A4D: 'Green',
-  0xE07B1A: 'Orange',
-  0x7A3FB8: 'Purple',
-  0x7B8A90: 'Gray',
-  0xFFFFFF: 'White',
+String colorName(int color) => switch (color) {
+  0x14213D => l10n.black,
+  0x1D3FA8 => l10n.blue,
+  0xFFD84D => l10n.yellow,
+  0x8FE388 => l10n.lightGreen,
+  0x7CD5F5 => l10n.lightBlue,
+  0xFF9EC4 => l10n.pink,
+  0xFFB35C => l10n.lightOrange,
+  0xC7A6FF => l10n.lilac,
+  0x1B2A30 => l10n.black,
+  0xD33A2C => l10n.red,
+  0x1D5FBF => l10n.blue,
+  0x1F7A4D => l10n.green,
+  0xE07B1A => l10n.orange,
+  0x7A3FB8 => l10n.purple,
+  0x7B8A90 => l10n.gray,
+  0xFFFFFF => l10n.white,
+  _ => l10n.color,
 };
-String colorName(int color) => _names[color] ?? 'Color';

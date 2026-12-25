@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/settings.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/feedback.dart';
 import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
@@ -15,17 +16,17 @@ class Stamp {
 }
 
 const _green = 0x1F7A4D, _red = 0xC4321F, _blue = 0x1D5FBF;
-const _stamps = [
-  Stamp('Approved', _green),
-  Stamp('Rejected', _red),
-  Stamp('Draft', _blue),
-  Stamp('Final', _green),
-  Stamp('Confidential', _red),
-  Stamp('Urgent', _red),
-  Stamp('Reviewed', _blue),
-  Stamp('Paid', _green),
-  Stamp('Copy', _blue),
-  Stamp('Void', _red),
+List<Stamp> get _stamps => [
+  Stamp(l10n.stampApproved, _green),
+  Stamp(l10n.stampRejected, _red),
+  Stamp(l10n.stampDraft, _blue),
+  Stamp(l10n.stampFinal, _green),
+  Stamp(l10n.confidential, _red),
+  Stamp(l10n.stampUrgent, _red),
+  Stamp(l10n.stampReviewed, _blue),
+  Stamp(l10n.stampPaid, _green),
+  Stamp(l10n.stampCopy, _blue),
+  Stamp(l10n.stampVoid, _red),
 ];
 
 /// Lets the reader pick a stamp or write their own, which is kept for next time.
@@ -33,7 +34,7 @@ Future<Stamp?> pickStamp(BuildContext context, Settings settings) async {
   final picked = await showSheet<Stamp>(
     context,
     builder: (context) => SheetBody(
-      title: 'Stamp',
+      title: l10n.stamp,
       children: [
         Wrap(
           spacing: Gap.m,
@@ -64,13 +65,13 @@ Future<Stamp?> pickStamp(BuildContext context, Settings settings) async {
           style: TextButton.styleFrom(alignment: Alignment.centerLeft, padding: EdgeInsets.zero),
           onPressed: () => Navigator.pop(context, const Stamp('', _blue)),
           icon: const Icon(Icons.edit_outlined),
-          label: const Text('Custom stamp'),
+          label: Text(l10n.customStamp),
         ),
       ],
     ),
   );
   if (picked == null || picked.words.isNotEmpty || !context.mounted) return picked;
-  final words = await askText(context, title: 'Custom stamp', action: 'Use', hint: 'Received');
+  final words = await askText(context, title: l10n.customStamp, action: l10n.use, hint: l10n.received);
   if (words == null || words.trim().isEmpty) return null;
   settings.keepStamp(words.trim());
   return Stamp(words.trim(), _blue);
@@ -96,7 +97,7 @@ class _StampPainter extends CustomPainter {
 
   static TextPainter _words(Stamp s, double height) => TextPainter(
     text: TextSpan(
-      text: s.words.toUpperCase(),
+      text: inCapitals(s.words),
       style: TextStyle(
         fontFamily: 'Bricolage Grotesque',
         fontWeight: FontWeight.w700,

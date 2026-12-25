@@ -2,6 +2,7 @@ import 'package:flutter/semantics.dart' show SemanticsProperties;
 import 'package:material_ui/material_ui.dart';
 
 import '../../engine/engine.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/tokens.dart';
 import '../viewer/page_spot.dart';
 import '../viewer/viewer_model.dart';
@@ -90,8 +91,8 @@ class _Outlines extends CustomPainter {
     }
 
     return [
-      for (final t in parts.texts) ?describe(t.rect, 'Text: ${t.text}', EditPart(spot.number, text: t)),
-      for (final p in parts.pictures) ?describe(p.rect, 'Picture', EditPart(spot.number, picture: p)),
+      for (final t in parts.texts) ?describe(t.rect, l10n.textReads(t.text), EditPart(spot.number, text: t)),
+      for (final p in parts.pictures) ?describe(p.rect, l10n.picture, EditPart(spot.number, picture: p)),
     ];
   };
 

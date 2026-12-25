@@ -8,6 +8,7 @@ import '../../core/files.dart';
 import '../../core/services.dart';
 import '../../engine/engine.dart';
 import '../../engine/pictures.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/dock.dart';
 import '../../ui/feedback.dart';
 import '../../ui/sheet.dart';
@@ -31,11 +32,11 @@ class MarkupDock extends StatelessWidget {
         id: 'typing',
         above: model.options ? StyleOptions(model: model) : null,
         children: [
-          DockButton(icon: Dock.doneIcon, label: 'Done', selected: true, onPressed: model.finishText),
+          DockButton(icon: Dock.doneIcon, label: l10n.done, selected: true, onPressed: model.finishText),
           const DockDivider(),
           DockButton(
             icon: Icons.palette_outlined,
-            label: 'Style',
+            label: l10n.style,
             selected: model.options,
             onPressed: model.toggleOptions,
           ),
@@ -70,7 +71,7 @@ class MarkupDock extends StatelessWidget {
           ),
         DockButton(
           icon: Icons.add_photo_alternate_outlined,
-          label: 'Insert',
+          label: l10n.insert,
           onOpen: (at) => _insert(context, viewer, from: at),
         ),
       ],
@@ -90,7 +91,7 @@ class MarkupDock extends StatelessWidget {
           : null,
       children: [
         if (m.type == MarkupType.text)
-          DockButton(icon: Icons.edit_outlined, label: 'Edit', onPressed: () => model.startText(m, existing: true))
+          DockButton(icon: Icons.edit_outlined, label: l10n.edit, onPressed: () => model.startText(m, existing: true))
         else if (m.type != MarkupType.stamp)
           DockButton(
             icon: _isTheirs(viewer, m)
@@ -99,22 +100,22 @@ class MarkupDock extends StatelessWidget {
                 ? Icons.add_comment_outlined
                 : Icons.edit_outlined,
             label: _isTheirs(viewer, m)
-                ? 'Reply'
+                ? l10n.reply
                 : m.text.isEmpty
-                ? 'Comment'
-                : 'Edit',
+                ? l10n.comment
+                : l10n.edit,
             onPressed: () => editComment(context, viewer, m),
           ),
         if (styled)
           DockButton(
             icon: Icons.palette_outlined,
-            label: 'Style',
+            label: l10n.style,
             selected: model.options,
             onPressed: model.toggleOptions,
           ),
         if (m.isRebuildable && m.type.canMove)
-          DockButton(icon: Icons.copy_rounded, label: 'Duplicate', onPressed: () => model.duplicate(m)),
-        DockButton(icon: Icons.delete_outline_rounded, label: 'Delete', onPressed: () => model.delete([m])),
+          DockButton(icon: Icons.copy_rounded, label: l10n.duplicate, onPressed: () => model.duplicate(m)),
+        DockButton(icon: Icons.delete_outline_rounded, label: l10n.delete, onPressed: () => model.delete([m])),
       ],
     );
   }
@@ -124,10 +125,10 @@ class MarkupDock extends StatelessWidget {
     final choice = await showChoices<String>(
       context,
       from: from,
-      title: 'Insert',
-      choices: const [
-        SheetChoice('picture', Icons.image_outlined, 'Picture', detail: 'From this device'),
-        SheetChoice('stamp', Icons.approval_outlined, 'Stamp', detail: 'Approved, Draft, Paid and more'),
+      title: l10n.insert,
+      choices: [
+        SheetChoice('picture', Icons.image_outlined, l10n.picture, detail: l10n.fromThisDevice),
+        SheetChoice('stamp', Icons.approval_outlined, l10n.stamp, detail: l10n.approvedDraftPaidMore),
       ],
     );
     if (!context.mounted || choice == null) return;
@@ -187,22 +188,22 @@ List<SheetChoice<Function()>> markChoices(BuildContext context, ViewerModel view
   final model = viewer.markup;
   return [
     if (m.type == MarkupType.text)
-      SheetChoice(() => model.startText(m, existing: true), Icons.edit_outlined, 'Edit text')
+      SheetChoice(() => model.startText(m, existing: true), Icons.edit_outlined, l10n.editText)
     else if (m.type != MarkupType.stamp)
       SheetChoice(
         () => editComment(context, viewer, m),
         Icons.comment_outlined,
         _isTheirs(viewer, m)
-            ? 'Reply'
+            ? l10n.reply
             : m.type == MarkupType.note
-            ? 'Edit comment'
+            ? l10n.editComment
             : m.text.isEmpty
-            ? 'Add comment'
-            : 'Edit comment',
+            ? l10n.addComment
+            : l10n.editComment,
       ),
-    if (_hasStyle(m)) SheetChoice(model.showOptions, Icons.palette_outlined, 'Change style'),
-    if (m.isRebuildable && m.type.canMove) SheetChoice(() => model.duplicate(m), Icons.copy_rounded, 'Duplicate'),
-    SheetChoice(() => model.delete([m]), Icons.delete_outline_rounded, 'Delete'),
+    if (_hasStyle(m)) SheetChoice(model.showOptions, Icons.palette_outlined, l10n.changeStyle),
+    if (m.isRebuildable && m.type.canMove) SheetChoice(() => model.duplicate(m), Icons.copy_rounded, l10n.duplicate),
+    SheetChoice(() => model.delete([m]), Icons.delete_outline_rounded, l10n.delete),
   ];
 }
 
@@ -215,9 +216,12 @@ bool _isTheirs(ViewerModel viewer, Markup m) => m.author.isNotEmpty && m.author 
 /// Adds the reader's answer below what someone else wrote, where every PDF app shows it.
 Future<void> _reply(BuildContext context, ViewerModel viewer, Markup m) async {
   final me = viewer.settings.author;
-  final said = await askComment(context, title: 'Reply', note: m.text.isEmpty ? m.author : '${m.author}: ${m.text}');
+  final said = await askComment(context, title: l10n.reply, note: m.text.isEmpty ? m.author : '${m.author}: ${m.text}');
   if (said.isEmpty) return;
-  await viewer.markup.comment(m, [if (m.text.isNotEmpty) m.text, '${me.isEmpty ? 'Reply' : me}: $said'].join('\n\n'));
+  await viewer.markup.comment(
+    m,
+    [if (m.text.isNotEmpty) m.text, '${me.isEmpty ? l10n.reply : me}: $said'].join('\n\n'),
+  );
 }
 
 /// Asks for a picture from this device. Null if the user backed out or it can't be read, which they've been told.
@@ -228,7 +232,7 @@ Future<Picture?> choosePicture(BuildContext context) => attempt<Picture?>(contex
   final path = services.folders.workFile();
   await services.files.fetch(sources.first, path);
   final picture = await preparePicture(await File(path).readAsBytes());
-  if (picture == null) throw const EngineException('This picture format is not supported.');
+  if (picture == null) throw EngineException(l10n.thisPictureFormatNotSupported);
   return picture;
 });
 

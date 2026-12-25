@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../engine/engine.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/keys.dart';
 import '../../ui/tokens.dart';
 import '../viewer/page_spot.dart';
@@ -293,7 +294,7 @@ class _PartFramesState extends State<PartFrames> with WidgetsBindingObserver, Ab
         PickHandle(
           // Clear of the last letters.
           at: onLeft ? frame.centerLeft - const Offset(7, 0) : frame.centerRight + const Offset(7, 0),
-          label: 'Change width',
+          label: l10n.changeWidth,
           isBar: true,
           onStart: () => _hold(widens: true),
           onDrag: (d) => _widen(text.align, d),
@@ -303,7 +304,7 @@ class _PartFramesState extends State<PartFrames> with WidgetsBindingObserver, Ab
         for (final c in const [Alignment.topLeft, Alignment.topRight, Alignment.bottomLeft, Alignment.bottomRight])
           PickHandle(
             at: c.withinRect(frame),
-            label: 'Resize',
+            label: l10n.resize,
             onStart: _hold,
             onDrag: (d) => _resize(c, d),
             onEnd: () => _land((_, to) => model.resize(spot!.boxToPage(to))),
