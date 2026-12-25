@@ -199,6 +199,14 @@ void main() {
     await press(LogicalKeyboardKey.escape);
     expect(edit.picks, isEmpty);
     await stage.shot('edit_desktop');
+    // Tab leads to the first text without a click, and Enter into its words.
+    await press(LogicalKeyboardKey.tab);
+    expect(edit.picks, hasLength(1));
+    final first = edit.picks.single;
+    await press(LogicalKeyboardKey.enter);
+    expect(edit.typing?.text, first.text?.text);
+    await press(LogicalKeyboardKey.escape);
+    await press(LogicalKeyboardKey.escape);
 
     // Several at once, by the keys everyone knows. Arrows move them, and all of that is one step back.
     await tester.sendKeyDownEvent(LogicalKeyboardKey.shift);

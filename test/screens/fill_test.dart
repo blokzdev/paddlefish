@@ -35,7 +35,7 @@ void main() {
 
     await stage.tapText('Fill & sign');
     await stage.shot('fill');
-    await stage.tapText('Fields');
+    await stage.tapText('Next field');
     await stage.type('Zoë Marchetti');
     await stage.shot('fill_typing');
     expect(find.text('Full name'), findsOneWidget);
@@ -113,11 +113,11 @@ void main() {
     await stage.tapText('Tools');
     await stage.tapText('Flatten');
     await stage.settle(1200);
-    expect(find.text('Fields'), findsNothing);
+    expect(find.text('Next field'), findsNothing);
     await stage.shot('flattened');
     await stage.tapTip('Undo: flatten');
     await stage.settle(1200);
-    expect(find.text('Fields'), findsOneWidget);
+    expect(find.text('Next field'), findsOneWidget);
   });
 
   testWidgets('goes through a form with the keyboard alone', variant: windows, (tester) async {
@@ -146,7 +146,7 @@ void main() {
     await stage.type('AB12345678');
     await stage.settle();
     expect(find.text('AB1234'), findsOneWidget, reason: 'the form takes six');
-    expect(find.text('6 of 6'), findsOneWidget);
+    expect(find.text('6 of 6 characters'), findsOneWidget);
     await tab();
     await tab();
     await stage.type('120.50');
@@ -176,10 +176,10 @@ void main() {
     await key(LogicalKeyboardKey.keyS, holding: LogicalKeyboardKey.controlLeft);
     await stage.settle(1000);
     // The first time, it says that the original is gone, and offers to keep it.
-    expect(find.text('Original replaced'), findsOneWidget);
+    expect(find.text('Saved'), findsOneWidget);
     await stage.shot('saved_over');
     stage.files.nextSave = '${stage.root.path}/before.pdf';
-    await stage.tapText('Keep both');
+    await stage.tapText('Keep original');
     expect(stage.files.suggested, endsWith(' (original).pdf'));
     expect((await saved(stage, stage.files.nextSave!)).$1.where((f) => f.name == 'who').first.value, isEmpty);
 
@@ -196,6 +196,29 @@ void main() {
     expect(marks.single.type, MarkupType.signature);
     expect(marks.single.rect.overlaps(signed.rect), isTrue);
     expect(marks.single.rect.bottom, closeTo(signed.rect.bottom, 4), reason: 'it stands on the line');
+  });
+
+  testWidgets('a signature can be placed and moved without a mouse', variant: windows, (tester) async {
+    final stage = await Stage.open(tester, size: desktop);
+    await stage.openDocument(stage.fixture('letter', as: 'Letter'));
+    await stage.tapText('Fill & sign');
+    // The button keeps the keys when it is pressed by one.
+    Focus.of(tester.element(find.text('Sign'))).requestFocus();
+    await stage.settle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await stage.settle(500);
+    await stage.tapText('Type');
+    await stage.type('M. Osei');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await stage.settle(500);
+    expect(find.text('Click or press Enter to place the signature'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await stage.settle(500);
+    final marks = viewerOf(tester).markup, placed = marks.selected!.rect;
+    expect(marks.selected!.type, MarkupType.signature);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await stage.settle();
+    expect(marks.selected!.rect.left, greaterThan(placed.left));
   });
 
   testWidgets('what another window saved is not replaced without asking', (tester) async {
@@ -221,7 +244,7 @@ void main() {
       await stage.type(amount);
       await stage.tapText('Done');
       await stage.tapText('Save');
-      await stage.waitFor(find.textContaining(RegExp('Saved|Original replaced')));
+      await stage.waitFor(find.textContaining('Saved'));
     }
     expect((await saved(stage, stage.files.nextSave!)).$1.map((f) => f.value), contains('82'));
   });
@@ -261,7 +284,7 @@ trailer<</Root 1 0 R>>
     await viewerOf(tester).markup.add(mark);
     await stage.waitFor(find.text('Save'));
     await stage.tapText('Save');
-    await stage.waitFor(find.text('Original replaced'));
+    await stage.waitFor(find.text('Saved'));
   });
 
   testWidgets('the original can still be kept after closing the document', (tester) async {
@@ -279,13 +302,13 @@ trailer<</Root 1 0 R>>
     }
     await stage.settle(400);
     await stage.tapText('Save');
-    await stage.waitFor(find.text('Original replaced'));
+    await stage.waitFor(find.text('Saved'));
     await stage.tapTip('Back');
     await stage.settle(1200);
     expect(find.text('Open PDF'), findsOneWidget);
     await stage.shot('keep_both_home');
     stage.files.nextSave = '${stage.root.path}/before.pdf';
-    await stage.tapText('Keep both');
+    await stage.tapText('Keep original');
     await stage.waitFor(find.text('Original kept as "before.pdf"'));
     expect((await saved(stage, stage.files.nextSave!)).$1.where((f) => !f.isEmpty && f.isFillable), isEmpty);
 
@@ -318,6 +341,15 @@ trailer<</Root 1 0 R>>
     await stage.shot('fill_doubt');
     expect(find.text('Enter a number'), findsOneWidget);
     await stage.type('80');
+    // An answer that can't be right is counted once nothing is empty any more, and saving says so too.
+    final form = viewerOf(tester).form, hotel = form.stops.firstWhere((f) => f.label == 'Hotel');
+    await stage.type('about eighty');
+    form.go(form.stops.firstWhere((f) => f.name != hotel.name));
+    await stage.settle();
+    expect([for (final f in form.doubtful) f.label], ['Hotel']);
+    form.go(hotel);
+    await stage.settle();
+    await stage.type('80');
     // What is left leads to the next of them.
     await stage.tapText('2 required left');
     await stage.shot('fill_next_required');
@@ -329,10 +361,10 @@ trailer<</Root 1 0 R>>
 
     await stage.tapText('Save');
     await stage.settle(1000);
-    expect(find.text('Original replaced. 2 required fields are empty.'), findsOneWidget);
+    expect(find.text('Saved. 2 required fields are empty.'), findsOneWidget);
     await stage.shot('fill_missing');
     // The file that was opened can still be had back.
-    expect(find.text('Keep both'), findsOneWidget);
+    expect(find.text('Keep original'), findsOneWidget);
     await stage.tap(field('Claimant, required').first);
     await stage.type('Rosa');
     await stage.tapText('Done');

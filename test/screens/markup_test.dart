@@ -181,7 +181,7 @@ void main() {
       },
     );
     await stage.shot('recovered');
-    await stage.tapText('Continue');
+    await stage.tapText('Restore');
     await stage.waitFor(find.text('Save'));
     expect(find.text('Field notes'), findsOneWidget);
     // Going to another app and back keeps a copy, which must not outlive a change of mind.
@@ -199,7 +199,7 @@ void main() {
     expect(Directory(stage.services.folders.recovery).listSync(), isNotEmpty);
     await stage.tapTip('Back');
     await stage.tapText('Discard changes');
-    expect(find.text('Continue'), findsNothing);
+    expect(find.text('Restore'), findsNothing);
     expect(Directory(stage.services.folders.recovery).listSync(), isEmpty);
   });
 

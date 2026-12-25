@@ -406,7 +406,7 @@ class _PaperPageState extends State<PaperPage> {
             : (Icons.delete_outline_rounded, 'Blurred photo. Remove', _remove)
       : sheet.isSettled
       ? null
-      : (Icons.crop_free_rounded, 'Edges not detected', _setCorners);
+      : (Icons.crop_free_rounded, 'Check corners', _setCorners);
 
   void _retake(Sheet sheet) => _add(PhotoSource.camera, insteadOf: sheet);
 
@@ -436,8 +436,8 @@ class _PaperPageState extends State<PaperPage> {
       ),
       DockButton(
         icon: Icons.auto_fix_high_outlined,
-        label: 'Clean',
-        name: 'Clean the background',
+        label: 'Enhance',
+        name: 'Enhance the page',
         compact: compact,
         selected: sheet.isClean,
         onPressed: isReady

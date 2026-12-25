@@ -26,7 +26,7 @@ If they show paper, choose **Scan from photos** instead. It [cuts out the pages 
 2. Choose **JPEG** for small files, or **PNG** to keep small print crisp.
 3. Take the page you’re on, or every page.
 
-For just a few of the pages, select them in **Organize pages** and choose **Save as**.
+For just a few of the pages, select them in **Organize pages** and choose **Extract**.
 
 ## Only the words
 

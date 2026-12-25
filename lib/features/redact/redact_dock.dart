@@ -64,14 +64,14 @@ class RedactDock extends StatelessWidget {
         if (!spot.isBox)
           DockButton(
             icon: Icons.done_all_rounded,
-            label: 'Everywhere',
+            label: 'Mark all',
             name: 'Mark these words everywhere',
             onPressed: () => _markEverywhere(context, model, spot),
           )
         else if (viewer.session.pageCount > 1)
           DockButton(
             icon: Icons.copy_all_rounded,
-            label: 'Every page',
+            label: 'All pages',
             name: 'Mark this place on every page',
             onPressed: () {
               model.onEveryPage(spot);
@@ -191,6 +191,17 @@ Future<void> _showReport(BuildContext context, ViewerModel viewer, RedactionRepo
     context,
     builder: (sheet) => SheetBody(
       title: boxes == 0 ? 'Hidden data removed' : 'Redacted ${count(boxes, 'place')}',
+      // In sight however long the report is, as nothing is saved yet.
+      footer: FooterRow(
+        aside: TextButton(onPressed: () => Navigator.pop(sheet), child: const Text('Close')),
+        child: FilledButton(
+          onPressed: () {
+            Navigator.pop(sheet);
+            viewer.saveCopy(context);
+          },
+          child: Text(boxes == 0 ? 'Save a copy' : 'Save a redacted copy', textAlign: TextAlign.center),
+        ),
+      ),
       children: [
         // What only the reader can judge comes first, and never looks settled.
         if (elsewhere.isNotEmpty) ...[
@@ -229,8 +240,8 @@ Future<void> _showReport(BuildContext context, ViewerModel viewer, RedactionRepo
         if (unsearched.isNotEmpty)
           _Line(
             Icons.image_search_rounded,
-            'Pictures were not searched',
-            'Make sure that the redacted content does not appear in a picture on ${_pages(unsearched)}.',
+            'Pictures and drawings were not searched',
+            'Make sure that the redacted content does not appear in them on ${_pages(unsearched)}.',
             color: sheet.palette.roeText,
           ),
         if (boxes > painted)
@@ -249,16 +260,6 @@ Future<void> _showReport(BuildContext context, ViewerModel viewer, RedactionRepo
                 : '${_cap(_pages(pages))} were converted to pictures',
             'The text of a picture cannot be selected or searched.',
           ),
-        const SizedBox(height: Gap.m),
-        FilledButton(
-          onPressed: () {
-            Navigator.pop(sheet);
-            viewer.saveCopy(context);
-          },
-          child: Text(boxes == 0 ? 'Save a copy' : 'Save a redacted copy'),
-        ),
-        const SizedBox(height: Gap.s),
-        TextButton(onPressed: () => Navigator.pop(sheet), child: const Text('Continue')),
       ],
     ),
   );

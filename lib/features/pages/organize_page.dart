@@ -345,8 +345,8 @@ class _OrganizePageState extends State<OrganizePage> {
   Future<void> _leave() async {
     final sure = await confirm(
       context,
-      title: 'Discard changes?',
-      body: 'The document is not changed.',
+      title: 'Discard page changes?',
+      body: 'The document remains as it was.',
       action: 'Discard',
     );
     if (sure && mounted) Navigator.pop(context);
@@ -426,7 +426,11 @@ class _OrganizePageState extends State<OrganizePage> {
     final to = next.clamp(0, _leaves.length - 1);
     setState(() {
       _cursor = _leaves[to].id;
-      if (!HardwareKeyboard.instance.isShiftPressed) return;
+      // Shift goes on from wherever the cursor was without it.
+      if (!HardwareKeyboard.instance.isShiftPressed) {
+        _anchor = _cursor;
+        return;
+      }
       _anchor ??= _leaves[start < 0 ? to : start].id;
       _pickTo(_cursor!);
     });
@@ -442,8 +446,14 @@ class _OrganizePageState extends State<OrganizePage> {
     }
   }
 
+  /// With nothing chosen, there is nothing to choose on from either.
+  void _letGo() {
+    _picked.clear();
+    _anchor = null;
+  }
+
   void _pickAll() => setState(() {
-    _picked.length == _leaves.length ? _picked.clear() : _picked.addAll(_leaves.map((l) => l.id));
+    _picked.length == _leaves.length ? _letGo() : _picked.addAll(_leaves.map((l) => l.id));
     _isDealt = false;
   });
 
@@ -462,7 +472,7 @@ class _OrganizePageState extends State<OrganizePage> {
       canPop: !_changed && !some,
       onPopInvokedWithResult: (popped, _) {
         if (popped) return;
-        some ? setState(_picked.clear) : _leave();
+        some ? setState(_letGo) : _leave();
       },
       child: CallbackShortcuts(
         bindings: {
@@ -487,10 +497,12 @@ class _OrganizePageState extends State<OrganizePage> {
                 icon: const Icon(Icons.close_rounded),
               ),
               titleSpacing: Gap.xs,
-              // With undo and redo beside it, a small phone has room for smaller letters, but not for fewer.
-              title: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(some ? '${_picked.length} selected' : 'Organize pages'),
+              title: LayoutBuilder(
+                builder: (context, box) => FittedBox(
+                  fit: BoxFit.scaleDown,
+                  // With undo and redo beside it, a small phone has room for one word.
+                  child: Text(some ? '${_picked.length} selected' : (box.maxWidth < 130 ? 'Pages' : 'Organize pages')),
+                ),
               ),
               actions: [
                 if (_past.isNotEmpty || _future.isNotEmpty) ...[
@@ -554,7 +566,7 @@ class _OrganizePageState extends State<OrganizePage> {
             DockButton(icon: Icons.delete_outline_rounded, label: 'Delete', onPressed: _delete),
             DockButton(
               icon: Icons.file_copy_outlined,
-              label: 'Save as',
+              label: 'Extract',
               name: 'Save or share these pages',
               onOpen: (at) => _export(from: at),
             ),

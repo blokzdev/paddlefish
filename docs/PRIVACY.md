@@ -8,7 +8,7 @@ Paddlefish application for Android and Windows (the "App") and the website paddl
 ## 1. Summary
 
 - Documents are processed on your device. The App does not transmit them to us.
-- The App has no user accounts, advertising, analytics or crash reporting.
+- The App has no user accounts and contains no advertising, analytics or crash reporting software.
 - The Website uses no cookies or analytics.
 - We receive personal information directly from you only if you contact us.
 - Third-party services are involved when you scan with Google's document scanner on Android, install the App from Google
@@ -65,7 +65,7 @@ data" in Tools removes this information.
 ## 7. Google Play
 
 If you install the App from Google Play, Google provides us with aggregated installation statistics. If you have agreed to
-share usage and diagnostic information with Google, it also provides us with crash reports. This information does not
+share usage and diagnostic information with Google, Android sends crash reports to Google, which makes them available to us. This information does not
 identify you to us. You can change this choice in the settings of your device.
 
 ## 8. Website and downloads

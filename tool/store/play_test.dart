@@ -72,7 +72,7 @@ Future<String> _redact(Scene s) async {
 Future<String> _fill(Scene s) async {
   await s.open('signup', 'Autumn river trip');
   await s.stage.tapText('Fill & sign');
-  await s.stage.tapText('Fields');
+  await s.stage.tapText('Next field');
   for (final answer in ['Maya Lindqvist', '(415) 555-0132', 'maya.lindqvist@example.com', '04/12/1986']) {
     await s.stage.type(answer);
     await s.stage.tapTip('Next field');

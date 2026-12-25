@@ -210,7 +210,7 @@ Future<void> exportPictures(BuildContext context, ViewerModel viewer) async {
         SheetChoice(
           true,
           Icons.photo_library_outlined,
-          'Every page',
+          'All pages',
           detail: '$count pictures. To choose pages, use "Organize pages".',
         ),
     ],
@@ -323,7 +323,7 @@ Future<void> splitDocument(BuildContext context, ViewerModel viewer) async {
           'By chapter',
           detail: '${chapters.length} chapters',
         ),
-      SheetChoice(() async => every(1), Icons.filter_1_rounded, 'Every page', detail: '$count PDFs'),
+      SheetChoice(() async => every(1), Icons.filter_1_rounded, 'Single pages', detail: '$count PDFs'),
       if (count > 2)
         SheetChoice(
           () async {

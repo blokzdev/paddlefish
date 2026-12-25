@@ -16,6 +16,7 @@ import '../../ui/tokens.dart';
 import '../edit/edit_dock.dart';
 import '../fill/fill_dock.dart';
 import '../fill/form_layer.dart';
+import '../fill/signature_sheet.dart' show signInView;
 import '../markup/markup_dock.dart';
 import '../markup/tools.dart';
 import '../redact/redact_dock.dart';
@@ -540,6 +541,7 @@ class _PageKeys extends StatefulWidget {
 
 class _PageKeysState extends State<_PageKeys> {
   final _focus = FocusNode();
+  bool _inHand = false;
 
   @override
   void initState() {
@@ -566,7 +568,15 @@ class _PageKeysState extends State<_PageKeys> {
   @override
   Widget build(BuildContext context) {
     final viewer = context.viewer, moves = viewer.moves, marks = viewer.markup, form = viewer.form, edit = viewer.edit;
-    final field = form.current;
+    final field = form.current, signs = marks.tool == MarkTool.sign;
+    // The button that led here still has the keys. What is in hand on the page needs them.
+    final inHand = signs || edit.typing == null && viewer.mode == ViewerMode.edit;
+    if (inHand && !_inHand) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && ModalRoute.of(context)?.isCurrent == true) _focus.requestFocus();
+      });
+    }
+    _inHand = inHand;
     SingleActivator key(LogicalKeyboardKey key, {bool shift = false}) => SingleActivator(key, shift: shift);
     // Arrows move the picked mark if it is in sight, else the page.
     void arrow(Offset by, {double step = 1}) {
@@ -597,7 +607,7 @@ class _PageKeysState extends State<_PageKeys> {
           if (field == null) ...{
             key(LogicalKeyboardKey.space): () => moves.turn(1),
             key(LogicalKeyboardKey.space, shift: true): () => moves.turn(-1),
-          } else
+          } else if (!signs)
             for (final act in const [
               LogicalKeyboardKey.space,
               LogicalKeyboardKey.enter,
@@ -605,15 +615,19 @@ class _PageKeysState extends State<_PageKeys> {
             ])
               key(act): () => useField(context, viewer, field),
         },
+        if (signs)
+          for (final enter in const [LogicalKeyboardKey.enter, LogicalKeyboardKey.numpadEnter])
+            key(enter): () => unawaited(signInView(viewer)),
         if (!viewer.isTyping)
           for (final menu in [key(LogicalKeyboardKey.contextMenu), key(LogicalKeyboardKey.f10, shift: true)])
             menu: () => showMenuByKey(viewer),
-        if (edit.picks.isNotEmpty && edit.typing == null) ...{
-          key(LogicalKeyboardKey.tab): () => edit.step(1),
-          key(LogicalKeyboardKey.tab, shift: true): () => edit.step(-1),
+        if (viewer.mode == ViewerMode.edit && edit.typing == null) ...{
+          key(LogicalKeyboardKey.tab): () => edit.step(1, from: moves.largest),
+          key(LogicalKeyboardKey.tab, shift: true): () => edit.step(-1, from: moves.largest),
+        },
+        if (edit.picks.isNotEmpty && edit.typing == null)
           for (final enter in const [LogicalKeyboardKey.enter, LogicalKeyboardKey.numpadEnter])
             key(enter): edit.startTyping,
-        },
         // In a form Tab goes from field to field, as on paper, and not to the buttons around it. Escape gives it back.
         if (viewer.mode == ViewerMode.fill && form.hasFields && marks.typing == null && marks.selected == null)
           for (final (back, by) in const [(false, 1), (true, -1)])

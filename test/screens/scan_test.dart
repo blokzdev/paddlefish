@@ -128,7 +128,7 @@ void main() {
       },
     );
     await stage.shot('scan_kept');
-    await tester.tap(find.text('Continue'));
+    await tester.tap(find.text('Restore'));
     await stage.waitFor(find.byTooltip('Back'));
     await stage.settle(900);
     final kept = RecoveredDocument.all(stage.services.folders).single;
@@ -176,7 +176,7 @@ void main() {
     await stage.waitFor(ready);
     await stage.settle();
     await stage.shot('paper_one');
-    expect(find.text('Edges not detected'), findsNothing);
+    expect(find.text('Check corners'), findsNothing);
 
     // More of them, from the camera or from files.
     stage.files.nextPick = [photos.last.path];
@@ -202,14 +202,14 @@ void main() {
 
     // A page can be turned, left as it was photographed, taken again and removed, and that can be taken back.
     await stage.tapText('Rotate');
-    await stage.tapText('Clean');
+    await stage.tapText('Enhance');
     await stage.waitFor(ready);
     await stage.settle();
     await stage.shot('paper_turned');
     for (var i = 0; i < 3; i++) {
       await stage.tapText('Rotate');
     }
-    await stage.tapText('Clean');
+    await stage.tapText('Enhance');
     await stage.waitFor(ready);
     await stage.tapText('Retake');
     await stage.settle();
@@ -267,7 +267,7 @@ void main() {
     );
     await stage.waitFor(find.text('1 photo was not saved'));
     await stage.shot('paper_kept');
-    await tester.tap(find.text('Continue'));
+    await tester.tap(find.text('Restore'));
     await stage.waitFor(called('Page 1 of 1'));
     stage.files.nextPick = [photo.path, photo.path, stage.fixture('report', as: 'Not a picture')];
     await stage.tapTip('Add pictures');
@@ -376,7 +376,7 @@ void main() {
     await tester.fling(find.byType(InteractiveViewer), const Offset(-200, 0), 1500);
     await stage.settle();
     expect(called('Page 3 of 3'), findsOneWidget);
-    expect(find.text('Edges not detected'), findsOneWidget);
+    expect(find.text('Check corners'), findsOneWidget);
     final view = find.byType(InteractiveViewer);
     await tester.tap(view);
     await tester.pump(const Duration(milliseconds: 80));

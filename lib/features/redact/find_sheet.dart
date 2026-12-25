@@ -303,12 +303,12 @@ class _FindSheetState extends State<_FindSheet> {
                   ),
             ],
           const SizedBox(height: Gap.s),
+          _say(context, 'Names and text in photos are not detected. Review the pages before sharing them.'),
+        ] else if (found.unread < model.session.pageCount)
           _say(
             context,
-            'Some items may be missed, such as names or text in photos. Review the pages before sharing them.',
+            'No email addresses, phone numbers or other personal data found. Names are not detected. Search for them above.',
           ),
-        ] else if (found.unread < model.session.pageCount)
-          _say(context, 'No email addresses, phone numbers or other personal data found.'),
       ],
     ];
   }

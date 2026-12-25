@@ -338,6 +338,8 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   and on some BMPs. `tiff.dart` unpacks TIFFs before handing them over. It reads no file whose colors are stored apart.
 - `dart:ui` reads photos three times as fast with far less memory, turns them upright, and on Android 9 and up reads HEIC.
   It only works outside of an isolate, and knows no TIFF.
+- The app's words also stand in `tool/smoke/android.py` (and in `site/play.js` those of the website's demo). An old one costs
+  half an hour of CI. `tool/smoke/words.py` finds words that are gone; it can't tell when two screens share one.
 - `PaperFinder` is measured with `tool/paper/measure.dart` on photos whose corners are known. The set is SmartDoc 2015,
   challenge 1 (CC BY 4.0, on Zenodo): videos of 30 sheets on five tables, one of them full of pens and cables. It isn't in
   the repository. Photos of a table without a sheet and photos filled by a sheet belong to it: a rule that finds more paper

@@ -154,11 +154,14 @@ class EditModel extends ChangeNotifier {
   }
 
   /// Picks the part after the picked one, or before it: in the order they are read.
-  void step(int by) {
-    final part = _picked.firstOrNull, parts = part == null ? null : partsOn(part.page);
+  /// To the next part, or to the first or last on page [from] if none is chosen.
+  void step(int by, {required int from}) {
+    final part = _picked.firstOrNull, page = part?.page ?? from, parts = partsOn(page);
     if (parts == null) return;
-    final all = inReadingOrder(part!.page, parts);
-    final next = all.elementAtOrNull(max(0, all.indexOf(part) + by));
+    final all = inReadingOrder(page, parts);
+    final next = part == null
+        ? (by > 0 ? all.firstOrNull : all.lastOrNull)
+        : all.elementAtOrNull(max(0, all.indexOf(part) + by));
     if (next != null) pick(next);
   }
 

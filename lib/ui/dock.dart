@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'keys.dart';
@@ -175,8 +176,10 @@ class FadingEdges extends StatefulWidget {
 
 class _FadingEdgesState extends State<FadingEdges> {
   bool _before = false, _after = false;
+  ScrollPosition? _at;
 
-  bool _look(ScrollMetrics m) {
+  bool _look(ScrollMetrics m, BuildContext? from) {
+    if (from != null) _at = Scrollable.maybeOf(from)?.position;
     final before = m.extentBefore > 1, after = m.extentAfter > 1;
     if (before != _before || after != _after) {
       setState(() {
@@ -189,9 +192,9 @@ class _FadingEdgesState extends State<FadingEdges> {
 
   @override
   Widget build(BuildContext context) => NotificationListener<ScrollMetricsNotification>(
-    onNotification: (n) => _look(n.metrics),
+    onNotification: (n) => _look(n.metrics, n.context),
     child: NotificationListener<ScrollUpdateNotification>(
-      onNotification: (n) => _look(n.metrics),
+      onNotification: (n) => _look(n.metrics, n.context),
       child: ShaderMask(
         blendMode: BlendMode.dstIn,
         shaderCallback: (box) {
@@ -201,7 +204,22 @@ class _FadingEdgesState extends State<FadingEdges> {
             stops: [0, edge, 1 - edge, 1],
           ).createShader(box);
         },
-        child: widget.child,
+        // A mouse has no finger to swipe with, and its wheel only turns up and down.
+        child: Listener(
+          onPointerSignal: (e) {
+            final at = _at;
+            if (e is! PointerScrollEvent || at == null || !(_before || _after)) return;
+            GestureBinding.instance.pointerSignalResolver.register(e, (_) {
+              final by = e.scrollDelta.dx + e.scrollDelta.dy;
+              at.jumpTo((at.pixels + by).clamp(at.minScrollExtent, at.maxScrollExtent));
+            });
+          },
+          child: ScrollConfiguration(
+            behavior: ScrollConfiguration.of(context)
+                .copyWith(dragDevices: PointerDeviceKind.values.toSet(), scrollbars: false),
+            child: widget.child,
+          ),
+        ),
       ),
     ),
   );

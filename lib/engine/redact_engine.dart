@@ -64,7 +64,7 @@ class RedactionReport {
   /// box covers enough.
   final List<int> painted;
 
-  /// Pages with pictures in which nobody looked for the redacted words. Empty if there were no such words.
+  /// Pages with pictures or drawings in which nobody looked for the redacted words. Empty if there were no such words.
   final List<int> unsearched;
 
   /// Links that led to an address with redacted words in it.
@@ -256,15 +256,48 @@ List<List<_Word>> _scannedWords(FPDF_PAGE page, List<PdfRect> areas) => withText
   ];
 });
 
-/// Where the pictures on [page] are.
-List<PdfRect> _picturesOn(FPDF_PAGE page) => using((a) {
-  final l = a<Float>(), b = a<Float>(), r = a<Float>(), t = a<Float>();
-  return [
-    for (final o in objectsOn(page))
-      if (pdf.FPDFPageObj_GetType(o) == FPDF_PAGEOBJ_IMAGE && pdf.FPDFPageObj_GetBounds(o, l, b, r, t) != 0)
-        PdfRect(l.value, t.value, r.value, b.value),
-  ];
+/// All that is drawn on [page], drawings inside drawings too, and where.
+List<(FPDF_PAGEOBJECT, PdfRect)> _drawnOn(FPDF_PAGE page) => using((a) {
+  final l = a<Float>(), b = a<Float>(), r = a<Float>(), t = a<Float>(), all = <(FPDF_PAGEOBJECT, PdfRect)>[];
+  void look(Iterable<FPDF_PAGEOBJECT> objects, Matrix at, int depth) {
+    for (final o in objects) {
+      if (pdf.FPDFPageObj_GetType(o) == FPDF_PAGEOBJ_FORM) {
+        if (depth > 12) continue;
+        look(
+          [for (var i = 0; i < pdf.FPDFFormObj_CountObjects(o); i++) pdf.FPDFFormObj_GetObject(o, i)],
+          Matrix.of(o).then(at),
+          depth + 1,
+        );
+      } else if (pdf.FPDFPageObj_GetBounds(o, l, b, r, t) != 0) {
+        all.add((o, at.box(PdfRect(l.value, t.value, r.value, b.value))));
+      }
+    }
+  }
+
+  look(objectsOn(page), const Matrix(1, 0, 0, 1, 0, 0), 0);
+  return all;
 });
+
+/// Where the pictures on [page] are.
+List<PdfRect> _picturesOn(FPDF_PAGE page) => [
+  for (final (o, place) in _drawnOn(page))
+    if (pdf.FPDFPageObj_GetType(o) == FPDF_PAGEOBJ_IMAGE) place,
+];
+
+/// Whether something is drawn on [page] outside [areas] that could be words turned into shapes, as programs for posters
+/// and some printer drivers make them. A few letters have more curves than tables and charts do.
+bool _hasShapesLikeWords(FPDF_PAGE page, List<PdfRect> areas) {
+  var curves = 0;
+  for (final (o, place) in _drawnOn(page)) {
+    if (pdf.FPDFPageObj_GetType(o) != FPDF_PAGEOBJ_PATH || covered(place, areas) > 0.95) continue;
+    for (var i = 0, n = pdf.FPDFPath_CountSegments(o); i < n; i++) {
+      if (pdf.FPDFPathSegment_GetType(pdf.FPDFPath_GetPathSegment(o, i)) != FPDF_SEGMENT_BEZIERTO) continue;
+      // Three points each.
+      if (++curves >= 150) return true;
+    }
+  }
+  return false;
+}
 
 /// What [areas] cover, line by line.
 Set<String> _wordsUnder(FPDF_PAGE page, List<PdfRect> areas) => withTextPage(page, (text) {
@@ -404,7 +437,7 @@ bool isOn(PdfRect area, PdfRect mark) {
                 covered(p, areas) < 0.95 &&
                 !letters.any((l) => !l.isBlank && l.isUnder([p])),
           );
-          if (unread.isNotEmpty) unsearched.add(number);
+          if (unread.isNotEmpty || _hasShapesLikeWords(page, areas)) unsearched.add(number);
         }
         if (letters.any((l) => l.isUnder(areas))) {
           throw EngineException('Some content on page $number could not be removed. No changes were made.');

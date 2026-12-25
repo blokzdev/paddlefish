@@ -164,7 +164,7 @@ void main() {
     final stage = await Stage.open(tester, size: desktop);
     await stage.openDocument(stage.fixture('claim', as: 'Expense claim'));
     await stage.tapText('Fill & sign');
-    await stage.tapText('Fields');
+    await stage.tapText('Next field');
     for (final answer in ['Maya Lindqvist', 'Oct 14, 2026', '17/10/2026', '4471']) {
       await stage.type(answer);
       await stage.tapTip('Next field');

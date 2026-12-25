@@ -282,7 +282,7 @@ class _CropPageState extends State<CropPage> {
                                       _isFitted = false;
                                     }),
                               icon: const Icon(Icons.crop_free_rounded),
-                              label: const Text('Whole page'),
+                              label: const Text('Reset'),
                             ),
                           ],
                         ),

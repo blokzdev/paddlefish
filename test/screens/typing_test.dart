@@ -66,7 +66,7 @@ void main() {
       'claim',
       (stage) async {
         await stage.tapText('Fill & sign');
-        await stage.tapText('Fields');
+        await stage.tapText('Next field');
         for (var i = 0; i < 3; i++) {
           await stage.tapTip('Next field');
         }

@@ -169,7 +169,7 @@ Future<void> showViewerMenu(
         () => showTools(context, viewer, from: from),
         Icons.construction_rounded,
         'Tools',
-        detail: 'Crop, watermark, password, ${session.pageCount > 1 ? 'split' : 'smaller copy'} and more',
+        detail: 'Crop, watermark, password, ${session.pageCount > 1 ? 'split' : 'compress'} and more',
       ),
       SheetChoice(() => viewer.share(context), Icons.ios_share_rounded, 'Share'),
       if (context.services.files.canPrint) SheetChoice(() => viewer.print(context), Icons.print_outlined, 'Print'),

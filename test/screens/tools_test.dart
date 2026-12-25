@@ -53,7 +53,7 @@ void main() {
     stage.files.nextFolder = '${stage.root.path}/Pictures';
     await tool(stage, 'Save as pictures');
     await stage.shot('pictures');
-    await stage.tapText('Every page');
+    await stage.tapText('All pages');
     await stage.waitFor(find.text('8 pictures ready'));
     await stage.shot('handover');
     await stage.tapText('Save');
@@ -146,7 +146,7 @@ void main() {
     // The frame starts where the last crop left it, with the rest of the page around it.
     await tool(stage, 'Crop');
     await stage.shot('crop_again');
-    await stage.tapText('Whole page');
+    await stage.tapText('Reset');
     await stage.tap(find.widgetWithText(FilledButton, 'Crop'));
     await stage.settle();
     expect(tall(), closeTo(whole, 0.5));
@@ -192,6 +192,16 @@ void main() {
     await stage.waitFor(find.text('Heron'));
     expect(find.textContaining('"Payslip" is protected with a password'), findsOneWidget);
     await stage.shot('combine');
+
+    // A file whose password isn't known is named, instead of just being missing.
+    stage.files.nextPick = [stage.fixture('locked', as: 'Contract'), stage.fixture('letter', as: 'Extra')];
+    await stage.tapText('Add PDFs or pictures');
+    await stage.waitFor(find.text('Password required'));
+    await stage.tapText('Cancel');
+    await stage.waitFor(find.text('One file cannot be added'));
+    expect(find.text('Contract: No password was entered.'), findsOneWidget);
+    await stage.tapText('OK');
+    await stage.tapTip('Remove Extra');
 
     // The list isn't lost by a slip.
     await stage.tapTip('Back');

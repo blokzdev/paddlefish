@@ -775,14 +775,17 @@ class ViewerModel extends ChangeNotifier {
     if (ok == null) return false;
     _noteLock();
     if (!context.mounted) return true;
-    final missing = form.isUsed ? form.missing.length : 0, replaced = isFirst && session.original != null;
-    // The first time, it may come as a surprise that there is no other version any more.
-    final saved = replaced && !leaving ? 'Original replaced' : 'Saved';
-    final note = missing == 0 ? saved : '$saved. ${count(missing, 'required field is', 'required fields are')} empty.';
+    final missing = form.isUsed ? form.missing.length : 0, wrong = form.isUsed ? form.doubtful.length : 0;
+    final replaced = isFirst && session.original != null;
+    final note = [
+      'Saved',
+      if (missing > 0) '${count(missing, 'required field is', 'required fields are')} empty.',
+      if (missing == 0 && wrong > 0) '${count(wrong, 'field needs', 'fields need')} correction.',
+    ].join('. ');
     if (replaced && !leaving) {
-      // Empty fields can be found at any time. The way back to the original goes with this message.
+      // The first time, it may come as a surprise that there is no other version any more. Empty fields can be found at any time. The way back to the original goes with this message.
       _offerOriginal(context, note);
-    } else if (missing > 0 && !leaving) {
+    } else if (missing + wrong > 0 && !leaving) {
       say(context, note, action: 'Show', onAction: _showMissing);
     } else {
       say(context, note);
@@ -805,7 +808,7 @@ class ViewerModel extends ChangeNotifier {
     say(
       context,
       saved,
-      action: 'Keep both',
+      action: 'Keep original',
       onAction: () => keeping = keep(),
       outlives: true,
       onGone: () => done.complete(keeping),

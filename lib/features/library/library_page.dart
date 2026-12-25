@@ -203,7 +203,7 @@ class _LibraryPageState extends State<LibraryPage> {
                                 icon: words.isEmpty ? Icons.star_outline_rounded : Icons.search_off_rounded,
                                 title: words.isEmpty ? 'No starred documents' : 'No matches',
                                 body: words.isEmpty
-                                    ? 'Starred documents are listed here.'
+                                    ? 'To add one, open its menu and choose "Star".'
                                     : 'No document name contains "${_query.text.trim()}".',
                               ),
                             )
@@ -372,7 +372,7 @@ class _LibraryPageState extends State<LibraryPage> {
               },
               child: const Text('Discard'),
             ),
-            TextButton(onPressed: onContinue, child: const Text('Continue')),
+            TextButton(onPressed: onContinue, child: const Text('Restore')),
           ],
         ),
       ],

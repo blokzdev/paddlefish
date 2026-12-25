@@ -100,12 +100,17 @@ class Incoming {
     for (final source in sources) {
       if (!context.mounted) break;
       try {
-        if (await take(context, source) case final one?) taken.add(one);
+        final one = await take(context, source);
+        if (one != null) {
+          taken.add(one);
+        } else if (sources.length > 1) {
+          missed.add('${source.title}: No password was entered.');
+        }
       } catch (e, stack) {
         final reason = reasonFor(e);
         if (reason == null || source == sources.last && taken.isEmpty) rethrow;
         debugPrint('$e\n$stack');
-        missed.add(reason.contains(source.name) ? reason : '${source.name}: $reason');
+        missed.add(reason.contains(source.name) ? reason : '${source.title}: $reason');
       }
     }
     return taken;

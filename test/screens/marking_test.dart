@@ -259,6 +259,37 @@ void main() {
 
   final windows = TargetPlatformVariant({TargetPlatform.windows});
 
+  testWidgets('a row that is wider than its room follows the wheel and the mouse', variant: windows, (tester) async {
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Center(
+          child: SizedBox(
+            width: 200,
+            height: 48,
+            child: FadingEdges(
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [for (var i = 0; i < 10; i++) SizedBox(width: 48, child: Text('$i'))],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    double at() => tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels;
+    final row = tester.getCenter(find.byType(ListView));
+    final mouse = TestPointer(77, PointerDeviceKind.mouse)..hover(row);
+    await tester.sendEventToBinding(mouse.scroll(const Offset(0, 120)));
+    expect(at(), 120);
+    await tester.sendEventToBinding(mouse.scroll(const Offset(0, 1000)));
+    expect(at(), 280);
+    await tester.dragFrom(row, const Offset(100, 0), kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(at(), lessThan(200));
+  });
+
   testWidgets('mouse and keys work with a tool in hand', variant: windows, (tester) async {
     final stage = await Stage.open(tester, size: desktop);
     await stage.openDocument(stage.fixture('report'));

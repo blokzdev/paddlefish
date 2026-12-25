@@ -74,6 +74,9 @@ class FillModel extends ChangeNotifier {
   /// Empty fields the form insists on.
   List<PdfField> get missing => stops.where((f) => f.required && isBlank(f)).toList();
 
+  /// Fields with an answer that seems wrong, such as a day that doesn't exist.
+  List<PdfField> get doubtful => stops.where((f) => f.rules.doubt(f.value, counts: isNumber(f)) != null).toList();
+
   bool isBlank(PdfField f) {
     if (wantsSignature(f)) return signatureIn(f) == null;
     return f.type == FieldType.radio ? alike(f).none((o) => o.checked) : f.isEmpty;
@@ -186,11 +189,14 @@ class FillModel extends ChangeNotifier {
   /// To the empty field after this one, the required ones before any others.
   void goOn() {
     final all = stops, here = current == null ? -1 : all.indexWhere((f) => _groupOf(f) == _groupOf(current!));
-    final some = missing.isEmpty ? blanks : missing;
+    final some = [missing, blanks, doubtful].firstWhere((fields) => fields.isNotEmpty, orElse: () => const []);
     if (some.isNotEmpty) go(some.firstWhere((f) => all.indexOf(f) > here, orElse: () => some.first));
   }
 
-  void goToMissing() => missing.isEmpty ? null : go(missing.first);
+  /// To the first field that is empty but required, or has an answer that seems wrong.
+  void goToMissing() {
+    if (missing.firstOrNull ?? doubtful.firstOrNull case final field?) go(field);
+  }
 
   /// To the next button of the same question, choosing it. False if this isn't one.
   bool choose(int by) {

@@ -15,7 +15,7 @@ alt: ["A list of personal data that was found, such as email addresses and card 
 3. Search for names there too. Paddlefish can’t tell which words are names.
 4. Go through the pages. Mark more words with **Text**, or anything else with **Area**, such as faces, stamps and handwriting.
 
-For something that repeats, such as a letterhead, mark it once and choose **Every page**.
+For something that repeats, such as a letterhead, mark it once and choose **All pages**.
 
 ## Remove it
 

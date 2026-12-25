@@ -89,7 +89,7 @@ void main() {
     await stage.settle();
     await stage.shot('pages_desktop');
     stage.files.nextSave = '${stage.root.path}/one.pdf';
-    await stage.tapText('Save as');
+    await stage.tapText('Extract');
     await stage.shot('pages_save_as');
     await stage.tapText('PDF');
     await stage.waitFor(find.text('File ready'));
@@ -136,6 +136,14 @@ void main() {
     await stage.settle();
     await stage.shot('pages_keys');
     expect(find.text('3 selected'), findsOneWidget);
+    // The next selection starts where the cursor is by then, not where the last one did.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.sendKeyEvent(LogicalKeyboardKey.home);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await stage.settle();
+    expect(find.text('2 selected'), findsOneWidget);
 
     // Leaving asks first.
     await stage.tapTip('Clear selection');

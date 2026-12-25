@@ -212,6 +212,10 @@ class RedactModel extends ChangeNotifier {
     // Too small to have been meant.
     final least = 6 / at.zoom;
     if (spot == null || spot.isBox && spot.boxes.single.width < least && spot.boxes.single.height < least) return null;
+    // Down past the words, thinner than a letter: someone tried to scroll.
+    if (_tool == RedactTool.text && spot.isBox && (_markup.textOf(at.number)?.fullText.isNotEmpty ?? false)) {
+      if (spot.boxes.single case final box when box.width < 14 && box.height > box.width * 2) return null;
+    }
     add([spot]);
     return spot;
   }

@@ -42,5 +42,7 @@
 - Printing several pages on one sheet, or as a booklet. Printer drivers offer it, but not on every system.
 - Asking for a name the first time someone comments, so that others know who wrote it (it is in Settings now).
 - Organize pages on a PC: a plain click that picks only that page, a frame to pick several, and Paste after copying.
+- A panel key (F4) and Save in the menu on a PC, as other readers have them. "Remove hidden data" could list what it removed.
+- Enlarging a paragraph moves text below it, but not every picture.
 - After Done in Corners or Escape in a comment, one way to take back what was typed or moved, not only the last step.
 - Reading a scan again after redacting: search offers it for a page that is all black.

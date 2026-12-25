@@ -48,6 +48,17 @@ Future<void> signAt(ViewerModel viewer, PageSpot spot, Offset at) async {
   await viewer.markup.add(mark, label: 'Sign', pick: true);
 }
 
+/// Puts the signature in hand in the middle of what can be seen, from where the arrow keys can move it.
+Future<void> signInView(ViewerModel viewer) async {
+  final spot = PageSpot.of(viewer.pdf, viewer.moves.largest), seen = viewer.pdf.visibleRect;
+  if (spot == null) return;
+  final window = Rect.fromPoints(
+    viewer.pdf.documentToLocal(seen.topLeft),
+    viewer.pdf.documentToLocal(seen.bottomRight),
+  );
+  await signAt(viewer, spot, spot.rect.intersect(window).center);
+}
+
 /// Puts the signature in hand in [field], in place of any already there.
 Future<void> signField(ViewerModel viewer, PdfField field) async {
   final form = viewer.form, signature = form.signature!, spot = PageSpot.of(viewer.pdf, field.page);
@@ -185,7 +196,7 @@ class _SignatureSheetState extends State<_SignatureSheet> {
             mainAxisSize: .min,
             children: [
               if (_shelf.all.isNotEmpty)
-                TextButton(onPressed: () => setState(() => _making = false), child: const Text('Saved')),
+                TextButton(onPressed: () => setState(() => _making = false), child: const Text('Show saved')),
               IconButton(
                 tooltip: 'About signatures',
                 onPressed: () => _explain(context),
@@ -193,7 +204,9 @@ class _SignatureSheetState extends State<_SignatureSheet> {
               ),
             ],
           ),
-    footer: _making ? FilledButton(onPressed: _ready ? _use : null, child: const Text('Use signature')) : null,
+    footer: !_making
+        ? null
+        : _Footer(keep: _keep, onKeep: (v) => setState(() => _keep = v), onUse: _ready ? _use : null),
     children: _making ? _maker(context) : _saved(context),
   );
 
@@ -288,14 +301,6 @@ class _SignatureSheetState extends State<_SignatureSheet> {
         padding: const EdgeInsets.only(top: Gap.s),
         child: Text(_problem!, style: context.text.bodyMedium!.copyWith(color: context.colors.error)),
       ),
-    const SizedBox(height: Gap.s),
-    SwitchListTile(
-      contentPadding: EdgeInsets.zero,
-      value: _keep,
-      onChanged: (v) => setState(() => _keep = v),
-      title: const Text('Save signature'),
-      subtitle: const Text('Stored only on this device'),
-    ),
   ];
 
   List<Widget> _drawing(BuildContext context) => [
@@ -443,6 +448,43 @@ class _SignatureSheetState extends State<_SignatureSheet> {
       for (final c in signatureInks)
         InkSwatch(color: c, selected: c == _color, onTap: () => setState(() => _color = c)),
     ],
+  );
+}
+
+/// The choice to save the signature is beside the button, as a keyboard would cover it further up.
+class _Footer extends StatelessWidget {
+  const _Footer({required this.keep, required this.onKeep, required this.onUse});
+  final bool keep;
+  final ValueChanged<bool> onKeep;
+  final VoidCallback? onUse;
+
+  @override
+  Widget build(BuildContext context) => FooterRow(
+    aside: Tooltip(
+      message: 'Save this signature on this device',
+      child: MergeSemantics(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(Corner.m),
+          onTap: () => onKeep(!keep),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ExcludeFocus(
+                child: Checkbox(value: keep, onChanged: (v) => onKeep(v!)),
+              ),
+              const Padding(
+                padding: EdgeInsets.only(right: Gap.l),
+                child: Text('Save'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+    child: FilledButton(
+      onPressed: onUse,
+      child: const Text('Use signature', textAlign: TextAlign.center),
+    ),
   );
 }
 

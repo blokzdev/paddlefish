@@ -218,6 +218,30 @@ void main() {
     expect(report.links, 0);
   });
 
+  test('says where words may be left in pictures and drawings', () async {
+    final document = await PdfDocument.openFile(from), to = tempPath('drawn.pdf');
+    final words = await find(document, 1, 'Otterbein');
+    await document.dispose();
+    final report = await engine.redactFile(
+      from: from,
+      what: Redaction({1: words}, words: const {'Otterbein'}),
+      to: to,
+    );
+    // On page 2 a sentence is drawn as shapes.
+    expect(report.unsearched, contains(2));
+    // Tables and frames are no reason to look.
+    final plain = await PdfDocument.openFile('test/fixtures/report.pdf');
+    final chapter = await find(plain, 1, 'Chapter');
+    await plain.dispose();
+    final other = await engine.redactFile(
+      from: 'test/fixtures/report.pdf',
+      what: Redaction({1: chapter}, words: const {'Chapter'}),
+      to: to,
+    );
+    expect(other.unsearched, isNot(contains(3)));
+    printOnFailure('${report.unsearched} ${other.unsearched}');
+  });
+
   test('covers exactly the marked part of turned and cropped pages', () async {
     const odd = 'test/fixtures/odd.pdf';
     final before = await PdfDocument.openFile(odd), areas = <int, List<PdfRect>>{};

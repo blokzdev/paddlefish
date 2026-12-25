@@ -415,7 +415,8 @@ def scanning():
 
 def back_to_the_library():
     for _ in range(6):
-        if look_for('Create PDF', APP, 2):
+        # The page for photos has a button "Create PDF" too.
+        if look_for('Open PDF', APP, 2):
             return
         hint = look_for('Got it$', seconds=0)
         hint.tap() if hint else back()
@@ -459,7 +460,7 @@ def go_through_the_scanner():
     for _ in range(8):
         time.sleep(3)
         picture('scanned')
-        if look_for(r'Making a PDF|Total due', APP, 1):
+        if look_for(r'Creating PDF|Recogni|Total due', APP, 1):
             break
         tap(r'(Apply|Next)$', GOOGLE, 40)
 
@@ -535,7 +536,7 @@ def pictures():
     tap('More$')
     tap('Tools')
     tap('Save as pictures')
-    tap('Every page')
+    tap('All pages')
     tap('Save', APP, 60)
     find_app(FILES)
     use = '(?i)(use this folder|select)$'

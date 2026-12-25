@@ -180,7 +180,10 @@ class SheetBody extends StatelessWidget {
             if (isBeside)
               Padding(
                 padding: const EdgeInsets.only(right: Gap.l),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [footer!, if (!showsTitle) ?trailing]),
+                // Scrolls where a keyboard leaves room for one button only.
+                child: SingleChildScrollView(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [footer!, if (!showsTitle) ?trailing]),
+                ),
               ),
           ],
         ),
@@ -211,6 +214,8 @@ class SheetBody extends StatelessWidget {
 
   Widget _content(EdgeInsets end) => item != null
       ? ListView.builder(
+          // Whoever goes through the list has done typing, and it needs the room.
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           controller: scroll,
           itemExtent: extent,
           shrinkWrap: true,
@@ -512,4 +517,24 @@ class _UntilWideState extends State<UntilWide> {
 
   @override
   Widget build(BuildContext context) => widget.child;
+}
+
+/// For the bottom of a sheet: what matters most fills the row, with something small [aside]. Where the sheet has its
+/// footer at the side, one is above the other.
+class FooterRow extends StatelessWidget {
+  const FooterRow({super.key, required this.aside, required this.child});
+  final Widget aside, child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => box.hasBoundedWidth
+        ? Row(
+            spacing: Gap.s,
+            children: [
+              aside,
+              Expanded(child: child),
+            ],
+          )
+        : Column(mainAxisSize: MainAxisSize.min, spacing: Gap.s, children: [child, aside]),
+  );
 }

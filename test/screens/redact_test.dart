@@ -94,7 +94,7 @@ void main() {
     await stage.tapText('Redact');
     await stage.waitFor(find.text('Redacted 5 places'));
     await stage.shot('redact_report');
-    await stage.tapText('Continue');
+    await stage.tapText('Close');
 
     // One undo brings back both the text and the boxes.
     await stage.tapTip('Undo: redact');
@@ -138,13 +138,17 @@ void main() {
     await stage.settle();
     await stage.shot('redact_swiped');
     expect(find.text('1 place marked'), findsOneWidget);
+    // A swipe down the empty margin was meant to scroll.
+    await tester.dragFrom(Offset(left - 60, 200), const Offset(3, 260), kind: PointerDeviceKind.mouse);
+    await stage.settle();
+    expect(find.text('1 place marked'), findsOneWidget);
     // A click marks a word, and a second one on the box picks it.
     await tester.tapAt(Offset(left + 20, 56 + 8 + 88 * 1.6), kind: PointerDeviceKind.mouse);
     await stage.settle();
     expect(find.text('2 places marked'), findsOneWidget);
     await tester.tapAt(Offset(left + 20, 56 + 8 + 88 * 1.6), kind: PointerDeviceKind.mouse);
     await stage.settle();
-    expect(find.text('Everywhere'), findsOneWidget);
+    expect(find.text('Mark all'), findsWidgets);
     await stage.shot('redact_word');
     await tester.sendKeyEvent(LogicalKeyboardKey.delete);
     await stage.settle();

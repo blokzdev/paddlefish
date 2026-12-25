@@ -28,7 +28,7 @@ Choose **Done** when you’re finished. The file changes only when you save.
 
 ## Take out a few pages
 
-Select them in **Organize pages** and choose **Save as**. You get a new PDF, or pictures. The document keeps its pages.
+Select them in **Organize pages** and choose **Extract**. You get a new PDF, or pictures. The document keeps its pages.
 
 ## Split a PDF
 

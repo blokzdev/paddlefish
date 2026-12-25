@@ -5,10 +5,10 @@
 
 ## 1.1.0
 
-- **Scan paper on every device.** Pages are found in photos, straightened and cleaned.
-- **Redacting scans** now covers letters completely if another program recognized the text. Check earlier copies.
+- **Scan paper on every device.** Photos are straightened and cleaned.
+- **Redaction** also removes links whose address holds a redacted word, and covers scanned letters completely. Check earlier copies.
 - **Tablets, foldables and Chromebooks:** layouts for every size.
-- **Pen input:** rest the hand on the page, and use the eraser end.
+- **Pen input:** palm rejection and the eraser end.
 - **Accessibility:** keyboard and screen readers.
 - **Digital signatures:** a warning before a change breaks one.
 - **Clearer interface:** familiar names and shorter texts.

@@ -234,7 +234,7 @@ rest of the way, from the camera to a PDF that can be searched, kept and sent.
 
 ## Phase 30 – Less, and clearer
 The last phase before 1.1.0. Every screen and every word is looked at again, before the words are translated.
-- [ ] Testers use the whole app first, and once more at the end
+- [x] Testers use the whole app first, and once more at the end
 - [x] Each screen has one clear main action. What is needed less often waits in a menu, a sheet or a second step
 - [x] The same thing looks, is called and behaves the same everywhere: bars, sheets, lists, empty screens, errors, undo
 - [x] A guide to the app's language: neutral, formal, short. One word for each thing, no small talk
@@ -243,8 +243,8 @@ The last phase before 1.1.0. Every screen and every word is looked at again, bef
 - [x] Tools and options have the names that people know from other apps: Annotate, Flatten, Properties, Sepia
 - [x] Settings in familiar groups, and second lines only where they say something the label can't
 - [x] The privacy policy and the terms in legal language, with the usual sections
-- [ ] The website's guides and help use the new names, and say what 1.1.0 can do. They go into `main` last, as the website
-      describes the version that is out
+- [x] The website's guides and help use the new names, and say what 1.1.0 can do. They go into `main` right before the
+      release, as the website describes the version that is out
 
 ## Phase 31 – Website, plain and professional
 After 1.1.0 is out.
