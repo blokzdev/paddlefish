@@ -111,11 +111,11 @@ void main() {
 
     await stage.tapTip('More');
     await stage.tapText('Tools');
-    await stage.tapText('Make final');
+    await stage.tapText('Flatten');
     await stage.settle(1200);
     expect(find.text('Fields'), findsNothing);
     await stage.shot('flattened');
-    await stage.tapTip('Undo: make final');
+    await stage.tapTip('Undo: flatten');
     await stage.settle(1200);
     expect(find.text('Fields'), findsOneWidget);
   });
@@ -137,7 +137,7 @@ void main() {
     await tab();
     expect(find.text('Travel date'), findsOneWidget);
     // It says how the date is wanted until something is typed.
-    expect(find.text('mmm d, yyyy'), findsOneWidget);
+    expect(find.text('e.g. Jan 31, 2026'), findsOneWidget);
     await stage.type('Mar 4, 2026');
     await tab();
     expect(find.text('Return date (dd/mm/yyyy)'), findsOneWidget);
@@ -364,7 +364,7 @@ trailer<</Root 1 0 R>>
     await stage.tapTip('More');
     await stage.tapText('Share');
     await stage.shot('share_final');
-    await stage.tapText('Final copy');
+    await stage.tapText('Flattened copy');
     await stage.settle(1500);
     final sent = await PdfDocument.openFile(stage.files.shared.single);
     expect(await stage.services.engine.readFields(sent), isEmpty);

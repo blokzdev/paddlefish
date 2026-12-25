@@ -34,7 +34,7 @@ void main() {
       expect(viewer.tucked, isFalse, reason: '$size');
       // As wide as the screen in each.
       expect(viewer.pdf.visibleRect.width, closeTo(viewer.pdf.layout.documentSize.width, 1), reason: '$size');
-      expect(find.text('Mark up').hitTestable(), findsOneWidget, reason: '$size');
+      expect(find.text('Annotate').hitTestable(), findsOneWidget, reason: '$size');
     }
     await stage.resize(folded);
     expect((viewer.pdf.visibleRect.topLeft - before.topLeft).distance, lessThan(1));

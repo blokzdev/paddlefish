@@ -44,17 +44,17 @@ class SettingsPage extends StatelessWidget {
                     onChanged: (v) => settings.theme = v,
                   ),
                 ),
-                heading('Documents'),
+                heading('General'),
                 ListTile(
                   contentPadding: inset,
-                  title: const Text('Comment author'),
-                  subtitle: Text(settings.author.isEmpty ? 'None' : settings.author),
+                  title: const Text('Author name'),
+                  subtitle: Text(settings.author.isEmpty ? 'Not set' : settings.author),
                   onTap: () async {
                     final name = await askText(
                       context,
-                      title: 'Comment author',
-                      body: 'Saved with comments and marks, and visible to anyone who opens the PDF. Leave empty to stay anonymous.',
-                      hint: 'Name',
+                      title: 'Author name',
+                      body: 'Saved with comments and other annotations. Visible to anyone who opens the PDF.',
+                      hint: 'Name (optional)',
                       initial: settings.author,
                       action: 'Save',
                       allowEmpty: true,
@@ -69,44 +69,44 @@ class SettingsPage extends StatelessWidget {
                     value: settings.keepAwake,
                     onChanged: (v) => settings.keepAwake = v,
                   ),
-                ListTile(
-                  contentPadding: inset,
-                  enabled: library.entries.isNotEmpty,
-                  title: const Text('Clear document list'),
-                  subtitle: const Text('Removes recents, stars and bookmarks, not the files'),
-                  onTap: () async {
-                    final sure = await confirm(
-                      context,
-                      title: 'Clear document list?',
-                      body: 'Recents, stars and bookmarks are removed. The files are not affected.',
-                      action: 'Clear',
-                    );
-                    if (sure) library.clear();
-                  },
-                ),
-                heading('About'),
-                ListTile(
-                  contentPadding: inset,
-                  title: const Text('Help and updates'),
-                  subtitle: const Text('Opens paddlefish.app'),
-                  onTap: () => openLink(context, Uri.https('www.paddlefish.app', '/help')),
-                ),
                 if (hasKeyboard)
                   ListTile(
                     contentPadding: inset,
                     title: const Text('Keyboard shortcuts'),
                     onTap: () => showShortcuts(context),
                   ),
+                heading('Privacy'),
                 ListTile(
                   contentPadding: inset,
-                  title: const Text('Contact'),
-                  subtitle: const Text(_address),
-                  onTap: () => openLink(context, Uri(scheme: 'mailto', path: _address)),
+                  enabled: library.entries.isNotEmpty,
+                  title: const Text('Clear history'),
+                  onTap: () async {
+                    final sure = await confirm(
+                      context,
+                      title: 'Clear history?',
+                      body: 'Recent documents, stars and bookmarks are removed. The files are not deleted.',
+                      action: 'Clear',
+                    );
+                    if (sure) library.clear();
+                  },
                 ),
                 ListTile(
                   contentPadding: inset,
                   title: const Text('Privacy policy'),
                   onTap: () => Navigator.push(context, PolicyPage.privacy()),
+                ),
+                heading('About'),
+                ListTile(
+                  contentPadding: inset,
+                  title: const Text('Help'),
+                  trailing: const Icon(Icons.open_in_new_rounded, size: 20),
+                  onTap: () => openLink(context, Uri.https('www.paddlefish.app', '/help')),
+                ),
+                ListTile(
+                  contentPadding: inset,
+                  title: const Text('Contact support'),
+                  subtitle: const Text(_address),
+                  onTap: () => openLink(context, Uri(scheme: 'mailto', path: _address)),
                 ),
                 ListTile(
                   contentPadding: inset,
@@ -115,15 +115,14 @@ class SettingsPage extends StatelessWidget {
                 ),
                 ListTile(
                   contentPadding: inset,
-                  leading: const PaddlefishMark(size: 40),
-                  title: const Text('Paddlefish 1.0.2'),
-                  subtitle: const Text('Blokz Development Co. Third-party licenses'),
+                  title: const Text('Third-party licenses'),
                   onTap: () => showLicensePage(
                     context: context,
                     applicationName: 'Paddlefish',
                     applicationIcon: const Padding(padding: EdgeInsets.all(Gap.m), child: PaddlefishMark(size: 64)),
                   ),
                 ),
+                const ListTile(contentPadding: inset, title: Text('Version'), subtitle: Text('1.1.0')),
               ],
             ),
           ),

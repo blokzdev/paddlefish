@@ -89,10 +89,15 @@ class FieldRules {
     );
   }
 
+  /// How a date is to be typed. Nobody knows what `mmm` stands for, so that is shown with a date.
+  String get dateHint => datePattern.contains('mmm') ? 'e.g. ${write(DateTime(2026, 1, 31))}' : datePattern;
+
   /// What seems wrong with an answer, in a few words. Null if nothing does. [counts] says that something adds it up.
   String? doubt(String written, {bool counts = false}) {
     if (written.trim().isEmpty) return null;
-    if (hint == FieldHint.date && datePattern.isNotEmpty && read(written) == null) return 'Use the format $datePattern';
+    if (hint == FieldHint.date && datePattern.isNotEmpty && read(written) == null) {
+      return datePattern.contains('mmm') ? 'Not a valid date' : 'Use $datePattern';
+    }
     if ((counts || hint == FieldHint.number) &&
         !RegExp(r'^[^\p{L}]*\d[^\p{L}]*\p{L}{0,3}$', unicode: true).hasMatch(written)) {
       return 'Enter a number';
@@ -110,7 +115,8 @@ class FieldRules {
     final d = int.tryParse(by['d'] ?? ''), y = int.tryParse(by['y'] ?? '');
     if (d == null || y == null || m < 1 || m > 12 || d < 1 || d > 31) return null;
     final year = y < 100 ? y + (y > DateTime.now().year % 100 + 20 ? 1900 : 2000) : y;
-    return year < 1900 || year > 2100 ? null : DateTime(year, m, d);
+    final day = DateTime(year, m, d);
+    return year < 1900 || year > 2100 || day.day != d ? null : day;
   }
 
   static const _months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];

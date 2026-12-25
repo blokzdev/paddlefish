@@ -75,19 +75,9 @@ class _LibraryPageState extends State<LibraryPage> {
       title: 'Create PDF',
       choices: [
         if (context.services.files.canScan)
-          SheetChoice(
-            () => _scan(scanPaper(context)),
-            Icons.document_scanner_outlined,
-            'Scan paper',
-            detail: 'Use the camera',
-          ),
-        SheetChoice(
-          () => _scan(scanPhotos(context)),
-          Icons.photo_library_outlined,
-          'Photos of paper',
-          detail: 'Pages are straightened and cleaned',
-        ),
-        SheetChoice(_combine, Icons.library_add_outlined, 'Combine files', detail: 'Join PDFs and pictures'),
+          SheetChoice(() => _scan(scanPaper(context)), Icons.document_scanner_outlined, 'Scan paper'),
+        SheetChoice(() => _scan(scanPhotos(context)), Icons.photo_library_outlined, 'Scan from photos'),
+        SheetChoice(_combine, Icons.library_add_outlined, 'Combine files', detail: 'PDFs and pictures'),
       ],
     );
     if (mounted) start?.call();
@@ -348,7 +338,7 @@ class _LibraryPageState extends State<LibraryPage> {
   Widget _draftCard(PaperDraft draft) {
     final count = draft.sheets.length;
     return _keptCard(
-      count == 1 ? '1 photo of paper was not saved' : '$count photos of paper were not saved',
+      count == 1 ? '1 photo was not saved' : '$count photos were not saved',
       question: count == 1 ? 'Discard this photo?' : 'Discard these photos?',
       loss: '${count == 1 ? 'It has' : 'They have'} not been saved as a PDF.',
       onDiscard: draft.drop,

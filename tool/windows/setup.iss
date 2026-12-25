@@ -167,7 +167,7 @@ var
 begin
   Data := ExpandConstant('{userappdata}\Paddlefish');
   if (Step = usPostUninstall) and DirExists(Data) and not UninstallSilent then
-    if MsgBox('Also delete the document list, saved signatures and settings?' + #13#10#13#10 +
+    if MsgBox('Also delete the document history, saved signatures and settings?' + #13#10#13#10 +
         'PDF documents are not deleted. Unsaved changes will be lost.',
         mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
       DelTree(Data, True, True, True);

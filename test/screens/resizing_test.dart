@@ -31,7 +31,7 @@ void main() {
   Rect clear(WidgetTester tester) {
     final ratio = tester.view.devicePixelRatio;
     final view = Offset.zero & tester.view.physicalSize / ratio;
-    final dock = find.text('Mark up').hitTestable();
+    final dock = find.text('Annotate').hitTestable();
     final bottom = tester.view.viewInsets.bottom > 0
         ? view.bottom - tester.view.viewInsets.bottom / ratio
         : dock.evaluate().isEmpty
@@ -139,7 +139,7 @@ void main() {
     await stage.shot('resizing/contents beside the pages');
     expect(viewer.panel, isTrue);
     expect(find.text('Chapters').hitTestable(), findsOne);
-    expect(find.text('Mark up').hitTestable(), findsOne);
+    expect(find.text('Annotate').hitTestable(), findsOne);
     await stage.resize(folded);
     expect(find.text('Chapters').hitTestable(), findsNothing);
   }, variant: android);
@@ -209,7 +209,7 @@ void main() {
       expect(box.right, lessThanOrEqualTo(size.width - 8), reason: '$size');
       expect(box.width, lessThanOrEqualTo(600), reason: '$size');
       expect(find.text('Keep both').hitTestable(), findsOneWidget, reason: '$size');
-      expect(find.text('Mark up').hitTestable(), findsOneWidget, reason: '$size');
+      expect(find.text('Annotate').hitTestable(), findsOneWidget, reason: '$size');
     }
   }, variant: android);
 }

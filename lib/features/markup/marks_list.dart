@@ -50,14 +50,18 @@ class _MarksListState extends State<MarksList> {
       _load(viewer);
     }
     if (_error != null) {
-      return Notice(icon: Icons.error_outline_rounded, title: 'The marks could not be read', body: explain(_error!));
+      return Notice(
+        icon: Icons.error_outline_rounded,
+        title: 'The annotations could not be loaded',
+        body: explain(_error!),
+      );
     }
     final marks = _marks;
     if (marks == null) return const Center(child: CircularProgressIndicator());
     if (marks.isEmpty) {
       return const Notice(
         icon: Icons.draw_outlined,
-        title: 'No marks yet',
+        title: 'No annotations yet',
         body: 'Highlights, drawings and comments are listed here.',
       );
     }

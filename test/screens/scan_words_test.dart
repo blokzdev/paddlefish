@@ -125,7 +125,7 @@ void main() {
 
   testWidgets('words in a scan can be highlighted', (tester) async {
     final stage = await openScan(tester);
-    await stage.tapText('Mark up');
+    await stage.tapText('Annotate');
     await stage.tapText('Highlight');
     // Quicker than the page can be read.
     await tester.tapAt((await seen(tester, 'Chapter')).center);

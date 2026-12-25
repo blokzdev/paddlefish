@@ -43,7 +43,12 @@ Future<void> showTools(BuildContext context, ViewerModel viewer, {Rect? from}) a
         'Remove hidden data',
         detail: 'Author, dates, attachments',
       ),
-      SheetChoice(() => viewer.flatten(context), Icons.layers_outlined, 'Make final', detail: 'Lock answers and marks'),
+      SheetChoice(
+        () => viewer.flatten(context),
+        Icons.layers_outlined,
+        'Flatten',
+        detail: 'Lock form answers and annotations',
+      ),
       if (viewer.form.isFilled) SheetChoice(() => viewer.clearForm(context), Icons.restart_alt_rounded, 'Clear form'),
       SheetChoice(() => makeSmaller(context, viewer), Icons.compress_rounded, 'Compress', heading: 'Create new file'),
       if (session.pageCount > 1) SheetChoice(() => splitDocument(context, viewer), Icons.call_split_rounded, 'Split'),

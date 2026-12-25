@@ -32,7 +32,10 @@ class PaperFinder {
     final aside = (right - left) * 0.3, above = (bottom - top) * 0.3;
     final close = _Look(_net, fine, left - aside, top - above, right + aside, bottom + above);
     final best = _bestShape(edges, [close, whole])!;
-    return (corners: _refined(fine, best.corners), isSure: best.isSure);
+    final corners = _refined(fine, best.corners);
+    // Where paper fills the photo, its writing can look like a sheet. But the paper goes on beyond it.
+    if (!best.isSure && _goesOn(fine, corners)) return null;
+    return (corners: corners, isSure: best.isSure);
   }
 }
 
@@ -411,6 +414,31 @@ Corners _refined(_Dots dots, Corners rough) {
       size = sqrt(dx * dx + dy * dy);
   final fx = -dy / size, fy = dx / size;
   return (fx, fy, fx * px + fy * py);
+}
+
+/// Whether one of the sides has the same color on both of its sides, so that it can't be the edge of a sheet.
+bool _goesOn(_Dots dots, Corners corners) {
+  final w = dots.width - 1.0, h = dots.height - 1.0, away = max(w, h) * 0.012;
+  for (var i = 0; i < 4; i++) {
+    final a = Point(corners[i].x * w, corners[i].y * h);
+    final b = Point(corners[(i + 1) % 4].x * w, corners[(i + 1) % 4].y * h), length = a.distanceTo(b);
+    if (length == 0) continue;
+    final nx = -(b.y - a.y) / length * away, ny = (b.x - a.x) / length * away;
+    final spots = <(int, int)>[];
+    for (var s = 0.04; s < 0.97; s += 0.0115) {
+      final x = a.x + (b.x - a.x) * s, y = a.y + (b.y - a.y) * s;
+      final (ix, iy, ox, oy) = ((x + nx).round(), (y + ny).round(), (x - nx).round(), (y - ny).round());
+      if ([ix, ox].any((v) => v < 0 || v > w) || [iy, oy].any((v) => v < 0 || v > h)) continue;
+      spots.add((iy * dots.width + ix, oy * dots.width + ox));
+    }
+    // A side along the edge of the photo has nothing beyond it.
+    if (spots.length < 20) continue;
+    // The one in the middle, so that writing beside the edge doesn't count.
+    double usual(Float32List layer, int Function((int, int)) of) =>
+        ([for (final s in spots) layer[of(s)]]..sort())[spots.length ~/ 2];
+    if (dots.layers.every((l) => (usual(l, (s) => s.$1) - usual(l, (s) => s.$2)).abs() < 3)) return true;
+  }
+  return false;
 }
 
 /// How much the colors change at a place, from one side of an edge to the other.

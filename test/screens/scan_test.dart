@@ -265,7 +265,7 @@ void main() {
         photo.copySync('${left.path}/0000.jpg');
       },
     );
-    await stage.waitFor(find.text('1 photo of paper was not saved'));
+    await stage.waitFor(find.text('1 photo was not saved'));
     await stage.shot('paper_kept');
     await tester.tap(find.text('Continue'));
     await stage.waitFor(called('Page 1 of 1'));
@@ -325,7 +325,7 @@ void main() {
     stage.files.nextPick = [photo.path];
     await stage.tapText('Create PDF');
     await stage.shot('paper_make');
-    await stage.tapText('Photos of paper');
+    await stage.tapText('Scan from photos');
     await stage.waitFor(called('Page 1 of 1'));
     await stage.tapText('Create PDF');
     await stage.waitFor(find.byTooltip('Back'));

@@ -38,7 +38,7 @@ void main() {
     await stage.shot('selection');
     await stage.tapText('Copy');
     expect(copied, isNotEmpty);
-    expect(find.text('Mark up'), findsOneWidget);
+    expect(find.text('Annotate'), findsOneWidget);
 
     // A tap clears everything away but the page.
     await tester.tapAt(const Offset(150, 500));
@@ -82,7 +82,7 @@ void main() {
 
     await stage.tapTip('More');
     await stage.shot('viewer_menu');
-    await stage.tapText('Document details');
+    await stage.tapText('Properties');
     await stage.shot('details');
     await tester.tapAt(const Offset(200, 60));
     await stage.settle();
@@ -109,17 +109,17 @@ void main() {
     semantics.dispose();
     await stage.tapTip('Settings');
     await stage.shot('settings');
-    expect(find.text('Paddlefish ${versionOf(File('pubspec.yaml'))}'), findsOneWidget);
+    expect(find.text(versionOf(File('pubspec.yaml'))), findsOneWidget);
     // Out to the browser, but never without asking.
-    await stage.tapText('Help and updates');
+    await stage.tapText('Help');
     await stage.waitFor(find.text('Open www.paddlefish.app?'));
     await stage.tapText('Cancel');
     await stage.tapText('Privacy policy');
-    await stage.waitFor(find.text('What never leaves your device'));
+    await stage.waitFor(find.text('1. Summary'));
     await stage.shot('privacy');
     await stage.tapTip('Back');
     await stage.tapText('Terms of use');
-    await stage.waitFor(find.text('Your documents are yours'));
+    await stage.waitFor(find.text('1. Acceptance'));
     await stage.shot('terms');
     // What is bold in the file is bold here, without its stars.
     expect(find.textContaining('**', findRichText: true), findsNothing);

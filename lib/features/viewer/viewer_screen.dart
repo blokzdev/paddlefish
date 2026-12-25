@@ -215,7 +215,7 @@ class _WayBackState extends State<_WayBack> {
                         Icon(Icons.undo_rounded, size: 20, color: context.colors.primary),
                         const SizedBox(width: Gap.s),
                         Text(
-                          from.page == viewer.page ? 'Previous position' : 'Back to page ${from.page}',
+                          from.page == viewer.page ? 'Previous view' : 'Back to page ${from.page}',
                           style: context.text.labelLarge!.copyWith(color: context.colors.primary),
                         ),
                       ],
@@ -386,7 +386,7 @@ class _ViewerDock extends StatelessWidget {
           selected: context.isWide && viewer.panel,
           onOpen: (at) => context.isWide ? viewer.togglePanel() : showContentsSheet(context, from: at),
         ),
-        DockButton(icon: Icons.draw_outlined, label: 'Mark up', onPressed: () => viewer.enter(ViewerMode.markup)),
+        DockButton(icon: Icons.draw_outlined, label: 'Annotate', onPressed: () => viewer.enter(ViewerMode.markup)),
         DockButton(icon: Icons.edit_document, label: 'Fill & sign', onPressed: () => viewer.enter(ViewerMode.fill)),
         DockButton(icon: Icons.edit_note_rounded, label: 'Edit', onPressed: () => viewer.enter(ViewerMode.edit)),
         // Phones have this in the menu, to keep the dock calm.

@@ -286,7 +286,6 @@ class Engine {
   static scans.Added _addReadings((String, String?, List<scans.PageReading>, bool, String) m) =>
       scans.addReadings(from: m.$1, password: m.$2, readings: m.$3, turnsPages: m.$4, to: m.$5);
 
-  /// What the file says about itself, by plain-language label. Leaves out anything blank.
   /// Whether [doc] carries a digital signature, which only holds for as long as nothing in the file changes.
   Future<bool> isSigned(PdfDocument doc) async => onEngine(_isSigned, await doc.address);
   static bool _isSigned(int address) {
@@ -298,6 +297,7 @@ class Engine {
     return false;
   }
 
+  /// What the file says about itself, by plain-language label. Leaves out anything blank.
   Future<Map<String, String>> readDetails(PdfDocument doc) async => onEngine(_readDetails, await doc.address);
   static Map<String, String> _readDetails(int address) => using((a) {
     final doc = docAt(address);
@@ -312,7 +312,7 @@ class Engine {
       'Author': meta('Author'),
       'Subject': meta('Subject'),
       'Keywords': meta('Keywords'),
-      'Made with': meta('Creator').isEmpty ? meta('Producer') : meta('Creator'),
+      'Application': meta('Creator').isEmpty ? meta('Producer') : meta('Creator'),
       'Created': date('CreationDate'),
     }..removeWhere((_, value) => value.isEmpty);
   });

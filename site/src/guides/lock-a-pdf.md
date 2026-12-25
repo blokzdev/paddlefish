@@ -10,7 +10,7 @@ alt: []
 
 ## Set a password
 
-1. Open the PDF, then the three dots at the top, then **Tools** and **Protect with a password**.
+1. Open the PDF, then the three dots at the top, then **Tools** and **Set password**.
 2. Type the password twice.
 3. Choose **Save**. From now on, every PDF app asks for it.
 

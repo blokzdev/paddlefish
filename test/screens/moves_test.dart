@@ -58,7 +58,7 @@ void main() {
     expect(find.textContaining('Back to page'), findsNothing);
     await press(stage, LogicalKeyboardKey.arrowLeft, [alt]);
     expect(find.text('1 / 8'), findsOneWidget);
-    expect(find.text('Mark up').hitTestable(), findsOneWidget);
+    expect(find.text('Annotate').hitTestable(), findsOneWidget);
 
     await press(stage, LogicalKeyboardKey.pageDown, [ctrl]);
     expect(find.text('2 / 8'), findsOneWidget);
@@ -246,12 +246,12 @@ void main() {
     await tester.dragFrom(const Offset(200, 600), const Offset(0, -250));
     await stage.settle();
     expect(bar().dy, lessThan(0));
-    expect(find.text('Mark up').hitTestable(), findsNothing);
+    expect(find.text('Annotate').hitTestable(), findsNothing);
     await stage.shot('viewer_reading');
     await tester.dragFrom(const Offset(200, 400), const Offset(0, 80));
     await stage.settle();
     expect(bar().dy, greaterThan(0));
-    expect(find.text('Mark up').hitTestable(), findsOneWidget);
+    expect(find.text('Annotate').hitTestable(), findsOneWidget);
 
     final home = viewer.pdf.currentZoom;
     Future<void> doubleTap(Offset at) async {
@@ -334,7 +334,7 @@ void main() {
     await tester.binding.handlePopRoute();
     await stage.settle();
     await stage.tapTip('More');
-    await stage.tapText('Document details');
+    await stage.tapText('Properties');
     await stage.shot('large_details');
     await tester.binding.handlePopRoute();
     await stage.settle();
@@ -375,9 +375,9 @@ void main() {
     for (var i = 0; i < 3; i++) {
       await press(stage, LogicalKeyboardKey.pageDown);
     }
-    expect(find.text('Mark up').hitTestable(), findsNothing);
+    expect(find.text('Annotate').hitTestable(), findsNothing);
     await press(stage, LogicalKeyboardKey.tab);
-    expect(find.text('Mark up').hitTestable(), findsOneWidget);
+    expect(find.text('Annotate').hitTestable(), findsOneWidget);
     await press(stage, LogicalKeyboardKey.pageDown);
     // On to a button, which keeps the keys while the pages move on.
     expect(FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<IconButton>(), isNotNull);
@@ -401,10 +401,10 @@ void main() {
         )
         .any((box) => (box.decoration as BoxDecoration).border != null);
     expect(hasRing('Contents'), isTrue);
-    expect(hasRing('Mark up'), isFalse);
+    expect(hasRing('Annotate'), isFalse);
     await press(stage, LogicalKeyboardKey.tab);
     expect(hasRing('Contents'), isFalse);
-    expect(hasRing('Mark up'), isTrue);
+    expect(hasRing('Annotate'), isTrue);
   }, variant: windows);
 
   testWidgets('the menu opens by key, for the page or what is picked', (tester) async {

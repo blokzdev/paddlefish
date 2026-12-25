@@ -240,10 +240,20 @@ The last phase before 1.1.0. Every screen and every word is looked at again, bef
 - [x] A guide to the app's language: neutral, formal, short. One word for each thing, no small talk
 - [x] Every text in the app follows it, and takes less room than before
 - [x] So do the texts for Google Play and the installer, in all their languages
+- [x] Tools and options have the names that people know from other apps: Annotate, Flatten, Properties, Sepia
+- [x] Settings in familiar groups, and second lines only where they say something the label can't
+- [x] The privacy policy and the terms in legal language, with the usual sections
 - [ ] The website's guides and help use the new names, and say what 1.1.0 can do. They go into `main` last, as the website
       describes the version that is out
 
-## Phase 31 – Every language
+## Phase 31 – Website, plain and professional
+After 1.1.0 is out.
+- [ ] Every page neutral and shorter: home, download, help, the comparison with Acrobat, all guides
+- [ ] Familiar page patterns, and nothing that sells or dramatizes
+- [ ] "How it talks" in `DESIGN.md` says so
+- [ ] The legal texts are read once more, next to what the app and the website do by then
+
+## Phase 32 – Every language
 The app speaks the ten languages of its store listing: Spanish (Latin America and Spain), Portuguese (Brazil), French, German,
 Italian, Dutch, Polish, Indonesian and Turkish. After "Every screen", because longer words need the room, and after "Less,
 and clearer", so that each text is translated once.
@@ -255,7 +265,7 @@ and clearer", so that each text is translated once.
 - [ ] A test finds missing words and words that don't fit
 - [ ] The website, the installer and the store's pictures follow
 
-## Phase 32 – Every script
+## Phase 33 – Every script
 Japanese, Korean, Chinese, Hindi and Arabic.
 - [ ] Scans are recognized in these scripts, without making the app much bigger for everyone else
 - [ ] Typing on a page works in them, and Arabic runs from right to left, in the app as on the page

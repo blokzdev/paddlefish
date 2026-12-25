@@ -133,7 +133,7 @@ void main() {
     final viewer = tester.widget<ViewerScope>(find.byType(ViewerScope).first).notifier!;
     double tall() => viewer.session.document.pages[4].height;
     final whole = tall();
-    bool bars() => find.text('Mark up').hitTestable().evaluate().isNotEmpty;
+    bool bars() => find.text('Annotate').hitTestable().evaluate().isNotEmpty;
 
     await tool(stage, 'Crop');
     await stage.tapText('Trim margins');

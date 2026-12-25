@@ -299,7 +299,7 @@ class _PaperPageState extends State<PaperPage> {
       backgroundColor: context.palette.desk,
       appBar: AppBar(
         titleSpacing: 0,
-        title: Text(_sheets.length > 1 ? '${_shown + 1} of ${_sheets.length}' : 'Photos of paper'),
+        title: Text(_sheets.length > 1 ? '${_shown + 1} of ${_sheets.length}' : 'Scan from photos'),
         actions: [
           if (isLow && sheet != null) ..._tools(sheet, compact: true),
           Padding(
@@ -353,7 +353,7 @@ class _PaperPageState extends State<PaperPage> {
       (_services.files.canTakePhotos ? OutlinedButton.icon : FilledButton.icon)(
         onPressed: () => _add(PhotoSource.files),
         icon: const Icon(Icons.photo_library_outlined),
-        label: const Text('Choose pictures'),
+        label: const Text('Choose photos'),
       ),
     ],
   );

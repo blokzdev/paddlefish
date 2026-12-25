@@ -1,88 +1,108 @@
 # Terms of use
 
-Paddlefish is made by Blokz Development Co. ("we"). These terms are between you and us, and they apply when you use the app
-or this website. If you don't agree with them, please don't use Paddlefish.
+Effective date: December 25, 2026
 
-## What you may do
+These terms of use (the "Terms") are an agreement between you and Blokz Development Co. ("we", "us" or "our"). They govern
+your use of the Paddlefish application for Android and Windows (the "App") and the website paddlefish.app (the "Website").
 
-You may install Paddlefish on as many of your devices as you like, and use it privately and at work.
+## 1. Acceptance
 
-You may not sell it, pass on a changed copy under its name, or use it to break the law, for example to forge a document or
-to get into one that you have no right to open.
+By installing or using the App, or by using the Website, you accept these Terms. If you do not accept them, do not use the
+App or the Website. If you are not old enough to enter into this agreement where you live, a parent or guardian must accept
+it on your behalf.
 
-Paddlefish, its code, its name and its logo belong to us. The code is public so that anyone can check what the app does.
-Some parts were made by others and have licenses of their own. The app lists them under Settings, behind its version. Where
-one of those licenses gives you more rights, it applies.
+## 2. License
 
-## Your documents are yours
+We grant you a limited, non-exclusive, non-transferable license to install and use the App on your devices, for personal
+and commercial purposes, in accordance with these Terms.
 
-What you open, write and sign stays yours. It never reaches us, so we can't read it, bring it back or delete it for you.
-Keep a copy of anything important before you change it, and remember the passwords you set. We can't recover those either.
+## 3. Restrictions
 
-What you do with a document is up to you. If it isn't yours, make sure you're allowed to change it, sign it or pass it on.
+You may not:
 
-## Check before you rely on it
+- sell the App;
+- distribute a modified version of the App under the Paddlefish name or logo;
+- use the App for unlawful purposes, including to forge documents or to gain unauthorized access to them.
 
-- **Signing.** Paddlefish puts a picture of your signature on the page. That is enough for many papers, but it isn't a
-  certified digital signature, which proves who signed and that nothing has changed since. Some papers need one of those, or
-  ink, or a witness. If you aren't sure, ask whoever wants your signature.
-- **Redacting.** What you mark is deleted from the copy you save, and Paddlefish checks that copy. What it finds for you is
-  a help and can miss something, so look at every page before you send it. The file you started with still has everything.
-- **Scans and sums.** Words read from a scan can have wrong letters, and a form can add up wrongly. Read them again when it
-  matters.
+## 4. Intellectual property
 
-Paddlefish is a tool. Nothing in it or on this website is legal, tax or other professional advice.
+The App, its source code, the Paddlefish name and the logo are the property of Blokz Development Co. The source code is
+published for inspection.
 
-## No guarantees
+The App includes third-party components that are subject to their own licenses, which are listed in Settings under
+"Third-party licenses". Where such a license grants you additional rights, that license prevails.
 
-We test Paddlefish carefully, but all software has mistakes, and we can't rule out that one of them damages a file. So, as
-far as the law where you live allows:
+## 5. Your documents
 
-- **We provide Paddlefish and this website "as is" and "as available", without warranties of any kind, express or implied.
-  That includes the implied warranties of merchantability, fitness for a particular purpose and non-infringement.**
-- **We aren't liable for lost data, lost profits or lost business, or for any indirect, incidental, special or
-  consequential damages. If we are liable all the same, then for no more than you paid us for Paddlefish in the twelve
-  months before, or 50 US dollars if that is more.**
+You retain all rights to your documents. The App processes them on your device, and we cannot access, restore or delete
+them. You are responsible for:
 
-This takes away nothing that the law doesn't let us take away. We stay liable for death or injury that we cause, for harm
-done on purpose or through gross negligence, and for fraud. If you're a consumer, you keep all the rights the law gives you.
+- keeping backup copies of your documents;
+- keeping your passwords, which we cannot recover;
+- having the rights and permissions required to modify, sign or distribute a document.
 
-## What others provide
+## 6. Signatures, redaction and text recognition
 
-Google Play, GitHub and other places to get Paddlefish have terms of their own. So have the scanner that Google provides on
-Android, and any app or website that you open or send something to. We don't run them and don't answer for them. They, in
-turn, don't answer for Paddlefish. If something is wrong with it, come to us.
+- **Signatures.** The App places an image of a signature on the page. This is not a certified digital signature. Some
+  documents require a certified digital signature, a handwritten signature or a witness. You are responsible for determining
+  which requirements apply.
+- **Redaction.** Redacted content is removed from the file that you save, but not from the original file or other copies.
+  Automatic detection may not identify all sensitive information. Review each document before you distribute it.
+- **Text recognition and form calculations.** Results may contain errors. Verify them before you rely on them.
 
-## This website
+The App and the Website do not provide legal, tax or other professional advice.
 
-You're welcome to link to it and to quote from it. We keep it correct as well as we can, but Paddlefish changes, and so do
-the products and prices of others that we mention.
+## 7. Disclaimer of warranties
+
+**To the extent permitted by applicable law, the App and the Website are provided "as is" and "as available", without
+warranties or conditions of any kind, express or implied, including the implied warranties and conditions of
+merchantability, fitness for a particular purpose and non-infringement.** We do not warrant that the App or the Website
+will be uninterrupted or free of errors, or that documents will not be damaged or lost.
+
+## 8. Limitation of liability
+
+**To the extent permitted by applicable law, we are not liable for loss of data, profits or business, or for any indirect,
+incidental, special or consequential damages arising from the use of the App or the Website. Our total liability is limited
+to the greater of the amount that you paid us for the App in the preceding twelve months and US$50.**
+
+Nothing in these Terms excludes or limits liability for death or bodily injury caused by us, for fraud, for gross
+negligence or willful misconduct, or for anything else for which liability cannot be excluded or limited by law.
+
+## 9. Consumer rights
+
+If you are a consumer, nothing in these Terms, including sections 7, 8 and 12, excludes, limits or waives a right or
+protection that you have under the law of the place where you live and that cannot be excluded or waived.
+
+## 10. Third-party services and trademarks
+
+Google Play, GitHub, the document scanner provided by Google and other third-party services are subject to the terms of
+their providers. We do not control these services and are not responsible for them. Their providers are not responsible for
+the App or for its support.
 
 Adobe and Acrobat are trademarks of Adobe. Android and Google Play are trademarks of Google LLC. Microsoft and Windows are
-trademarks of the Microsoft group of companies. We name them to say what Paddlefish runs on, works with or compares to. None
-of these companies made Paddlefish, checked it or recommends it.
+trademarks of the Microsoft group of companies. These names are used for identification only and do not imply affiliation or
+endorsement.
 
-## Young people
+Information about third-party products and prices on the Website may change without notice.
 
-Paddlefish isn't made for children. If you're too young to agree to terms like these where you live, ask a parent or
-guardian to do it for you.
+## 11. Termination
 
-## If something changes
+Your license ends if you materially breach these Terms. You may end this agreement at any time by uninstalling the App.
+Sections 4, 7 to 9, 12 and 13 remain in effect after termination.
 
-When we change these terms, the date below changes too. The new ones apply from then on, not to what was before. If you break
-them, you may no longer use Paddlefish. If one of them turns out not to hold, the others still do.
+## 12. Governing law
 
-## Law and disputes
+These Terms are governed by the laws of the Province of Ontario and the federal laws of Canada applicable there, without
+regard to conflict of laws rules. The courts of Ontario have non-exclusive jurisdiction. Before you start a proceeding,
+please contact us so that we can try to resolve the matter.
 
-The law of the place where Blokz Development Co. is registered applies to these terms. If you're a consumer, you keep the
-protection and the courts that the law where you live gives you.
+## 13. General
 
-But write to us first. Most things can be settled with an email.
+We may update these Terms. The updated Terms apply from their effective date and do not apply retroactively. If a provision
+is found to be unenforceable, the remaining provisions remain in effect.
 
-## How to reach us
+## 14. Contact
 
 Blokz Development Co.
 
 hello@paddlefish.app
-
-Last changed on December 24, 2026.

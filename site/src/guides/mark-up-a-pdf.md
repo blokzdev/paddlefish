@@ -1,8 +1,8 @@
 ---
 order: 2
-name: Mark up a PDF
+name: Annotate a PDF
 title: How to highlight and comment on a PDF
-description: Highlight, underline, draw, comment and stamp to annotate a PDF on Android or Windows. Other PDF apps show your marks, and you can change them later.
+description: Highlight, underline, draw, comment and stamp to annotate a PDF on Android or Windows. Other PDF apps show your annotations, and you can change them later.
 lead: Highlights, notes and drawings are saved in the PDF, and other PDF apps show them.
 screens: [phone-mark]
 alt: ["A repair quote with a sentence highlighted in yellow and the total circled with a blue pen"]
@@ -13,22 +13,22 @@ alt: ["A repair quote with a sentence highlighted in yellow and the total circle
 1. Select the words. On a phone, press and hold a word, then drag the handles. With a mouse, drag over the words.
 2. Choose **Highlight**, **Underline** or **Comment**.
 
-To highlight several lines, open **Mark up**, choose **Highlight** and swipe over one line after the other.
+To highlight several lines, open **Annotate**, choose **Highlight** and swipe over one line after the other.
 
 ## Draw, write and stamp
 
-Open **Mark up** at the bottom for a pen, a marker, shapes, text and comments. **Insert** adds a picture or a stamp, such as “Approved”, “Paid” or your own words.
+Open **Annotate** at the bottom for a pen, a marker, shapes, text and comments. **Insert** adds a picture or a stamp, such as “Approved”, “Paid” or your own words.
 
-Choosing a tool shows its colors and thickness. Choose it again to hide or show them.
+Choosing a tool shows its colors. **Adjust** has its thickness and opacity.
 
-## Change or delete marks
+## Change or delete annotations
 
-- Tap a mark to move it, resize it, change its style or delete it.
+- Tap an annotation to move it, resize it, change its style or delete it.
 - The arrow at the top undoes one step at a time.
-- **Contents** lists all marks. Tap one to go there.
+- **Contents** lists all annotations. Tap one to go there.
 
 ## Before you send it
 
-Others can change your marks. To prevent that, open the three dots at the top, then **Tools** and **Make final**.
+Others can change your annotations. To prevent that, open the three dots at the top, then **Tools** and **Flatten**.
 
-Your comments carry no name unless you enter one in the settings.
+Annotations carry no name unless you enter an **Author name** in the settings.

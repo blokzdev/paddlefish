@@ -371,7 +371,7 @@ void flattenPages(FPDF_DOCUMENT doc, Iterable<int> pages, {bool forPrinter = fal
     });
     // They go in as a drawing at the end. A page cut off in the middle of an instruction swallows that.
     if (done == FLATTEN_FAIL || hasMore && !withPage(doc, n, _endsInDrawing)) {
-      throw EngineException('Page $n is damaged and cannot be made final. No changes were made.');
+      throw EngineException('Page $n is damaged and cannot be flattened. No changes were made.');
     }
   }
 }

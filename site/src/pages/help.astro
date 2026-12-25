@@ -10,10 +10,10 @@ const topics: { name: string; questions: [string, string][] }[] = [
     ['I forgot the password of a PDF. Can you open it?', '<p>No. Ask whoever sent you the file for one without a password.</p>'],
   ] },
   { name: 'When something doesn’t work', questions: [
-    ['I can’t select or search the text', '<p>The pages are pictures, for example from a scanner. Open the three dots, then <strong>Tools</strong> and <strong>Make scans searchable</strong>.</p><p><a href="/guides/scan-to-pdf">More on scans</a></p>'],
+    ['I can’t select or search the text', '<p>The pages are pictures, for example from a scanner. Open the three dots, then <strong>Tools</strong> and <strong>Recognize text</strong>.</p><p><a href="/guides/scan-to-pdf">More on scans</a></p>'],
     ['Some text can’t be changed', '<p>Text in scripts that join their letters or run from right to left can be moved and deleted, but not typed yet. The same goes for text inside some nested drawings. You can cover it with <strong>Add text</strong>.</p>'],
     ['The new letters look a little different', '<p>A PDF contains only the letters it uses. For others, Paddlefish takes the closest font it has. You can pick another under <strong>Style</strong>.</p>'],
-    ['Someone can’t see my marks or answers', '<p>Some simple viewers, such as the preview in an email app, leave them out. Open the three dots, then <strong>Tools</strong> and <strong>Make final</strong>, and send that. It makes everything part of the page.</p>'],
+    ['Someone can’t see my annotations or answers', '<p>Some simple viewers, such as the preview in an email app, leave them out. Open the three dots, then <strong>Tools</strong> and <strong>Flatten</strong>, and send that. It makes everything part of the page.</p>'],
     ...(release?.files.windows ? [['Windows says that it protected my PC', '<p>Windows says this about apps it doesn’t know yet. <a href="/download#windows-warning">What to do</a></p>'] as [string, string]] : []),
   ] },
   { name: 'The app itself', questions: [

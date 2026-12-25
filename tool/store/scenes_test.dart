@@ -52,7 +52,7 @@ void main() {
     await stage.openDocument(stage.fixture('letter', as: 'Boat quote'));
     await stage.shot('store_read');
     final at = await boxes(stage, ['Thank you', r'$1,055', 'The patch']);
-    await stage.tapText('Mark up');
+    await stage.tapText('Annotate');
     await stage.tapText('Highlight');
     final patch = at['The patch']!;
     await draw(stage, [patch.topLeft + const Offset(2, 5), patch.topRight + const Offset(-4, 5)]);
@@ -76,7 +76,6 @@ void main() {
     await stage.settle();
     await stage.type('Ask if the pump comes with a warranty');
     await stage.tapText('Done');
-    await stage.tapText('Deselect');
     await stage.tapText('Done');
     await viewerOf(tester).moves.zoomAt(at[r'$1,055']!.center - const Offset(0, 60));
     await stage.settle();

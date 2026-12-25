@@ -141,7 +141,7 @@ class _About extends StatelessWidget {
         _ when over => 'Too long to display',
         _ when doubt != null => doubt,
         _ when form.isTyping && most != null && most - typed.length < 6 => '${typed.length} of $most',
-        final pattern when form.isTyping && typed.isEmpty && pattern.isNotEmpty => pattern,
+        final pattern when form.isTyping && typed.isEmpty && pattern.isNotEmpty => field.rules.dateHint,
         _ when needed > 0 => '$needed required left',
         _ => left == 0 ? 'Complete' : '$left left',
       };

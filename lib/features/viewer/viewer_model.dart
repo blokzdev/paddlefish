@@ -39,7 +39,7 @@ enum ContentsTab {
   chapters('Chapters'),
   pages('Pages'),
   bookmarks('Bookmarks'),
-  marks('Marks');
+  marks('Annotations');
 
   const ContentsTab(this.label);
   final String label;
@@ -666,11 +666,11 @@ class ViewerModel extends ChangeNotifier {
     form.leave();
     final done = await attemptSlowly(context, 'Making final', () async {
       if (session.fields.isEmpty && !await session.hasLooseParts(patient: true)) return false;
-      await session.edit('Make final', session.engine.flatten);
+      await session.edit('Flatten', session.engine.flatten);
       return true;
     });
     if (done == null || !context.mounted) return;
-    if (!done) return say(context, 'This document has no answers, signatures or marks.');
+    if (!done) return say(context, 'This document has no form answers, signatures or annotations.');
     sayDone(context, 'Made final. Save to finish.');
   }
 
@@ -889,8 +889,13 @@ class ViewerModel extends ChangeNotifier {
         context,
         title: 'Share',
         choices: const [
-          SheetChoice(true, Icons.verified_outlined, 'Final copy', detail: 'Answers, signatures and marks are locked'),
-          SheetChoice(false, Icons.edit_document, 'Editable copy', detail: 'Answers and marks can be changed'),
+          SheetChoice(
+            true,
+            Icons.verified_outlined,
+            'Flattened copy',
+            detail: 'Answers, signatures and annotations are locked',
+          ),
+          SheetChoice(false, Icons.edit_document, 'Editable copy', detail: 'Answers and annotations can be changed'),
         ],
       );
       if (choice == null) return;

@@ -353,7 +353,7 @@ List<PdfRect> _removeMarks(FPDF_PAGE page, List<PdfRect> areas, {bool edges = fa
       pdf.FPDFPage_CloseAnnot(annot);
     }
     if (gone && !takeOff(page, i)) {
-      throw const EngineException('A mark under a box could not be removed, so nothing was changed.');
+      throw const EngineException('An annotation in a redacted place could not be removed. No changes were made.');
     }
   }
   return fields;

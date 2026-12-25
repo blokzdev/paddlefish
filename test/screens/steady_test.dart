@@ -36,7 +36,7 @@ void main() {
   testWidgets('save, undo and the menu keep their places while marking', (tester) async {
     final stage = await Stage.open(tester);
     await stage.openDocument(stage.fixture('report'));
-    await stage.tapText('Mark up');
+    await stage.tapText('Annotate');
     List<Offset> places() => [
       for (final icon in [Icons.undo_rounded, Icons.redo_rounded, Icons.more_vert_rounded])
         tester.getCenter(find.byIcon(icon)),
@@ -55,7 +55,7 @@ void main() {
   testWidgets('a slip of the finger beside the words highlights nothing', (tester) async {
     final stage = await Stage.open(tester);
     await stage.openDocument(stage.fixture('report'));
-    await stage.tapText('Mark up');
+    await stage.tapText('Annotate');
     await stage.tapText('Highlight');
     await swipe(stage, const Offset(150, 470), const Offset(9, 2));
     expect(viewerOf(tester).session.marksOn(1), isEmpty);
@@ -132,9 +132,9 @@ void main() {
     final stage = await Stage.open(tester);
     await stage.openDocument(stage.fixture('report'));
     await stage.tapText('View');
-    Brightness look() => Theme.of(tester.element(find.text('Night'))).brightness;
+    Brightness look() => Theme.of(tester.element(find.text('Dark'))).brightness;
     expect(look(), Brightness.light);
-    await stage.tapText('Night');
+    await stage.tapText('Dark');
     expect(stage.services.settings.tone, PageTone.night);
     expect(look(), Brightness.dark);
     await stage.shot('steady_sheet_night');

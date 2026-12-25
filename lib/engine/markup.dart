@@ -30,7 +30,7 @@ enum MarkupType {
   signature('Signature'),
 
   /// Something another app made that we can show, move and delete, but not restyle.
-  other('Mark');
+  other('Annotation');
 
   const MarkupType(this.label);
   final String label;

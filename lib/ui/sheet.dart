@@ -294,8 +294,9 @@ class _Beside extends SingleChildLayoutDelegate {
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints box) {
     final room = box.deflate(margin), from = this.from;
-    // Long lists stay clear of the control, unless that would leave them too little.
-    final beside = from == null
+    // Long lists stay clear of the control, unless that would leave them too little. The menu of a right-click has no
+    // control to stay clear of, and is moved until it fits.
+    final beside = from == null || from.isEmpty
         ? 640.0
         : max(_low + Gap.l, max(from.top - margin.top, box.maxHeight - margin.bottom - from.bottom) - Gap.xs);
     return BoxConstraints(

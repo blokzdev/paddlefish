@@ -104,6 +104,12 @@ void main() {
     expect(flatten(table, wholePhoto).width, 1200);
   });
 
+  test('does not take writing for a sheet where paper fills the photo', () {
+    // The writing of a receipt, askew on paper that goes on to all sides.
+    final photo = img.decodeImage(File('tool/try/paper/2-receipt.jpg').readAsBytesSync())!;
+    expect(finder.find(photo), isNull);
+  });
+
   test('knows which corners a sheet can have', () {
     expect(isSheet(wholePhoto), isTrue);
     expect(isSheet(const [Point(0, 0), Point(1, 0), Point(0.2, 0.2), Point(0, 1)]), isFalse);

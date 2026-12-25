@@ -36,7 +36,7 @@ void main() {
     final stage = await Stage.open(tester);
     final path = stage.fixture('report', as: 'Riverside survey report');
     await stage.openDocument(path);
-    await stage.tapText('Mark up');
+    await stage.tapText('Annotate');
     await stage.shot('markup');
 
     await stage.tapText('Highlight');
@@ -82,7 +82,7 @@ void main() {
     await stage.tapText('Deselect');
 
     await stage.tapText('Contents');
-    await stage.tapText('Marks');
+    await stage.tapText('Annotations');
     await stage.settle();
     await stage.shot('markup_list');
     expect(find.text('Ask Maya about this'), findsOneWidget);
@@ -108,7 +108,7 @@ void main() {
     final stage = await Stage.open(tester, theme: ThemeMode.dark);
     final path = stage.fixture('report', as: 'Contract');
     await stage.openDocument(path);
-    await stage.tapText('Mark up');
+    await stage.tapText('Annotate');
     await stage.tapText('Insert');
     await stage.tapText('Stamp');
     await stage.shot('markup_stamps');
@@ -157,7 +157,7 @@ void main() {
   testWidgets('a filled shape over words offers to redact them instead', (tester) async {
     final stage = await Stage.open(tester);
     await stage.openDocument(stage.fixture('report', as: 'Letter'));
-    await stage.tapText('Mark up');
+    await stage.tapText('Annotate');
     await stage.tapText('Shapes');
     await stage.tapText('Adjust');
     await stage.tap(find.byType(Switch));
@@ -207,7 +207,7 @@ void main() {
   testWidgets('a pen writes with the hand resting on the page, and its other end rubs out', (tester) async {
     final stage = await Stage.open(tester, size: const Size(900, 1000));
     await stage.openDocument(stage.fixture('report'));
-    await stage.tapText('Mark up');
+    await stage.tapText('Annotate');
     await stage.tapText('Draw');
     final model = viewerOf(tester).markup, pdf = viewerOf(tester).pdf;
     int lines() => model.session.marksOn(1).fold(0, (n, m) => n + m.strokes.length);

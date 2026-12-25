@@ -19,7 +19,7 @@ void main() {
   testWidgets('marks and filled in fields are seen at night', (tester) async {
     final stage = await Stage.open(tester);
     await stage.openDocument(stage.fixture('report'));
-    await stage.tapText('Mark up');
+    await stage.tapText('Annotate');
     await stage.tapText('Highlight');
     await drag(stage, const [Offset(80, 168), Offset(150, 168), Offset(220, 168), Offset(200, 178)]);
     await stage.tapText('Draw');

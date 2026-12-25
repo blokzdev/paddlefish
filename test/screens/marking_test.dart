@@ -35,7 +35,7 @@ void main() {
   testWidgets('keeps what was written, however a note is closed', (tester) async {
     final stage = await Stage.open(tester);
     await stage.openDocument(stage.fixture('report'));
-    await stage.tapText('Mark up');
+    await stage.tapText('Annotate');
     await stage.tapText('Comment');
     expect(find.text('Tap to place the comment'), findsOneWidget);
     await stage.shot('comment_hint');
@@ -74,7 +74,7 @@ void main() {
     final stage = await Stage.open(tester);
     stage.services.settings.author = 'Jamie';
     await stage.openDocument(stage.fixture('report'));
-    await stage.tapText('Mark up');
+    await stage.tapText('Annotate');
     await stage.tapText('Comment');
     await tester.tapAt(onScreen(tester, 300, 300));
     await stage.settle();
@@ -95,6 +95,27 @@ void main() {
     expect((note.author, note.text), ('Jamie', 'Is this right?\n\nAda: Yes, checked twice.'));
   });
 
+  testWidgets('a tap reaches a comment inside a circle', (tester) async {
+    final stage = await Stage.open(tester);
+    await stage.openDocument(stage.fixture('report'));
+    await stage.tapText('Annotate');
+    await stage.tapText('Comment');
+    final at = onScreen(tester, 300, 300);
+    await tester.tapAt(at);
+    await stage.settle();
+    await stage.type('Bring the ladder');
+    await tester.tapAt(const Offset(200, 60)); // Beside the sheet.
+    await stage.settle();
+    // The circle is drawn afterwards, so it is on top, and its left edge is close to the comment.
+    await stage.tapText('Shapes');
+    await stage.tapTip('Oval');
+    await swipe(stage, at - const Offset(8, 60), at + const Offset(140, 60));
+    final [note, circle] = marksOf(tester);
+    expect((note.type, circle.type), (MarkupType.note, MarkupType.ellipse));
+    expect(viewerOf(tester).markup.markAt(at)?.id, note.id);
+    expect(viewerOf(tester).markup.markAt(at + const Offset(140, 0))?.id, circle.id);
+  });
+
   testWidgets('marks whole words, one with a tap', (tester) async {
     final stage = await Stage.open(tester);
     await stage.openDocument(stage.fixture('report'));
@@ -113,7 +134,7 @@ void main() {
     }
 
     final start = text.fullText.indexOf('river was low');
-    await stage.tapText('Mark up');
+    await stage.tapText('Annotate');
     await stage.tapText('Highlight');
     // From the middle of one word to the middle of another.
     await swipe(stage, letter(start + 2), letter(start + 11));
@@ -143,7 +164,7 @@ void main() {
     await stage.tapText('Done');
 
     await stage.tapText('Contents');
-    await stage.tapText('Marks');
+    await stage.tapText('Annotations');
     await stage.settle();
     await stage.shot('marking_list');
     expect(find.textContaining('“river was low”'), findsOneWidget);
@@ -153,13 +174,13 @@ void main() {
     final stage = await Stage.open(tester);
     await stage.openDocument(stage.fixture('scan'));
     // Tapping the page with no tool in hand does nothing, now or on the way out.
-    await stage.tapText('Mark up');
+    await stage.tapText('Annotate');
     await tester.tapAt(onScreen(tester, 100, 200));
     await stage.settle();
     await stage.tapText('Done');
     expect(viewerOf(tester).bare, isFalse);
 
-    await stage.tapText('Mark up');
+    await stage.tapText('Annotate');
     await stage.tapText('Highlight');
     await swipe(stage, onScreen(tester, 100, 200), onScreen(tester, 300, 200));
     final box = marksOf(tester).single.quads.single;
@@ -170,7 +191,7 @@ void main() {
   testWidgets('strokes made in one go are one drawing, erased one by one', (tester) async {
     final stage = await Stage.open(tester);
     await stage.openDocument(stage.fixture('letter'));
-    await stage.tapText('Mark up');
+    await stage.tapText('Annotate');
     await stage.tapText('Draw');
     Future<void> stroke(double x1, double y1, double x2, double y2) async {
       final from = onScreen(tester, x1, y1), to = onScreen(tester, x2, y2);
@@ -213,7 +234,7 @@ void main() {
   testWidgets('text low on the page stays clear of the keyboard and the dock', (tester) async {
     final stage = await Stage.open(tester);
     await stage.openDocument(stage.fixture('letter'));
-    await stage.tapText('Mark up');
+    await stage.tapText('Annotate');
     await stage.tapText('Text');
     await tester.tapAt(onScreen(tester, 200, 700));
     await stage.settle();
@@ -242,7 +263,7 @@ void main() {
     final stage = await Stage.open(tester, size: desktop);
     await stage.openDocument(stage.fixture('report'));
     final viewer = viewerOf(tester);
-    await stage.tapText('Mark up');
+    await stage.tapText('Annotate');
     await stage.tapText('Shapes');
     final from = onScreen(tester, 100, 300), to = onScreen(tester, 220, 380);
     await swipe(stage, from, to, kind: PointerDeviceKind.mouse);

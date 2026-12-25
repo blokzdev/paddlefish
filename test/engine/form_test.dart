@@ -18,8 +18,12 @@ void main() {
     for (final fine in ['12/03/2026', '1/3/26', 'Dec 3, 2026', '']) {
       expect(day.doubt(fine), isNull, reason: fine);
     }
-    expect(day.doubt('soon'), 'Use the format mm/dd/yyyy');
+    expect(day.doubt('soon'), 'Use mm/dd/yyyy');
     expect(day.doubt('13/45/2026'), isNotNull);
+    expect(day.doubt('02/31/2026'), isNotNull);
+    const named = FieldRules(hint: FieldHint.date, datePattern: 'mmm d, yyyy');
+    expect(named.dateHint, 'e.g. Jan 31, 2026');
+    expect(named.doubt('soon'), 'Not a valid date');
     for (final fine in ['80', r'$1,200.50', '-3.5 %', '12 EUR', ' ']) {
       expect(sum.doubt(fine), isNull, reason: fine);
     }

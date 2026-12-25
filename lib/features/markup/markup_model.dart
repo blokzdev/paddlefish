@@ -190,11 +190,13 @@ class MarkupModel extends ChangeNotifier {
   Markup? markAt(Offset at) {
     final spot = PageSpot.under(pdf, at);
     if (spot == null) return null;
-    return session.marksOn(spot.number).reversed.where((m) => touches(m, spot, at)).firstOrNull;
+    final marks = session.marksOn(spot.number).reversed;
+    // One that is right there goes before one that is only close, such as a circle around it.
+    return marks.where((m) => touches(m, spot, at, slack: 0)).firstOrNull ??
+        marks.where((m) => touches(m, spot, at)).firstOrNull;
   }
 
-  static bool touches(Markup m, PageSpot spot, Offset at) {
-    const slack = 10.0;
+  static bool touches(Markup m, PageSpot spot, Offset at, {double slack = 10}) {
     if (m.hasComment && m.type != MarkupType.note && commentSignOf(m, spot).inflate(6).contains(at)) return true;
     if (m.type.isTextMark) return m.quads.any((q) => spot.box(q).inflate(2).contains(at));
     if (!spot.box(m.rect).inflate(slack).contains(at)) return false;

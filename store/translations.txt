@@ -14,11 +14,11 @@ Paddlefish es un visor y editor de PDF. Los documentos se abren, editan y guarda
 LEER
 • Desplazamiento continuo, páginas individuales o dos páginas lado a lado
 • Vista de lectura: el texto de la página en una columna, en cualquier tamaño
-• Búsqueda, capítulos, marcadores y colores claros, cálidos y nocturnos
+• Búsqueda, capítulos, marcadores y colores de página blanco, sepia y oscuro
 
 ANOTAR
 • Resaltados, dibujos, comentarios, formas, sellos e imágenes
-• Cada marca se puede modificar más tarde y aparece en otras apps de PDF
+• Cada anotación se puede modificar más tarde y aparece en otras apps de PDF
 
 RELLENAR Y FIRMAR
 • Formularios con totales calculados y calendario para las fechas
@@ -64,11 +64,11 @@ Paddlefish es un visor y editor de PDF. Los documentos se abren, editan y guarda
 LEER
 • Desplazamiento continuo, páginas individuales o dos páginas lado a lado
 • Vista de lectura: el texto de la página en una columna, en cualquier tamaño
-• Búsqueda, capítulos, marcadores y colores claros, cálidos y nocturnos
+• Búsqueda, capítulos, marcadores y colores de página blanco, sepia y oscuro
 
 ANOTAR
 • Resaltados, dibujos, comentarios, formas, sellos e imágenes
-• Cada marca se puede modificar más tarde y aparece en otras apps de PDF
+• Cada anotación se puede modificar más tarde y aparece en otras apps de PDF
 
 RELLENAR Y FIRMAR
 • Formularios con totales calculados y calendario para las fechas
@@ -114,11 +114,11 @@ O Paddlefish é um visualizador e editor de PDF. Os documentos são abertos, edi
 LER
 • Rolagem contínua, páginas individuais ou duas páginas lado a lado
 • Modo de leitura: o texto da página em uma coluna, em qualquer tamanho
-• Pesquisa, capítulos, marcadores e cores claras, quentes e noturnas
+• Pesquisa, capítulos, marcadores e cores de página branca, sépia e escura
 
 ANOTAR
 • Destaques, desenhos, comentários, formas, carimbos e imagens
-• Cada marca pode ser alterada depois e aparece em outros apps de PDF
+• Cada anotação pode ser alterada depois e aparece em outros apps de PDF
 
 PREENCHER E ASSINAR
 • Formulários com totais calculados e calendário para datas
@@ -164,11 +164,11 @@ O Paddlefish é um visualizador e editor de PDF. Os documentos são abertos, edi
 LER
 • Deslocamento contínuo, páginas individuais ou duas páginas lado a lado
 • Modo de leitura: o texto da página numa coluna, em qualquer tamanho
-• Pesquisa, capítulos, marcadores e cores claras, quentes e noturnas
+• Pesquisa, capítulos, marcadores e cores de página branca, sépia e escura
 
 ANOTAR
 • Realces, desenhos, comentários, formas, carimbos e imagens
-• Cada marca pode ser alterada mais tarde e aparece noutras aplicações de PDF
+• Cada anotação pode ser alterada mais tarde e aparece noutras aplicações de PDF
 
 PREENCHER E ASSINAR
 • Formulários com totais calculados e calendário para datas
@@ -214,7 +214,7 @@ Paddlefish est une visionneuse et un éditeur de PDF. Les documents sont ouverts
 LIRE
 • Défilement continu, pages seules ou deux pages côte à côte
 • Mode lecture : le texte de la page en une colonne, à la taille voulue
-• Recherche, chapitres, signets, et couleurs claires, chaudes ou de nuit
+• Recherche, chapitres, signets, et couleurs de page blanche, sépia ou sombre
 
 ANNOTER
 • Surlignages, dessins, commentaires, formes, tampons et images
@@ -264,7 +264,7 @@ Paddlefish est une visionneuse et un éditeur de PDF. Les documents sont ouverts
 LIRE
 • Défilement continu, pages seules ou deux pages côte à côte
 • Mode lecture : le texte de la page en une colonne, à la taille voulue
-• Recherche, chapitres, signets, et couleurs claires, chaudes ou de nuit
+• Recherche, chapitres, signets, et couleurs de page blanche, sépia ou sombre
 
 ANNOTER
 • Surlignages, dessins, commentaires, formes, tampons et images
@@ -314,11 +314,11 @@ Paddlefish ist ein Programm zum Anzeigen und Bearbeiten von PDFs. Dokumente werd
 LESEN
 • Fortlaufendes Scrollen, Einzelseiten oder zwei Seiten nebeneinander
 • Leseansicht: der Text einer Seite in einer Spalte, in beliebiger Größe
-• Suche, Kapitel, Lesezeichen sowie helle, warme und dunkle Seitenfarben
+• Suche, Kapitel, Lesezeichen sowie die Seitenfarben Weiß, Sepia und Dunkel
 
 MARKIEREN
 • Hervorhebungen, Zeichnungen, Kommentare, Formen, Stempel und Bilder
-• Jede Markierung lässt sich später ändern und erscheint auch in anderen PDF-Apps
+• Jede Anmerkung lässt sich später ändern und erscheint auch in anderen PDF-Apps
 
 AUSFÜLLEN UND UNTERSCHREIBEN
 • Formulare mit berechneten Summen und Kalender für Datumsfelder
@@ -364,7 +364,7 @@ Paddlefish è un visualizzatore ed editor di PDF. I documenti vengono aperti, mo
 LEGGERE
 • Scorrimento continuo, pagine singole o due pagine affiancate
 • Vista lettura: il testo della pagina in una colonna, a qualsiasi dimensione
-• Ricerca, capitoli, segnalibri e colori chiari, caldi e notturni
+• Ricerca, capitoli, segnalibri e colori della pagina bianco, seppia e scuro
 
 ANNOTARE
 • Evidenziazioni, disegni, commenti, forme, timbri e immagini
@@ -414,11 +414,11 @@ Paddlefish is een programma om pdf's te bekijken en te bewerken. Documenten word
 LEZEN
 • Doorlopend scrollen, losse pagina's of twee pagina's naast elkaar
 • Leesweergave: de tekst van een pagina in één kolom, in elke grootte
-• Zoeken, hoofdstukken, bladwijzers en lichte, warme en donkere paginakleuren
+• Zoeken, hoofdstukken, bladwijzers en de paginakleuren wit, sepia en donker
 
 MARKEREN
 • Markeringen, tekeningen, opmerkingen, vormen, stempels en afbeeldingen
-• Elke markering kan later worden gewijzigd en is zichtbaar in andere pdf-apps
+• Elke annotatie kan later worden gewijzigd en is zichtbaar in andere pdf-apps
 
 INVULLEN EN ONDERTEKENEN
 • Formulieren met berekende totalen en een kalender voor datums
@@ -464,7 +464,7 @@ Paddlefish to przeglądarka i edytor plików PDF. Dokumenty są otwierane, edyto
 CZYTANIE
 • Ciągłe przewijanie, pojedyncze strony lub dwie strony obok siebie
 • Widok czytania: tekst strony w jednej kolumnie, w dowolnym rozmiarze
-• Wyszukiwanie, rozdziały, zakładki oraz jasne, ciepłe i nocne kolory stron
+• Wyszukiwanie, rozdziały, zakładki oraz kolory stron: biały, sepia i ciemny
 
 ADNOTACJE
 • Wyróżnienia, rysunki, komentarze, kształty, pieczątki i obrazy
@@ -514,11 +514,11 @@ Paddlefish adalah penampil dan editor PDF. Dokumen dibuka, diedit, dan disimpan 
 BACA
 • Gulir berkelanjutan, halaman tunggal, atau dua halaman berdampingan
 • Tampilan baca: teks halaman dalam satu kolom, dengan ukuran apa pun
-• Pencarian, bab, markah, serta warna halaman terang, hangat, dan malam
+• Pencarian, bab, markah, serta warna halaman putih, sepia, dan gelap
 
 TANDAI
 • Sorotan, gambar tangan, komentar, bentuk, stempel, dan gambar
-• Setiap tanda dapat diubah kemudian dan terlihat di aplikasi PDF lain
+• Setiap anotasi dapat diubah kemudian dan terlihat di aplikasi PDF lain
 
 ISI DAN TANDA TANGANI
 • Formulir dengan total yang dihitung dan kalender untuk tanggal
@@ -564,11 +564,11 @@ Paddlefish bir PDF görüntüleyici ve düzenleyicidir. Belgeler cihazda, intern
 OKUMA
 • Sürekli kaydırma, tek sayfa veya yan yana iki sayfa
 • Okuma görünümü: sayfanın metni tek sütunda, istenen boyutta
-• Arama, bölümler, yer imleri ve açık, sıcak ve gece sayfa renkleri
+• Arama, bölümler, yer imleri ve beyaz, sepya ve koyu sayfa renkleri
 
 İŞARETLEME
 • Vurgular, çizimler, yorumlar, şekiller, damgalar ve resimler
-• Her işaret sonradan değiştirilebilir ve diğer PDF uygulamalarında görünür
+• Her ek açıklama sonradan değiştirilebilir ve diğer PDF uygulamalarında görünür
 
 DOLDURMA VE İMZALAMA
 • Hesaplanan toplamlar ve tarihler için takvim içeren formlar

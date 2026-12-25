@@ -164,12 +164,7 @@ Future<void> showViewerMenu(
             : SheetChoice(() async => viewer.toggleBookmark(), Icons.bookmark_outline_rounded, 'Add bookmark'),
       SheetChoice(() => organizePages(context, viewer), Icons.grid_view_rounded, 'Organize pages'),
       if (!context.isRoomy)
-        SheetChoice(
-          () async => viewer.enter(ViewerMode.redact),
-          Icons.visibility_off_outlined,
-          'Redact',
-          detail: 'Permanently remove content',
-        ),
+        SheetChoice(() async => viewer.enter(ViewerMode.redact), Icons.visibility_off_outlined, 'Redact'),
       SheetChoice(
         () => showTools(context, viewer, from: from),
         Icons.construction_rounded,
@@ -179,7 +174,7 @@ Future<void> showViewerMenu(
       SheetChoice(() => viewer.share(context), Icons.ios_share_rounded, 'Share'),
       if (context.services.files.canPrint) SheetChoice(() => viewer.print(context), Icons.print_outlined, 'Print'),
       SheetChoice(() => viewer.saveCopy(context), Icons.save_as_outlined, 'Save a copy'),
-      SheetChoice(() => _showDetails(context, viewer), Icons.info_outline_rounded, 'Document details'),
+      SheetChoice(() => _showDetails(context, viewer), Icons.info_outline_rounded, 'Properties'),
       if (hasKeyboard) SheetChoice(() => showShortcuts(context), Icons.keyboard_outlined, 'Keyboard shortcuts'),
     ],
   );
@@ -195,7 +190,7 @@ Future<void> _showDetails(BuildContext context, ViewerModel viewer) async {
   await showSheet<void>(
     context,
     builder: (context) => SheetBody(
-      title: 'Document details',
+      title: 'Properties',
       children: [
         SelectionArea(
           child: Column(
@@ -203,11 +198,13 @@ Future<void> _showDetails(BuildContext context, ViewerModel viewer) async {
             children: [
               for (final (label, value) in [
                 ('File', session.source.name),
-                if (session.source.folder case final folder?) ('Folder', folder),
+                if (session.source.folder case final folder?) ('Location', folder),
                 ('Size', session.source.isNew ? '${fileSize(session.size)}, not saved' : fileSize(session.size)),
-                ('Pages', '${session.pageCount}, first is ${inches(first.width)} × ${inches(first.height)} in'),
+                ('Pages', '${session.pageCount}'),
+                ('Page size', '${inches(first.width)} × ${inches(first.height)} in'),
                 ('Password', session.needsPassword ? 'Yes' : 'No'),
-                ...details.entries.map((e) => (e.key, e.value)),
+                for (final MapEntry(:key, :value) in details.entries)
+                  (key, key == 'Created' ? _day(context, value) : value),
               ])
                 _Detail(label, value),
             ],
@@ -216,6 +213,11 @@ Future<void> _showDetails(BuildContext context, ViewerModel viewer) async {
       ],
     ),
   );
+}
+
+String _day(BuildContext context, String written) {
+  final day = DateTime.tryParse(written);
+  return day == null ? written : MaterialLocalizations.of(context).formatShortDate(day);
 }
 
 class _Detail extends StatelessWidget {

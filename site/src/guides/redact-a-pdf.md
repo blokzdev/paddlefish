@@ -5,7 +5,7 @@ title: How to redact a PDF for good
 description: Black out names, numbers and addresses in a PDF and remove them from the file. Paddlefish checks the result.
 lead: A black box drawn over text usually leaves the text in the file. Redacting removes it.
 screens: [phone-find, phone-redact]
-alt: ["A list of personal details that were found, such as email addresses and card numbers", "The report after redacting: checked, no text left under the boxes"]
+alt: ["A list of personal data that was found, such as email addresses and card numbers", "The report after redacting: checked, no text left under the boxes"]
 ---
 
 ## Mark what should go
@@ -23,7 +23,7 @@ For something that repeats, such as a letterhead, mark it once and choose **Ever
 2. Read the report. Paddlefish opens the result, looks under every box and tells you if anything is left.
 3. Choose **Save a redacted copy**. The original stays as it was.
 
-Hidden details are removed too: who wrote the file, when, and what is attached to it.
+Hidden data is removed too: who wrote the file, when, and what is attached to it.
 
 ## Check it yourself
 

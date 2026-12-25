@@ -13,7 +13,7 @@ void main() {
     'text on the page': (
       'report',
       (stage) async {
-        await stage.tapText('Mark up');
+        await stage.tapText('Annotate');
         await stage.tapText('Text');
         await stage.tester.tapAt(spot);
       },
@@ -21,7 +21,7 @@ void main() {
     'an answer to a question': (
       'report',
       (stage) async {
-        await stage.tapText('Mark up');
+        await stage.tapText('Annotate');
         await stage.tapText('Text');
         await stage.tapText('Style');
         await stage.tapText('12');
@@ -30,7 +30,7 @@ void main() {
     'a comment': (
       'report',
       (stage) async {
-        await stage.tapText('Mark up');
+        await stage.tapText('Annotate');
         await stage.tapText('Comment');
         await stage.tester.tapAt(spot);
       },

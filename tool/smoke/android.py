@@ -239,7 +239,7 @@ def open_pdf(fixture, name, over_changes=False):
     shell(f'am start -W -a android.intent.action.VIEW -t application/pdf --grant-read-uri-permission -d {address} '
           f'-n {APP}/.MainActivity')
     if over_changes:
-        tap("Don't save")
+        tap('Discard changes')
     # What it is called stands at the top.
     find(re.escape(name.removesuffix('.pdf')), APP, 40)
     find('More$', APP)
@@ -325,7 +325,7 @@ def close_in_the_background():
 def starts():
     for run in ('first', 'second', 'third'):
         print(f'  The {run} start took {start()} ms')
-    find('Open your first PDF')
+    find('No documents yet')
     picture('library')
     print(f'  The library uses {memory()}')
     open_pdf('report', 'report.pdf')
@@ -342,7 +342,7 @@ def scanning():
     shell('content call --uri content://media --method scan_volume --arg external_primary')
     start()
     for last in (False, False, True):
-        tap('Make a PDF')
+        tap('Create PDF')
         tap('Scan paper')
         seen = None
         for _ in range(20):
@@ -372,18 +372,18 @@ def scanning():
         # Someone who thinks better of it, and then goes through with it.
         for _ in range(6):
             # Google Play services may be updating itself first. That can close the scanner before anything is in it.
-            there = find(r'(Got it|Import from gallery|Something went wrong|Make a PDF)$', seconds=180)
+            there = find(r'(Got it|Import from gallery|Something went wrong|Create PDF)$', seconds=180)
             if 'Something went wrong' in there.words:
                 tap('Cancel$', GOOGLE)
             elif there.app != APP:
                 break
             print('  Google is still putting its scanner together')
             time.sleep(20)
-            tap('Make a PDF')
+            tap('Create PDF')
             tap('Scan paper')
             time.sleep(5)
         back_to_the_library()
-        tap('Make a PDF')
+        tap('Create PDF')
         tap('Scan paper')
         go_through_the_scanner()
     else:
@@ -403,19 +403,19 @@ def scanning():
     # Android 17 starts every app afresh that had one of its windows open.
     for last in (False, True):
         start()
-        tap('Make a PDF')
+        tap('Create PDF')
         if last or look_for('Combine files'):
             break
         time.sleep(30)
     tap('Combine files')
     find_app(FILES)
     back()
-    find('Make a PDF', APP)
+    find('Create PDF', APP)
 
 
 def back_to_the_library():
     for _ in range(6):
-        if look_for('Make a PDF', APP, 2):
+        if look_for('Create PDF', APP, 2):
             return
         hint = look_for('Got it$', seconds=0)
         hint.tap() if hint else back()
@@ -436,17 +436,17 @@ def go_through_photos(has_camera):
         picture('photo')
         tap('Add pictures', APP)
     else:
-        tap('Choose pictures', APP)
+        tap('Choose photos', APP)
     choose('paper.jpg')
     if has_camera:
         find('Page 2 of 2', APP, 60)
-        tap('Page 1(, needs a look)?$', APP)
+        tap('Page 1(, check this page)?$', APP)
         tap('Remove$', APP)
-        find('Page 1 was removed', APP)
+        find('Page 1 removed', APP)
     find('Page 1 of 1', APP, 60)
     time.sleep(10)
     picture('photos')
-    tap('Make PDF$', APP)
+    tap('Create PDF$', APP)
 
 
 def go_through_the_scanner():
@@ -470,14 +470,14 @@ def saving():
     tap('More$')
     tap('Save a copy')
     save_here()
-    find('Saved. You are now working in')
+    find(r'Saved\. ".*" is now open')
     picture('saved')
     before = size_of('saving (copy).pdf')
     expect(before > 10_000, f'The copy has {before} bytes')
     tap('More$')
     tap('Tools')
     tap('Page numbers')
-    tap('Add page numbers')
+    tap('Add$', APP)
     tap('Save$')
     find('Saved')
     after = size_of('saving (copy).pdf')
@@ -566,17 +566,17 @@ def reading():
     open_pdf('scan', 'searching.pdf')
     tap('Search in document')
     write('Riverside')
-    tap('Read them')
+    tap('Recognize text')
     find('1 of 1', seconds=90)
     time.sleep(2)
     picture('searched')
-    expect(not look_for('Read them', seconds=0), 'It still offers to read what it has just read')
+    expect(not look_for('Recognize text', seconds=0), 'It still offers to read what it has just read')
 
     open_pdf('scan', 'tools.pdf', over_changes=True)
     tap('More$')
     tap('Tools')
-    tap('Make scans searchable')
-    find('One page can now be searched', seconds=90)
+    tap('Recognize text')
+    find('Text recognized on 1 page', seconds=90)
     if not look_for('Search in document', APP, 2):
         tap('More$')  # A phone's bar has no room for it next to Save.
     tap('Search in document')
@@ -601,10 +601,10 @@ def locked():
     open_pdf_soon = put('locked', 'locked.pdf')
     shell(f'am start -W -a android.intent.action.VIEW -t application/pdf --grant-read-uri-permission -d {open_pdf_soon} '
           f'-n {APP}/.MainActivity')
-    find('This PDF is locked')
+    find('Password required')
     write('lake')
     tap('Open$')
-    find("That password didn't work")
+    find('Incorrect password')
     write('river')
     tap('Open$')
     find('More$', APP)
@@ -616,7 +616,7 @@ def refused():
     address = put('report', 'refused.pdf')
     shell(f'am start -W -a android.intent.action.SEND -t application/pdf --eu android.intent.extra.STREAM {address} '
           f'-n {APP}/.MainActivity')
-    find('Paddlefish no longer has permission')
+    find('Permission to open this file has expired')
 
 
 def combining():
@@ -625,7 +625,7 @@ def combining():
     put('report', '1-first.pdf')
     put('letter', '1-second.pdf')
     start()
-    tap('Make a PDF')
+    tap('Create PDF')
     tap('Combine files')
     find_file('1-first.pdf').hold()
     time.sleep(1)
@@ -634,7 +634,7 @@ def combining():
     find('1-first', APP)
     find('1-second', APP)
     picture('combining')
-    tap(r'Make a PDF with \d+ pages', APP)
+    tap(r'Create PDF$', APP)
     find('More$', APP, 40)
 
 
@@ -672,7 +672,7 @@ def closed_while_saving():
 def links():
     start()
     tap('Settings')
-    tap('Help and new versions')
+    tap('Help$')
     tap('Open$', APP)
     for _ in range(20):
         # The browser may have questions of its own first.

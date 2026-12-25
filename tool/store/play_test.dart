@@ -53,7 +53,7 @@ Future<String> _edit(Scene s) async {
 Future<String> _mark(Scene s) async {
   await s.open('letter', 'Boat quote');
   final at = await s.places([r'$1,055', 'The patch']), patch = at['The patch']!;
-  await s.stage.tapText('Mark up');
+  await s.stage.tapText('Annotate');
   await s.stage.tapText('Highlight');
   await s.draw([patch.topLeft + const Offset(2, 5), patch.topRight + const Offset(-4, 5)]);
   await s.stage.tapText('Draw');

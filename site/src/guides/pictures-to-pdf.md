@@ -10,15 +10,15 @@ alt: ["A photo of a recipe and two PDFs in a list, about to become one PDF with 
 
 ## Pictures into a PDF
 
-1. On the first screen, tap **+**. On Android, then choose **Combine files**.
+1. On the first screen, tap **+** and choose **Combine files**.
 2. Add your pictures and drag them into order. Each one becomes a page.
-3. Choose **Make a PDF with … pages**.
+3. Choose **Create PDF**.
 
 You can add JPG, PNG, WebP, GIF, BMP and TIFF files, and PDFs in between. Photos taken sideways are turned the right way up.
 
-To search and copy the words in your pictures, open the three dots at the top, then **Tools** and **Make scans searchable**.
+To search and copy the words in your pictures, open the three dots at the top, then **Tools** and **Recognize text**.
 
-For paper, [scanning](/guides/scan-to-pdf) gives a better result than a photo.
+If they show paper, choose **Scan from photos** instead. It [cuts out the pages and straightens them](/guides/scan-to-pdf).
 
 ## A PDF into pictures
 
@@ -26,7 +26,7 @@ For paper, [scanning](/guides/scan-to-pdf) gives a better result than a photo.
 2. Choose **JPEG** for small files, or **PNG** to keep small print crisp.
 3. Take the page you’re on, or every page.
 
-For just a few of the pages, pick them in **Organize pages** and choose **Save as**.
+For just a few of the pages, select them in **Organize pages** and choose **Save as**.
 
 ## Only the words
 

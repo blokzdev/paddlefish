@@ -73,7 +73,7 @@ void main() {
     },
     'marking': (stage) async {
       await report(stage);
-      await stage.tapText('Mark up');
+      await stage.tapText('Annotate');
       await stage.tapText('Draw');
     },
     'filling': (stage) async {

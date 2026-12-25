@@ -21,7 +21,7 @@ void main() {
   scene('marking up', (s) async {
     await s.open('letter', 'Boat quote');
     final at = await s.places(['Thank you', r'$1,055', 'The patch']);
-    await s.stage.tapText('Mark up');
+    await s.stage.tapText('Annotate');
     await s.stage.tapText('Highlight');
     final patch = at['The patch']!;
     await s.draw([patch.topLeft + const Offset(2, 5), patch.topLeft + Offset(patch.width * 0.84, 5)]);

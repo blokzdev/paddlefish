@@ -2,7 +2,7 @@
 
 Everything Google Play asks for, in the order in which the Play Console asks for it. Each text has a button to copy it.
 
-**Fits version 1.0.2.** With every version, read the texts against what's new, change what no longer fits, take new
+**Fits version 1.1.0.** With every version, read the texts against what's new, change what no longer fits, take new
 pictures if a screen changed, and raise this number. The build stops if it differs from the app's version, or if a text is
 too long for Google.
 
@@ -41,11 +41,11 @@ Paddlefish is a PDF viewer and editor. Documents are opened, edited and saved on
 READ
 • Continuous scrolling, single pages, or two pages side by side
 • Reader view: the text of a page in one column, in any size
-• Search, chapters, bookmarks, and light, warm and night colors
+• Search, chapters, bookmarks, and white, sepia and dark page colors
 
-MARK UP
+ANNOTATE
 • Highlights, drawings, comments, shapes, stamps and pictures
-• Every mark can be changed later and appears in other PDF apps
+• Every annotation can be changed later and appears in other PDF apps
 
 FILL AND SIGN
 • Forms with calculated totals and a calendar for dates
