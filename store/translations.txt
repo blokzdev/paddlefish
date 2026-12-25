@@ -31,7 +31,7 @@ EDITAR
 • Corrección del texto de páginas escaneadas
 
 CENSURAR
-• Detecta correos electrónicos y números de teléfono, de tarjeta y de cuenta bancaria
+• Encuentra números de teléfono, tarjeta e identificación, direcciones y fechas de nacimiento
 • El contenido censurado se elimina del archivo, no solo se cubre
 
 ESCANEAR
@@ -48,7 +48,7 @@ PRIVACIDAD
 • Los documentos permanecen en el dispositivo mientras no se compartan
 • El código fuente es público
 
-Por ahora, la app está disponible en inglés.
+Idiomas: Deutsch, English, Español, Français, Bahasa Indonesia, Italiano, Nederlands, Polski, Português (Brasil), Türkçe
 
 === Español (España), es-ES ===
 
@@ -81,7 +81,7 @@ EDITAR
 • Corrección del texto de páginas escaneadas
 
 CENSURAR
-• Detecta correos electrónicos y números de teléfono, de tarjeta y de cuenta bancaria
+• Encuentra números de teléfono, tarjeta e identificación, direcciones y fechas de nacimiento
 • El contenido censurado se elimina del archivo, no solo se cubre
 
 ESCANEAR
@@ -98,7 +98,7 @@ PRIVACIDAD
 • Los documentos permanecen en el dispositivo mientras no se compartan
 • El código fuente es público
 
-Por ahora, la app está disponible en inglés.
+Idiomas: Deutsch, English, Español, Français, Bahasa Indonesia, Italiano, Nederlands, Polski, Português (Brasil), Türkçe
 
 === Português (Brasil), pt-BR ===
 
@@ -131,7 +131,7 @@ EDITAR
 • Correção do texto de páginas digitalizadas
 
 TARJAR
-• Detecta endereços de e-mail e números de telefone, de cartão e de conta bancária
+• Encontra números de telefone, cartão e documento, endereços e datas de nascimento
 • O conteúdo tarjado é excluído do arquivo, não apenas coberto
 
 DIGITALIZAR
@@ -148,7 +148,7 @@ PRIVACIDADE
 • Os documentos permanecem no aparelho enquanto não forem compartilhados
 • O código-fonte é público
 
-Por enquanto, o app está disponível em inglês.
+Idiomas: Deutsch, English, Español, Français, Bahasa Indonesia, Italiano, Nederlands, Polski, Português (Brasil), Türkçe
 
 === Português (Portugal), pt-PT ===
 
@@ -180,8 +180,8 @@ EDITAR
 • Substituição, deslocação, redimensionamento e rotação de imagens
 • Correção do texto de páginas digitalizadas
 
-RASURAR
-• Deteta endereços de e-mail e números de telefone, de cartão e de conta bancária
+RASURAR (TARJAR)
+• Encontra números de telefone, cartão e identificação, moradas e datas de nascimento
 • O conteúdo rasurado é eliminado do ficheiro, não apenas tapado
 
 DIGITALIZAR
@@ -198,7 +198,7 @@ PRIVACIDADE
 • Os documentos permanecem no dispositivo enquanto não forem partilhados
 • O código-fonte é público
 
-Por enquanto, a aplicação está disponível em inglês.
+Idiomas: Deutsch, English, Español, Français, Bahasa Indonesia, Italiano, Nederlands, Polski, Português (Brasil), Türkçe
 
 === Français (France), fr-FR ===
 
@@ -206,7 +206,7 @@ App name:
 Paddlefish : éditeur de PDF
 
 Short description:
-Lire, signer, modifier, numériser et caviarder des documents PDF sur l'appareil.
+Lire, signer, modifier, numériser et biffer des documents PDF sur l'appareil.
 
 Full description:
 Paddlefish est une visionneuse et un éditeur de PDF. Les documents sont ouverts, modifiés et enregistrés sur l'appareil, sans connexion internet.
@@ -230,9 +230,9 @@ MODIFIER
 • Remplacement, déplacement, redimensionnement et rotation des images
 • Correction du texte des pages numérisées
 
-CAVIARDER
-• Détecte les adresses e-mail et les numéros de téléphone, de carte et de compte bancaire
-• Le contenu caviardé est supprimé du fichier, pas seulement recouvert
+BIFFER (CAVIARDER)
+• Trouve les numéros de téléphone, de carte et d'identité, les adresses et les dates de naissance
+• Le contenu biffé (caviardé) est supprimé du fichier, pas seulement recouvert
 
 NUMÉRISER
 • Création de PDF à partir de papier, avec l'appareil photo ou des photos existantes
@@ -248,7 +248,7 @@ CONFIDENTIALITÉ
 • Les documents restent sur l'appareil tant qu'ils ne sont pas partagés
 • Le code source est public
 
-L'appli est pour l'instant disponible en anglais.
+Langues : Deutsch, English, Español, Français, Bahasa Indonesia, Italiano, Nederlands, Polski, Português (Brasil), Türkçe
 
 === Français (Canada), fr-CA ===
 
@@ -256,7 +256,7 @@ App name:
 Paddlefish : éditeur de PDF
 
 Short description:
-Lire, signer, modifier, numériser et caviarder des documents PDF sur l'appareil.
+Lire, signer, modifier, numériser et biffer des documents PDF sur l'appareil.
 
 Full description:
 Paddlefish est une visionneuse et un éditeur de PDF. Les documents sont ouverts, modifiés et enregistrés sur l'appareil, sans connexion Internet.
@@ -280,9 +280,9 @@ MODIFIER
 • Remplacement, déplacement, redimensionnement et rotation des images
 • Correction du texte des pages numérisées
 
-CAVIARDER
-• Détecte les adresses courriel et les numéros de téléphone, de carte et de compte bancaire
-• Le contenu caviardé est supprimé du fichier, pas seulement recouvert
+BIFFER (CAVIARDER)
+• Trouve les numéros de téléphone, de carte et d'identité, les adresses et les dates de naissance
+• Le contenu biffé (caviardé) est supprimé du fichier, pas seulement recouvert
 
 NUMÉRISER
 • Création de PDF à partir de papier, avec l'appareil photo ou des photos existantes
@@ -298,7 +298,7 @@ CONFIDENTIALITÉ
 • Les documents restent sur l'appareil tant qu'ils ne sont pas partagés
 • Le code source est public
 
-L'application est pour l'instant disponible en anglais.
+Langues: Deutsch, English, Español, Français, Bahasa Indonesia, Italiano, Nederlands, Polski, Português (Brasil), Türkçe
 
 === Deutsch, de-DE ===
 
@@ -316,7 +316,7 @@ LESEN
 • Leseansicht: der Text einer Seite in einer Spalte, in beliebiger Größe
 • Suche, Kapitel, Lesezeichen sowie die Seitenfarben Weiß, Sepia und Dunkel
 
-MARKIEREN
+ANNOTIEREN
 • Hervorhebungen, Zeichnungen, Kommentare, Formen, Stempel und Bilder
 • Jede Anmerkung lässt sich später ändern und erscheint auch in anderen PDF-Apps
 
@@ -331,7 +331,7 @@ BEARBEITEN
 • Korrektur von Text auf gescannten Seiten
 
 SCHWÄRZEN
-• Findet E-Mail-Adressen sowie Telefon-, Karten- und Kontonummern
+• Findet Telefon-, Karten- und Ausweisnummern, Adressen und Geburtsdaten
 • Geschwärzte Inhalte werden aus der Datei gelöscht, nicht nur überdeckt
 
 SCANNEN
@@ -348,7 +348,7 @@ DATENSCHUTZ
 • Dokumente bleiben auf dem Gerät, solange sie nicht geteilt werden
 • Der Quellcode ist öffentlich
 
-Die App ist vorerst auf Englisch verfügbar.
+Sprachen: Deutsch, English, Español, Français, Bahasa Indonesia, Italiano, Nederlands, Polski, Português (Brasil), Türkçe
 
 === Italiano, it-IT ===
 
@@ -363,7 +363,7 @@ Paddlefish è un visualizzatore ed editor di PDF. I documenti vengono aperti, mo
 
 LEGGERE
 • Scorrimento continuo, pagine singole o due pagine affiancate
-• Vista lettura: il testo della pagina in una colonna, a qualsiasi dimensione
+• Modalità lettura: il testo della pagina in una colonna, a qualsiasi dimensione
 • Ricerca, capitoli, segnalibri e colori della pagina bianco, seppia e scuro
 
 ANNOTARE
@@ -381,7 +381,7 @@ MODIFICARE
 • Correzione del testo delle pagine scansionate
 
 OSCURARE
-• Rileva indirizzi e-mail e numeri di telefono, di carta e di conto bancario
+• Trova numeri di telefono, di carta e di documento, indirizzi e date di nascita
 • Il contenuto oscurato viene eliminato dal file, non solo coperto
 
 SCANSIONARE
@@ -398,7 +398,7 @@ PRIVACY
 • I documenti restano sul dispositivo finché non vengono condivisi
 • Il codice sorgente è pubblico
 
-Per ora l'app è disponibile in inglese.
+Lingue: Deutsch, English, Español, Français, Bahasa Indonesia, Italiano, Nederlands, Polski, Português (Brasil), Türkçe
 
 === Nederlands, nl-NL ===
 
@@ -416,7 +416,7 @@ LEZEN
 • Leesweergave: de tekst van een pagina in één kolom, in elke grootte
 • Zoeken, hoofdstukken, bladwijzers en de paginakleuren wit, sepia en donker
 
-MARKEREN
+ANNOTEREN
 • Markeringen, tekeningen, opmerkingen, vormen, stempels en afbeeldingen
 • Elke annotatie kan later worden gewijzigd en is zichtbaar in andere pdf-apps
 
@@ -431,7 +431,7 @@ BEWERKEN
 • Tekst op gescande pagina's corrigeren
 
 ZWARTLAKKEN
-• Vindt e-mailadressen en telefoon-, kaart- en rekeningnummers
+• Vindt telefoon-, kaart- en identiteitsnummers, adressen en geboortedatums
 • Zwartgelakte inhoud wordt uit het bestand verwijderd, niet alleen bedekt
 
 SCANNEN
@@ -448,7 +448,7 @@ PRIVACY
 • Documenten blijven op het apparaat zolang ze niet worden gedeeld
 • De broncode is openbaar
 
-De app is voorlopig beschikbaar in het Engels.
+Talen: Deutsch, English, Español, Français, Bahasa Indonesia, Italiano, Nederlands, Polski, Português (Brasil), Türkçe
 
 === Polski, pl-PL ===
 
@@ -463,7 +463,7 @@ Paddlefish to przeglądarka i edytor plików PDF. Dokumenty są otwierane, edyto
 
 CZYTANIE
 • Ciągłe przewijanie, pojedyncze strony lub dwie strony obok siebie
-• Widok czytania: tekst strony w jednej kolumnie, w dowolnym rozmiarze
+• Tryb czytania: tekst strony w jednej kolumnie, w dowolnym rozmiarze
 • Wyszukiwanie, rozdziały, zakładki oraz kolory stron: biały, sepia i ciemny
 
 ADNOTACJE
@@ -481,7 +481,7 @@ EDYCJA
 • Poprawianie tekstu na zeskanowanych stronach
 
 ZACZERNIANIE
-• Wykrywa adresy e-mail oraz numery telefonów, kart i kont bankowych
+• Znajduje numery telefonów, kart i dokumentów, adresy oraz daty urodzenia
 • Zaczerniona treść jest usuwana z pliku, a nie tylko zakrywana
 
 SKANOWANIE
@@ -498,7 +498,7 @@ PRYWATNOŚĆ
 • Dokumenty pozostają na urządzeniu, dopóki nie zostaną udostępnione
 • Kod źródłowy jest publiczny
 
-Aplikacja jest na razie dostępna w języku angielskim.
+Języki: Deutsch, English, Español, Français, Bahasa Indonesia, Italiano, Nederlands, Polski, Português (Brasil), Türkçe
 
 === Bahasa Indonesia, id ===
 
@@ -514,9 +514,9 @@ Paddlefish adalah penampil dan editor PDF. Dokumen dibuka, diedit, dan disimpan 
 BACA
 • Gulir berkelanjutan, halaman tunggal, atau dua halaman berdampingan
 • Tampilan baca: teks halaman dalam satu kolom, dengan ukuran apa pun
-• Pencarian, bab, markah, serta warna halaman putih, sepia, dan gelap
+• Pencarian, bab, bookmark, serta warna halaman putih, sepia, dan gelap
 
-TANDAI
+ANOTASI
 • Sorotan, gambar tangan, komentar, bentuk, stempel, dan gambar
 • Setiap anotasi dapat diubah kemudian dan terlihat di aplikasi PDF lain
 
@@ -531,7 +531,7 @@ EDIT
 • Perbaikan teks pada halaman hasil pindaian
 
 HITAMKAN
-• Menemukan alamat email serta nomor telepon, kartu, dan rekening bank
+• Menemukan nomor telepon, kartu, dan identitas, alamat, serta tanggal lahir
 • Konten yang dihitamkan dihapus dari file, bukan hanya ditutupi
 
 PINDAI
@@ -548,7 +548,7 @@ PRIVASI
 • Dokumen tetap di perangkat selama tidak dibagikan
 • Kode sumbernya terbuka untuk umum
 
-Untuk saat ini, aplikasi tersedia dalam bahasa Inggris.
+Bahasa: Deutsch, English, Español, Français, Bahasa Indonesia, Italiano, Nederlands, Polski, Português (Brasil), Türkçe
 
 === Türkçe, tr-TR ===
 
@@ -581,7 +581,7 @@ DÜZENLEME
 • Taranmış sayfalardaki metni düzeltme
 
 KARARTMA
-• E-posta adreslerini, telefon, kart ve banka hesap numaralarını bulur
+• Telefon, kart ve kimlik numaralarını, adresleri ve doğum tarihlerini bulur
 • Karartılan içerik dosyadan silinir, yalnızca üstü örtülmez
 
 TARAMA
@@ -598,4 +598,4 @@ GİZLİLİK
 • Belgeler paylaşılmadığı sürece cihazda kalır
 • Kaynak kodu herkese açıktır
 
-Uygulama şimdilik İngilizce olarak kullanılabilir.
+Diller: Deutsch, English, Español, Français, Bahasa Indonesia, Italiano, Nederlands, Polski, Português (Brasil), Türkçe
