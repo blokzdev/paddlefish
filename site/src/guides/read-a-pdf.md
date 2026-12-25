@@ -2,18 +2,18 @@
 order: 1
 name: Read a PDF
 title: How to read a PDF in Paddlefish
-description: Open PDFs with a tap, make small print easier to read, jump to a chapter and find your way back.
-lead: Make long documents and small print easier to read.
+description: Open PDFs with a tap, change how pages look, search, and use chapters and bookmarks.
+lead: Change the view, search, and move around long documents.
 screens: [phone-read, phone-view]
 alt: [A field guide open on a phone, "The view options, with reader view, layout and page color"]
 ---
 
-## Make Paddlefish your PDF app
+## Set Paddlefish as your PDF app
 
 1. **On Android**, tap any PDF. When your phone asks which app to use, pick Paddlefish and then **Always**.
 2. **On Windows**, right-click any PDF, choose **Open with**, then **Choose another app**, pick Paddlefish and then **Always**.
 
-## Make it easier to read
+## Change the view
 
 Open **View** at the bottom. None of these options change the document.
 
@@ -21,7 +21,7 @@ Open **View** at the bottom. None of these options change the document.
 - **Layout** scrolls through the pages, or shows one or two at a time.
 - **Page color** is white, sepia or dark.
 
-## Find your way
+## Search and navigate
 
 - **Search** with the magnifier. It counts the matches and can list them all.
 - **Contents** shows chapters, small pictures of all pages, your bookmarks and your annotations.

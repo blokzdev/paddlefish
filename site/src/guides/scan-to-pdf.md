@@ -16,7 +16,7 @@ alt: ["An old typed recipe, scanned. A search has found the word butter in it tw
 
 The camera part is Google’s scanner, which works on your phone. The [privacy policy](/privacy) says what Google learns from it. On a phone without it, your camera app takes the photos, and Paddlefish finds the paper in them.
 
-## Use photos you already have
+## Scan from photos
 
 This works on Windows too.
 
@@ -26,13 +26,13 @@ This works on Windows too.
 
 To keep photos as they are, [combine them](/guides/pictures-to-pdf) instead.
 
-## Make an old scan searchable
+## Recognize text in a scan
 
 If you can’t select any words in a PDF, its pages are pictures. Open the three dots at the top, then **Tools** and **Recognize text**.
 
 Then you can search it, copy from it, redact it and [edit it](/guides/edit-a-pdf). Other apps call this OCR, or text recognition.
 
-## For good scans
+## Tips for better scans
 
 - Put the paper on a darker surface.
 - Use daylight from the side, and keep your shadow off the page.

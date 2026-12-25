@@ -1,14 +1,14 @@
 ---
 order: 9
-name: Make a PDF smaller
-title: How to make a PDF smaller for email
-description: Compress a PDF that’s too big to send. There are three sizes to choose from.
-lead: Photos take up most of the space. Make a copy with lighter ones.
+name: Compress a PDF
+title: How to compress a PDF for email
+description: Make a PDF smaller when it’s too big to send. There are three sizes to choose from.
+lead: Make a smaller copy of a PDF. Mostly, its photos are reduced.
 screens: []
 alt: []
 ---
 
-## Compress a PDF
+## Choose a size
 
 1. Open the PDF, then the three dots at the top, then **Tools** and **Compress**.
 2. Choose how small it should be:
@@ -21,6 +21,6 @@ The original stays as it was. Text stays sharp at every size.
 
 ## If it’s still too big
 
-- [Take out the pages](/guides/combine-pdfs) you don’t need.
+- [Delete the pages](/guides/combine-pdfs) you don’t need.
 - Use **Split** and send it in parts.
 - If it hardly shrinks, its pictures were already small.

@@ -212,6 +212,10 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   that is how we saw that our window was larger than a small laptop's screen. The script checks that now.
 - An emulator can hang while it starts (a load above 100, minutes later still). Nothing of ours has run by then. The script
   starts it once more, and only then: whatever goes wrong afterwards is a reason to look.
+- **"429 Too Many Requests" from Maven Central** for something of `io.flutter`: Gradle asks every server in turn, and Flutter's
+  files are only on Flutter's. "Not here" lets it go on, "too many requests" ends the build. `android/build.gradle.kts`
+  asks only Flutter's server for them. To see who is asked: `./gradlew -q :app:dependencies --configuration
+  debugRuntimeClasspath --refresh-dependencies --info | grep io/flutter`.
 
 ## Windows
 

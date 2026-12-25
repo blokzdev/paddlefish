@@ -18,7 +18,7 @@ Lines flow on within their paragraph. Lists and tables keep their edges. **Style
 
 ## Change pictures
 
-Tap a picture to move, resize, turn or replace it. **Add picture** puts in a new one. **Add text** puts words wherever you tap.
+Tap a picture to move, resize, turn or replace it. **Add picture** inserts a new one. **Add text** adds words where you tap.
 
 ## Edit a scan
 
@@ -29,4 +29,4 @@ Paddlefish first reads the words in the scan. Then tap a line and type. The new 
 - A PDF contains only the letters it uses. For others, Paddlefish takes the closest font it has, which may look a little different.
 - Text in scripts that join their letters or run from right to left can be moved and deleted, but not typed yet.
 - The arrow at the top undoes every step.
-- Editing doesn’t hide private details safely. To remove them for good, [redact them](/guides/redact-a-pdf).
+- Editing isn’t a safe way to remove private details. [Redact them](/guides/redact-a-pdf) instead.

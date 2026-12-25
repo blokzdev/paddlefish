@@ -74,10 +74,13 @@ bottom the sheet folds into the fish. Everything is flat cut paper, moved by scr
 - Say what it does, then stop. One idea per sentence. Vary how long they are: a claim and a clipped proof, over and over
   ("Windows 10 and 11. No administrator needed."), sounds like a machine.
 - State facts. No persuading, no rhetorical questions, no asides, no drama. A plain fact ("the words below it stay in the
-  file") does more. The one joke is on the page for wrong addresses.
+  file") does more.
 - Say a thing once per page, where it matters most.
 - Headings name the topic. Buttons and links name what happens.
+- Tools, guides and tables use the app's names ("Compress", "Set password"), so that people find in the app what they read
+  about. A guide's long title may use the words people search for.
 - "You" is the reader. "We" is only for what we as makers do or promise. Contractions are fine.
+- What few people need, such as checksums, is folded away under its usual name.
 - Never shorten away a step, a limit or a warning.
 - "Free" goes where people decide: the titles search engines show, the download page, and one answer in the help. Never in a
   store listing. No lists of what the app doesn't have.

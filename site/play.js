@@ -265,7 +265,7 @@ export async function scan(page, say, { touch, moves, audit }) {
 
 /** Without scripts it is all there to read, and nothing asks for a click it can't answer. */
 export async function read(page, say) {
-  for (const text of ['Smooth sailing for every PDF', 'maya.lindqvist@example.com', 'Fill in a form and sign it', 'The words underneath are removed from the file', 'Reader view turns small print', 'Make a PDF smaller', 'The scanner finds the edges', 'Pancakes']) {
+  for (const text of ['Smooth sailing for every PDF', 'maya.lindqvist@example.com', 'Fill in a form and sign it', 'The words underneath are removed from the file', 'Reader view turns small print', 'Compress a PDF', 'The scanner finds the edges', 'Pancakes']) {
     if (!(await page.getByText(text).first().isVisible())) say(`doesn't show "${text}"`);
   }
   for (const useless of ['.device button', '.pick', '.own', '.sky', '.again', 'main button:enabled']) {
