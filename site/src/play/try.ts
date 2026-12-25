@@ -102,7 +102,7 @@ export function restart() {
 let gone = 0;
 const hints: Record<Tool, () => string> = {
   mark: () => (flat().some((w) => w.color) ? 'Drag over more, or tap one to take it off' : 'Drag over a few words'),
-  sign: () => (signed() ? 'Signed, and it stays in this window' : `Sign on the line with your ${finger ? 'finger' : 'mouse'}`),
+  sign: () => (signed() ? 'Signed' : `Sign on the line with your ${finger ? 'finger' : 'mouse'}`),
   edit: () => (flat().some((w) => w.text.includes(typo)) ? `${finger ? 'Tap' : 'Click'} the text and fix the typo` : flat().some((w) => /^socks/.test(w.text)) ? 'Fixed, and the lines moved along' : 'Change any words you like'),
   redact: () => (gone ? 'Removed. Undo can’t bring it back' : 'Drag over what is private, or choose Find'),
   view: () => 'Page color',

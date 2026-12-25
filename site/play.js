@@ -81,19 +81,26 @@ export async function play(page, say, { touch, moves, audit }) {
   await press(device.getByRole('button', { name: 'Night paper' }));
   need((await device.locator('.sheet').getAttribute('data-paper')) === 'night', "doesn't change the paper");
   // Below the surface the bar at the top is dark as well.
-  await page.locator('#private').evaluate((e) => e.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  const sea = page.locator('.more');
+  await sea.evaluate((e) => e.scrollIntoView({ block: 'start', behavior: 'instant' }));
   await page.waitForTimeout(300);
   need(await has(page.locator('header'), 'under').catch(() => false), "doesn't take the bar under water");
   await audit?.('under water: ');
 
-  // The document in the phone can be pulled out, and goes back in.
-  const file = page.getByRole('button', { name: 'Pull it out of the phone' }), told = page.locator('.pocket [role=status]');
-  await drag(file, ([x, y]) => [x + 40, y - 160]);
-  await told.getByText('stays on the phone').waitFor();
-  await told.evaluate((t) => (t.textContent = ''));
-  await file.focus();
-  await page.keyboard.press('Enter');
-  await told.getByText('stays on the phone').waitFor();
+  // The fish comes to the pointer, but never swims behind the rows. On a phone it stays beside the title.
+  if (moves) {
+    const rows = await sea.locator('li').evaluateAll((all) => all.map((r) => (({ x, y, width, height }) => [x + width / 2, y + height / 2])(r.getBoundingClientRect())));
+    for (const at of [rows[0], rows[4], rows[1]]) {
+      await page.mouse.move(...at);
+      await page.waitForTimeout(900);
+      const [over, seen] = await sea.evaluate((s) => {
+        const [f, l] = ['.fish', 'ul'].map((e) => s.querySelector(e).getBoundingClientRect());
+        return [f.right > l.left + 1 && f.left < l.right && f.bottom > l.top + 1 && f.top < l.bottom, f.left > -1 && f.left < innerWidth - f.width / 2];
+      });
+      need(!over, 'lets the fish swim behind the rows');
+      need(seen, 'has no fish in the water');
+    }
+  }
 
   // Light and dark: like the system, or as chosen, and then on the next page too.
   const system = await page.evaluate(() => (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')), other = system === 'dark' ? 'light' : 'dark';
@@ -109,9 +116,14 @@ export async function play(page, say, { touch, moves, audit }) {
   need(await is(system), "doesn't start like the system");
   await choose(other === 'dark' ? 'Dark' : 'Light');
   need(await is(other), `doesn't turn ${other}`);
-  need((await pictures()) > 0 === (other === 'dark'), `shows the wrong pictures when it is ${other}`);
-  await page.reload();
+  // The pictures of the app are on the next page.
+  const home = page.url();
+  await page.goto(new URL('/download', home).href);
   need(await is(other), 'forgets light or dark on the next page');
+  need((await pictures()) > 0 === (other === 'dark'), `shows the wrong pictures when it is ${other}`);
+  await choose(system === 'dark' ? 'Dark' : 'Light');
+  need((await is(system)) && (await pictures()) > 0 === (system === 'dark'), `keeps the wrong pictures when it turns ${system}`);
+  await page.goto(home);
   await choose('System');
   need((await is(system)) && (await page.evaluate(() => localStorage.length)) === 0, "doesn't go back to the system's choice");
   await page.locator('button.sun').focus();
@@ -120,8 +132,8 @@ export async function play(page, say, { touch, moves, audit }) {
   await page.keyboard.press('Enter');
   need(await is(system), "doesn't turn back when the moon is pressed");
 
-  // The boat crosses the river on the way down, and can be pushed.
-  const boat = page.locator('.sunny .boat').first(), at = async () => (await boat.boundingBox()).x, end = () => page.evaluate(() => scrollTo({ top: document.querySelector('.hero').offsetHeight - innerHeight, behavior: 'instant' }));
+  // The boat crosses the river on the way down, and can be pushed. Without motion there isn't always room for it.
+  const boat = page.locator('.sunny .boat').first(), at = async () => (await boat.boundingBox())?.x, end = () => page.evaluate(() => scrollTo({ top: document.querySelector('.hero').offsetHeight - innerHeight, behavior: 'instant' }));
   const from = await at();
   await end();
   await page.waitForTimeout(moves ? 700 : 50);
@@ -143,9 +155,9 @@ export async function play(page, say, { touch, moves, audit }) {
 }
 
 const scenes = {
-  'Fill & sign': ['tick the boxes', "doesn't fill in and sign", (d) => d.querySelectorAll('.line path').length === 2 && d.querySelector('.name').value === 'Robin Vale'],
+  'Fill & sign': ['Fill in a form and sign it', "doesn't fill in and sign", (d) => d.querySelectorAll('.line path').length === 2 && d.querySelector('.name').value === 'Robin Vale'],
   Edit: ['Change text right on the page', "doesn't fix the typo", (d) => /dry socks, a sun hat and/.test(d.innerText)],
-  'Mark up': ['Highlight, draw and comment', "doesn't highlight", (d) => d.querySelectorAll('.yellow.word').length === 3 && d.querySelectorAll('.green.word').length === 3 && d.querySelectorAll('.pink.word').length === 2],
+  'Mark up': ['Highlights, drawings and comments', "doesn't highlight", (d) => d.querySelectorAll('.yellow.word').length === 3 && d.querySelectorAll('.green.word').length === 3 && d.querySelectorAll('.pink.word').length === 2],
   Redact: ['Black out', "doesn't redact", (d) => d.querySelectorAll('.word.box').length === 3 && !/555-0132|example\.com/.test(d.innerHTML)],
   Scan: ['Scan paper', "doesn't end with a flat page", (d) => !d.querySelector('.seen') && getComputedStyle(d.querySelector('.sheet')).transform === 'none'],
   Pages: ['Put pages in order', "doesn't put the pages in order", (d) => d.querySelector('.list i').textContent === '2' && d.querySelectorAll('.gone').length === 1],
@@ -165,6 +177,9 @@ export async function show(page, say, { touch, moves, audit, only = names }) {
     const then = await done();
     await page.waitForTimeout(300);
     if (then[1] === '' || `${then}` !== `${await done()}`) say("doesn't stand still when it is paused");
+    // The tab of the scene is as full as the scene is far.
+    const full = await list.locator('[aria-pressed=true]').evaluate((tab) => new DOMMatrix(getComputedStyle(tab, '::after').transform).a);
+    if (!(full > 0 && full < 1 && Math.abs(full - Number(then[1])) < 0.01)) say("doesn't show in the tab how far the scene is");
     await press('Play');
     if (only.includes('Edit')) await page.waitForFunction(() => document.querySelector('[data-scene=edit][aria-pressed=true]'), null, { timeout: 20000 }).catch(() => say("doesn't go on to the next scene"));
   }
@@ -188,10 +203,10 @@ export async function show(page, say, { touch, moves, audit, only = names }) {
 
 /** Without scripts it is all there to read, and nothing asks for a click it can't answer. */
 export async function read(page, say) {
-  for (const text of ['Smooth sailing for every PDF', 'maya.lindqvist@example.com', 'Fill in the fields', 'The words underneath are removed from the file', 'Reader view turns small print', 'Make a PDF smaller']) {
+  for (const text of ['Smooth sailing for every PDF', 'maya.lindqvist@example.com', 'Fill in a form and sign it', 'The words underneath are removed from the file', 'Reader view turns small print', 'Make a PDF smaller']) {
     if (!(await page.getByText(text).first().isVisible())) say(`doesn't show "${text}"`);
   }
-  for (const useless of ['.device button', '.pick', '.own', '.sky', '.pocket .flag', 'main button:enabled']) {
+  for (const useless of ['.device button', '.pick', '.own', '.sky', 'main button:enabled']) {
     if (await page.locator(useless).first().isVisible()) say(`shows ${useless}, which does nothing`);
   }
 }
