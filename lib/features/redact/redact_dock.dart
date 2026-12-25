@@ -171,7 +171,7 @@ Future<void> removeHiddenDetails(BuildContext context, ViewerModel viewer) async
     () => viewer.session.redact(const Redaction({}), label: 'Remove hidden data'),
   );
   if (report == null || !context.mounted) return;
-  if (report.attachments > 0 || report.trimmed.isNotEmpty || report.pictured.isNotEmpty) {
+  if (report.attachments > 0 || report.links > 0 || report.trimmed.isNotEmpty || report.pictured.isNotEmpty) {
     return _showReport(context, viewer, report, 0);
   }
   viewer.sayDone(context, 'Hidden data removed. Save to finish.');
@@ -184,6 +184,7 @@ Future<void> _showReport(BuildContext context, ViewerModel viewer, RedactionRepo
   final also = [
     'Author, dates and other document data.',
     if (report.attachments > 0) '${count(report.attachments, 'attached file')}.',
+    if (report.links > 0) '${count(report.links, 'link')} with a redacted word in the address.',
     if (trimmed.isNotEmpty) 'Content outside the visible area of ${_pages(trimmed)}.',
   ].join(' ');
   return showSheet<void>(
@@ -243,7 +244,9 @@ Future<void> _showReport(BuildContext context, ViewerModel viewer, RedactionRepo
         if (pages.isNotEmpty)
           _Line(
             Icons.image_outlined,
-            pages.length == 1 ? 'Page ${pages.single} was converted to a picture' : '${_cap(_pages(pages))} were converted to pictures',
+            pages.length == 1
+                ? 'Page ${pages.single} was converted to a picture'
+                : '${_cap(_pages(pages))} were converted to pictures',
             'The text of a picture cannot be selected or searched.',
           ),
         const SizedBox(height: Gap.m),

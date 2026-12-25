@@ -94,7 +94,7 @@ void main() {
     final first = await find(before, 1, _secret), second = await find(before, 2, _secret);
     expect(first, hasLength(4));
     final areas = {
-      1: [...first, const PdfRect(80, 590, 160, 576), const PdfRect(72, 525, 372, 485)],
+      1: [...first, const PdfRect(72, 525, 372, 485)],
       // The outlined number, found by eye: 24 points tall from 640.
       2: [...second, const PdfRect(147, 660, 205, 636)],
       3: await find(before, 3, _secret),
@@ -160,6 +160,62 @@ void main() {
     }
     await before.dispose();
     await after.dispose();
+  });
+
+  test('links that tell what was redacted go, wherever they are, and the others stay', () async {
+    String link(int y, String action, [String rest = '']) =>
+        '<</Type/Annot/Subtype/Link/Rect[300 $y 400 ${y + 12}]$rest/A<<$action>>>>';
+    final gone = [
+      link(100, '/S/URI/URI(mailto:bram.otterbein@example.com)'),
+      link(120, '/S/URI/URI(https://example.com/people/Bram%20Otterbein)'),
+      link(140, '/S/URI/URI(https://example.com/p?name=bram_otterbein%zz)'),
+      link(160, '/S/URI/URI(tel:5550132)'),
+      link(180, '/S/URI/URI(tel:+15550132)'),
+      link(200, '/S/Launch/F<</Type/Filespec/F(otterbein.pdf)>>'),
+      link(220, '/S/Named/N/NextPage/Next<</S/URI/URI(https://otterbein.example.com)>>'),
+    ];
+    final kept = [link(240, '/S/URI/URI(https://example.com/library)', '/Contents(Ask Bram Otterbein)')];
+    final from = written(
+      'BT /F1 12 Tf 30 700 Td (Bram Otterbein, 1 555-0132) Tj 0 -40 Td (Write to them) Tj ET',
+      size: '/MediaBox[0 0 612 792]/Annots[${[for (var i = 0; i < 8; i++) '${i + 6} 0 R'].join(' ')}]',
+      more: [...gone, ...kept],
+    );
+    final to = tempPath('unlinked.pdf');
+    // The name and the number are drawn over, not picked, as one box each.
+    final before = await PdfDocument.openFile(from);
+    final report = await engine.redactFile(
+      from: from,
+      what: Redaction({
+        1: [...await find(before, 1, 'Bram Otterbein'), ...await find(before, 1, '1 555-0132')],
+      }),
+      to: to,
+    );
+    await before.dispose();
+    expect(report.links, gone.length);
+    expect(report.elsewhere, isEmpty);
+    final all = everythingIn(to).toLowerCase();
+    expect(all, allOf(contains('/library'), contains('write to them')));
+    for (final part in ['bram', 'otterbein', '5550132', '555-0132']) {
+      expect(all.contains(part), isFalse, reason: '"$part" is still in the file');
+    }
+  });
+
+  test('says where comments and answers outside the boxes still name someone', () async {
+    final from = written(
+      'BT /F1 12 Tf 30 700 Td (Bram Otterbein) Tj ET',
+      size: '/MediaBox[0 0 612 792]/Annots[6 0 R 7 0 R]',
+      more: [
+        '<</Type/Annot/Subtype/Text/Rect[300 300 320 320]/Contents(Call Bram Otterbein)>>',
+        '<</Type/Annot/Subtype/Link/Rect[300 100 400 112]/A<</S/URI/URI(https://example.com)>>>>',
+      ],
+    );
+    final before = await PdfDocument.openFile(from), boxes = await find(before, 1, 'Bram Otterbein');
+    await before.dispose();
+    final report = await engine.redactFile(from: from, what: Redaction({1: boxes}), to: tempPath('commented.pdf'));
+    expect(report.elsewhere, {
+      'Bram Otterbein': [1],
+    });
+    expect(report.links, 0);
   });
 
   test('covers exactly the marked part of turned and cropped pages', () async {
@@ -387,21 +443,24 @@ void main() {
     Future<int> links(PdfDocument d) async => (await d.pages.first.loadLinks()).length;
     expect(await links(before), 1);
     final link = (await before.pages.first.loadLinks()).first.rects.first;
-    final report = await engine.redactFile(
+    // Reaches a point into the link from above.
+    final areas = {
+      1: [PdfRect(link.left, link.top + 12, link.right, link.top - 1)],
+    };
+    await engine.redactFile(from: from, what: Redaction(areas), to: to);
+    final near = await PdfDocument.openFile(to);
+    expect(await links(near), 1);
+    await near.dispose();
+    final named = await engine.redactFile(
       from: from,
-      // Reaches a point into the link from above.
-      what: Redaction(
-        {
-          1: [PdfRect(link.left, link.top + 12, link.right, link.top - 1)],
-        },
-        words: {'Bram Otterbein'},
-      ),
+      what: Redaction(areas, words: {'Bram Otterbein'}),
       to: to,
     );
-    // Nobody is called that here, but the last name is everywhere.
-    expect(report.elsewhere.keys, ['Otterbein']);
+    // Nobody is called that here, but the last name is everywhere, also in where the link leads.
+    expect(named.elsewhere.keys, ['Otterbein']);
+    expect(named.links, 1);
     final after = await PdfDocument.openFile(to);
-    expect(await links(after), 1);
+    expect(await links(after), 0);
     await before.dispose();
     await after.dispose();
   });

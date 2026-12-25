@@ -45,6 +45,7 @@ class RedactionReport {
     required this.attachments,
     required this.painted,
     required this.unsearched,
+    this.links = 0,
   });
 
   /// Pages that had to become pictures.
@@ -65,6 +66,9 @@ class RedactionReport {
 
   /// Pages with pictures in which nobody looked for the redacted words. Empty if there were no such words.
   final List<int> unsearched;
+
+  /// Links that led to an address with redacted words in it.
+  final int links;
 }
 
 /// Writes a copy of [from] to [to] without anything [what] covers, and without hidden details, which includes what lies
@@ -205,9 +209,10 @@ RedactionReport redactFile({required String from, String? password, required Red
     dropReplaced(file, replaced);
     final words = {...what.words, for (final some in under.values) ...some.where(_isTelling)};
     tidyFields(file, keepsHidden: false);
-    scrub(file, covered: under, words: words, chapters: chapters);
+    final parts = {for (final w in words) ..._nameParts(w)};
+    final links = scrub(file, covered: under, words: words, parts: parts, chapters: chapters);
     file.save(to);
-    final (:elsewhere, :unsearched) = _prove(to, what.areas, words);
+    final (:elsewhere, :unsearched) = _prove(to, what.areas, words, saidOnTop(file));
     return RedactionReport(
       pictured: failed.toList()..sort(),
       trimmed: trimmed,
@@ -215,6 +220,7 @@ RedactionReport redactFile({required String from, String? password, required Red
       attachments: attachments,
       painted: painted..sort(),
       unsearched: unsearched,
+      links: links,
     );
   } catch (_) {
     if (File(to).existsSync()) File(to).deleteSync();
@@ -370,12 +376,13 @@ bool isOn(PdfRect area, PdfRect mark) {
 
 // Checking and falling back -------------------------------------------------------------------------------------------
 
-/// Reads the finished file back. Throws if anything is left under a box, and says which of [words] are still elsewhere
-/// and on which pages they could be in a picture.
+/// Reads the finished file back. Throws if anything is left under a box, and says which of [words] are still elsewhere,
+/// also in what comments and form answers say [onTop], and on which pages they could be in a picture.
 ({Map<String, List<int>> elsewhere, List<int> unsearched}) _prove(
   String path,
   Map<int, List<PdfRect>> boxes,
   Set<String> words,
+  Map<int, String> onTop,
 ) => withFile(path, (doc) {
   final elsewhere = <String, List<int>>{}, unsearched = <int>[], whole = {for (final w in words) w: Loose(w)};
   final parts = {
@@ -408,7 +415,7 @@ bool isOn(PdfRect area, PdfRect mark) {
             'Some content outside the visible area of page $number could not be removed. No changes were made.',
           );
         }
-        var all = String.fromCharCodes([for (final l in letters) l.code]);
+        var all = '${String.fromCharCodes([for (final l in letters) l.code])} | ${onTop[number] ?? ''}';
         for (final some in [whole, parts]) {
           some.forEach((word, loose) {
             if (loose.isIn(all)) (elsewhere[word] ??= []).add(number);
