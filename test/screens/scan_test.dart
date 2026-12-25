@@ -6,6 +6,8 @@ import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 import 'package:paddlefish/engine/engine.dart';
 import 'package:paddlefish/features/document/session.dart';
+import 'package:paddlefish/ui/dock.dart';
+import 'package:paddlefish/ui/file_name.dart';
 import 'package:pdfrx_engine/pdfrx_engine.dart';
 
 import '../engine/support.dart';
@@ -20,6 +22,12 @@ void main() {
     await doc.dispose();
     return text;
   }
+
+  /// The page that is shown is finished.
+  final ready = find.byWidgetPredicate(
+    (w) => w is DockButton && w.label == 'Corners' && w.onPressed != null,
+    description: 'a finished page',
+  );
 
   Finder called(String label) =>
       find.byWidgetPredicate((w) => w is Semantics && w.properties.label == label, description: label);
@@ -163,7 +171,10 @@ void main() {
     stage.files.nextPhoto = photos.first.path;
     await stage.tapText('Take a photo');
     await stage.waitFor(called('Page 1 of 1'));
-    await stage.settle(2500);
+    // The photo is there to look at while the page is made of it.
+    expect(tester.getSize(find.byType(InteractiveViewer)).width, phone.width);
+    await stage.waitFor(ready);
+    await stage.settle();
     await stage.shot('paper_one');
     expect(find.text('Edges not detected'), findsNothing);
 
@@ -171,7 +182,8 @@ void main() {
     stage.files.nextPick = [photos.last.path];
     await stage.tapTip('Add pictures');
     await stage.waitFor(called('Page 2 of 2'));
-    await stage.settle(2500);
+    await stage.waitFor(ready);
+    await stage.settle();
     await stage.shot('paper_two');
 
     // The corners can be pulled to where they belong.
@@ -191,15 +203,17 @@ void main() {
     // A page can be turned, left as it was photographed, taken again and removed, and that can be taken back.
     await stage.tapText('Rotate');
     await stage.tapText('Clean');
-    await stage.settle(2500);
+    await stage.waitFor(ready);
+    await stage.settle();
     await stage.shot('paper_turned');
     for (var i = 0; i < 3; i++) {
       await stage.tapText('Rotate');
     }
     await stage.tapText('Clean');
-    await stage.settle(2500);
+    await stage.waitFor(ready);
     await stage.tapText('Retake');
-    await stage.settle(2500);
+    await stage.settle();
+    await stage.waitFor(ready);
     expect(called('Page 2 of 2'), findsOneWidget);
     await stage.tapText('Remove');
     expect(called('Page 1 of 1'), findsOneWidget);
@@ -212,7 +226,7 @@ void main() {
     await stage.waitFor(find.text('Discard these photos?'));
     await stage.tapText('Cancel');
     await stage.tapText('Create PDF');
-    await stage.waitFor(find.textContaining('Chapter 1'));
+    await stage.waitFor(find.byWidgetPredicate((w) => w is FileName && w.name.startsWith('Chapter 1')));
     await stage.settle(1500);
     await stage.shot('paper_made');
     expect(folder.listSync(), isEmpty);
@@ -295,9 +309,11 @@ void main() {
     expect(tester.getCenter(called('Top left corner')).dy - before, closeTo(10, 0.01));
     await stage.shot('paper_keys');
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await stage.settle(2500);
+    await stage.waitFor(ready);
+    await stage.settle();
     await undo();
-    await stage.settle(2500);
+    await stage.waitFor(ready);
+    await stage.settle();
     await undo();
     expect(called('Page 1 of 1'), findsOneWidget, reason: 'the pictures were added before');
     await stage.tapTip('Back');

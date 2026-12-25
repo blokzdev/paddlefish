@@ -99,7 +99,10 @@ void main() {
     await moving;
     // Closing waits a moment for the last picture on the screen, and the old copy for two seconds. Nobody may listen by then.
     await Future<void>.delayed(const Duration(milliseconds: 2500));
-    expect([for (final f in Directory(folders.work).listSync()) if (!f.path.endsWith('claimed')) f.path], isEmpty);
+    expect([
+      for (final f in Directory(folders.work).listSync())
+        if (!f.path.endsWith('claimed')) f.path,
+    ], isEmpty);
   });
 
   test('nothing stays behind of what failed', () async {

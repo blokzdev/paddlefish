@@ -380,7 +380,8 @@ class _PaperPageState extends State<PaperPage> {
           ),
         ),
         if (sheet.page == null)
-          const CircularProgressIndicator()
+          // Filling the stage. On its own, it would shrink the stage to its size, and the photo with it.
+          const Center(child: CircularProgressIndicator())
         else if (_advice(sheet) case (final icon, final words, final onPressed)?)
           Positioned(
             bottom: Gap.s,
