@@ -2,7 +2,7 @@
 order: 8
 name: Pictures and PDFs
 title: How to turn pictures into a PDF, and a PDF into pictures
-description: Make one PDF out of your JPG and PNG pictures, or save the pages of a PDF as pictures. It works on Android and Windows, with nothing uploaded.
+description: Make one PDF out of your JPG and PNG pictures, or save the pages of a PDF as pictures. It works on Android and Windows.
 lead: Make one PDF from your pictures, or save pages as pictures.
 screens: [phone-combine]
 alt: ["A photo of a recipe and two PDFs in a list, about to become one PDF with 8 pages"]
@@ -16,7 +16,9 @@ alt: ["A photo of a recipe and two PDFs in a list, about to become one PDF with 
 
 You can add JPG, PNG, WebP, GIF, BMP and TIFF files, and PDFs in between. Photos taken sideways are turned the right way up.
 
-To search and copy the words in your pictures, open the three dots at the top, then **Tools** and **Make scans searchable**. For paper, [scanning](/guides/scan-to-pdf) gives a better result than a photo.
+To search and copy the words in your pictures, open the three dots at the top, then **Tools** and **Make scans searchable**.
+
+For paper, [scanning](/guides/scan-to-pdf) gives a better result than a photo.
 
 ## A PDF into pictures
 

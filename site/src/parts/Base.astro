@@ -51,16 +51,13 @@ const at = (path: string) => (here === path || here.startsWith(`${path}/`) ? 'pa
     <River />
     <footer>
       <div class="wrap">
-        <div class="about">
-          <Mark on="river" size={52} />
-          <p>Reads, edits, signs, scans and redacts PDFs on your own device.</p>
-        </div>
+        <Mark on="river" size={52} />
         <nav aria-label="All pages">
           <div><h2>Paddlefish</h2><a href="/download">Download</a><a href="/whats-new">What’s new</a><a href="/acrobat-alternative">Paddlefish or Acrobat?</a><a href="/help">Help</a></div>
           <div><h2>Guides</h2><a href="/guides/edit-a-pdf">Edit a PDF</a><a href="/guides/sign-a-pdf">Sign a PDF</a><a href="/guides/redact-a-pdf">Redact a PDF</a><a href="/guides">All guides</a></div>
           <div><h2>Project</h2><a href="https://github.com/blokzdev/paddlefish">Source code</a><a href="/help#else">Report a problem</a></div>
         </nav>
-        <div class="end law"><a href="/privacy">Privacy policy</a><a href="/legal">Terms of use</a><a href="/licenses">Licenses</a><span>© 2026 Blokz Development Co.</span><span>This site sets no cookies and doesn’t count visits.</span></div>
+        <div class="end law"><a href="/privacy">Privacy policy</a><a href="/legal">Terms of use</a><a href="/licenses">Licenses</a><span>© 2026 Blokz Development Co.</span></div>
         <p class="end credits">Android is a trademark of Google LLC. Windows is a trademark of the Microsoft group of companies. The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the <a href="https://creativecommons.org/licenses/by/3.0/">Creative Commons 3.0 Attribution License</a>.</p>
       </div>
     </footer>
@@ -74,9 +71,9 @@ const at = (path: string) => (here === path || here.startsWith(`${path}/`) ? 'pa
   header.under { color-scheme: dark; color: var(--ink); --surface: var(--deep); --dusk: 0 !important; transition: background 420ms }
   @keyframes line { to { border-color: var(--hairline) } }
   header .wrap { display: flex; align-items: center; gap: clamp(.4rem, 2vw, 1.6rem); min-height: 72px }
-  .home { display: flex; align-items: center; gap: .6rem; margin-right: auto; color: inherit; text-decoration: none; font: 700 1.45rem/1 var(--head); letter-spacing: -.02em; min-height: 48px }
+  .home { display: flex; align-items: center; gap: .6rem; margin-right: auto; color: inherit; font: 700 1.45rem/1 var(--head); letter-spacing: -.02em; min-height: 48px }
   header nav { display: flex }
-  header nav a { display: flex; align-items: center; min-height: 48px; padding: 0 .85rem; color: var(--ink); text-decoration: none; border-radius: 12px }
+  header nav a { display: flex; align-items: center; min-height: 48px; padding: 0 .85rem; color: var(--ink); font-weight: 400; border-radius: 12px }
   header nav a:hover { background: light-dark(#e3eaea, #1f2c31) }
   header nav a[aria-current] { color: var(--river); font-weight: 600 }
   @media (max-width: 719px) {
@@ -87,12 +84,11 @@ const at = (path: string) => (here === path || here.startsWith(`${path}/`) ? 'pa
   @media (max-width: 345px) { .home { font-size: 1.2rem; gap: .4rem } }
   footer { background: var(--deep); color: #dcebed; padding: 2.6rem 0 2.5rem }
   footer .wrap { display: grid; gap: 3rem }
-  .about { display: grid; gap: 1rem; max-width: 19rem }
   footer nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 2rem }
   footer nav div { display: grid; align-content: start }
   footer h2 { font: 600 1rem/1.4 var(--body); letter-spacing: 0; color: #fff; margin-bottom: .4rem }
-  footer a { color: #dcebed; text-decoration: none; padding: .5rem 0; min-height: 44px; display: flex; align-items: center }
-  footer a:hover { text-decoration: underline; color: #fff }
-  .end { font-size: .94rem; color: #b5d3d7 } .law { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.6rem } .credits { max-width: 62rem; font-size: .84rem; margin-top: -1.6rem } .credits a { display: inline; padding: 0; color: inherit; text-decoration: underline }
+  footer a { color: #dcebed; font-weight: 400; padding: .5rem 0; min-height: 44px; display: flex; align-items: center }
+  footer a:hover { color: #fff }
+  .end { font-size: .94rem; color: #b5d3d7 } .law { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.6rem } .credits { max-width: 62rem; font-size: .84rem; margin-top: -1.6rem } .credits a { display: inline; padding: 0; color: #dcebed; font-weight: 600 } .credits a:hover { background: none; box-shadow: none }
   @media (min-width: 860px) { footer .wrap { grid-template-columns: 1fr 2fr } .end { grid-column: 1 / -1 } }
 </style>

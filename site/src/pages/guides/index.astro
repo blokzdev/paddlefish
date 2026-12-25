@@ -4,8 +4,8 @@ import Base from '../../parts/Base.astro';
 import Head from '../../parts/Head.astro';
 const guides = (await getCollection('guides')).sort((a, b) => a.data.order - b.data.order);
 ---
-<Base title="Guides to working with PDFs: Paddlefish" description="Short guides: sign, edit, redact, scan, combine, shrink and lock PDFs on Android and Windows, without uploading them.">
-  <Head title="Guides" lead="One short page for each task. Everything works offline." />
+<Base title="Guides to working with PDFs: Paddlefish" description="Short guides: sign, edit, redact, scan, combine, shrink and lock PDFs on Android and Windows.">
+  <Head title="Guides" lead="One short page for each task." />
   <ul class="wrap">
     {guides.map((g) => <li><a href={`/guides/${g.id}`}><strong>{g.data.name}</strong><span>{g.data.lead}</span></a></li>)}
   </ul>
@@ -13,8 +13,8 @@ const guides = (await getCollection('guides')).sort((a, b) => a.data.order - b.d
 <style>
   ul { list-style: none; padding: 0 0 clamp(4rem, 9vw, 7rem); margin-block: 0 }
   li { border-top: 1px solid var(--hairline) } li:last-child { border-bottom: 1px solid var(--hairline) }
-  a { display: grid; gap: .3rem 2rem; padding: 1.5rem 0; text-decoration: none; color: var(--quiet); transition: padding var(--quick) }
-  strong { font: 700 1.6rem/1.15 var(--head); letter-spacing: -.02em; color: var(--ink) }
-  a:hover strong { color: var(--river); text-decoration: underline; text-decoration-color: var(--roe); text-decoration-thickness: 3px; text-underline-offset: .2em }
+  a { display: grid; gap: .3rem 2rem; padding: 1.5rem 0; color: var(--quiet); font-weight: 400 }
+  strong { font: 700 1.6rem/1.15 var(--head); letter-spacing: -.02em; color: var(--ink); transition: color var(--quick) }
+  a:hover strong { color: var(--river) }
   @media (min-width: 760px) { a { grid-template-columns: 17rem 1fr; align-items: baseline } }
 </style>

@@ -2,13 +2,13 @@
 // What the phone is playing: a scene to pick, one to pause, and what the app does there. src/play/show.ts
 // Without scripts nothing plays, and it is a list of what the app can do.
 const scenes = [
-  ['sign', 'Fill & sign', 'Fill in the fields, tick the boxes and sign. Draw your signature, type it, or take it from a photo.', 'sign-a-pdf', 'How to sign a PDF'],
+  ['sign', 'Fill & sign', 'Fill in a form and sign it with your finger, or use a photo of your signature.', 'sign-a-pdf', 'How to sign a PDF'],
   ['edit', 'Edit', 'Change text right on the page, even in a scan. The rest of the paragraph moves along.', 'edit-a-pdf', 'How to edit a PDF'],
-  ['mark', 'Mark up', 'Highlight, draw and comment. It’s saved in the PDF, and other PDF apps show it too.', 'mark-up-a-pdf', 'How to mark up a PDF'],
+  ['mark', 'Mark up', 'Highlights, drawings and comments are saved in the PDF, so other apps show them too.', 'mark-up-a-pdf', 'How to mark up a PDF'],
   ['redact', 'Redact', 'Black out names, numbers and addresses. The words underneath are removed from the file.', 'redact-a-pdf', 'How to redact a PDF'],
   ['scan', 'Scan', 'Scan paper with your Android phone into a PDF you can search. Paddlefish reads older scans too.', 'scan-to-pdf', 'How to scan paper'],
   ['pages', 'Pages', 'Put pages in order, delete the ones you don’t need, and merge files.', 'combine-pdfs', 'How to arrange pages'],
-  ['read', 'Read', 'Search, bookmarks and dark paper. Reader view turns small print into one easy column.', 'read-a-pdf', 'How to read a PDF'],
+  ['read', 'Read', 'Read on warm or dark paper. Reader view turns small print into one easy column.', 'read-a-pdf', 'How to read a PDF'],
 ] as const;
 ---
 <div class="scenes">
@@ -18,19 +18,18 @@ const scenes = [
   </div>
   <ul>
     {scenes.map(([id, , text, guide, how]) => <li data-about={id}>{text} <a href={`/guides/${guide}`}>{how}</a></li>)}
-    <li class="own" data-about="own">The document is yours to try. What you write stays in this window.</li>
+    <li class="own" data-about="own">Try the tools on this document.</li>
   </ul>
 </div>
 <script>import '../play/show';</script>
 <style>
-  .scenes { --line: light-dark(#0b556124, #7ccbd433); display: grid; align-content: start; gap: 1rem; width: 100%; scroll-margin-bottom: 1rem }
-  .pick { display: flex; flex-wrap: wrap; align-items: center } button { min-height: 50px; border: 0; background: none; color: var(--ink); cursor: pointer }
-  /* One line runs under all of them and fills up as the scenes go by. */
-  [data-scene] { position: relative; padding: 0 1.15rem 3px 0; font: 700 clamp(1.25rem, 1.1rem + .6vw, 1.55rem)/1 var(--head); letter-spacing: -.02em; transition: color var(--quick) } [data-scene]:not(:hover, [aria-pressed=true]) { color: color-mix(in srgb, var(--ink), var(--quiet) 60%) }
-  [data-scene]::before, [data-scene]::after { content: ''; position: absolute; left: 0; bottom: 0; width: 100%; height: 3px; background: var(--line) } [data-scene]::after { background: var(--roe); transform: scaleX(0); transform-origin: 0 50% }
-  [data-scene]:has(~ [aria-pressed=true])::after { transform: none } [aria-pressed=true]::after { transform: scaleX(var(--done, 0)) }
+  .scenes { --in: clamp(.58rem, .5rem + .2vw, .65rem); display: grid; align-content: start; gap: 1rem; width: 100%; scroll-margin-bottom: 1rem }
+  .pick { display: flex; flex-wrap: wrap; align-items: center; margin-left: calc(var(--in) * -1) } button { min-height: 50px; border: 0; background: none; color: var(--ink); cursor: pointer }
+  /* The one that is on is a tab like the app's tools, and fills up as the scene goes by. */
+  [data-scene] { position: relative; z-index: 0; overflow: hidden; padding: 0 var(--in); border-radius: 14px; font: 700 clamp(1.25rem, 1.1rem + .6vw, 1.55rem)/1 var(--head); letter-spacing: -.02em; transition: color var(--quick), background var(--quick) } [data-scene]:not(:hover, [aria-pressed=true]) { color: color-mix(in srgb, var(--ink), var(--quiet) 60%) }
+  [aria-pressed=true] { background: color-mix(in srgb, var(--river-soft) 45%, transparent) } [aria-pressed=true]::after { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--river-soft); transform: scaleX(var(--done, 0)); transform-origin: 0 50% }
   .play { width: 50px; padding: 0; margin-left: .4rem; border-radius: 50%; display: grid; place-items: center; transition: background var(--quick) } .play:hover { background: var(--river-soft) } .play:not(.on) .halt, .play.on .go { display: none }
-  ul { list-style: none; margin: 0; padding: 0; max-width: 36rem; font-size: clamp(1.0625rem, 1rem + .25vw, 1.17rem); line-height: 1.5 } a { white-space: nowrap; color: var(--ink) }
+  ul { list-style: none; margin: 0; padding: 0; max-width: 36rem; font-size: clamp(1.0625rem, 1rem + .25vw, 1.17rem); line-height: 1.5 } a { white-space: nowrap }
   /* One at a time, in the room of the longest, so that nothing below it moves. */
   @media (scripting: enabled) { ul { display: grid } li { grid-area: 1 / 1; visibility: hidden } .now { visibility: visible; animation: come 320ms var(--water) } }
   @media (scripting: none) { .pick, .own { display: none } li { padding: .5rem 0; border-top: 1px solid var(--hairline) } }

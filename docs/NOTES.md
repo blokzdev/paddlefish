@@ -227,6 +227,9 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   landed beside every button. Place such a thing with the property `translate`.
 - `inert` keeps people and the keyboard out, but a script's `.click()` still works. That is how the show presses buttons.
 - After `cancelAnimationFrame` nothing more is drawn. Setting a flag alone still lets one frame through.
+- Links without underlines: axe (`link-in-text-block`) accepts another weight instead of 3:1 contrast to the text around it.
+  It doesn't notice bold words next to the link, which look the same to someone who can't tell the colors apart.
+- Two layers of a wave that end on the same edge leave a faint line of the lower one. End the lower one a little earlier.
 - axe doesn't see that `overflow: hidden` cuts something off, and measures the words below against it. `auto` it knows.
 - A CSS scroll animation counted from the top of the page (`scroll()`, 0 to 110vh) is over before a phone gets to what it
   moves, because there everything sits one below the other. Count from where the thing itself is.

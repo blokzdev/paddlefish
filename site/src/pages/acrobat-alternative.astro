@@ -45,7 +45,7 @@ const sort = (what: string) => ({ Free: 'free', Included: 'free', No: 'no', Stan
         <li>You work on a Mac or an iPhone. Paddlefish doesn’t run there yet.</li>
       </ul>
       <h2>When Paddlefish is enough</h2>
-      <p>You want to read, sign, edit, redact, scan or combine PDFs, and keep them on your own device.</p>
+      <p>You want to read, sign, edit, redact, scan or combine PDFs.</p>
       <h2>Using both</h2>
       <p>Highlights, comments and form answers made in Paddlefish show up in Acrobat, and the other way round.</p>
     </Prose>
@@ -57,9 +57,9 @@ const sort = (what: string) => ({ Free: 'free', Included: 'free', No: 'no', Stan
   .page { padding-bottom: clamp(4rem, 9vw, 7rem); display: grid; gap: clamp(2.4rem, 5vw, 3.6rem) }
   table { width: 100%; max-width: 54rem; border-collapse: collapse; font-size: 1.125rem }
   th, td { text-align: left; padding: 1rem .8rem 1rem 0; border-bottom: 1px solid var(--hairline); vertical-align: baseline } th[scope=row] { font-weight: 400; width: 46% } td { width: 27% }
-  thead th { font: 700 1.5rem/1.1 var(--head); letter-spacing: -.02em } thead th, thead td { border-bottom: 2px solid var(--ink) }
-  th a { color: var(--ink); text-decoration-color: var(--roe); text-decoration-thickness: 2px; text-underline-offset: .2em } th a:hover { color: var(--river) }
-  .free { font-weight: 600; color: var(--river) } .no { color: var(--quiet) }
+  thead th { font: 700 1.5rem/1.1 var(--head); letter-spacing: -.02em } thead th, thead td { border-color: var(--quiet) }
+  th a { transition: color var(--quick) } th a:hover { color: var(--ink) }
+  .free { font-weight: 600 } .no { color: var(--quiet) }
   .paid { font-weight: 600; background: color-mix(in srgb, var(--roe) 20%, transparent); padding: .2em .55em; border-radius: 8px; margin-left: -.55em; white-space: nowrap }
   .note { max-width: 42rem; margin: 0 }
   @media (max-width: 560px) { table { font-size: 1rem } thead th { font-size: 1.15rem } th, td { padding-block: .85rem; padding-right: .5rem } th[scope=row] { width: 44% } .paid { background: none; padding: 0; margin: 0; color: var(--roe-text) } }

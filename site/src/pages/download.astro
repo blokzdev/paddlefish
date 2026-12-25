@@ -10,7 +10,7 @@ const windows = release?.files.windows, android = release?.files.android, older 
 const files = release ? Object.values(release.files) : [];
 const lead = !release
   ? 'The first version isn’t out yet. It will be on this page.'
-  : `Version ${release.version}, from ${day(release.date)}. Free.`;
+  : `Version ${release.version} from ${day(release.date)}, free for Android and Windows.`;
 ---
 <Base title="Download Paddlefish for Windows and Android" description="Get Paddlefish, the free PDF editor for Windows 10, Windows 11 and Android. It works without the internet.">
   <Head title="Get Paddlefish" {lead} />
@@ -18,7 +18,7 @@ const lead = !release
     <section class="windows" id="windows" aria-labelledby="for-windows">
       <div class="look"><Frame kind="window"><Screen name="desktop-read" alt="Paddlefish on Windows with a field guide open" widths={[480, 960, 1440]} sizes="(min-width: 800px) 480px, 80vw" first /></Frame></div>
       <h2 id="for-windows">Windows</h2>
-      <p>Windows 10 and 11. No administrator needed.</p>
+      <p>Installs on Windows 10 and 11 without administrator rights.</p>
       {windows ? (
         <Fragment>
           <Get only="windows" href={link(windows)} />
@@ -70,7 +70,7 @@ const lead = !release
         <ul>{files.map((f) => <li><strong>{f.name}</strong><br /><code>{f.sha256}</code></li>)}</ul>
         <p>The files are built and published by GitHub from <a href="https://github.com/blokzdev/paddlefish">the code that anyone can read</a>. <a href="https://github.com/blokzdev/paddlefish/releases">All versions</a> are there too.</p>
         <h2>Updates</h2>
-        <p>Paddlefish doesn’t go online, so it can’t tell you about new versions. They are on this page. Install one over the old one. Your documents, signatures and settings stay. <a href="/whats-new">What’s new</a></p>
+        <p>Paddlefish doesn’t check for new versions. You’ll find them on this page. Install one over the old one. Your documents, signatures and settings stay. <a href="/whats-new">What’s new</a></p>
       </Prose>
     </div>
   )}
