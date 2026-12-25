@@ -10,7 +10,7 @@ interface Step { long: number; start?: () => void | ((t: number) => void) }
 const scenes = document.querySelector<HTMLElement>('.scenes')!;
 const picks = [...scenes.querySelectorAll<HTMLButtonElement>('[data-scene]')], play = scenes.querySelector<HTMLButtonElement>('.play')!;
 const about = [...scenes.querySelectorAll<HTMLElement>('[data-about]')];
-const finger = one('.finger'), take = one<HTMLButtonElement>('.take'), desk = one('.desk'), sheet = one('.sheet');
+const finger = one('.finger'), take = one<HTMLButtonElement>('.take'), desk = one('.desk');
 const insides = ['.bar', '.desk', '.below'].map((part) => one(part));
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -188,26 +188,6 @@ const plays: Record<string, () => Step[]> = {
     ...tap(() => one('[data-color=pink]')), ...sweep(() => word('Maya'), () => word('Lindqvist'), 600), leave,
   ],
   redact: () => [wait(500), ...tool('redact'), wait(250), ...tap(() => one('.find')), wait(900), ...tap(() => one('.cut')), leave],
-  scan: () => [
-    {
-      long: 1500,
-      start() {
-        const room = device.clientHeight - 122, high = sheet.offsetHeight;
-        sheet.style.setProperty('--small', `${Math.min(0.72, (room - 110) / high)}`);
-        sheet.style.setProperty('--down', `${room / 2 - 14 - high / 2}px`);
-        device.classList.add('camera');
-        return (t) => sheet.style.setProperty('--sway', `${(Math.sin(t * 5) * 1.6).toFixed(2)}deg`);
-      },
-    },
-    does(() => device.classList.add('found'), 600),
-    go(() => spot(one('.shutter'), 0.5, 0.46)), down,
-    does(() => {
-      if (!still) one('.flash').animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: 420, easing: 'ease-out' });
-      device.classList.remove('camera', 'found');
-    }), up, leave, wait(500),
-    // It reads the words, a few at a time.
-    { long: 1600, start: () => (t) => spans().forEach((span, i, { length }) => span.classList.toggle('seen', i < t * (length + 12) && i > t * (length + 12) - 12)) },
-  ],
   pages: () => [
     does(() => {
       leaves.forEach((leaf) => leaf.classList.remove('picked', 'gone'));
@@ -264,9 +244,8 @@ function wake(from = performance.now()) {
 }
 
 function clear() {
-  device.classList.remove('camera', 'found', 'sorting');
+  device.classList.remove('sorting');
   finger.classList.remove('on', 'down');
-  spans().forEach((span) => span.classList.remove('seen'));
   lift();
 }
 function tell(id: string) {

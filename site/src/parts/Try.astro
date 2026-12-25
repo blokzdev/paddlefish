@@ -32,7 +32,6 @@ const tools: [string, IconName, string][] = [['mark', 'mark', 'Mark up'], ['sign
             <small>By signing you say that everyone in your boat can swim.</small>
           </div>
         </div>
-        <div class="edges" aria-hidden="true"></div>
       </div>
     </div>
     <div class="below">
@@ -51,7 +50,6 @@ const tools: [string, IconName, string][] = [['mark', 'mark', 'Mark up'], ['sign
     </div>
     <span class="announce unseen" role="status"></span>
     <Leaves />
-    <div class="shutter" aria-hidden="true"></div><div class="flash" aria-hidden="true"></div>
     <button class="take" type="button" disabled><span>Try it yourself</span></button>
     <div class="finger" aria-hidden="true"></div>
   </div>
@@ -124,21 +122,14 @@ const tools: [string, IconName, string][] = [['mark', 'mark', 'Mark up'], ['sign
     .cut { min-height: 46px; padding: 0 1.2rem; border: 0; cursor: pointer; border-radius: 15px } .places { font-weight: 600; color: var(--river) }
     .tool:not(.some) :is(.places, .cut), .tool.some :is(p, .find) { display: none }
 
-    /* The show: a finger, a sheet on a table with a camera over it, and a button as large as the phone to take it over. */
+    /* The show: a finger, and a button as large as the phone to take it over. */
     .finger { position: absolute; z-index: 4; left: -24px; top: -24px; width: 48px; height: 48px; border-radius: 50%; border: 2.5px solid var(--roe); background: color-mix(in srgb, var(--roe), transparent 72%); pointer-events: none; opacity: 0; scale: 1.25; transition: opacity 240ms, scale 130ms, background 130ms; will-change: translate } .finger.on { opacity: 1 } .finger.down { scale: .8; background: color-mix(in srgb, var(--roe), transparent 35%) }
-    .word i { display: inline-block; width: 2px; height: 1.15em; margin: 0 -1px; vertical-align: -.2em; background: var(--roe) } .word.seen { background: color-mix(in srgb, var(--rule), transparent 72%) }
+    .word i { display: inline-block; width: 2px; height: 1.15em; margin: 0 -1px; vertical-align: -.2em; background: var(--roe) }
     .take { position: absolute; inset: 0; z-index: 3; display: grid; place-items: end center; padding: 0 0 86px; border: 0; background: none; color: inherit; cursor: pointer; outline: none } .take:disabled { display: none }
     .take span { padding: .95rem 1.35rem; border-radius: 18px; background: var(--river); color: var(--on-river); font: 600 1.02rem/1.1 var(--body); box-shadow: 0 10px 24px -10px light-dark(#0a4650aa, #000); transition: opacity var(--morph), translate var(--morph) } .playing .take:not(:hover, :focus-visible) span { opacity: 0; translate: 0 10px } .take:focus-visible span { outline: 3px solid var(--roe); outline-offset: 3px }
     @media (hover: none) { .playing .take:not(:focus-visible) span { opacity: 0; translate: 0 10px } }
     .showing:not(.playing) .tool { visibility: hidden }
     .device:not(.showing) .take { display: none }
-
-    .sheet { transition: transform 850ms var(--water), background var(--morph), color var(--morph) }
-    .desk { transition: background 600ms }
-    .camera { .desk { inset: 0; background: repeating-linear-gradient(94deg, #0003 0 2px, #0000 2px 88px), light-dark(#8a6147, #4b3427) } .sheet { transform: perspective(1100px) translate(0, var(--down, 0px)) rotateX(24deg) rotate(calc(-7deg + var(--sway, 0deg))) scale(var(--small, .5)); transition: none; box-shadow: 0 30px 40px -20px #000a } :is(.bar, .below) { visibility: hidden } }
-    .edges { position: absolute; inset: -14px; opacity: 0; scale: 1.12; pointer-events: none; transition: opacity 200ms, scale 380ms var(--water); --c: linear-gradient(var(--roe) 0 0); background: var(--c) 0 0 / 60px 8px, var(--c) 0 0 / 8px 60px, var(--c) 100% 0 / 60px 8px, var(--c) 100% 0 / 8px 60px, var(--c) 0 100% / 60px 8px, var(--c) 0 100% / 8px 60px, var(--c) 100% 100% / 60px 8px, var(--c) 100% 100% / 8px 60px; background-repeat: no-repeat } .camera.found .edges { opacity: 1; scale: 1 }
-    .shutter { position: absolute; z-index: 2; inset: auto 0 0; height: 122px; pointer-events: none; background: radial-gradient(circle at 50% 46%, #fff 0 25px, #fff0 26px 30px, #fff 31px 34px, #fff0 35px), #10191b; opacity: 0 } .camera .shutter { opacity: 1 }
-    .flash { position: absolute; inset: 0; z-index: 2; background: #fff; opacity: 0; pointer-events: none }
 
     @media (scripting: none) { .bar :is(.back, .undo, .redo), .below { display: none } .bar .title { padding-left: 1rem } .desk { padding-bottom: 22px } }
   }

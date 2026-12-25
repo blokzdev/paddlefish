@@ -21,11 +21,11 @@ export async function play(page, say, { touch, moves, audit }) {
   // It is theirs as soon as they tap it, as far as the scene has come, and the tap counts.
   const scenes = page.locator('.scenes'), scene = (name) => press(scenes.getByRole('button', { name, exact: true })), take = device.locator('.take');
   need(await device.locator('.desk').evaluate((d) => d.inert), 'lets the keyboard into the document while the phone plays');
-  await scene('Scan'); // Whatever moment this is: the sheet is flat when it is handed over.
+  await scene('Read'); // Whatever moment this is.
   await page.waitForTimeout(moves ? 800 : 50);
   const box = await device.locator('.dock').getByText('Redact', { exact: true }).evaluate((e) => (({ x, y, width, height }) => [x + width / 2, y + height / 2])(e.getBoundingClientRect()));
   await (touch ? page.touchscreen.tap(...box) : page.mouse.click(...box));
-  need((await device.getAttribute('data-tool')) === 'redact' && !(await device.getAttribute('class')).includes('camera'), "doesn't do what the tap that took it asked for");
+  need((await device.getAttribute('data-tool')) === 'redact', "doesn't do what the tap that took it asked for");
   await press(device.getByRole('button', { name: 'Back to the demo' }));
   need(await device.locator('.desk').evaluate((d) => d.inert), "doesn't go back to the show");
   await take.focus();
@@ -159,7 +159,6 @@ const scenes = {
   Edit: ['Change text right on the page', "doesn't fix the typo", (d) => /dry socks, a sun hat and/.test(d.innerText)],
   'Mark up': ['Highlights, drawings and comments', "doesn't highlight", (d) => d.querySelectorAll('.yellow.word').length === 3 && d.querySelectorAll('.green.word').length === 3 && d.querySelectorAll('.pink.word').length === 2],
   Redact: ['Black out', "doesn't redact", (d) => d.querySelectorAll('.word.box').length === 3 && !/555-0132|example\.com/.test(d.innerHTML)],
-  Scan: ['Scan paper', "doesn't end with a flat page", (d) => !d.querySelector('.seen') && getComputedStyle(d.querySelector('.sheet')).transform === 'none'],
   Pages: ['Put pages in order', "doesn't put the pages in order", (d) => d.querySelector('.list i').textContent === '2' && d.querySelectorAll('.gone').length === 1],
   Read: ['dark paper', "doesn't end on dark paper", (d) => d.querySelector('.sheet').dataset.paper === 'night'],
 };
@@ -201,12 +200,75 @@ export async function show(page, say, { touch, moves, audit, only = names }) {
   }
 }
 
+/** Three papers become a PDF: the first by itself, one by mouse or finger, one by keyboard. */
+export async function scan(page, say, { touch, moves, audit }) {
+  const need = (fine, what) => fine || say(what);
+  await page.reload();
+  const table = page.locator('.scan .table'), phone = page.locator('.scan .held'), paper = (name) => page.locator(`.papers [data-name=${name}]`), pick = (name) => paper(name).getByRole('button');
+  const count = () => page.locator('.scan .count').textContent();
+  const scanned = (many) => page.waitForFunction((many) => document.querySelector('.scan .count').textContent === many, many, { timeout: 6000 }).catch(() => say(`doesn't get to "${many}"`));
+  await page.locator('.scan .over').evaluate((e) => e.scrollIntoView({ block: 'end', behavior: 'instant' }));
+  await scanned('1 page');
+  await page.waitForTimeout(moves ? 1500 : 300);
+  need((await count()) === '1 page', 'scans more than the first page by itself');
+  const over = async (name) => need(await paper(name).evaluate((p) => {
+    const [page, seen] = [p, document.querySelector('.scan .view')].map((e) => e.getBoundingClientRect());
+    return page.left > seen.left && page.right < seen.right && page.top > seen.top && page.bottom < seen.bottom;
+  }), `isn't over the ${name} it scans`);
+  await over('receipt');
+  await audit?.('one page scanned: ');
+
+  if (moves) {
+    if (touch) {
+      const { x, y, width } = await table.boundingBox(), client = await page.context().newCDPSession(page);
+      const swipe = async (dx, dy) => {
+        const at = (part) => [{ x: x + width / 2 + dx * part, y: y + 300 + dy * part }], send = (type, touchPoints) => client.send('Input.dispatchTouchEvent', { type, touchPoints });
+        await send('touchStart', at(0));
+        for (let i = 1; i <= 12; i++) {
+          await send('touchMove', at(i / 12));
+          await page.waitForTimeout(16);
+        }
+        await send('touchEnd', []);
+      };
+      const top = await page.evaluate(() => scrollY);
+      await swipe(0, 150);
+      need((await page.evaluate(() => scrollY)) < top - 100, "doesn't let a finger on the table scroll the page");
+      await swipe(0, -150);
+      await swipe(-190, 0);
+    } else {
+      const { x, y, width, height } = await paper('letter').boundingBox();
+      await page.mouse.move(x + width / 2, y + height / 2, { steps: 5 });
+    }
+    // The corners end up on those of the page.
+    await page.waitForFunction(() => {
+      const page = document.querySelector('.papers [data-name=letter]').getBoundingClientRect(), found = document.querySelector('.scan .corners').getBoundingClientRect();
+      return document.querySelector('.scan .hint').textContent === 'Hold still' && ['left', 'top', 'right', 'bottom'].every((side) => Math.abs(page[side] - found[side]) < 5);
+    }, null, { timeout: 4000, polling: 'raf' }).catch(() => say("doesn't find the edges of the page"));
+  } else await (touch ? pick('letter').tap() : pick('letter').click());
+  await scanned('2 pages');
+  await over('letter');
+  await pick('recipe').focus();
+  await page.keyboard.press('Enter');
+  await scanned('3 pages');
+  await page.waitForFunction(() => {
+    const [screen, ...words] = [document.querySelector('.pdf'), ...document.querySelectorAll('.pdf em')].map((e) => e.getBoundingClientRect());
+    return document.querySelector('.hits').textContent === '1 of 2' && words.length === 2 && words.every((w) => w.top > screen.top + 50 && w.bottom < screen.bottom - 60 && w.left > screen.left && w.right < screen.right);
+  }, null, { timeout: 5000 }).catch(() => say("doesn't find the word in the PDF"));
+  need(/3 pages are one PDF/.test(await page.locator('.scan [role=status]').textContent()), "doesn't say what came of it");
+  await audit?.('all pages scanned: ');
+  await phone.getByRole('button', { name: 'Scan again' }).focus();
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(moves ? 1200 : 50);
+  need((await count()) === '' && (await page.locator('.papers .done').count()) === 0 && (await page.locator('.pdf').isHidden()), "doesn't start over");
+  need(await pick('receipt').evaluate((p) => p === document.activeElement), 'loses the keyboard when it starts over');
+}
+
 /** Without scripts it is all there to read, and nothing asks for a click it can't answer. */
 export async function read(page, say) {
-  for (const text of ['Smooth sailing for every PDF', 'maya.lindqvist@example.com', 'Fill in a form and sign it', 'The words underneath are removed from the file', 'Reader view turns small print', 'Make a PDF smaller']) {
+  for (const text of ['Smooth sailing for every PDF', 'maya.lindqvist@example.com', 'Fill in a form and sign it', 'The words underneath are removed from the file', 'Reader view turns small print', 'Make a PDF smaller', 'The scanner finds the edges', 'Pancakes']) {
     if (!(await page.getByText(text).first().isVisible())) say(`doesn't show "${text}"`);
   }
-  for (const useless of ['.device button', '.pick', '.own', '.sky', 'main button:enabled']) {
+  for (const useless of ['.device button', '.pick', '.own', '.sky', '.again', 'main button:enabled']) {
     if (await page.locator(useless).first().isVisible()) say(`shows ${useless}, which does nothing`);
   }
 }
