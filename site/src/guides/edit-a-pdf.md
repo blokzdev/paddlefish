@@ -22,7 +22,7 @@ Tap a picture to move, resize, turn or replace it. **Add picture** puts in a new
 
 ## Edit a scan
 
-Paddlefish first reads the words in the scan, on your device. Then tap a line and type. The new words get letters like the ones in the scan, on the color of its paper.
+Paddlefish first reads the words in the scan. Then tap a line and type. The new words get letters like the ones in the scan, on the color of its paper.
 
 ## Good to know
 

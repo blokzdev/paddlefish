@@ -162,6 +162,7 @@ river. Everything stays readable without scripts, still without movement when th
 - [x] About half as long: no bill, no boxes to pull off, and one row of links for everything else
 - [x] The boat and the sun stay clear of the words, from phone to wide screen
 - [x] Calm, short and factual words on every page, with every step, limit and warning still there
+- [x] One list of the other tools under water, no underlines, and no reassurance that nobody asked for
 
 ## Out: 1.0.1, the first release, on December 23, 2026
 - [x] Windows and Android on GitHub and paddlefish.app, checked file by file, and downloaded with the buttons on the website

@@ -28,30 +28,30 @@ quiet, smooth, streamlined, with the tool appearing exactly when it is needed.
 
 ## The website
 
-The app's own look, with more air. The first page is short: the phone, that we never see your files, one row of what else
-there is, the download. Whatever wants a section of its own has to say something the phone can't show. Guides use the exact
-words of the app, so when one changes, look for it in `site/src/guides`.
+The app's own look, with more air. The first page is short: the phone, a list of what else there is, the download. Whatever
+wants a section of its own has to say something the phone can't show. Guides use the exact words of the app, so when one
+changes, look for it in `site/src/guides`.
 
 **The phone plays, until you take it.** Seven short scenes, one for each thing people come for, on the same document and
 with the same buttons a visitor gets. A finger shows what is done.
 
-- One round by itself, then it rests. A scene that somebody picked plays alone. The orange line under the names says how
-  far it is, and next to it is the button to pause. Out of sight, it stands still.
+- One round by itself, then it rests. A scene that somebody picked plays alone. Its name is a tab that fills up as it
+  plays, and next to the names is the button to pause. Out of sight, it stands still.
 - One tap on the phone and the document is theirs, as far as the scene has come. That tap does what it was meant to do.
   The arrow in the corner leads back to the show.
 - With "reduce motion" nothing plays: picking a scene shows how it ends.
 - A scene is ten seconds at most, ends on something to look at, and shows nothing the app can't do.
 
 **One river runs down the page.** It stays at the foot of the screen while the document passes. The boat sails across, the
-sun goes down, and then you are below the surface, where nobody sees your files. At the bottom the sheet folds into the
-fish. Everything is flat cut paper, moved by scrolling or by hand.
+sun goes down, and then you are below the surface, where the other tools are. At the bottom the sheet folds into the fish.
+Everything is flat cut paper, moved by scrolling or by hand.
 
-- What can be tried is tried on the thing itself: sign the line, pull the file out of the phone.
+- What can be tried is tried on the thing itself: sign the line, black out the number.
 - Motion follows the hand or the scroll, or runs once when it comes into sight. Nothing loops, except the fish's tail.
 - The boat and the sun never stand behind words that have to be read. They wait until there is room for them. The light
   water may, the dark water not.
-- What moves can be touched: the boat is pushed, the water ripples, the file springs back into the phone, the fish comes to
-  see who is there. None of it stands between a reader and the words, so text never waits for it.
+- What moves can be touched: the boat is pushed, the water ripples, the fish comes to see who is there and stays clear of
+  the list. None of it stands between a reader and the words, so text never waits for it.
 - Light and dark follow the system. The menu in the bar has all three by name (System, Light, Dark), because an unnamed
   middle position tells nobody that it means "system". Pressing the sun is the short way.
 - Signs of other companies follow their rules. The Android robot needs its line of credit (in the footer), the Google Play
@@ -60,7 +60,8 @@ fish. Everything is flat cut paper, moved by scrolling or by hand.
 
 **How it talks.** Calm, short and factual.
 
-- Say what it does, then stop. One idea per sentence, mostly under 15 words.
+- Say what it does, then stop. One idea per sentence. Vary how long they are: a claim and a clipped proof, over and over
+  ("Windows 10 and 11. No administrator needed."), sounds like a machine.
 - State facts. No persuading, no rhetorical questions, no asides, no drama. A plain fact ("the words below it stay in the
   file") does more. The one joke is on the page for wrong addresses.
 - Say a thing once per page, where it matters most.
@@ -69,7 +70,14 @@ fish. Everything is flat cut paper, moved by scrolling or by hand.
 - Never shorten away a step, a limit or a warning.
 - "Free" goes where people decide: the titles search engines show, the download page, and one answer in the help. Never in a
   store listing. No lists of what the app doesn't have.
-- Privacy is a fact about today, in the present tense ("Your files stay on your device"), next to a way to check it.
+- Privacy is explained where people ask: in the policy and the help, and in one line for search engines. No reassurance on
+  every page ("nothing is uploaded", "has no permission to go online").
+- Leave out what makes copy sound generated: "not X but Y", lists of three by habit, headlines that would fit any other
+  app, a last sentence that sums up the ones before it.
+
+**What it doesn't use.** Underlines, one word of a title in another color, small labels above titles, grids of cards with
+an icon on top, colored edges on boxes. Links are semibold and in the river's color, because color alone isn't enough
+inside a sentence. A link that stands beside bold names of buttons gets a line of its own.
 
 ## Rules
 - One primary action per screen.

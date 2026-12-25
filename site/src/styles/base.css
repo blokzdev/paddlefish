@@ -47,8 +47,10 @@ h2 { font-size: clamp(1.9rem, 1.4rem + 2.2vw, 3.1rem) }
 h3 { font-size: 1.3rem; line-height: 1.2; letter-spacing: -.01em }
 p { margin: 0; text-wrap: pretty }
 img, svg { display: block; max-width: 100% }
-a { color: var(--river); text-underline-offset: .18em; text-decoration-thickness: 1px }
-a:hover { text-decoration-thickness: 2px }
+/* No lines under anything. In running text a link is semibold, so that it doesn't differ by its color alone. */
+a { color: var(--river); font-weight: 600; text-decoration: none }
+:is(p, .prose li) a, .up { border-radius: .2em; -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: background var(--quick), box-shadow var(--quick) }
+:is(p, .prose li) a:hover, .up:hover { background: var(--river-soft); box-shadow: 0 0 0 .2em var(--river-soft) }
 strong { font-weight: 600 }
 :focus-visible { outline: 3px solid var(--roe); outline-offset: 3px; border-radius: 6px }
 ::selection { background: var(--roe); color: #2b0e00 }
@@ -61,7 +63,7 @@ strong { font-weight: 600 }
 .button {
   display: inline-flex; align-items: center; justify-content: center; gap: .55rem; min-height: 56px; padding: 0 1.6rem;
   border-radius: 16px; background: var(--river); color: var(--on-river); font: 600 1.0625rem/1.2 var(--body);
-  text-decoration: none; transition: background var(--quick), translate var(--quick);
+  transition: background var(--quick), translate var(--quick);
 }
 .button:hover { background: color-mix(in oklab, var(--river), var(--ink) 18%) }
 .button:active { translate: 0 1px }

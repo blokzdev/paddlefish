@@ -5,21 +5,21 @@ import { release } from '../release';
 const topics: { name: string; questions: [string, string][] }[] = [
   { name: 'Your documents', questions: [
     ['Where are my documents?', '<p>Where you saved them. Paddlefish opens files in place and doesn’t move them. The first screen is a list of what you opened, not a folder.</p><p>If a document is gone from the list, choose <strong>Open PDF</strong> and look in its folder.</p>'],
-    ['The app closed before I saved. Is my work lost?', '<p>Most likely not. Paddlefish keeps unsaved work on your device. Open the app and choose <strong>Continue</strong>.</p>'],
+    ['The app closed before I saved. Is my work lost?', '<p>Most likely not. Paddlefish keeps unsaved work. Open the app and choose <strong>Continue</strong>.</p>'],
     ['How do I get the original back?', '<p>While the document is open, the arrow at the top undoes one step at a time. Once you save and close it, the file holds your changes. To keep the original, choose <strong>Save a copy</strong> under the three dots instead of <strong>Save</strong>.</p>'],
     ['I forgot the password of a PDF. Can you open it?', '<p>No. Ask whoever sent you the file for one without a password.</p>'],
   ] },
   { name: 'When something doesn’t work', questions: [
-    ['I can’t select or search the text', '<p>The pages are pictures, for example from a scanner. Open the three dots, then <strong>Tools</strong> and <strong>Make scans searchable</strong>. <a href="/guides/scan-to-pdf">More on scans</a></p>'],
+    ['I can’t select or search the text', '<p>The pages are pictures, for example from a scanner. Open the three dots, then <strong>Tools</strong> and <strong>Make scans searchable</strong>.</p><p><a href="/guides/scan-to-pdf">More on scans</a></p>'],
     ['Some text can’t be changed', '<p>Text in scripts that join their letters or run from right to left can be moved and deleted, but not typed yet. The same goes for text inside some nested drawings. You can cover it with <strong>Add text</strong>.</p>'],
     ['The new letters look a little different', '<p>A PDF contains only the letters it uses. For others, Paddlefish takes the closest font it has. You can pick another under <strong>Style</strong>.</p>'],
     ['Someone can’t see my marks or answers', '<p>Some simple viewers, such as the preview in an email app, leave them out. Open the three dots, then <strong>Tools</strong> and <strong>Make final</strong>, and send that. It makes everything part of the page.</p>'],
     ...(release?.files.windows ? [['Windows says that it protected my PC', '<p>Windows says this about apps it doesn’t know yet. <a href="/download#windows-warning">What to do</a></p>'] as [string, string]] : []),
   ] },
   { name: 'The app itself', questions: [
-    ['What does it cost?', '<p>Nothing. Paddlefish is free.</p>'],
-    ['Does it work without the internet?', '<p>Yes. The Android app has no permission to go online. <a href="/privacy">Privacy policy</a></p>'],
-    ['How do I get a new version?', '<p><a href="/download">Download it</a> and install it over the old one. Your documents, signatures and settings stay. Paddlefish doesn’t go online, so it can’t tell you about new versions. They are listed under <a href="/whats-new">What’s new</a>. If you got it from an app store, the store updates it.</p>'],
+    ['What does it cost?', '<p>Paddlefish is free.</p>'],
+    ['Does it work without the internet?', '<p>Yes. Only the scanner on Android, which comes from Google, may have to download something before its first use.</p>'],
+    ['How do I get a new version?', '<p><a href="/download">Download it</a> and install it over the old one. Your documents, signatures and settings stay. Paddlefish doesn’t check for new versions. You’ll find them under <a href="/whats-new">What’s new</a>. If you got it from an app store, the store updates it.</p>'],
     ['Is there one for iPhone, iPad or Mac?', '<p>Not yet. Paddlefish runs on Android and Windows.</p>'],
     ['Which languages does it speak?', '<p>The app is in English for now. Your documents can be in any language.</p>'],
     ['Are there keyboard shortcuts?', '<p>Yes. With a keyboard, open the three dots and choose <strong>Keyboard shortcuts</strong>.</p>'],

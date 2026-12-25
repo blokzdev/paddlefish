@@ -9,5 +9,4 @@ const sharp = require(path.join(root, 'site/node_modules/sharp'));
     if (!name) continue;
     await sharp(path.join(root, 'build/shots', file)).webp({ nearLossless: true, quality: 60, effort: 5 }).toFile(path.join(to, `${name.replace('_', '-')}-${theme}.webp`));
   }
-  await sharp(path.join(root, 'build/shots/cover.png')).resize(480).webp({ quality: 82 }).toFile(path.join(to, 'cover.webp'));
 })();

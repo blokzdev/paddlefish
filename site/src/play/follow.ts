@@ -1,16 +1,17 @@
-/** Under water a fish comes to see who is there. It keeps behind the words. */
+/** Under water a fish comes to see who is there. It keeps to the free water, beside the words. */
 import { bubbles } from './bubbles';
 
-const sea = document.querySelector<HTMLElement>('.private')!, fish = sea.querySelector<SVGElement>('.fish')!;
-let x = -260, y = 200, vx = 0, vy = 0, tx = 0, ty = 0, side = 1, turn = 1, lean = 0;
+const sea = document.querySelector<HTMLElement>('.more')!, fish = sea.querySelector<SVGElement>('.fish')!;
+const name = sea.querySelector('h2')!, list = sea.querySelector('ul')!, links = sea.querySelector('.else')!;
+let x = 0, y = 0, vx = 0, vy = 0, tx = 0, ty = 0, side = 1, turn = 1, lean = 0, near = 0;
 let running = 0, before = 0, seen = false;
 
 function frame(now: number) {
-  const time = Math.min(0.04, (now - before) / 1000);
+  const time = Math.max(0, Math.min(0.04, (now - before) / 1000));
   before = now;
   const dx = tx - x, dy = ty - y, away = Math.hypot(dx, dy) || 1;
-  // It stops a little way off, so that it isn't under the finger.
-  const want = Math.min(620, Math.max(0, away - 95) * 2.4), ease = 1 - Math.exp(-time * 3.2);
+  // Where the free water ends it comes in gently, or it would shoot past, behind the rows.
+  const want = Math.min(620, Math.max(0, away - near) * (near ? 2.4 : 1.4)), ease = 1 - Math.exp(-time * 3.2);
   vx += ((dx / away) * want - vx) * ease;
   vy += ((dy / away) * want - vy) * ease;
   x += vx * time;
@@ -23,9 +24,23 @@ function frame(now: number) {
   fish.classList.toggle('swims', speed > 22);
   running = seen && (speed > 3 || want > 6) ? requestAnimationFrame(frame) : 0;
 }
+const between = (least: number, value: number, most: number) => Math.max(least, Math.min(most, value));
+/** Where there is water and nothing to read: under the links, or on a phone beside the title. */
+function free() {
+  const box = sea.getBoundingClientRect(), rows = list.getBoundingClientRect(), title = name.getBoundingClientRect(), half = fish.clientWidth / 2;
+  const wide = rows.left > title.right, middle = (title.right + box.right) / 2 - box.left;
+  return wide
+    ? { box, wide, left: half, right: rows.left - box.left - half - 40, top: links.getBoundingClientRect().bottom - box.top + half * 0.6, bottom: rows.bottom - box.top - half * 0.3 }
+    : { box, wide, left: middle, right: middle, top: title.top - box.top + title.height / 2, bottom: title.top - box.top + title.height / 2 };
+}
 function swim(clientX: number, clientY: number) {
-  const box = sea.getBoundingClientRect();
-  [tx, ty] = [Math.min(box.width - 60, Math.max(60, clientX - box.left)), Math.min(box.height - 90, Math.max(70, clientY - box.top))];
+  const { box, left, right, top, bottom } = free(), at = [clientX - box.left, clientY - box.top];
+  [tx, ty] = [between(left, at[0], right), between(top, at[1], bottom)];
+  // It stops a little way off, so that it isn't under the finger.
+  near = Math.hypot(tx - at[0], ty - at[1]) < 1 ? 95 : 0;
+  go();
+}
+function go() {
   if (running) return;
   before = performance.now();
   running = requestAnimationFrame(frame);
@@ -46,9 +61,10 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     seen = isIntersecting;
     if (!seen || !first) return;
     first = false;
-    // It swims in by itself, and waits at the edge of the text.
-    const box = sea.getBoundingClientRect();
-    y = 60;
-    swim(box.left + box.width * (box.width < 900 ? 0.8 : 0.52), box.top + (box.width < 900 ? 90 : 130));
+    // It swims in by itself, from the side where nothing is in its way, and waits.
+    const { box, wide, left, right, top, bottom } = free();
+    [x, y] = wide ? [-160, bottom] : [box.width + 100, top];
+    [tx, ty] = [(left + right) / 2, (top + bottom) / 2];
+    go();
   }, { threshold: 0.1 }).observe(sea);
 }

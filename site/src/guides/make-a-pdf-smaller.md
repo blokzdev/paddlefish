@@ -2,7 +2,7 @@
 order: 9
 name: Make a PDF smaller
 title: How to make a PDF smaller for email
-description: Compress a PDF that’s too big to send. There are three sizes to choose from, and the file never leaves your device.
+description: Compress a PDF that’s too big to send. There are three sizes to choose from.
 lead: Photos take up most of the space. Make a copy with lighter ones.
 screens: []
 alt: []

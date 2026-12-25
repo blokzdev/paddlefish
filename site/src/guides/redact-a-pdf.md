@@ -2,7 +2,7 @@
 order: 5
 name: Redact a PDF
 title: How to redact a PDF for good
-description: Black out names, numbers and addresses in a PDF and remove them from the file. Paddlefish checks the result, and nothing is uploaded.
+description: Black out names, numbers and addresses in a PDF and remove them from the file. Paddlefish checks the result.
 lead: A black box drawn over text usually leaves the text in the file. Redacting removes it.
 screens: [phone-find, phone-redact]
 alt: ["A list of personal details that were found, such as email addresses and card numbers", "The report after redacting: checked, no text left under the boxes"]

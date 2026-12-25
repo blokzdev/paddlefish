@@ -3,7 +3,6 @@ import Base from '../parts/Base.astro';
 import River from '../parts/River.astro';
 import Try from '../parts/Try.astro';
 import Scenes from '../parts/Scenes.astro';
-import Private from '../parts/Private.astro';
 import More from '../parts/More.astro';
 import Fold from '../parts/Fold.astro';
 import Get from '../parts/Get.astro';
@@ -24,14 +23,13 @@ const data = { '@context': 'https://schema.org', '@graph': [{
     <div class="stage">
       <div class="words">
         <h1>Smooth sailing for every PDF</h1>
-        <p class="lead">Read, edit, sign and redact PDFs on your phone and PC. Your files stay on your device.</p>
+        <p class="lead">Read, edit, sign, scan and redact PDFs on your phone and PC.</p>
         <Get />
       </div>
       <Try />
       <Scenes />
     </div>
   </div>
-  <Private />
   <More />
   <section class="ready">
     <div class="wrap"><Fold /><h2>Get Paddlefish</h2><Get /></div>
@@ -52,5 +50,5 @@ const data = { '@context': 'https://schema.org', '@graph': [{
     .stage { grid-template: "words phone" auto "scenes phone" 1fr / minmax(0, 1fr) minmax(0, 27rem); gap: 2.2rem clamp(2rem, 5vw, 5rem) }
     .words { padding-top: clamp(0px, 4.5svh, 5rem) } h1 { font-size: min(13.7vw - 4.4rem, 6.6rem) } .stage > :global(.place) { grid-area: phone }
   }
-  .ready .wrap { display: grid; justify-items: center; gap: 1.8rem; text-align: center; padding-bottom: clamp(1rem, 3vw, 2.5rem) } .ready { border-top: 1px solid var(--hairline); padding-top: clamp(4rem, 8vw, 6.5rem) } .ready h2 { font-size: clamp(2.3rem, 1.6rem + 3vw, 4rem) }
+  .ready .wrap { display: grid; justify-items: center; gap: 1.8rem; text-align: center; padding-bottom: clamp(1rem, 3vw, 2.5rem) } .ready { padding-top: clamp(2.5rem, 5vw, 4rem) } .ready h2 { font-size: clamp(2.3rem, 1.6rem + 3vw, 4rem) }
 </style>

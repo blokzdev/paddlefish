@@ -21,7 +21,7 @@ const out = (on: keyof typeof names) => !!release?.files[on];
 </div>
 <style>
   .get { display: flex; flex-wrap: wrap; gap: .75rem }
-  .to { display: flex; align-items: center; gap: .85rem; min-height: 68px; padding: .5rem 1.6rem .5rem 1.25rem; border-radius: 18px; border: 1.5px solid light-dark(#0b556138, #7ccbd455); background: var(--raised); color: var(--ink); font: 650 1.4rem/1.1 var(--body); letter-spacing: -.01em; text-decoration: none; transition: background var(--quick), translate var(--quick), border-color var(--quick) }
+  .to { display: flex; align-items: center; gap: .85rem; min-height: 68px; padding: .5rem 1.6rem .5rem 1.25rem; border-radius: 18px; border: 1.5px solid light-dark(#0b556138, #7ccbd455); background: var(--raised); color: var(--ink); font: 650 1.4rem/1.1 var(--body); letter-spacing: -.01em; transition: background var(--quick), translate var(--quick), border-color var(--quick) }
   .to small { display: block; margin-bottom: .16rem; font-size: .86rem; font-weight: 500; letter-spacing: 0 } .to svg { width: 30px; height: 30px; flex: none; fill: currentColor; transition: translate var(--quick) }
   a.to:hover { border-color: var(--river) } a.to:hover svg { translate: 0 -2px } a.to:active { translate: 0 1px }
   /* First comes the one for the device in the hand. */
