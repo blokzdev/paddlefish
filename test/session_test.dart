@@ -92,6 +92,16 @@ void main() {
     s.dispose();
   });
 
+  test('a document can be closed while its pages are still being moved', () async {
+    final s = await open(original.path);
+    final moving = s.rearrange('Move', [const PageSlot(2), const PageSlot(1)]);
+    s.dispose();
+    await moving;
+    // Closing waits a moment for the last picture on the screen, and the old copy for two seconds. Nobody may listen by then.
+    await Future<void>.delayed(const Duration(milliseconds: 2500));
+    expect([for (final f in Directory(folders.work).listSync()) if (!f.path.endsWith('claimed')) f.path], isEmpty);
+  });
+
   test('nothing stays behind of what failed', () async {
     List<String> left() => [
       for (final f in Directory(folders.work).listSync().followedBy(Directory(folders.recovery).listSync()))
@@ -287,6 +297,22 @@ void main() {
     expect(s.undoLabel, 'Clear form');
     await s.undo();
     expect(all(), r'1,200.50|$80|1280.50||1280.50');
+    s.dispose();
+  });
+
+  test('clearing a form takes a list without an empty choice back to its first', () async {
+    final s = await open('test/fixtures/form.pdf');
+    s.fields; // Asks for them.
+    while (s.fields.isEmpty) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    PdfField region() => s.fields.firstWhere((f) => f.name == 'region');
+    await s.fill(region(), const FieldChange.option(1));
+    expect(region().value, 'South');
+    await s.clearFields();
+    expect(region().value, 'North');
+    await s.undo();
+    expect(region().value, 'South');
     s.dispose();
   });
 

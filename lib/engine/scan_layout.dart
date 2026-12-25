@@ -100,10 +100,10 @@ List<PlacedWord> placeWords(
     final line = replaces == null ? (words.lastOrNull?.line ?? 0) : old[replaces].line;
     changedLines.add(line);
     if (text.runes.any(needsShaping)) {
-      throw const EngineException("Paddlefish can't write this script into a page yet. Nothing was changed.");
+      throw const EngineException('This script is not supported. No changes were made.');
     }
     final drawn = DrawnWord.of(text, look, fonts);
-    if (drawn == null) throw EngineException('No font on this device can write "$text". Nothing was changed.');
+    if (drawn == null) throw EngineException('No font on this device contains "$text". No changes were made.');
     words.add(
       PlacedWord._(
         text,

@@ -87,6 +87,14 @@ class MarkupModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Whether the options go into thickness and opacity too. Stays open from one tool to the next.
+  bool _isAdjusting = false;
+  bool get isAdjusting => _isAdjusting;
+  void toggleAdjusting() {
+    _isAdjusting = !_isAdjusting;
+    notifyListeners();
+  }
+
   void hideOptions() {
     if (!_options) return;
     _options = false;
@@ -491,7 +499,7 @@ class MarkupModel extends ChangeNotifier {
     if (run != null) {
       final (start, end) = wholeWords(text!, run.$1, run.$2);
       quads = lineBoxes(text, start, end);
-    } else if ((to - from).distance > 6) {
+    } else if ((to - from).distance > 24) {
       // Swiping along a line of a picture is meant for that line, so the box is never thinner than one.
       final box = Rect.fromPoints(from, to), line = 13 * spot.zoom;
       final tall = box.height >= line

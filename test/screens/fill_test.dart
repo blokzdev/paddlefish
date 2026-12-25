@@ -70,11 +70,11 @@ void main() {
     await stage.shot('sign_drawn');
     await stage.tapText('Use signature');
     await stage.shot('sign_where');
-    expect(find.text('Tap where your signature goes'), findsOneWidget);
+    expect(find.text('Tap to place the signature'), findsOneWidget);
     await tester.tapAt(const Offset(200, 480));
     await stage.settle();
     await stage.shot('signed');
-    await stage.tapText('Done');
+    await stage.tapText('Deselect');
 
     await stage.tapText('Check');
     await tester.tapAt(const Offset(200, 560));
@@ -83,7 +83,7 @@ void main() {
     await tester.tapAt(const Offset(80, 600));
     await stage.settle();
     // One date is all anyone needs, so it is picked to be moved and the tool is down again.
-    await stage.tapText('Done');
+    await stage.tapText('Deselect');
     await stage.shot('fill_done');
 
     await stage.tapText('Save');
@@ -107,7 +107,7 @@ void main() {
     await stage.settle();
     expect(SignatureShelf(stage.services.folders).all, hasLength(2));
     await stage.shot('signed_typed');
-    await stage.tapText('Done');
+    await stage.tapText('Deselect');
 
     await stage.tapTip('More');
     await stage.tapText('Tools');
@@ -176,7 +176,7 @@ void main() {
     await key(LogicalKeyboardKey.keyS, holding: LogicalKeyboardKey.controlLeft);
     await stage.settle(1000);
     // The first time, it says that the original is gone, and offers to keep it.
-    expect(find.text('Saved over the original'), findsOneWidget);
+    expect(find.text('Original replaced'), findsOneWidget);
     await stage.shot('saved_over');
     stage.files.nextSave = '${stage.root.path}/before.pdf';
     await stage.tapText('Keep both');
@@ -212,7 +212,7 @@ void main() {
     await stage.shot('changed_elsewhere');
     stage.files.nextSave = '${stage.root.path}/mine.pdf';
     await stage.tapText('Save a copy');
-    await stage.waitFor(find.textContaining('You are now working in "mine.pdf"'));
+    await stage.waitFor(find.textContaining('"mine.pdf" is now open'));
     expect(File(path).readAsBytesSync(), theirs);
 
     // Nobody else touched that one, however often it is saved.
@@ -221,7 +221,7 @@ void main() {
       await stage.type(amount);
       await stage.tapText('Done');
       await stage.tapText('Save');
-      await stage.waitFor(find.textContaining('Saved'));
+      await stage.waitFor(find.textContaining(RegExp('Saved|Original replaced')));
     }
     expect((await saved(stage, stage.files.nextSave!)).$1.map((f) => f.value), contains('82'));
   });
@@ -251,7 +251,7 @@ trailer<</Root 1 0 R>>
     await stage.shot('digital_signature');
     stage.files.nextSave = '${stage.root.path}/changed.pdf';
     await stage.tapText('Save a copy');
-    await stage.waitFor(find.textContaining('You are now working in "changed.pdf"'));
+    await stage.waitFor(find.textContaining('"changed.pdf" is now open'));
     expect(File(path).readAsBytesSync(), before);
     await stage.tapTip('Back');
 
@@ -261,7 +261,7 @@ trailer<</Root 1 0 R>>
     await viewerOf(tester).markup.add(mark);
     await stage.waitFor(find.text('Save'));
     await stage.tapText('Save');
-    await stage.waitFor(find.text('Saved over the original'));
+    await stage.waitFor(find.text('Original replaced'));
   });
 
   testWidgets('the original can still be kept after closing the document', (tester) async {
@@ -279,14 +279,14 @@ trailer<</Root 1 0 R>>
     }
     await stage.settle(400);
     await stage.tapText('Save');
-    await stage.waitFor(find.text('Saved over the original'));
+    await stage.waitFor(find.text('Original replaced'));
     await stage.tapTip('Back');
     await stage.settle(1200);
     expect(find.text('Open PDF'), findsOneWidget);
     await stage.shot('keep_both_home');
     stage.files.nextSave = '${stage.root.path}/before.pdf';
     await stage.tapText('Keep both');
-    await stage.waitFor(find.text('The original is now in "before.pdf"'));
+    await stage.waitFor(find.text('Original kept as "before.pdf"'));
     expect((await saved(stage, stage.files.nextSave!)).$1.where((f) => !f.isEmpty && f.isFillable), isEmpty);
 
     // Offers that need the document go with it.
@@ -294,11 +294,11 @@ trailer<</Root 1 0 R>>
     await stage.tapTip('More');
     await stage.tapText('Tools');
     await stage.tapText('Page numbers');
-    await stage.tapText('Add page numbers');
+    await stage.tapText('Add');
     await stage.waitFor(find.text('Page numbers added'));
     expect(find.text('Undo'), findsOneWidget);
     await stage.tapTip('Back');
-    await stage.tapText("Don't save");
+    await stage.tapText('Discard changes');
     await stage.settle(1200);
     expect(find.text('Open PDF'), findsOneWidget);
     expect(find.text('Undo'), findsNothing);
@@ -316,7 +316,7 @@ trailer<</Root 1 0 R>>
     // It says what can't be right, but lets it stand.
     await stage.type('about eighty');
     await stage.shot('fill_doubt');
-    expect(find.text('Not a number'), findsOneWidget);
+    expect(find.text('Enter a number'), findsOneWidget);
     await stage.type('80');
     // What is left leads to the next of them.
     await stage.tapText('2 required left');
@@ -329,14 +329,16 @@ trailer<</Root 1 0 R>>
 
     await stage.tapText('Save');
     await stage.settle(1000);
-    expect(find.text('Saved over the original. 2 required fields are still empty.'), findsOneWidget);
+    expect(find.text('Original replaced. 2 required fields are empty.'), findsOneWidget);
     await stage.shot('fill_missing');
-    await stage.tapText('Show');
-    expect(find.text('Claimant'), findsOneWidget);
+    // The file that was opened can still be had back.
+    expect(find.text('Keep both'), findsOneWidget);
+    await stage.tap(field('Claimant, required').first);
     await stage.type('Rosa');
     await stage.tapText('Done');
 
     // The date tool fills in the field it is tapped on, the way that field wants it.
+    await stage.tapText('Fill & sign');
     await stage.tapText('Date');
     await stage.shot('fill_date_hint');
     await stage.tap(field('Travel date'));
@@ -362,7 +364,7 @@ trailer<</Root 1 0 R>>
     await stage.tapTip('More');
     await stage.tapText('Share');
     await stage.shot('share_final');
-    await stage.tapText('A final copy');
+    await stage.tapText('Final copy');
     await stage.settle(1500);
     final sent = await PdfDocument.openFile(stage.files.shared.single);
     expect(await stage.services.engine.readFields(sent), isEmpty);

@@ -20,7 +20,7 @@ img.Image drawSeen(FPDF_PAGE page, double scale, {bool marks = false}) {
   final box = PageOrigin.of(page), turns = pdf.FPDFPage_GetRotation(page);
   final w = max(1, (box.width * scale).round()), h = max(1, (box.height * scale).round());
   final bitmap = pdf.FPDFBitmap_Create(w, h, 0);
-  if (bitmap == nullptr) throw const EngineException('There is not enough memory to draw this page.');
+  if (bitmap == nullptr) throw const EngineException('Not enough memory to display this page.');
   try {
     pdf.FPDFBitmap_FillRect(bitmap, 0, 0, w, h, 0xFFFFFFFF);
     // Turn the page back while drawing, so pictures of it are always in raw page directions.

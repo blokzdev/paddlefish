@@ -79,7 +79,7 @@ void main() {
     await stage.shot('markup_moved');
     await tester.tap(find.byTooltip('Undo: move'));
     await stage.settle();
-    await stage.tapText('Done');
+    await stage.tapText('Deselect');
 
     await stage.tapText('Contents');
     await stage.tapText('Marks');
@@ -115,7 +115,7 @@ void main() {
     await stage.tap(find.bySemanticsLabel('Approved'));
     await stage.settle();
     await stage.shot('markup_stamped');
-    await stage.tapText('Done');
+    await stage.tapText('Deselect');
 
     final photo = File('${stage.root.path}/photo.jpg')
       ..writeAsBytesSync(
@@ -132,19 +132,19 @@ void main() {
 
     await stage.tapText('Draw');
     await stage.tapText('Eraser');
-    // Pictures are never brushed away. A tap picks them, and Done goes back to the eraser.
+    // Pictures are never brushed away. A tap picks them, and letting go of one goes back to the eraser.
     await drag(stage, const [Offset(120, 300), Offset(200, 330), Offset(280, 350)]);
     expect(find.byTooltip('Undo: delete picture'), findsOneWidget);
     await tester.tapAt(const Offset(197, 337));
     await stage.settle();
     expect(find.text('Duplicate'), findsOneWidget);
     await stage.tap(find.byTooltip('Undo: delete picture'));
-    await stage.tapText('Done');
+    await stage.tapText('Deselect');
     expect(find.text('Eraser'), findsWidgets);
 
     await stage.tapText('Done');
     await stage.tapTip('Back');
-    expect(find.text('Save your changes?'), findsOneWidget);
+    expect(find.text('Save changes?'), findsOneWidget);
     await stage.shot('leave_dark');
     await stage.tapText('Save');
     await stage.settle(1500);
@@ -159,9 +159,10 @@ void main() {
     await stage.openDocument(stage.fixture('report', as: 'Letter'));
     await stage.tapText('Mark up');
     await stage.tapText('Shapes');
+    await stage.tapText('Adjust');
     await stage.tap(find.byType(Switch));
     await drag(stage, const [Offset(80, 160), Offset(160, 180), Offset(240, 200)]);
-    expect(find.textContaining('still in the file'), findsOneWidget);
+    expect(find.textContaining('covered, not removed'), findsOneWidget);
     await stage.shot('markup_cover');
     await stage.tapText('Redact');
     await stage.settle();
@@ -197,7 +198,7 @@ void main() {
     await stage.settle(1500);
     expect(Directory(stage.services.folders.recovery).listSync(), isNotEmpty);
     await stage.tapTip('Back');
-    await stage.tapText("Don't save");
+    await stage.tapText('Discard changes');
     expect(find.text('Continue'), findsNothing);
     expect(Directory(stage.services.folders.recovery).listSync(), isEmpty);
   });

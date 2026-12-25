@@ -161,7 +161,9 @@ class Stage {
     tester.view.physicalSize = size * ratio;
     // The room Android's status bar and gesture bar take. Without a word on the platform, a large size is a window on Windows.
     final bars = size.shortestSide < 600 || debugDefaultTargetPlatformOverride == TargetPlatform.android;
-    tester.view.padding = bars ? FakeViewPadding(top: 28 * ratio, bottom: 24 * ratio) : FakeViewPadding.zero;
+    tester.view.padding = tester.view.viewPadding = bars
+        ? FakeViewPadding(top: 28 * ratio, bottom: 24 * ratio)
+        : FakeViewPadding.zero;
   }
 
   /// Folds, turns or resizes the device in the middle of whatever is going on.

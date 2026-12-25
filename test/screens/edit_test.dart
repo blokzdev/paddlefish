@@ -65,14 +65,14 @@ void main() {
     await stage.openDocument(stage.fixture('letter', as: 'Boat quote'));
     await stage.tapText('Edit');
     await stage.settle();
-    expect(find.text('Tap text or a picture to change it.'), findsOneWidget);
+    expect(find.text('Tap text or a picture to edit it'), findsOneWidget);
     await stage.shot('edit_start');
 
     // Text: pick, type, land.
     await tester.tapAt(textBox(tester, 'Thank you').center);
     await stage.settle();
     await stage.shot('edit_picked');
-    expect(find.text('Tap text or a picture to change it.'), findsNothing);
+    expect(find.text('Tap text or a picture to edit it'), findsNothing);
     // A second tap types right where it lands.
     await tester.tapAt(textBox(tester, 'Thank you').topLeft + const Offset(1, 3));
     await stage.settle();
@@ -101,7 +101,7 @@ void main() {
     await settled(stage);
     expect(viewerOf(tester).edit.picked?.text?.look.bold, isTrue);
     await stage.shot('edit_bold');
-    await stage.tapText('Done');
+    await stage.tapText('Deselect');
 
     // Holding picks several, to move or delete together.
     final before = viewerOf(tester).edit.partsOn(1)!.texts.length;
@@ -109,7 +109,7 @@ void main() {
     await stage.settle();
     await tester.longPressAt(textBox(tester, 'Thank you').center);
     await stage.settle();
-    expect(find.text('2 picked. Drag one to move them all.'), findsOneWidget);
+    expect(find.text('2 selected. Drag one to move all.'), findsOneWidget);
     await stage.shot('edit_several');
     await stage.tapText('Delete');
     await settled(stage);
@@ -142,12 +142,12 @@ void main() {
 
     // New text.
     await stage.tapText('Add text');
-    expect(find.text('Tap where the text should start.'), findsOneWidget);
+    expect(find.text('Tap to place the text'), findsOneWidget);
     await tester.tapAt(textBox(tester, 'Total due').bottomLeft + const Offset(4, 60));
     await stage.settle();
     await stage.type('Paid in full\nThank you!');
     await stage.shot('edit_adding');
-    await stage.tapText('Add');
+    await stage.tapText('Done');
     await settled(stage);
     expect(viewerOf(tester).edit.picked?.text?.text, 'Paid in full\nThank you!');
     await stage.shot('edit_added');
@@ -226,7 +226,7 @@ void main() {
     await press(LogicalKeyboardKey.keyI, holding: LogicalKeyboardKey.control);
     await settled(stage);
     expect(edit.picked?.text?.look.italic, isTrue);
-    await stage.tapText('Done');
+    await stage.tapText('Deselect');
 
     // A picture from this device, placed, then swapped for another.
     final photo = File('${stage.root.path}/photo.png')
@@ -293,7 +293,7 @@ void main() {
     await stage.openDocument(stage.fixture('scan', as: 'Old letter'));
     await stage.tapText('Edit');
     await settled(stage);
-    expect(find.textContaining('No words could be made out'), findsOneWidget);
+    expect(find.textContaining('No text was recognized'), findsOneWidget);
     await tester.tapAt(const Offset(200, 400));
     await settled(stage);
     expect(viewerOf(tester).edit.picks, isEmpty);

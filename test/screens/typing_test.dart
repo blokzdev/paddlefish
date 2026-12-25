@@ -23,6 +23,7 @@ void main() {
       (stage) async {
         await stage.tapText('Mark up');
         await stage.tapText('Text');
+        await stage.tapText('Style');
         await stage.tapText('12');
       },
     ),

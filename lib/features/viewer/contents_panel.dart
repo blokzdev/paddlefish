@@ -3,9 +3,12 @@ import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 
 import '../../ui/feedback.dart';
 import '../../ui/following_list.dart';
+import '../../ui/keys.dart';
 import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
 import '../markup/marks_list.dart';
+import 'bar_room.dart';
+import 'view_options.dart' show organizePages;
 import 'viewer_model.dart';
 
 /// Contents over the pages, for screens that have no room beside them. A card at [from] if there is space for one.
@@ -19,9 +22,13 @@ Future<void> showContentsSheet(BuildContext context, {Rect? from}) {
       viewer: viewer,
       child: UntilWide(
         onWide: () => viewer.panel ? null : viewer.togglePanel(),
-        child: FractionallySizedBox(
-          heightFactor: context.isRoomy ? 1 : 0.86,
-          child: ContentsPanel(onPicked: () => Navigator.pop(context)),
+        // As tall whatever it lists, or its tabs would move as they are tapped.
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: context.isRoomy ? 640 : double.infinity),
+          child: FractionallySizedBox(
+            heightFactor: context.isRoomy ? 1 : 0.86,
+            child: ContentsPanel(onPicked: () => Navigator.pop(context)),
+          ),
         ),
       ),
     ),
@@ -56,7 +63,24 @@ class ContentsPanel extends StatelessWidget {
         Expanded(
           child: switch (tab) {
             ContentsTab.chapters => _Chapters(go: go),
-            ContentsTab.pages => _Pages(go: go),
+            ContentsTab.pages => Column(
+              children: [
+                Expanded(child: _Pages(go: go)),
+                Divider(height: 1, color: context.palette.hairline),
+                SafeArea(
+                  top: false,
+                  child: TextButton.icon(
+                    onPressed: () {
+                      final page = viewer.desk.currentContext!;
+                      onPicked?.call();
+                      organizePages(page, viewer);
+                    },
+                    icon: const Icon(Icons.grid_view_rounded),
+                    label: const Text('Organize pages'),
+                  ),
+                ),
+              ],
+            ),
             ContentsTab.bookmarks => _Bookmarks(go: go),
             ContentsTab.marks => MarksList(go: go),
           },
@@ -293,7 +317,7 @@ class _ChaptersState extends State<_Chapters> {
                         child: node.children.isEmpty
                             ? null
                             : IconButton(
-                                tooltip: open ? 'Hide what is inside' : 'Show what is inside',
+                                tooltip: open ? 'Collapse' : 'Expand',
                                 onPressed: () => setState(() {
                                   if (!_closed.remove(node)) _closed.add(node);
                                   _list();
@@ -340,10 +364,10 @@ class _Bookmarks extends StatelessWidget {
         icon: Icons.bookmark_outline_rounded,
         title: 'No bookmarks yet',
         body: !viewer.canBookmark
-            ? 'Save this PDF first. Then you can mark the pages you want to find again.'
-            : context.isRoomy || !viewer.hasChanges
-            ? 'Tap the ribbon at the top on any page you want to find again.'
-            : 'On any page you want to find again, tap the three dots at the top, then "Bookmark this page".',
+            ? 'Save this PDF before adding bookmarks.'
+            : BarRoom.of(context, viewer).bookmark
+            ? 'To add one, ${tap.toLowerCase()} the bookmark icon at the top.'
+            : 'To add one, open the menu and choose "Add bookmark".',
       );
     }
     return ListView(

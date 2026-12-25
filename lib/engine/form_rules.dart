@@ -92,10 +92,10 @@ class FieldRules {
   /// What seems wrong with an answer, in a few words. Null if nothing does. [counts] says that something adds it up.
   String? doubt(String written, {bool counts = false}) {
     if (written.trim().isEmpty) return null;
-    if (hint == FieldHint.date && datePattern.isNotEmpty && read(written) == null) return 'Write it as $datePattern';
+    if (hint == FieldHint.date && datePattern.isNotEmpty && read(written) == null) return 'Use the format $datePattern';
     if ((counts || hint == FieldHint.number) &&
         !RegExp(r'^[^\p{L}]*\d[^\p{L}]*\p{L}{0,3}$', unicode: true).hasMatch(written)) {
-      return 'Not a number';
+      return 'Enter a number';
     }
     return null;
   }

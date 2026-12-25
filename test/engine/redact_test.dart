@@ -406,6 +406,116 @@ void main() {
     await after.dispose();
   });
 
+  test('a word on a scan goes whole, though the words behind it are only roughly in place', () async {
+    final before = await PdfDocument.openFile(from), to = tempPath('scan-rough.pdf');
+    final report = await engine.redactFile(
+      from: from,
+      what: Redaction({3: await find(before, 3, 'Otterbein')}),
+      to: to,
+    );
+    expect(report.painted, isEmpty);
+    expect(report.pictured, isEmpty);
+    final after = await PdfDocument.openFile(to);
+    expect(await textOf(after, 3), allOf(contains('Scan'), contains('4471 done'), isNot(contains('Otterbein'))));
+
+    // Which columns of the line have something dark in them, as stretches with bare paper between.
+    final one = await snap(before, 3, 'scan-rough-before', scale: 2);
+    final two = await snap(after, 3, 'scan-rough-after', scale: 2);
+    List<(int, int)> words(img.Image look) {
+      final out = <(int, int)>[];
+      for (var x = 0; x < look.width; x++) {
+        if (![for (var y = 140; y < 220; y++) look.getPixel(x, y).luminance].any((v) => v < 160)) continue;
+        out.isNotEmpty && x - out.last.$2 < 8 ? out.last = (out.last.$1, x) : out.add((x, x));
+      }
+      return out;
+    }
+
+    final seen = words(one), left = words(two);
+    expect(seen, hasLength(4));
+    expect(left, hasLength(4), reason: 'The box stands clear of the words beside it');
+    for (final i in [0, 2, 3]) {
+      expect(left[i], seen[i], reason: 'The other words are as they were');
+    }
+    // Below the box, where the feet of the letters were, there is paper.
+    final (start, end) = left[1];
+    expect(start, lessThanOrEqualTo(seen[1].$1));
+    expect(end, greaterThanOrEqualTo(seen[1].$2));
+    for (var x = start + 1; x < end; x++) {
+      final column = [for (var y = 140; y < 220; y++) two.getPixel(x, y).luminance];
+      final (first, last) = (column.indexWhere((v) => v < 160), column.lastIndexWhere((v) => v < 160));
+      expect(column.sublist(first + 1, last).every((v) => v < 40), isTrue, reason: 'Nothing but the box in column $x');
+    }
+    await before.dispose();
+    await after.dispose();
+  });
+
+  test('nor does it matter to which side the words behind a scan are off', () async {
+    final real = await PdfDocument.openFile('test/fixtures/letter.pdf'),
+        says = await real.pages.first.loadStructuredText();
+    final from = await scanOf(real, 1), picture = await engine.drawForReading(await PdfDocument.openFile(from), 1);
+    final reading = await readPerfectly(real, 1, picture),
+        rough = tempPath('scan-off.pdf'),
+        to = tempPath('scan-off-cut.pdf');
+    List<Match> wordsOf(PdfPageText text) => [...RegExp(r'\S+').allMatches(text.fullText)];
+    PdfRect boxOf(PdfPageText text, Match m) => text.charRects.sublist(m.start, m.end).reduce((a, b) => a.merge(b));
+    // Every fifth, long and short ones, some at the end of a line.
+    bool isPicked(int word) => word % 5 == 3;
+
+    for (final (right, down) in [(0.2, 0.0), (-0.2, 0.0), (0.0, -0.3), (0.15, 0.2)]) {
+      await engine.addReadings(
+        from: from,
+        readings: [
+          PageReading(picture, [
+            for (final w in reading.words)
+              SeenWord(w.text, w.line, [
+                for (final (i, v) in w.corners.indexed) v + (w.corners[7] - w.corners[1]) * (i.isEven ? right : down),
+              ]),
+          ]),
+        ],
+        to: rough,
+      );
+      final before = await PdfDocument.openFile(rough), text = await before.pages.first.loadStructuredText();
+      final areas = [
+        for (final (i, m) in wordsOf(text).indexed)
+          if (isPicked(i)) boxOf(text, m),
+      ];
+      final report = await engine.redactFile(from: rough, what: Redaction({1: areas}), to: to);
+      expect(report.painted, isEmpty);
+
+      // The page of a scan is as large as its picture says, which isn't quite the size of the letter.
+      final after = await PdfDocument.openFile(to),
+          page = after.pages.first,
+          size = page.width / real.pages.first.width;
+      final one = await snap(before, 1, 'scan-off-before', scale: 2),
+          two = await snap(after, 1, 'scan-off-$right-$down', scale: 2);
+      final left = <String>{};
+      var lost = 0, ink = 0;
+      for (final (i, m) in wordsOf(says).indexed) {
+        final box = boxOf(says, m), middle = page.height - box.center.y * size;
+        // The middle of the line only, as the lines above and below reach into the box of a word.
+        for (
+          var y = ((middle - box.height * size * 0.2) * 2).round();
+          y < (middle + box.height * size * 0.2) * 2;
+          y++
+        ) {
+          for (var x = (box.left * size * 2).floor(); x < box.right * size * 2; x++) {
+            if (one.getPixel(x, y).luminance > 130) continue;
+            final isGone = two.getPixel(x, y).luminance < 2;
+            if (isPicked(i) && !isGone) left.add(m[0]!);
+            if (isPicked(i)) continue;
+            ink++;
+            if (isGone) lost++;
+          }
+        }
+      }
+      expect(left, isEmpty, reason: 'Shifted by $right and $down');
+      expect(lost, lessThan(ink * 0.01), reason: 'The words beside them stay');
+      await before.dispose();
+      await after.dispose();
+    }
+    await real.dispose();
+  });
+
   test('nothing stays behind a scan whose words are not where they are seen', () async {
     final real = await PdfDocument.openFile('test/fixtures/letter.pdf');
     final from = await scanOf(real, 1), picture = await engine.drawForReading(await PdfDocument.openFile(from), 1);

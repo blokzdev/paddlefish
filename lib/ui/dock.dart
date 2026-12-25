@@ -6,12 +6,15 @@ import 'tokens.dart';
 
 /// The one floating bar at the bottom of a document. Whatever the reader is doing, its tools are here.
 class Dock extends StatelessWidget {
-  const Dock({super.key, required this.children, this.onDone, this.above, required this.id});
+  const Dock({super.key, required this.children, this.onDone, this.onClose, this.above, required this.id});
 
   final List<Widget> children;
 
   /// The way out of what the dock is for. Always first and always in sight, however many tools follow.
   final VoidCallback? onDone;
+
+  /// The way back from one thing that was picked, which stays in what the reader is doing.
+  final VoidCallback? onClose;
 
   /// Options for the active tool, shown over the bar.
   final Widget? above;
@@ -54,7 +57,11 @@ class Dock extends StatelessWidget {
                   ? const SizedBox.shrink()
                   : Padding(
                       padding: const EdgeInsets.only(bottom: Gap.s),
-                      child: FloatingSurface(child: above!),
+                      // Words only: what they cover can be tapped all the same.
+                      child: IgnorePointer(
+                        ignoring: above is DockHint,
+                        child: FloatingSurface(child: above!),
+                      ),
                     ),
             ),
             FloatingSurface(
@@ -72,11 +79,16 @@ class Dock extends StatelessWidget {
                         DockButton(icon: doneIcon, label: 'Done', onPressed: onDone),
                         const DockDivider(),
                       ],
+                      if (onClose != null) ...[
+                        const SizedBox(width: 6),
+                        DockButton(icon: Icons.close_rounded, label: 'Deselect', onPressed: onClose),
+                        const DockDivider(),
+                      ],
                       Flexible(
-                        child: _FadingEdges(
+                        child: FadingEdges(
                           child: SingleChildScrollView(
                             scrollDirection: Axis.horizontal,
-                            padding: EdgeInsets.only(left: onDone == null ? 6 : 0, right: 6),
+                            padding: EdgeInsets.only(left: onDone == null && onClose == null ? 6 : 0, right: 6),
                             child: Row(mainAxisSize: MainAxisSize.min, children: children),
                           ),
                         ),
@@ -91,6 +103,21 @@ class Dock extends StatelessWidget {
       ),
     );
   }
+}
+
+/// What to do next, in a few words above the dock.
+class DockHint extends StatelessWidget {
+  const DockHint(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: Gap.l, vertical: Gap.m),
+    child: Semantics(
+      liveRegion: true,
+      child: Text(text, style: context.text.bodyMedium, textAlign: TextAlign.center),
+    ),
+  );
 }
 
 /// Remembers which docks there are, the one on top last.
@@ -138,15 +165,15 @@ class _ShownState extends State<_Shown> {
 }
 
 /// Fades out the side where there is more to scroll to.
-class _FadingEdges extends StatefulWidget {
-  const _FadingEdges({required this.child});
+class FadingEdges extends StatefulWidget {
+  const FadingEdges({super.key, required this.child});
   final Widget child;
 
   @override
-  State<_FadingEdges> createState() => _FadingEdgesState();
+  State<FadingEdges> createState() => _FadingEdgesState();
 }
 
-class _FadingEdgesState extends State<_FadingEdges> {
+class _FadingEdgesState extends State<FadingEdges> {
   bool _before = false, _after = false;
 
   bool _look(ScrollMetrics m) {
@@ -320,7 +347,8 @@ class DockButton extends StatelessWidget {
                           ),
                         ),
                       if (!compact) ...[
-                        SizedBox(height: tint == null ? 2 : 1),
+                        // The names line up, with or without a color above them.
+                        SizedBox(height: tint == null ? 5 : 1),
                         Text(label, maxLines: 1, style: context.text.labelSmall!.copyWith(color: color)),
                       ],
                     ],

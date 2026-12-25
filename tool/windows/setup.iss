@@ -51,21 +51,21 @@ SetupWindowTitle=%1
 SetupAppTitle=Paddlefish
 UninstallAppFullTitle=%1
 WizardReady=Install Paddlefish
-ReadyLabel1=Read, sign, edit and redact PDFs, right on this PC.
+ReadyLabel1=Read, sign, edit and redact PDF documents on this PC.
 ReadyLabel2b=
 WizardPreparing=Paddlefish is open
-PreparingDesc=It closes for the update, and asks first if you have unsaved changes.
-ErrorCloseApplications=Paddlefish is still open. Save your work there, then try again.
+PreparingDesc=The app closes for the update. Unsaved changes can be saved first.
+ErrorCloseApplications=Paddlefish is still open. Save open documents, then try again.
 WizardInstalling=Installing Paddlefish
 InstallingLabel=This takes a few seconds.
-FinishedHeadingLabel=Paddlefish is ready
-FinishedLabelNoIcons=Double-click a PDF, or find Paddlefish in the Start menu.
-FinishedLabel=Double-click a PDF, or find Paddlefish in the Start menu.
+FinishedHeadingLabel=Paddlefish is installed
+FinishedLabelNoIcons=Open Paddlefish from the Start menu, or double-click a PDF document.
+FinishedLabel=Open Paddlefish from the Start menu, or double-click a PDF document.
 ClickFinish=
 ButtonFinish=&Done
 ExitSetupTitle=Paddlefish
-ExitSetupMessage=Paddlefish isn't installed yet. Stop anyway?
-ConfirmUninstall=Remove Paddlefish from this PC? Your PDFs stay where they are.
+ExitSetupMessage=Paddlefish has not been installed. Cancel the installation?
+ConfirmUninstall=Remove Paddlefish from this PC? PDF documents are not deleted.
 UninstalledAll=Paddlefish was removed.
 
 [InstallDelete]
@@ -87,13 +87,13 @@ Root: HKCU; Subkey: "Software\Classes\Paddlefish.pdf\shell\open\command"; ValueT
 Root: HKCU; Subkey: "Software\Classes\.pdf\OpenWithProgids"; ValueType: string; ValueName: "Paddlefish.pdf"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKCU; Subkey: "Software\Paddlefish"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Paddlefish\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "Paddlefish"
-Root: HKCU; Subkey: "Software\Paddlefish\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Read, sign, edit and redact PDFs on your own device."
+Root: HKCU; Subkey: "Software\Paddlefish\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Read, sign, edit and redact PDF documents on this PC."
 Root: HKCU; Subkey: "Software\Paddlefish\Capabilities\FileAssociations"; ValueType: string; ValueName: ".pdf"; ValueData: "Paddlefish.pdf"
 Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "Paddlefish"; ValueData: "Software\Paddlefish\Capabilities"; Flags: uninsdeletevalue
 
 [Run]
 Filename: "{app}\paddlefish.exe"; Description: "Open Paddlefish"; Flags: postinstall nowait skipifsilent
-Filename: "ms-settings:defaultapps?registeredAppUser=Paddlefish"; Description: "Choose it as your app for PDFs, in Windows settings"; Flags: postinstall shellexec nowait skipifsilent unchecked
+Filename: "ms-settings:defaultapps?registeredAppUser=Paddlefish"; Description: "Set as default PDF app in Windows settings"; Flags: postinstall shellexec nowait skipifsilent unchecked
 
 [Code]
 const
@@ -136,7 +136,7 @@ begin
   with WizardForm do case Page of
     wpReady: if PrevAppDir <> '' then begin
       PageNameLabel.Caption := 'Update Paddlefish';
-      PageDescriptionLabel.Caption := 'To version {#Version}. Your documents, signatures and settings stay.';
+      PageDescriptionLabel.Caption := 'To version {#Version}. Documents, signatures and settings are kept.';
       NextButton.Caption := '&Update';
     end;
     // Only comes up when Paddlefish is open. Leaving it open would end in half an update, so that isn't offered.
@@ -167,8 +167,8 @@ var
 begin
   Data := ExpandConstant('{userappdata}\Paddlefish');
   if (Step = usPostUninstall) and DirExists(Data) and not UninstallSilent then
-    if MsgBox('Also delete your list of documents, your saved signatures and your settings?' + #13#10#13#10 +
-        'The documents themselves stay where they are. Work you haven''t saved yet would be lost.',
+    if MsgBox('Also delete the document list, saved signatures and settings?' + #13#10#13#10 +
+        'PDF documents are not deleted. Unsaved changes will be lost.',
         mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
       DelTree(Data, True, True, True);
 end;

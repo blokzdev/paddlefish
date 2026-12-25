@@ -15,8 +15,8 @@ export 'package:pdfrx_engine/pdfrx_engine.dart' show PdfPoint, PdfRect;
 enum MarkupType {
   highlight('Highlight'),
   underline('Underline'),
-  strikeout('Strike'),
-  squiggly('Squiggle'),
+  strikeout('Strikethrough'),
+  squiggly('Wavy line'),
   pen('Drawing'),
   marker('Marker'),
   rectangle('Box'),

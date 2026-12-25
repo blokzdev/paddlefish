@@ -76,6 +76,7 @@ void main() {
     await stage.settle();
     await stage.type('Ask if the pump comes with a warranty');
     await stage.tapText('Done');
+    await stage.tapText('Deselect');
     await stage.tapText('Done');
     await viewerOf(tester).moves.zoomAt(at[r'$1,055']!.center - const Offset(0, 60));
     await stage.settle();

@@ -22,7 +22,7 @@ Future<({List<int> scans, List<PageReading> readings})?> readScans(
   for (var n = 1; n <= count; n++) {
     if (progress.isStopped) return null;
     if (pages != null && !pages.contains(n)) continue;
-    progress.value = count > 1 ? 'Reading page $n of $count' : 'Reading the page';
+    progress.value = count > 1 ? 'Recognizing page $n of $count' : 'Recognizing text';
     if (!await services.engine.looksScanned(document, n)) continue;
     scans.add(n);
     final reading = await readScan(services, document, n, isStopped: () => progress.isStopped);
@@ -94,13 +94,13 @@ Future<bool> makeSearchable(BuildContext context, ViewerModel viewer) async {
   if (!await viewer.finishTyping() || !context.mounted) return false;
   viewer.markup.select(null);
   final services = context.services, session = viewer.session;
-  final outcome = await attemptInSteps(context, 'Reading the text', (progress) async {
+  final outcome = await attemptInSteps(context, 'Recognizing text', (progress) async {
     final seen = await progress.unlessStopped(readScans(services, session.document, progress));
     if (seen == null) return null;
     final (:scans, :readings) = seen;
     var pages = 0;
     if (readings.isNotEmpty) {
-      progress.value = 'Adding what was found';
+      progress.value = 'Adding text';
       pages = (await session.addReadings(readings)).pages;
     }
     final blank = <int>[];
@@ -114,14 +114,14 @@ Future<bool> makeSearchable(BuildContext context, ViewerModel viewer) async {
   final (:scans, :pages, :blank) = outcome;
   final unread = switch (blank) {
     [] => '',
-    [final only] => ' No words could be made out on page $only.',
-    _ => ' No words could be made out on ${blank.length} others.',
+    [final only] => ' No text was recognized on page $only.',
+    _ => ' No text was recognized on ${blank.length} others.',
   };
   say(context, switch (pages) {
-    0 when scans.isEmpty => 'There are no scans here. All the text can already be searched.',
-    0 => 'No words could be made out on the scanned pages.',
-    1 => 'One page can now be searched, copied and redacted.$unread',
-    _ => '$pages pages can now be searched, copied and redacted.$unread',
+    0 when scans.isEmpty => 'This document has no scans. Its text is already searchable.',
+    0 => 'No text was recognized on the scanned pages.',
+    1 => 'Text recognized on 1 page.$unread',
+    _ => 'Text recognized on $pages pages.$unread',
   });
   return pages > 0;
 }

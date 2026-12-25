@@ -75,9 +75,7 @@ class _ReaderPageState extends State<ReaderPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          scan.data == true
-              ? 'This page is a picture of text. Paddlefish can read it and turn it into words.'
-              : 'There are no words on this page.',
+          scan.data == true ? 'This page is a scan. Its text must be recognized first.' : 'This page has no text.',
           style: context.text.bodyMedium!.copyWith(color: ink.withValues(alpha: 0.75)),
         ),
         if (scan.data == true)
@@ -86,7 +84,7 @@ class _ReaderPageState extends State<ReaderPage> {
             child: FilledButton.icon(
               onPressed: _readScans,
               icon: const Icon(Icons.document_scanner_outlined),
-              label: const Text('Read the words'),
+              label: const Text('Recognize text'),
             ),
           ),
       ],

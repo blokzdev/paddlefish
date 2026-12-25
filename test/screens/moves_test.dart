@@ -220,7 +220,7 @@ void main() {
     await tester.tapAt(word + const Offset(0, 500), buttons: kSecondaryButton, kind: PointerDeviceKind.mouse);
     await stage.settle();
     await stage.shot('wide_page_menu');
-    await stage.tapText('Bookmark this page');
+    await stage.tapText('Add bookmark');
     expect(viewer.isBookmarked, isTrue);
 
     // A link has more to offer, wherever it is in a page.
@@ -242,7 +242,7 @@ void main() {
     final stage = await Stage.open(tester);
     await stage.openDocument(stage.fixture('report', as: 'Riverside survey report'));
     final viewer = model(tester);
-    Offset bar() => tester.getTopLeft(find.byTooltip('Bookmark this page'));
+    Offset bar() => tester.getTopLeft(find.byTooltip('Add bookmark'));
     await tester.dragFrom(const Offset(200, 600), const Offset(0, -250));
     await stage.settle();
     expect(bar().dy, lessThan(0));
@@ -281,7 +281,7 @@ void main() {
     await stage.tap(find.text('${viewer.page} / 8'));
     await stage.type('100');
     await stage.tapText('Go');
-    expect(find.text('Type a number from 1 to 8'), findsOneWidget);
+    expect(find.text('Enter a number from 1 to 8'), findsOneWidget);
     await stage.type('7');
     await stage.tapText('Go');
     expect(find.text('7 / 8'), findsOneWidget);
@@ -342,10 +342,10 @@ void main() {
     await stage.shot('large_library');
     stage.files.nextPick = [stage.fixture('locked')];
     await stage.tapText('Open PDF');
-    await stage.waitFor(find.text('This PDF is locked'));
+    await stage.waitFor(find.text('Password required'));
     await stage.type('nope');
     await stage.tapText('Open');
-    await stage.waitFor(find.text("That password didn't work"));
+    await stage.waitFor(find.text('Incorrect password'));
     await stage.shot('large_password');
     expect(tester.takeException(), isNull);
   });

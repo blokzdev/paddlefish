@@ -11,6 +11,7 @@ import 'package:pdfrx/pdfrx.dart' hide PdfPoint, PdfRect;
 
 import '../../core/settings.dart';
 import '../../engine/engine.dart' show MarkupType;
+import '../document/session.dart';
 import '../../ui/feedback.dart';
 import '../../ui/keys.dart';
 import '../../ui/tokens.dart';
@@ -22,6 +23,7 @@ import '../redact/redact_layer.dart';
 import 'column_layout.dart';
 import 'links.dart';
 import 'night.dart';
+import 'night_document.dart';
 import 'page_menu.dart';
 import 'page_moves.dart';
 import 'spoken_layer.dart';
@@ -47,6 +49,23 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
 
   /// Runs while the document has only just opened. A tap then was meant for what was there before.
   final _isNew = Timer(const Duration(milliseconds: 600), () {});
+
+  /// The document as the viewer gets it. The same for as long as the document is.
+  NightDocument? _shown;
+  PdfDocument? _behind;
+  NightDocument _toShow(DocumentSession session) {
+    if (!identical(_behind, session.document)) {
+      _behind = session.document;
+      _shown = NightDocument(
+        session.document,
+        photosOn: (page) => [
+          for (final m in session.marksOn(page))
+            if (m.type == MarkupType.image) m.rect,
+        ],
+      );
+    }
+    return _shown!;
+  }
 
   @override
   void dispose() {
@@ -184,7 +203,7 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
                 : padding.copyWith(bottom: max(padding.bottom, keyboard));
           final view = PdfViewer(
             PdfDocumentRefDirect(
-              session.document,
+              _toShow(session),
               autoDispose: false,
               key: PdfDocumentRefKey(session.document.sourceName, [session.generation, identityHashCode(session)]),
             ),
@@ -199,10 +218,7 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
                   fitMode: PdfFitMode.fit,
                   margin: 8,
                 ),
-                PageLayout.spread =>
-                  _sideways
-                      ? const SidewaysSpreadLayout(margin: 6)
-                      : const FacingPagesLayout(fitMode: PdfFitMode.fit, margin: 6),
+                PageLayout.spread => SpreadLayout(isSideways: _sideways, margin: 6),
               },
               sizeDelegateProvider: PdfViewerSizeDelegateProviderSmart(
                 smartMaxScale: PageMoves.widestFit,
@@ -246,15 +262,20 @@ class _ViewerCanvasState extends State<ViewerCanvas> {
                 customPainter: (canvas, pageRect, page, links) {
                   final paint = Paint()..color = river.withValues(alpha: 0.10);
                   for (final r in links.where(leads).expand((l) => l.rects)) {
-                    canvas.drawRect(r.toRectInDocument(page: page, pageRect: pageRect), paint);
+                    // On a cropped page some lie past its edge.
+                    final seen = r.toRectInDocument(page: page, pageRect: pageRect).intersect(pageRect);
+                    if (!seen.isEmpty) canvas.drawRect(seen, paint);
                   }
                 },
                 onLinkTap: (link) => leads(link) && viewer.mode != ViewerMode.edit
                     ? followLink(context, viewer, link)
                     : _pick(viewer, _lastTouch),
               ),
-              errorBannerBuilder: (context, error, _, _) =>
-                  Notice(icon: Icons.report_gmailerrorred_rounded, title: "This page won't show", body: explain(error)),
+              errorBannerBuilder: (context, error, _, _) => Notice(
+                icon: Icons.report_gmailerrorred_rounded,
+                title: 'This page cannot be displayed',
+                body: explain(error),
+              ),
             ),
           );
           // A page shown whole must fit below the bar; pages that scroll can pass beneath it.

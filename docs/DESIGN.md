@@ -94,6 +94,12 @@ inside a sentence. A link that stands beside bold names of buttons gets a line o
 - One primary action per screen.
 - Sentence case. Buttons say what happens ("Save a copy", "Remove for good").
 - Undo beats confirm. Confirm only when something cannot be undone.
+- What is always there stays where it is: Save, Undo and More keep their places while someone works. What has nothing to do
+  right now is dimmed, not gone.
+- A tool starts with its kinds and colors. Finer settings wait behind "Adjust".
+- X lets go of what is selected ("Deselect"). A check mark ends a job ("Done").
+- A hint above the dock lets clicks through to the page below it.
+- Files that can't be used are named, and the others are taken all the same.
 - Motion: 180 ms for small changes, 260 ms for the dock morph. Respect "reduce motion".
 - In sheets the main button is as wide as the sheet. In dialogs it sits last, or on top when the buttons must stack.
 - Text may be up to twice its usual size. Choices side by side turn into two rows, then a list. Nothing is cut off that
@@ -111,3 +117,41 @@ inside a sentence. A link that stands beside bold names of buttons gets a line o
 - To a screen reader a page is its paragraphs, its headings to jump between, and its links by their words.
 - Tooltips name the key that does the same, wherever there is a keyboard.
 - Minimum target 48 dp. Text contrast at least 4.5:1 in both themes.
+
+## The app's words
+Neutral, formal and short, so that they read the same to everyone and translate well. The website may sound a little
+warmer (above); names of buttons and tools are the same in both.
+
+- **Labels** are one to three words. A verb for what acts ("Combine files"), a noun for what opens ("Page numbers"). They
+  carry no full stop.
+- **A line below a label** only when the label can't say it: a limit, a consequence, where something goes. Without a full
+  stop.
+- **Questions** name the action in two or three words, and the button repeats its verb: "Discard changes?", "Discard".
+- **Messages** say what has happened, not what was done to make it happen: "Page 3 removed". Details that need no action
+  are left out.
+- **Errors** say what isn't possible, then the way out if there is one: "This folder is read-only. Choose another."
+  Whenever something failed halfway, they add "No changes were made."
+- **Empty screens** say what will be there, in one line.
+- No contractions, exclamation marks, jokes or metaphors. No "please" and no "sorry". Hardly any "you", never "we", and
+  Paddlefish doesn't talk about itself.
+- Nothing is praised or promised. Never shorten away a limit, a loss or a warning.
+
+One word for each thing:
+
+| Word | For | Instead of |
+| --- | --- | --- |
+| Delete | content that is gone afterwards | |
+| Remove | something taken off a list, or a property such as a password | take off |
+| Discard | unsaved work | throw away |
+| Clear | emptying a field, a form or a list | |
+| Select | pages, text, things on a page | pick, choose |
+| Choose | a file, a folder, an option | |
+| Create | a new PDF or file | make |
+| text | what is written in a document | words |
+| Recognize text | turning scans into text | read, OCR, make searchable |
+| place | what is marked for redaction | box |
+| personal data, hidden data | what redaction finds, what a file says about itself | details |
+| document, file | what is open, what is stored | |
+| picture, photo | any image, one from the camera | image |
+| Rotate | pages and pictures | turn |
+| mark | a highlight, drawing, comment, shape or stamp | annotation |

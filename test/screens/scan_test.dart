@@ -33,13 +33,13 @@ void main() {
     await stage.openDocument(path);
     await stage.tapTip('Search in document');
     await stage.type('lindqvist');
-    await stage.waitFor(find.text('Read them'));
+    await stage.waitFor(find.text('Recognize text'));
     expect(find.text('No matches'), findsOneWidget);
     await stage.shot('scan_offer');
-    await tester.tap(find.text('Read them'));
-    await stage.waitFor(find.text('Reading the text'));
+    await tester.tap(find.text('Recognize text'));
+    await stage.waitFor(find.text('Recognizing text'));
     await stage.shot('scan_reading');
-    await stage.waitFor(find.textContaining('pages can now be searched'));
+    await stage.waitFor(find.textContaining('Text recognized on'));
     await stage.waitFor(find.textContaining('1 of'));
     await stage.shot('scan_found');
     await stage.tapTip('Close search');
@@ -48,18 +48,18 @@ void main() {
     await stage.tapText('Redact');
     await stage.tapText('Find');
     await stage.waitFor(find.textContaining('Email addresses'));
-    expect(find.textContaining('no text to search'), findsNothing);
+    expect(find.textContaining('no searchable text'), findsNothing);
     await stage.tap(find.textContaining('Mark ').last);
     await stage.shot('scan_marked');
 
     // The boxes go first, then what was read, all of it in one step.
     await stage.tapTip('Undo: marking');
-    await stage.tapTip('Undo: make searchable');
+    await stage.tapTip('Undo: recognize text');
     await stage.settle(1500);
     await stage.tapText('Find');
-    await stage.waitFor(find.text('Read the scan'));
+    await stage.waitFor(find.text('Recognize text'));
     await stage.shot('scan_find');
-    await tester.tap(find.text('Read the scan'));
+    await tester.tap(find.text('Recognize text'));
     await stage.waitFor(find.textContaining('Email addresses'));
     expect(tester.takeException(), isNull);
   });
@@ -73,21 +73,21 @@ void main() {
       reader: StageReader(real),
       nextScan: ['build/shots/engine/read-source-1.png', 'build/shots/engine/read-source-2.png'],
     );
-    await stage.tapText('Make a PDF');
+    await stage.tapText('Create PDF');
     await stage.shot('scan_make');
     await stage.tapText('Scan paper');
     // It opens right away, under what it seems to be about, and is safe before anyone has saved it.
     await stage.waitFor(find.byTooltip('Back'));
     await stage.settle(900);
     await stage.shot('scan_fresh');
-    expect(find.textContaining('Chapter 1'), findsWidgets);
+    expect(viewerOf(tester).session.source.title, startsWith('Chapter 1'));
     final kept = RecoveredDocument.all(stage.services.folders).single;
     expect(kept.source.isNew, isTrue);
     expect(await textOf(kept.file.path), contains('Maya Lindqvist'));
     expect(stage.services.library.entries, isEmpty);
     // Leaving asks, and backing out of the question or of saving loses nothing.
     await stage.tapTip('Back');
-    expect(find.text('Save this new PDF?'), findsOneWidget);
+    expect(find.text('Save new PDF?'), findsOneWidget);
     await stage.shot('scan_leave');
     await stage.tapText('Save');
     expect(find.byTooltip('Back'), findsWidgets);
@@ -127,20 +127,20 @@ void main() {
     expect(await textOf(kept.file.path), contains('Maya Lindqvist'));
     expect(await textOf(kept.file.path, 2), isNotEmpty);
     await stage.tapTip('Back');
-    await stage.tapText('Throw it away');
+    await stage.tapText('Discard');
     await stage.settle();
-    expect(find.textContaining('you scanned'), findsNothing);
+    expect(find.textContaining('scanned page'), findsNothing);
 
     // Something that no PDF can be made of isn't lost either, and can be thrown away.
-    await stage.tapText('Make a PDF');
+    await stage.tapText('Create PDF');
     await stage.tapText('Scan paper');
     await stage.waitFor(find.textContaining('could not be read'));
-    await stage.waitFor(find.text('The page you scanned was kept'));
-    await tester.tap(find.text('Throw away'));
-    await stage.waitFor(find.text('Throw this page away?'));
-    await tester.tap(find.text('Throw away').last);
+    await stage.waitFor(find.text('1 scanned page was not saved'));
+    await tester.tap(find.text('Discard'));
+    await stage.waitFor(find.text('Discard this page?'));
+    await tester.tap(find.text('Discard').last);
     await stage.settle();
-    expect(find.textContaining('you scanned'), findsNothing);
+    expect(find.textContaining('was not saved'), findsNothing);
     expect(Directory(stage.services.folders.scans).listSync(), isEmpty);
     expect(tester.takeException(), isNull);
   });
@@ -156,7 +156,7 @@ void main() {
     final folder = Directory(stage.services.folders.photos);
     // Backing out of the camera leaves a page that says what it is for.
     stage.files.noScanner = "Google's scanner isn't ready on this device.";
-    await stage.tapText('Make a PDF');
+    await stage.tapText('Create PDF');
     await stage.tapText('Scan paper');
     await stage.waitFor(find.text('One photo for each page'));
     await stage.shot('paper_none');
@@ -165,7 +165,7 @@ void main() {
     await stage.waitFor(called('Page 1 of 1'));
     await stage.settle(2500);
     await stage.shot('paper_one');
-    expect(find.text('Set the corners'), findsNothing);
+    expect(find.text('Edges not detected'), findsNothing);
 
     // More of them, from the camera or from files.
     stage.files.nextPick = [photos.last.path];
@@ -176,7 +176,7 @@ void main() {
 
     // The corners can be pulled to where they belong.
     await stage.tapText('Corners');
-    await stage.waitFor(find.text('As found'));
+    await stage.waitFor(find.text('Automatic'));
     await stage.settle();
     await stage.shot('paper_corners');
     final photo = tester.getRect(called('The photo, with a frame around the paper'));
@@ -185,16 +185,16 @@ void main() {
     await stage.settle(200);
     await stage.shot('paper_glass');
     await finger.up();
-    await stage.tapText('As found');
+    await stage.tapText('Automatic');
     await stage.tapText('Done');
 
     // A page can be turned, left as it was photographed, taken again and removed, and that can be taken back.
-    await stage.tapText('Turn');
+    await stage.tapText('Rotate');
     await stage.tapText('Clean');
     await stage.settle(2500);
     await stage.shot('paper_turned');
     for (var i = 0; i < 3; i++) {
-      await stage.tapText('Turn');
+      await stage.tapText('Rotate');
     }
     await stage.tapText('Clean');
     await stage.settle(2500);
@@ -209,9 +209,9 @@ void main() {
 
     // Leaving asks first.
     await stage.tapTip('Back');
-    await stage.waitFor(find.text('Throw these photos away?'));
+    await stage.waitFor(find.text('Discard these photos?'));
     await stage.tapText('Cancel');
-    await stage.tapText('Make PDF');
+    await stage.tapText('Create PDF');
     await stage.waitFor(find.textContaining('Chapter 1'));
     await stage.settle(1500);
     await stage.shot('paper_made');
@@ -220,7 +220,7 @@ void main() {
     expect(await textOf(kept.file.path), contains('Maya Lindqvist'));
     expect(await textOf(kept.file.path, 2), isNotEmpty);
     await stage.tapTip('Back');
-    await stage.tapText('Throw it away');
+    await stage.tapText('Discard');
     await stage.settle();
 
     // Among the pages of a document they go where the scanned ones would have gone.
@@ -251,13 +251,13 @@ void main() {
         photo.copySync('${left.path}/0000.jpg');
       },
     );
-    await stage.waitFor(find.text('The photo of your page was kept'));
+    await stage.waitFor(find.text('1 photo of paper was not saved'));
     await stage.shot('paper_kept');
     await tester.tap(find.text('Continue'));
     await stage.waitFor(called('Page 1 of 1'));
     stage.files.nextPick = [photo.path, photo.path, stage.fixture('report', as: 'Not a picture')];
     await stage.tapTip('Add pictures');
-    await stage.waitFor(find.textContaining("can't be read"));
+    await stage.waitFor(find.textContaining('cannot be read'));
     await stage.settle(3000);
     expect(called('Page 2 of 3'), findsOneWidget);
     await stage.shot('paper_wide');
@@ -301,17 +301,17 @@ void main() {
     await undo();
     expect(called('Page 1 of 1'), findsOneWidget, reason: 'the pictures were added before');
     await stage.tapTip('Back');
-    await stage.waitFor(find.text('Throw this photo away?'));
-    await stage.tapText('Throw away');
+    await stage.waitFor(find.text('Discard this photo?'));
+    await stage.tapText('Discard');
     expect(find.textContaining('kept'), findsNothing);
     expect(Directory(stage.services.folders.photos).listSync(), isEmpty);
 
     stage.files.nextPick = [photo.path];
-    await stage.tapText('Make a PDF');
+    await stage.tapText('Create PDF');
     await stage.shot('paper_make');
     await stage.tapText('Photos of paper');
     await stage.waitFor(called('Page 1 of 1'));
-    await stage.tapText('Make PDF');
+    await stage.tapText('Create PDF');
     await stage.waitFor(find.byTooltip('Back'));
     await stage.settle(1500);
     expect(await textOf(RecoveredDocument.all(stage.services.folders).single.file.path), contains('Maya Lindqvist'));
@@ -332,13 +332,13 @@ void main() {
       ..noScanner = 'None here'
       ..nextPhoto = sharp.path
       ..nextPick = [blurred.path, desk.path];
-    await stage.tapText('Make a PDF');
+    await stage.tapText('Create PDF');
     await stage.tapText('Scan paper');
     await stage.waitFor(called('Page 1 of 1'));
     await stage.tapTip('Add pictures');
     await stage.waitFor(called('Page 2 of 3'));
     await stage.waitFor(find.text('Blurred. Retake'));
-    await stage.waitFor(called('Page 3, needs a look'));
+    await stage.waitFor(called('Page 3, check this page'));
     tester.platformDispatcher.textScaleFactorTestValue = 1.6;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     for (final (name, size) in const [('small', Size(320, 568)), ('side', Size(568, 320)), ('wide', Size(852, 393))]) {
@@ -360,7 +360,7 @@ void main() {
     await tester.fling(find.byType(InteractiveViewer), const Offset(-200, 0), 1500);
     await stage.settle();
     expect(called('Page 3 of 3'), findsOneWidget);
-    expect(find.text('Set the corners'), findsOneWidget);
+    expect(find.text('Edges not detected'), findsOneWidget);
     final view = find.byType(InteractiveViewer);
     await tester.tap(view);
     await tester.pump(const Duration(milliseconds: 80));
@@ -372,8 +372,8 @@ void main() {
     );
 
     await stage.resize(const Size(320, 568));
-    await stage.tapText('Make PDF');
-    await stage.waitFor(find.textContaining('Reading page'));
+    await stage.tapText('Create PDF');
+    await stage.waitFor(find.textContaining('Recognizing page'));
     await stage.shot('paper_reading');
     await stage.waitFor(find.textContaining('1 / 3'));
     expect(tester.takeException(), isNull);
@@ -387,12 +387,12 @@ void main() {
     await stage.openDocument(File(scan).copySync('${stage.root.path}/Old letter.pdf').path);
     await stage.tapTip('Search in document');
     await stage.type('lindqvist');
-    await stage.waitFor(find.text('Read them'));
-    await tester.tap(find.text('Read them'));
-    await stage.waitFor(find.textContaining('No words could be made out on page 2'));
+    await stage.waitFor(find.text('Recognize text'));
+    await tester.tap(find.text('Recognize text'));
+    await stage.waitFor(find.textContaining('No text was recognized on page 2'));
     await stage.waitFor(find.textContaining('1 of'));
     await stage.settle(1500);
-    expect(find.text('Read them'), findsNothing);
+    expect(find.text('Recognize text'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -404,11 +404,11 @@ void main() {
     await stage.openDocument(File(scan).copySync('${stage.root.path}/Old letter.pdf').path);
     await stage.tapTip('View');
     await stage.tapText('Reader view');
-    await stage.waitFor(find.text('Read the words'));
+    await stage.waitFor(find.text('Recognize text'));
     await stage.shot('reader_scan');
-    await stage.tapText('Read the words');
+    await stage.tapText('Recognize text');
     await stage.waitFor(find.textContaining('survey crew'));
-    expect(find.text('Read the words'), findsNothing);
+    expect(find.text('Recognize text'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -418,8 +418,8 @@ void main() {
     await stage.tapTip('More');
     await stage.tapText('Tools');
     await stage.shot('scan_tools');
-    await stage.tapText('Make scans searchable');
-    await stage.waitFor(find.textContaining('There are no scans here'));
+    await stage.tapText('Recognize text');
+    await stage.waitFor(find.textContaining('This document has no scans'));
     expect(tester.takeException(), isNull);
   });
 }

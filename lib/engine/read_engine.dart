@@ -57,7 +57,7 @@ bool looksScanned(FPDF_PAGE page) {
   final letters = withTextPage(page, lettersOf).where((l) => !l.isBlank && l.object != 0).toList();
   if (letters.isEmpty) return true;
   // A scan may have a page number or a stamp added as real text.
-  if (letters.length > 100 || letters.map((l) => l.object).toSet().any(_isUnseen)) return false;
+  if (letters.length > 100 || letters.map((l) => l.object).toSet().any(isUnseenText)) return false;
   final origin = PageOrigin.of(page), all = origin.width * origin.height;
   final whole = PdfRect(origin.x, origin.y + origin.height, origin.x + origin.width, origin.y);
   return using((a) {
@@ -73,15 +73,12 @@ bool looksScanned(FPDF_PAGE page) {
   });
 }
 
-/// Whether the text object at address [object] is there to be found but not to be seen.
-bool _isUnseen(int object) => pdf.FPDFTextObj_GetTextRenderMode(Pointer.fromAddress(object)).value == 3;
-
 /// Whether the unseen text on [page] lies beside the words its picture shows. Some scanners only say roughly where a word
 /// is, and in the widths of another font, so that a line runs on over bare paper.
 bool hasSlipped(FPDF_PAGE page) {
   if (picturesOn(objectsOn(page)).nonNulls.isEmpty) return false;
   final known = <int, bool>{};
-  bool isUnseen(Letter l) => !l.isBlank && l.object != 0 && (known[l.object] ??= _isUnseen(l.object));
+  bool isUnseen(Letter l) => !l.isBlank && l.object != 0 && (known[l.object] ??= isUnseenText(l.object));
   final words = [
     for (final w in withTextPage(
       page,
@@ -119,7 +116,7 @@ ScanPicture drawForReading(FPDF_DOCUMENT doc, int number, {int turns = 0}) => wi
   // Android's reader wants even sizes, and Windows' at least 40 pixels.
   final w = max(25, (upright.width * scale / 2).round()) * 2, h = max(25, (upright.height * scale / 2).round()) * 2;
   final bitmap = pdf.FPDFBitmap_Create(w, h, 0);
-  if (bitmap == nullptr) throw const EngineException('There is not enough memory to read this page.');
+  if (bitmap == nullptr) throw const EngineException('Not enough memory to read this page.');
   try {
     pdf.FPDFBitmap_FillRect(bitmap, 0, 0, w, h, 0xFFFFFFFF);
     pdf.FPDF_RenderPageBitmap(bitmap, page, 0, 0, w, h, turns & 3, 0);
@@ -184,7 +181,7 @@ Added addReadings({
   );
   odd.addAll(changed);
   if (odd.isNotEmpty && odd.length == readings.length) {
-    throw EngineException("Page ${odd.first.page} is built in a way Paddlefish can't add to. Nothing was changed.");
+    throw EngineException('Page ${odd.first.page} cannot be edited. No changes were made.');
   }
   if (changed.isEmpty) return (words: words, pages: pages);
   final others = [

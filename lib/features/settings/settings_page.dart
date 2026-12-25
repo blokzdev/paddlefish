@@ -22,13 +22,8 @@ class SettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final settings = context.services.settings, library = context.services.library;
-    Widget heading(String text) => Padding(
-      padding: const EdgeInsets.fromLTRB(Gap.xl, Gap.xl, Gap.xl, Gap.s),
-      child: Semantics(
-        header: true,
-        child: Text(text, style: context.text.labelMedium!.copyWith(color: context.colors.primary)),
-      ),
-    );
+    Widget heading(String text) =>
+        Padding(padding: const EdgeInsets.fromLTRB(Gap.xl, Gap.xl, Gap.xl, Gap.s), child: GroupTitle(text));
     const inset = EdgeInsets.symmetric(horizontal: Gap.xl);
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
@@ -44,7 +39,7 @@ class SettingsPage extends StatelessWidget {
                 Padding(
                   padding: inset,
                   child: Segments(
-                    options: const {ThemeMode.system: 'Match device', ThemeMode.light: 'Light', ThemeMode.dark: 'Dark'},
+                    options: const {ThemeMode.system: 'System', ThemeMode.light: 'Light', ThemeMode.dark: 'Dark'},
                     value: settings.theme,
                     onChanged: (v) => settings.theme = v,
                   ),
@@ -52,14 +47,14 @@ class SettingsPage extends StatelessWidget {
                 heading('Documents'),
                 ListTile(
                   contentPadding: inset,
-                  title: const Text('Name on your comments'),
-                  subtitle: Text(settings.author.isEmpty ? 'None. Marks are anonymous.' : settings.author),
+                  title: const Text('Comment author'),
+                  subtitle: Text(settings.author.isEmpty ? 'None' : settings.author),
                   onTap: () async {
                     final name = await askText(
                       context,
-                      title: 'Name on your comments',
-                      body: 'Anyone you send a marked-up PDF to can see this. Leave it empty to stay anonymous.',
-                      hint: 'Your name',
+                      title: 'Comment author',
+                      body: 'Saved with comments and marks, and visible to anyone who opens the PDF. Leave empty to stay anonymous.',
+                      hint: 'Name',
                       initial: settings.author,
                       action: 'Save',
                       allowEmpty: true,
@@ -70,33 +65,20 @@ class SettingsPage extends StatelessWidget {
                 if (Platform.isAndroid)
                   SwitchListTile(
                     contentPadding: inset,
-                    title: const Text('Keep the screen on while reading'),
+                    title: const Text('Keep screen on'),
                     value: settings.keepAwake,
                     onChanged: (v) => settings.keepAwake = v,
                   ),
-                if (hasKeyboard)
-                  ListTile(
-                    contentPadding: inset,
-                    title: const Text('Keyboard shortcuts'),
-                    onTap: () => showShortcuts(context),
-                  ),
-                heading('Privacy'),
-                ListTile(
-                  contentPadding: inset,
-                  title: const Text('Your documents stay on this device'),
-                  subtitle: const Text('What Paddlefish keeps, and what it never sees'),
-                  onTap: () => Navigator.push(context, PolicyPage.privacy()),
-                ),
                 ListTile(
                   contentPadding: inset,
                   enabled: library.entries.isNotEmpty,
-                  title: const Text('Clear the document list'),
-                  subtitle: const Text('Forgets recents, stars and bookmarks. Your files stay where they are.'),
+                  title: const Text('Clear document list'),
+                  subtitle: const Text('Removes recents, stars and bookmarks, not the files'),
                   onTap: () async {
                     final sure = await confirm(
                       context,
-                      title: 'Clear the document list?',
-                      body: 'Recents, stars, bookmarks and covers are forgotten. Your files stay where they are.',
+                      title: 'Clear document list?',
+                      body: 'Recents, stars and bookmarks are removed. The files are not affected.',
                       action: 'Clear',
                     );
                     if (sure) library.clear();
@@ -105,27 +87,37 @@ class SettingsPage extends StatelessWidget {
                 heading('About'),
                 ListTile(
                   contentPadding: inset,
-                  title: const Text('Help and new versions'),
-                  subtitle: const Text('On our website, in your browser'),
+                  title: const Text('Help and updates'),
+                  subtitle: const Text('Opens paddlefish.app'),
                   onTap: () => openLink(context, Uri.https('www.paddlefish.app', '/help')),
                 ),
+                if (hasKeyboard)
+                  ListTile(
+                    contentPadding: inset,
+                    title: const Text('Keyboard shortcuts'),
+                    onTap: () => showShortcuts(context),
+                  ),
                 ListTile(
                   contentPadding: inset,
-                  title: const Text('Write to us'),
+                  title: const Text('Contact'),
                   subtitle: const Text(_address),
                   onTap: () => openLink(context, Uri(scheme: 'mailto', path: _address)),
                 ),
                 ListTile(
                   contentPadding: inset,
+                  title: const Text('Privacy policy'),
+                  onTap: () => Navigator.push(context, PolicyPage.privacy()),
+                ),
+                ListTile(
+                  contentPadding: inset,
                   title: const Text('Terms of use'),
-                  subtitle: const Text('What you may do, and what we answer for'),
                   onTap: () => Navigator.push(context, PolicyPage.terms()),
                 ),
                 ListTile(
                   contentPadding: inset,
                   leading: const PaddlefishMark(size: 40),
-                  title: const Text('Paddlefish by Blokz Development Co.'),
-                  subtitle: const Text('Version 1.0.2. With the licenses of parts made by others'),
+                  title: const Text('Paddlefish 1.0.2'),
+                  subtitle: const Text('Blokz Development Co. Third-party licenses'),
                   onTap: () => showLicensePage(
                     context: context,
                     applicationName: 'Paddlefish',

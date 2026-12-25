@@ -112,7 +112,7 @@ Future<void> askPage(BuildContext context, ViewerModel viewer) async {
     hint: '1 to $count',
     action: 'Go',
     keyboard: TextInputType.number,
-    check: (typed) => read(typed) == null ? 'Type a number from 1 to $count' : null,
+    check: (typed) => read(typed) == null ? 'Enter a number from 1 to $count' : null,
   );
   if (typed != null) viewer.moves.jump(() => viewer.moves.goTo(read(typed)!));
 }

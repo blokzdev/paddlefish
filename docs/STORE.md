@@ -30,52 +30,50 @@ Paddlefish: PDF editor & sign
 ### Short description
 
 ```text
-Read, sign, edit, scan and redact PDFs, right on your own device.
+Read, sign, edit, scan and redact PDF documents on your own device.
 ```
 
 ### Full description
 
 ```text
-Tap a PDF and it opens. Read it, sign it, fix a typo, or black out what nobody else should see.
-
-Paddlefish brings what you'd expect from a big desktop program to your phone. Nothing is uploaded for it: the Android app doesn't even have permission to go online.
+Paddlefish is a PDF viewer and editor. Documents are opened, edited and saved on the device, without an internet connection.
 
 READ
-• Smooth scrolling, pages side by side, warm and night paper
-• Reader view turns a page into one easy column of text
-• Search, chapters, bookmarks, and a way back after every jump
+• Continuous scrolling, single pages, or two pages side by side
+• Reader view: the text of a page in one column, in any size
+• Search, chapters, bookmarks, and light, warm and night colors
 
 MARK UP
-• Highlight, underline, draw, comment, add shapes, stamps and pictures
-• Everything can be changed or undone, and shows in other PDF apps
+• Highlights, drawings, comments, shapes, stamps and pictures
+• Every mark can be changed later and appears in other PDF apps
 
 FILL AND SIGN
-• Fill in forms, with dates and sums worked out for you
-• Draw your signature, type it, or take it from a photo of paper
-• Make a form final before you send it
+• Forms with calculated totals and a calendar for dates
+• Signatures drawn, typed or taken from a photo
+• Completed forms can be locked before sending
 
 EDIT
-• Tap a line and type. Paragraphs flow on, lists and tables keep their edges
-• Swap, move, resize and turn pictures
-• Even the words in a scan
+• Edit text directly on the page, with paragraphs that reflow
+• Replace, move, resize and rotate pictures
+• Correct the text of scanned pages
 
-REDACT FOR REAL
-• Finds phone, card and ID numbers, addresses and dates of birth for you
-• What you black out is deleted from the file, not just covered up
+REDACT
+• Finds phone, card and ID numbers, addresses and dates of birth
+• Redacted content is deleted from the file, not only covered
 
 SCAN
-• Turn paper into a clean PDF
-• Words are recognized on your device, so scans can be searched and copied
+• Create PDFs from paper, with the camera or from existing photos
+• Text recognition makes scans searchable
 
 PAGES AND TOOLS
-• Reorder, turn, crop, add, take out and split pages
-• Combine files, make a smaller copy, add page numbers or a watermark
-• Lock with a password, remove hidden details, save pages as pictures
+• Reorder, rotate, crop, add, delete and split pages
+• Combine files, compress, and add page numbers or a watermark
+• Set a password, remove hidden data, save pages as pictures
 
-PRIVATE BY DESIGN
-• Your documents stay on your device until you send them somewhere
-• Everything works without the internet, and without an account
-• The code is open for anyone to read
+PRIVACY
+• No account, and no permission to use the internet
+• Documents remain on the device unless shared
+• The source code is public
 ```
 
 ### Other languages
@@ -86,7 +84,7 @@ States, and puts them all into one file, `5 Translations.txt`. In the store list
 **Import translations with AI**, upload the file, and compare what Google filled in with the file before saving. Change it
 whenever the English text changes; the build stops if a point is missing or a text is too long. The pictures stay English.
 
-Each text ends by saying that the app itself is in English. That line goes once the app speaks the language.
+The texts are neutral and impersonal in every language: no "you", no promises. Each ends by saying that the app itself is in English. That line goes once the app speaks the language.
 
 ### Pictures
 
@@ -104,7 +102,7 @@ Each text ends by saying that the app itself is in English. That line goes once 
 If it asks what the feature graphic shows:
 
 ```text
-Paddlefish. Read, sign, edit, scan and redact PDFs, right on your own device. Next to it, a quote with marks on it.
+Paddlefish. Read, sign, edit, scan and redact PDF documents on your own device. Next to it, a quote with marks on it.
 ```
 
 `tool/store/render.js` makes the pictures from real screens, and `tool/brand/render.js` the icon. Google wants no prices,

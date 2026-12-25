@@ -46,8 +46,14 @@ page carries `turns`.
   `Place` is a page, a spot on it and a zoom, so the same spot is found again after a restart or in another layout.
 - `SearchModel` finds words. It looks past line breaks, hyphens and kinds of quote marks, and paints the matches.
 
-"One page" and "Two pages" turn like photos: sideways by finger, up and down by wheel. `SidewaysSpreadLayout` keeps each
-pair in the middle of its slot, or the next page would peek in.
+"One page" and "Two pages" turn like photos: sideways by finger, up and down by wheel. `SpreadLayout` keeps each pair in the
+middle of its slot, and a page that has no partner too.
+
+`BarRoom` says what the bar above the pages shows. Save, Undo and More never change places while someone works, and what
+doesn't fit moves into the menu.
+
+PDFium's dark pages leave marks and form fields in daylight colors. `NightDocument` stands in front of the open document for
+the viewer only: it draws a page with and without them, and turns just the difference. Photos put on a page stay as they are.
 
 While scrolling, `ColumnLayout` shrinks pages that are wider than most, so one map doesn't make the letters tiny.
 
@@ -113,7 +119,10 @@ live document keeps the lock it was opened with; a new password is applied to ev
 1. Marks, links and form fields under a box are removed whole (PDFium). A box that only grazes a link or a field leaves it
    alone, and where a field goes, all of it turns black, and its answer goes from everywhere else it shows (`tidyFields`).
    A comment takes the window that opens beside it and its replies along (`takeOff`), as both point back at it.
-   Comments that name someone can go without what is below them.
+   Comments that name someone can go without what is below them. The viewer shows beforehand which fields go
+   (`RedactModel.caught`), by the same rule (`isOn`).
+   On a scan, a box over words grows to where their ink is (`LetterCover`), as the words behind a scan are often only
+   roughly in place. Where there is no ink below, the report asks to look at that page.
 2. `cutter.dart` takes covered letters, outlines and image pixels out of the page's own instructions, including drawings
    nested in it. PDFium says where every letter is; it never writes the page. Holes are bridged with a pen movement, so
    every other letter stays where it was. Letters hidden beneath others turn up on the next pass, so it repeats until

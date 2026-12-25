@@ -17,17 +17,17 @@ h1 { font-family: Head; letter-spacing: -0.02em; line-height: 1.04 }
 img { display: block }
 `;
 const phones = [
-  ['phone/1-read', 'read', 'Tap a PDF<br>and it opens', 'And next time, right where you left off'],
-  ['phone/2-edit', 'edit', 'Fix a word,<br>right on the page', 'Paragraphs flow on, tables stay in line'],
-  ['phone/3-sign', 'sign', 'Sign it<br>right there', 'Draw it, type it, or lift it off a photo'],
-  ['phone/4-mark', 'mark', 'Think out loud<br>in the margins', 'Highlight, draw and comment'],
-  ['phone/5-redact', 'redact', 'Redacted<br>means gone', 'Deleted from the file, and checked'],
-  ['phone/6-private', 'home', 'Yours, and<br>nobody else’s', 'Everything happens on your phone', 'dark'],
+  ['phone/1-read', 'read', 'Read<br>PDF documents', 'Opens at the last page read'],
+  ['phone/2-edit', 'edit', 'Edit text<br>on the page', 'Paragraphs and tables keep their layout'],
+  ['phone/3-sign', 'sign', 'Fill in<br>and sign', 'Signatures drawn, typed or from a photo'],
+  ['phone/4-mark', 'mark', 'Highlight, draw<br>and comment', 'Visible in other PDF apps'],
+  ['phone/5-redact', 'redact', 'Redact<br>permanently', 'Content is deleted from the file'],
+  ['phone/6-private', 'home', 'Private<br>by design', 'Documents remain on the device', 'dark'],
 ];
 const desktops = [
-  ['desktop/1-read', 'desktop_read', 'Reading, with everything at hand'],
-  ['desktop/2-edit', 'desktop_edit', 'Click a paragraph and type'],
-  ['desktop/3-fill', 'desktop_fill', 'Forms that know what they ask for'],
+  ['desktop/1-read', 'desktop_read', 'Read, with chapters at hand'],
+  ['desktop/2-edit', 'desktop_edit', 'Edit text on the page'],
+  ['desktop/3-fill', 'desktop_fill', 'Fill in forms'],
 ];
 
 (async () => {
@@ -67,7 +67,7 @@ const desktops = [
     <div style="position: absolute; left: 76px; top: 118px; width: 520px">
       <div style="width: 96px; margin-left: -8px">${mark}</div>
       <h1 style="font-size: 76px; margin-top: 8px">Paddlefish</h1>
-      <p style="font-size: 27px; margin-top: 14px; line-height: 1.35">Read, sign, edit, scan and redact PDFs,<br>right on your own device.</p></div>
+      <p style="font-size: 27px; margin-top: 14px; line-height: 1.35">Read, sign, edit, scan and redact<br>PDF documents on your own device.</p></div>
     <div style="position: absolute; left: 640px; top: 74px; width: 330px; height: 470px; background: #C9DCDC; border-radius: 8px; transform: rotate(-4deg)"></div>
     <div style="position: absolute; left: 640px; top: 66px; width: 330px; height: 470px; border-radius: 8px; overflow: hidden;
       transform: rotate(5deg); box-shadow: 0 30px 60px #0008"><img src="${screen('tablet-7-3-mark')}" width="420"

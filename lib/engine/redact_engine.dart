@@ -18,6 +18,7 @@ import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfOutlineNode, PdfRect;
 import 'chapters.dart';
 import 'cutter.dart';
 import 'image_objects.dart';
+import 'letter_cover.dart';
 import 'markup_engine.dart' show deleteMarkup, takeOff;
 import 'native.dart';
 import 'page_code.dart';
@@ -72,22 +73,37 @@ RedactionReport redactFile({required String from, String? password, required Red
   final work = '$to.cut', trimmed = <int>[];
   try {
     // First whatever lies on top of the pages, which PDFium handles well. The rest needs the file as plain data.
-    final areas = <int, List<PdfRect>>{}, under = <int, Set<String>>{}, painted = <int>[], slipped = <int>{};
+    final areas = <int, List<PdfRect>>{}, tight = <int, List<PdfRect>>{}, under = <int, Set<String>>{};
+    final painted = <int>[], slipped = <int>{};
     var chapters = const <PdfOutlineNode>[];
     final attachments = withFile(from, password: password, (doc) {
       what.areas.forEach((number, rects) {
         withPage(doc, number, (page) {
           final origin = PageOrigin.of(page);
           final raw = [for (final r in rects) origin.toRaw(r)], isAdrift = hasSlipped(page);
-          final all = isAdrift ? [...raw] : _wholeScannedWords(page, raw), pictures = _picturesOn(page);
-          for (final r in raw) {
+          final words = isAdrift ? [for (final _ in raw) const <_Word>[]] : _scannedWords(page, raw);
+          final pictures = _picturesOn(page), all = <PdfRect>[], near = [...raw, ...words.flattened.map((w) => w.box)];
+          final said = isAdrift ? const <String>{} : _wordsUnder(page, near);
+          final look = words.every((w) => w.isEmpty) ? null : LetterCover(page);
+          for (final (i, r) in raw.indexed) {
             if (pictures.any((p) => touch(p, r)) && (isAdrift || _wordsUnder(page, [r]).isEmpty)) painted.add(number);
+            all.add(r);
+            for (final (:box, :turned) in words[i]) {
+              final seen = look!.around(box, turned: turned), more = min(box.width, box.height) * 0.12;
+              if (seen == null) painted.add(number);
+              final grown = seen ?? box.inflate(more, more);
+              // A box around words becomes a larger one. One that somebody drew around more stays as it is.
+              final isAbout = r.width < grown.width * 1.3 && r.height < grown.height * 1.6;
+              isAbout ? all.last = r.merge(grown) : all.add(grown);
+            }
           }
           // An answer in a form goes whole, so its box grows to match.
-          areas[number] = all..addAll(_removeMarks(page, all));
+          final fields = _removeMarks(page, all);
+          areas[number] = all..addAll(fields);
+          tight[number] = [...near, ...fields];
           // Behind some scans the words are not where they are seen. Then nobody can say which of them the boxes cover.
           if (isAdrift) slipped.add(number);
-          under[number] = isAdrift ? {} : _wordsUnder(page, all);
+          under[number] = said;
         });
       });
       what.marks.forEach((number, ids) {
@@ -132,7 +148,8 @@ RedactionReport redactFile({required String from, String? password, required Red
 
     cutUntilGone(
       areas.keys.toSet()..removeAll(failed),
-      (n, page, first) => cutPage(file, pageOf(n), page, areas[n]!, boxes[n]!, first: first, replaced: replaced),
+      (n, page, first) =>
+          cutPage(file, pageOf(n), page, areas[n]!, boxes[n]!, first: first, replaced: replaced, said: tight[n]),
     );
 
     // The same for whatever is beyond the edges, where nothing has to be covered up.
@@ -207,29 +224,30 @@ RedactionReport redactFile({required String from, String? password, required Red
   }
 }
 
-/// [areas], with every word they touch on a scan added whole. Behind a scan is unseen text, whose letters are only roughly
-/// where the picture shows them, so a box around some of them could leave the edge of one in sight.
-List<PdfRect> _wholeScannedWords(FPDF_PAGE page, List<PdfRect> areas) => withTextPage(page, (text) {
-  final modes = <int, int>{};
-  bool isUnseen(Letter l) =>
-      l.object != 0 &&
-      !l.isBlank &&
-      (modes[l.object] ??= pdf.FPDFTextObj_GetTextRenderMode(Pointer.fromAddress(l.object)).value) == 3;
+/// Where a word is, and whether it runs up or down the page.
+typedef _Word = ({PdfRect box, bool turned});
+
+/// The words on a scan that each of [areas] touches, whole. Behind a scan is unseen text, whose letters are only roughly
+/// where the picture shows them, so a box around some of them could leave others in sight.
+List<List<_Word>> _scannedWords(FPDF_PAGE page, List<PdfRect> areas) => withTextPage(page, (text) {
+  final known = <int, bool>{}, isOnItsSide = pdf.FPDFPage_GetRotation(page).isOdd;
+  bool isUnseen(Letter l) => l.object != 0 && !l.isBlank && (known[l.object] ??= isUnseenText(l.object));
   bool isApart(Letter a, Letter b) => (a.x - b.x).abs() + (a.y - b.y).abs() > b.box.height * 3;
   final words = lettersOf(text).splitBetween((a, b) => !isUnseen(a) || !isUnseen(b) || isApart(a, b));
-  final out = [...areas];
-  for (final area in areas) {
-    PdfRect? last;
-    for (final w in words) {
-      if (!isUnseen(w.first) || !w.any((l) => l.isUnder([area]))) continue;
-      final box = w.map((l) => l.box).reduce((a, b) => a.merge(b)), more = min(box.width, box.height) * 0.12;
-      final grown = box.inflate(more, more);
-      // Words side by side under one box stay under one box.
-      final isNext = last != null && (box.center.y - last.center.y).abs() < more && box.left - last.right < box.height;
-      isNext ? out.last = last = last.merge(grown) : out.add(last = grown);
-    }
-  }
-  return out;
+  return [
+    for (final area in areas)
+      words.where((w) => isUnseen(w.first) && w.any((l) => l.isUnder([area]))).fold(<_Word>[], (out, w) {
+        final box = w.map((l) => l.box).reduce((a, b) => a.merge(b)), last = out.lastOrNull?.box;
+        final turned = w.length < 2 ? isOnItsSide : (w.last.y - w.first.y).abs() > (w.last.x - w.first.x).abs();
+        // Words side by side under one box stay under one box.
+        final isNext =
+            last != null &&
+            (box.center.y - last.center.y).abs() < min(box.width, box.height) * 0.12 &&
+            box.left - last.right < box.height;
+        isNext ? out.last = (box: last.merge(box), turned: turned) : out.add((box: box, turned: turned));
+        return out;
+      }),
+  ];
 });
 
 /// Where the pictures on [page] are.
@@ -324,7 +342,7 @@ List<PdfRect> _removeMarks(FPDF_PAGE page, List<PdfRect> areas, {bool edges = fa
         // The note that belongs to a mark is often parked beside the page. It says nothing the mark doesn't.
         gone = edges
             ? covered(box, areas) > 0.95 && pdf.FPDFAnnot_GetSubtype(annot) != FPDF_ANNOT_POPUP
-            : areas.any((area) => _isOn(area, box));
+            : areas.any((area) => isOn(area, box));
         if (gone && pdf.FPDFAnnot_GetSubtype(annot) == FPDF_ANNOT_WIDGET) fields.add(box);
       }
       if (gone && !edges && pdf.FPDFAnnot_GetSubtype(annot) == FPDF_ANNOT_WIDGET) {
@@ -341,8 +359,9 @@ List<PdfRect> _removeMarks(FPDF_PAGE page, List<PdfRect> areas, {bool edges = fa
   return fields;
 });
 
-/// Whether [area] covers part of [mark], and doesn't merely graze it the way a box on the next line does.
-bool _isOn(PdfRect area, PdfRect mark) {
+/// Whether [area] covers part of [mark], and doesn't merely graze it the way a box on the next line does. Then the mark or
+/// form field goes as a whole.
+bool isOn(PdfRect area, PdfRect mark) {
   if (!touch(area, mark)) return false;
   final across = min(area.right, mark.right) - max(area.left, mark.left);
   final down = min(area.top, mark.top) - max(area.bottom, mark.bottom);
@@ -381,12 +400,12 @@ bool _isOn(PdfRect area, PdfRect mark) {
           if (unread.isNotEmpty) unsearched.add(number);
         }
         if (letters.any((l) => l.isUnder(areas))) {
-          throw EngineException('Something on page $number could not be removed, so nothing was changed.');
+          throw EngineException('Some content on page $number could not be removed. No changes were made.');
         }
         final outside = beyond(_sheet(page));
         if (letters.any((l) => l.isBeyond(outside))) {
           throw EngineException(
-            'Something beyond the edge of page $number could not be removed, so nothing was changed.',
+            'Some content outside the visible area of page $number could not be removed. No changes were made.',
           );
         }
         var all = String.fromCharCodes([for (final l in letters) l.code]);

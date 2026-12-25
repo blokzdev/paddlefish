@@ -299,6 +299,17 @@ class RedactModel extends ChangeNotifier {
     );
   }
 
+  /// The form fields that go with what is marked, whole even if a box covers only part of one.
+  Iterable<(int page, PdfRect rect)> get caught sync* {
+    final all = [..._spots, ?draft.value];
+    if (all.isEmpty) return;
+    for (final f in session.fields) {
+      if (all.any((s) => s.page == f.page && s.comment == null && s.boxes.any((box) => isOn(box, f.rect)))) {
+        yield (f.page, f.rect);
+      }
+    }
+  }
+
   // Finding -----------------------------------------------------------------------------------------------------------
 
   /// Everywhere text can be on a page: the page itself, form answers and marks.

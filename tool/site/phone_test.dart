@@ -85,8 +85,8 @@ void main() {
       );
       await s.stage.tapTip('Search in document');
       await s.stage.type('butter');
-      await s.stage.waitFor(find.text('Read them'));
-      await s.stage.tapText('Read them');
+      await s.stage.waitFor(find.text('Recognize text'));
+      await s.stage.tapText('Recognize text');
       await s.stage.waitFor(find.textContaining('1 of'));
       await s.stage.settle(4500);
       await s.shot('phone_scan');
@@ -107,9 +107,9 @@ void main() {
     final recipe = await PdfDocument.openFile('tool/store/documents/recipe.pdf');
     File(card).writeAsBytesSync(img.encodeJpg(await snap(recipe, 1, 'recipe-card', scale: 2)));
     s.stage.files.nextPick = [card, s.document('letter', 'Boat quote'), s.document('guide', 'Slow rivers')];
-    await s.stage.tapText('Make a PDF');
+    await s.stage.tapText('Create PDF');
     await s.stage.tapText('Combine files');
-    await s.stage.waitFor(find.textContaining('Make a PDF with'));
+    await s.stage.waitFor(find.text('Add PDFs or pictures'));
     await s.stage.settle(900);
     await s.shot('phone_combine');
   });

@@ -175,13 +175,27 @@ def expect(true, otherwise):
 
 
 def calm_down():
-    """Waits until a device that has just started is done with itself, or everything takes ten times as long."""
-    for _ in range(36):
-        busy = float((shell('cat /proc/loadavg').split() or ['0'])[0])
-        print(f'  The device is this busy: {busy}', flush=True)
-        if busy < 3:
+    """Waits until a device that has just started is done with itself, or everything takes ten times as long. One that is
+    stuck before anything has begun is started once more."""
+    for again in (False, True):
+        for _ in range(36):
+            # Without an answer it is as busy as can be.
+            busy = float((shell('cat /proc/loadavg').split() or ['999'])[0])
+            print(f'  The device is this busy: {busy}', flush=True)
+            if busy < 3:
+                return
+            time.sleep(5)
+        if again or busy < 20:
             return
-        time.sleep(5)
+        print('  It is stuck. Starting it again', flush=True)
+        adb('reboot')
+        time.sleep(20)
+        adb('wait-for-device')
+        for _ in range(60):
+            if shell('getprop sys.boot_completed') == '1':
+                break
+            time.sleep(5)
+        shell('input keyevent 82')  # Past the lock screen.
 
 
 def process():

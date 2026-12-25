@@ -11,7 +11,7 @@ import 'dock.dart';
 import 'tokens.dart';
 
 /// What to tell the user when [error] stops them.
-String explain(Object error) => reasonFor(error) ?? 'Something went wrong. Nothing was changed.';
+String explain(Object error) => reasonFor(error) ?? 'An error occurred. No changes were made.';
 
 /// What [error] says to people, or null if it only means something to us.
 String? reasonFor(Object error) => switch (error) {
@@ -23,8 +23,8 @@ String? reasonFor(Object error) => switch (error) {
 /// Shows [message] for as long as it takes to read, in place of any that is still there.
 ///
 /// It goes away early when [on] says that something happened and it [isStale] now, when another page opens over the one
-/// it was said on, and when that page is closed, unless it [outlives] that. News does, an [action] doesn't. [onGone] is
-/// called once it is gone, for whatever reason.
+/// it was said on, and when that page is closed, unless it [outlives] that. News does, an [action] doesn't. Then it ends
+/// with the next page to open. [onGone] is called once it is gone, for whatever reason.
 void say(
   BuildContext context,
   String message, {
@@ -40,8 +40,10 @@ void say(
   final shown = bar.showSnackBar(
     SnackBar(
       content: Text(message),
-      // Long enough to read it twice, at the pace of someone who takes their time.
-      duration: Duration(milliseconds: (action == null ? 3000 : 5000) + message.length * 50),
+      // Or its shadow ends in a straight line where the room below it does.
+      clipBehavior: Clip.none,
+      // Long enough to read it twice, at the pace of someone who takes their time, and to think about an action.
+      duration: Duration(milliseconds: (action == null ? 3000 : 8000) + message.length * 50),
       persist: false,
       action: action == null ? null : SnackBarAction(label: action, onPressed: onAction ?? () {}),
     ),
@@ -61,7 +63,7 @@ void say(
   );
   // A sheet or menu isn't a page: what was said on it is about what is below.
   if (ModalRoute.of(context) case final PageRoute<Object?> page) {
-    void leave() => isGone ? null : bar.hideCurrentSnackBar();
+    void leave() => isGone || !bar.mounted ? null : bar.hideCurrentSnackBar();
     if (!(outlives ?? action == null)) unawaited(page.popped.then((_) => leave()));
     MessageSweeper._said = (page, leave);
   }
@@ -74,14 +76,24 @@ class MessageSweeper extends NavigatorObserver {
 
   @override
   void didPush(Route<Object?> route, Route<Object?>? previousRoute) {
-    if (_said case (final page, final leave) when route is PageRoute && page == previousRoute) leave();
+    if (_said case (final page, final leave) when route is PageRoute && (page == previousRoute || !page.isActive)) {
+      leave();
+    }
+  }
+
+  @override
+  void didReplace({Route<Object?>? newRoute, Route<Object?>? oldRoute}) {
+    if (_said case (final page, final leave) when newRoute is PageRoute && page == oldRoute) leave();
   }
 }
 
 /// Keeps messages clear of the dock and no wider than reads well, also when the window changes under them. Belongs below
 /// every [Theme] that has pages in it.
 class MessageRoom extends StatelessWidget {
-  const MessageRoom({super.key, required this.child});
+  const MessageRoom({super.key, this.foot, required this.child});
+
+  /// How much room to leave below messages on a page that never has a dock.
+  final double? foot;
   final Widget child;
 
   /// How tall the dock was when the last message came.
@@ -93,8 +105,8 @@ class MessageRoom extends StatelessWidget {
     child: child,
     builder: (context, dock, child) {
       final theme = Theme.of(context), side = max(Gap.l, (MediaQuery.sizeOf(context).width - 440) / 2);
-      final foot = MediaQuery.viewPaddingOf(context).bottom + dock + Gap.xl;
-      final messages = theme.snackBarTheme.copyWith(insetPadding: EdgeInsets.fromLTRB(side, 0, side, foot));
+      final below = foot ?? MediaQuery.viewPaddingOf(context).bottom + dock + Gap.xl;
+      final messages = theme.snackBarTheme.copyWith(insetPadding: EdgeInsets.fromLTRB(side, 0, side, below));
       return Theme(
         data: theme.copyWith(snackBarTheme: messages),
         child: child!,
@@ -161,10 +173,11 @@ Future<T?> _hold<T>(
           padding: const EdgeInsets.all(Gap.xl),
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.end,
+            // Beside a button the words start where they always do. On their own they belong in the middle.
+            crossAxisAlignment: progress == null ? CrossAxisAlignment.center : CrossAxisAlignment.end,
             children: [
               Row(
-                mainAxisSize: MainAxisSize.min,
+                mainAxisSize: progress == null ? MainAxisSize.min : MainAxisSize.max,
                 children: [
                   const SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 3)),
                   const SizedBox(width: Gap.l),
@@ -250,6 +263,16 @@ class Question extends StatelessWidget {
   }
 }
 
+/// Says something that has to be read before going on.
+Future<void> tell(BuildContext context, {required String title, required String body}) => showDialog<void>(
+  context: context,
+  builder: (context) => Question(
+    title: title,
+    body: Text(body),
+    actions: [FilledButton(autofocus: true, onPressed: () => Navigator.pop(context), child: const Text('OK'))],
+  ),
+);
+
 /// Asks before something that can't be undone.
 Future<bool> confirm(
   BuildContext context, {
@@ -279,7 +302,8 @@ Future<bool> confirm(
     ) ??
     false;
 
-/// Asks for one line of text. Null if the user backs out. [check] says what is wrong with an answer, if anything.
+/// Asks for one line of text. Null if the user backs out. [check] says what is wrong with an answer, if anything. With
+/// [again], the name of a second field, it has to be typed twice.
 Future<String?> askText(
   BuildContext context, {
   required String title,
@@ -290,13 +314,14 @@ Future<String?> askText(
   String? error,
   bool secret = false,
   bool allowEmpty = false,
+  String? again,
   TextInputType? keyboard,
   String? Function(String typed)? check,
 }) => showDialog<String>(
   context: context,
   // A slip of the finger shouldn't lose what was typed.
   barrierDismissible: false,
-  builder: (_) => _AskText(title, action, initial, hint, body, error, secret, allowEmpty, keyboard, check),
+  builder: (_) => _AskText(title, action, initial, hint, body, error, secret, allowEmpty, again, keyboard, check),
 );
 
 class _AskText extends StatefulWidget {
@@ -309,11 +334,12 @@ class _AskText extends StatefulWidget {
     this.error,
     this.secret,
     this.allowEmpty,
+    this.again,
     this.keyboard,
     this.check,
   );
   final String title, action, initial;
-  final String? hint, body, error;
+  final String? hint, body, error, again;
   final bool secret, allowEmpty;
   final TextInputType? keyboard;
   final String? Function(String typed)? check;
@@ -325,19 +351,32 @@ class _AskText extends StatefulWidget {
 class _AskTextState extends State<_AskText> {
   late final _text = TextEditingController(text: widget.initial)
     ..selection = TextSelection(baseOffset: 0, extentOffset: widget.initial.length);
-  final _focus = FocusNode();
+  final _second = TextEditingController();
+  final _focus = FocusNode(), _secondFocus = FocusNode();
   late bool _hidden = widget.secret;
   late String? _error = widget.error;
+  bool _differ = false;
+
+  bool get _isAnswered =>
+      widget.allowEmpty || _text.text.isNotEmpty && (widget.again == null || _second.text.isNotEmpty);
 
   @override
   void dispose() {
     _text.dispose();
+    _second.dispose();
     _focus.dispose();
+    _secondFocus.dispose();
     super.dispose();
   }
 
   void _done() {
-    if (_text.text.isEmpty && !widget.allowEmpty) return;
+    if (!_isAnswered) return;
+    if (widget.again != null && _second.text != _text.text) {
+      setState(() => _differ = true);
+      _secondFocus.requestFocus();
+      _second.selection = TextSelection(baseOffset: 0, extentOffset: _second.text.length);
+      return;
+    }
     final wrong = widget.check?.call(_text.text);
     if (wrong == null) return Navigator.pop(context, _text.text);
     setState(() => _error = wrong);
@@ -366,7 +405,8 @@ class _AskTextState extends State<_AskText> {
               autocorrect: !widget.secret,
               keyboardType: widget.keyboard,
               onChanged: (_) => setState(() => _error = null),
-              onSubmitted: (_) => _done(),
+              textInputAction: widget.again == null ? null : TextInputAction.next,
+              onSubmitted: (_) => widget.again == null ? _done() : _secondFocus.requestFocus(),
               // With what is wrong below it, where the room is so low that this scrolls.
               scrollPadding: EdgeInsets.fromLTRB(20, 20, 20, _error == null ? 20 : 48),
               decoration: InputDecoration(
@@ -381,17 +421,32 @@ class _AskTextState extends State<_AskText> {
                     : null,
               ),
             ),
+            if (widget.again != null) ...[
+              const SizedBox(height: Gap.m),
+              TextField(
+                controller: _second,
+                focusNode: _secondFocus,
+                obscureText: _hidden,
+                enableSuggestions: !widget.secret,
+                autocorrect: !widget.secret,
+                keyboardType: widget.keyboard,
+                onChanged: (_) => setState(() => _differ = false),
+                onSubmitted: (_) => _done(),
+                scrollPadding: EdgeInsets.fromLTRB(20, 20, 20, _differ ? 48 : 20),
+                decoration: InputDecoration(
+                  hintText: widget.again,
+                  errorText: _differ ? 'The entries do not match' : null,
+                ),
+              ),
+            ],
           ],
         ),
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
         ListenableBuilder(
-          listenable: _text,
-          builder: (_, _) => FilledButton(
-            onPressed: _text.text.isEmpty && !widget.allowEmpty ? null : _done,
-            child: Text(widget.action),
-          ),
+          listenable: Listenable.merge([_text, _second]),
+          builder: (_, _) => FilledButton(onPressed: _isAnswered ? _done : null, child: Text(widget.action)),
         ),
       ],
     ),
@@ -468,7 +523,7 @@ class Broken extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text("This couldn't be shown", style: theme.textTheme.titleLarge, textAlign: TextAlign.center),
+                Text('This cannot be displayed', style: theme.textTheme.titleLarge, textAlign: TextAlign.center),
                 const SizedBox(height: Gap.s),
                 Text('Go back and try again.', style: theme.textTheme.bodyMedium, textAlign: TextAlign.center),
                 if (navigator != null && navigator.canPop()) ...[

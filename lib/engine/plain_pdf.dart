@@ -407,7 +407,7 @@ class _Parser {
   final _offsets = <int, int>{};
   int i = 0;
 
-  static const _odd = EngineException('This document could not be processed. Nothing was changed.');
+  static const _odd = EngineException('This document could not be processed. No changes were made.');
 
   PlainPdf read() {
     try {

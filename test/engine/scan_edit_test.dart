@@ -237,7 +237,7 @@ void main() {
     final block = await blockOf(from, 'Quote');
     await expectLater(
       change(from, ChangeText(1, block, text: 'Quote')),
-      throwsA(isA<EngineException>().having((e) => e.message, 'message', contains('layers'))),
+      throwsA(isA<EngineException>().having((e) => e.message, 'message', contains('layered'))),
     );
   });
 }

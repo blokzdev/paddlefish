@@ -5,12 +5,13 @@
 
 ## 1.1.0
 
-- **Paper** becomes a PDF on every device: the page is found in your photos, laid flat and made white. Words in scans no
-  longer run together.
-- **Tablets, foldables and Chromebooks** get room where there is some, and keep your place when you fold, turn or resize.
-- **A pen** writes with your hand resting on the page, and its other end rubs out.
-- **Keyboards** reach every button, and screen readers read whole paragraphs.
-- Paddlefish says so before a change breaks somebody's **digital signature**.
+- **Scan paper on every device.** Pages are found in photos, straightened and cleaned.
+- **Redacting scans** now covers letters completely if another program recognized the text. Check earlier copies.
+- **Tablets, foldables and Chromebooks:** layouts for every size.
+- **Pen input:** the hand can rest on the page, and the eraser end works.
+- **Accessibility:** full keyboard and screen reader support.
+- **Digital signatures:** a warning before a change breaks one.
+- **Clearer interface:** fewer steps and shorter texts.
 
 ## 1.0.2
 

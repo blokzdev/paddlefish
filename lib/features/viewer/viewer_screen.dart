@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/services.dart';
@@ -19,8 +20,10 @@ import '../markup/markup_dock.dart';
 import '../markup/tools.dart';
 import '../redact/redact_dock.dart';
 import '../settings/shortcuts_sheet.dart';
+import 'bar_room.dart';
 import 'contents_panel.dart';
 import 'page_menu.dart';
+import 'page_moves.dart' show Look;
 import 'page_thumb.dart';
 import 'search_bar.dart';
 import 'search_results.dart';
@@ -37,13 +40,12 @@ class ViewerScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: context.viewer.settings,
-    // White bars around a dark page would defeat its purpose.
-    builder: (context, _) => context.viewer.settings.tone == PageTone.night
-        ? Theme(
-            data: darkTheme,
-            child: const MessageRoom(child: _Screen()),
-          )
-        : const _Screen(),
+    // White bars around a dark page would defeat its purpose. The theme is always there, or everything below it would be
+    // thrown away and built anew with each change of tone.
+    builder: (context, _) => Theme(
+      data: context.viewer.settings.tone == PageTone.night ? darkTheme : Theme.of(context),
+      child: const MessageRoom(child: _Screen()),
+    ),
   );
 }
 
@@ -106,7 +108,10 @@ class _Screen extends StatelessWidget {
               top: topAway ? -(safe.top + barHeight + 8) : 0,
               left: 0,
               right: 0,
-              child: ExcludeFocus(excluding: topAway, child: const _TopBar()),
+              child: ExcludeFocus(
+                excluding: topAway,
+                child: _TopBar(key: viewer.bar),
+              ),
             ),
             AnimatedPositioned(
               duration: still,
@@ -161,13 +166,38 @@ class _Screen extends StatelessWidget {
 }
 
 /// Offers to return to where the reader was before a link, a chapter or a search took them away.
-class _WayBack extends StatelessWidget {
+class _WayBack extends StatefulWidget {
   const _WayBack();
+
+  @override
+  State<_WayBack> createState() => _WayBackState();
+}
+
+class _WayBackState extends State<_WayBack> {
+  /// Long enough to notice, but it lies on the page.
+  static const _stays = Duration(seconds: 20);
+  Look? _from;
+  Timer? _timer;
+  bool _isOver = false;
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final viewer = context.viewer, from = viewer.moves.cameFrom;
-    final shown = from != null && viewer.isAtRest && !viewer.bare;
+    if (from != _from) {
+      _from = from;
+      _isOver = false;
+      _timer?.cancel();
+      if (from != null && !viewer.barsStay) {
+        _timer = Timer(_stays, () => mounted ? setState(() => _isOver = true) : null);
+      }
+    }
+    final shown = from != null && !_isOver && viewer.isAtRest && !viewer.bare;
     return AnimatedSwitcher(
       duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.quick,
       child: !shown
@@ -185,7 +215,7 @@ class _WayBack extends StatelessWidget {
                         Icon(Icons.undo_rounded, size: 20, color: context.colors.primary),
                         const SizedBox(width: Gap.s),
                         Text(
-                          from.page == viewer.page ? 'Back to where you were' : 'Back to page ${from.page}',
+                          from.page == viewer.page ? 'Previous position' : 'Back to page ${from.page}',
                           style: context.text.labelLarge!.copyWith(color: context.colors.primary),
                         ),
                       ],
@@ -199,15 +229,15 @@ class _WayBack extends StatelessWidget {
 }
 
 class _TopBar extends StatelessWidget {
-  const _TopBar();
-
-  /// Whether the bar has room for everything. A phone's hasn't while there are changes to undo and save, so the menu
-  /// takes some of it.
-  static bool hasRoom(BuildContext context, ViewerModel viewer) => context.isRoomy || !viewer.hasChanges;
+  const _TopBar({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final viewer = context.viewer, session = viewer.session;
+    final viewer = context.viewer, session = viewer.session, room = BarRoom.of(context, viewer);
+    final save = FilledButton.styleFrom(
+      minimumSize: const Size(0, 40),
+      padding: const EdgeInsets.symmetric(horizontal: Gap.l),
+    );
     return Material(
       color: context.colors.surface,
       shape: Border(bottom: BorderSide(color: context.palette.hairline)),
@@ -244,17 +274,21 @@ class _TopBar extends StatelessWidget {
                         child: Tooltip(
                           message: withKeys('Save', 'Ctrl S'),
                           excludeFromSemantics: true,
-                          child: FilledButton(
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size(0, 40),
-                              padding: const EdgeInsets.symmetric(horizontal: Gap.l),
-                            ),
-                            onPressed: () => viewer.save(context),
-                            child: const Text('Save'),
-                          ),
+                          // Places marked for redaction come first, and the dock has the button for them.
+                          child: viewer.mode == ViewerMode.redact && viewer.redact.spots.isNotEmpty
+                              ? FilledButton.tonal(
+                                  style: save,
+                                  onPressed: () => viewer.save(context),
+                                  child: const Text('Save'),
+                                )
+                              : FilledButton(
+                                  style: save,
+                                  onPressed: () => viewer.save(context),
+                                  child: const Text('Save'),
+                                ),
                         ),
                       ),
-                    if (viewer.canUndo || viewer.canRedo)
+                    if (room.undo)
                       IconButton(
                         tooltip: withKeys(
                           viewer.canUndo ? 'Undo: ${viewer.undoLabel!.toLowerCase()}' : 'Undo',
@@ -263,8 +297,7 @@ class _TopBar extends StatelessWidget {
                         onPressed: viewer.canUndo ? () => attempt(context, viewer.undo) : null,
                         icon: const Icon(Icons.undo_rounded),
                       ),
-                    // Always beside undo. If it only came when needed, it would land under a finger tapping undo twice.
-                    if (viewer.canUndo || viewer.canRedo)
+                    if (room.redo)
                       IconButton(
                         tooltip: withKeys(
                           viewer.canRedo ? 'Redo: ${viewer.redoLabel!.toLowerCase()}' : 'Redo',
@@ -273,26 +306,30 @@ class _TopBar extends StatelessWidget {
                         onPressed: viewer.canRedo ? () => attempt(context, viewer.redo) : null,
                         icon: const Icon(Icons.redo_rounded),
                       ),
-                    if (hasRoom(context, viewer)) ...[
+                    if (room.search)
                       IconButton(
                         tooltip: withKeys('Search in document', 'Ctrl F'),
                         onPressed: viewer.search.open,
                         icon: const Icon(Icons.search_rounded),
                       ),
-                      if (viewer.canBookmark)
-                        IconButton(
-                          tooltip: withKeys(viewer.isBookmarked ? 'Remove bookmark' : 'Bookmark this page', 'Ctrl B'),
-                          onPressed: viewer.toggleBookmark,
-                          isSelected: viewer.isBookmarked,
-                          icon: const Icon(Icons.bookmark_outline_rounded),
-                          selectedIcon: Icon(Icons.bookmark_rounded, color: context.palette.roe),
-                        ),
-                    ],
+                    if (room.bookmark)
+                      IconButton(
+                        tooltip: withKeys(viewer.isBookmarked ? 'Remove bookmark' : 'Add bookmark', 'Ctrl B'),
+                        onPressed: viewer.toggleBookmark,
+                        isSelected: viewer.isBookmarked,
+                        icon: const Icon(Icons.bookmark_outline_rounded),
+                        selectedIcon: Icon(Icons.bookmark_rounded, color: context.palette.roe),
+                      ),
                     Builder(
                       builder: (button) => IconButton(
                         tooltip: 'More',
-                        onPressed: () =>
-                            showViewerMenu(context, from: button.place, crowded: !hasRoom(context, viewer)),
+                        onPressed: () => showViewerMenu(
+                          context,
+                          from: button.place,
+                          search: !room.search,
+                          bookmark: !room.bookmark && viewer.canBookmark,
+                          redo: !room.redo && viewer.canRedo,
+                        ),
                         icon: const Icon(Icons.more_vert_rounded),
                       ),
                     ),
@@ -414,6 +451,7 @@ class _Shortcuts extends StatelessWidget {
         ctrl(LogicalKeyboardKey.pageDown): () => moves.step(1),
         ctrl(LogicalKeyboardKey.pageUp): () => moves.step(-1),
         const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true): moves.goBack,
+        key(LogicalKeyboardKey.f6): () => _hop(viewer),
         key(LogicalKeyboardKey.f1): () => showShortcuts(context),
         ctrl(LogicalKeyboardKey.slash): () => showShortcuts(context),
         // With nothing left to close, the keys go back from the buttons to the pages.
@@ -449,6 +487,25 @@ class _Shortcuts extends StatelessWidget {
       child: child,
     );
   }
+}
+
+/// Takes the keyboard from the pages to the tools below them, to the bar above, and back again.
+void _hop(ViewerModel viewer) {
+  final now = FocusManager.instance.primaryFocus?.context;
+  final areas = <BuildContext>[?viewer.dock.currentContext, ?viewer.bar.currentContext];
+  bool isIn(BuildContext area, BuildContext? spot) {
+    var found = false;
+    spot?.visitAncestorElements((e) => !(found = e == area));
+    return found;
+  }
+
+  final at = areas.indexWhere((area) => isIn(area, now));
+  for (final area in areas.skip(at + 1)) {
+    final first = FocusManager.instance.rootScope.traversalDescendants.where((n) => isIn(area, n.context)).firstOrNull;
+    if (first != null) return first.requestFocus();
+  }
+  // Without anything in focus, the pages take it.
+  FocusManager.instance.primaryFocus?.unfocus();
 }
 
 /// The keys that only ever turn pages. They work from the pages, and from a button in a bar as well.
@@ -546,7 +603,7 @@ class _PageKeysState extends State<_PageKeys> {
               LogicalKeyboardKey.enter,
               LogicalKeyboardKey.numpadEnter,
             ])
-              key(act): () => actOn(context, viewer, field),
+              key(act): () => useField(context, viewer, field),
         },
         if (!viewer.isTyping)
           for (final menu in [key(LogicalKeyboardKey.contextMenu), key(LogicalKeyboardKey.f10, shift: true)])

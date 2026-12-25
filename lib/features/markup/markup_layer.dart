@@ -62,6 +62,7 @@ class _MarkupLayerState extends State<MarkupLayer> {
       final draftSpot = draft == null ? null : PageSpot.of(pdf, draft.page);
       final pickedSpot = picked == null ? null : PageSpot.of(pdf, picked.page);
       final typingSpot = typing == null ? null : PageSpot.of(pdf, typing.page);
+      final night = widget.viewer.settings.tone == PageTone.night;
       return Stack(
         clipBehavior: Clip.hardEdge,
         fit: StackFit.expand,
@@ -72,14 +73,13 @@ class _MarkupLayerState extends State<MarkupLayer> {
             Positioned.fromRect(
               rect: pickedSpot.box(picked!.rect).inflate(1),
               child: IgnorePointer(
-                child: ColoredBox(
-                  color: (widget.viewer.settings.tone == PageTone.night ? const Color(0xFF121212) : Colors.white)
-                      .withValues(alpha: 0.75),
-                ),
+                child: ColoredBox(color: (night ? const Color(0xFF121212) : Colors.white).withValues(alpha: 0.75)),
               ),
             ),
           if (draftSpot != null)
-            IgnorePointer(child: CustomPaint(painter: DraftPainter(draft!, draftSpot, _pictureFor(draft)))),
+            IgnorePointer(
+              child: CustomPaint(painter: DraftPainter(draft!, draftSpot, _pictureFor(draft), night: night)),
+            ),
           if (model.tool != null && typing == null) _DrawSurface(viewer: widget.viewer),
           if (pickedSpot != null)
             _PickedFrame(key: ValueKey(picked!.id), viewer: widget.viewer, mark: picked, spot: pickedSpot),
@@ -165,13 +165,14 @@ class _DrawSurfaceState extends State<_DrawSurface> {
       case MarkTool.sign:
         if (s.travelled >= 12) break;
         unawaited(signAt(viewer, spot, s.at));
-      case _ when tool.group == ToolGroup.words && s.travelled < 6:
+      // Too short a swipe to hold anything is a tap that slipped.
+      case _ when tool.group == ToolGroup.words && (s.travelled < 6 || (draft?.quads.isEmpty ?? true)):
         model.draft.value = null;
         unawaited(_markWord(tool, spot, s.at));
       case _ when draft == null:
         break;
       case _ when tool.group == ToolGroup.words:
-        draft.quads.isEmpty ? model.draft.value = null : unawaited(model.add(draft));
+        unawaited(model.add(draft));
       case MarkTool.pen || MarkTool.marker:
         final stroke = simplifyStroke(_points.toList(), tolerance: 0.35 / spot.zoom);
         final mark = draft.copyWith(strokes: [stroke], rect: boundsOf(stroke));

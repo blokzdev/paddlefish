@@ -144,7 +144,7 @@ class MainActivity : FlutterActivity() {
                 PdfPrintAdapter.print(this, call.argument<String>("path")!!, call.argument<String>("name")!!)
                 result.success(null)
             } catch (e: RuntimeException) {
-                "Printing isn't available on this device.".let { note(it, e); result.error("print", it, null) }
+                "Printing is not available on this device.".let { note(it, e); result.error("print", it, null) }
             }
             "keepAwake" -> {
                 if (call.arguments == true) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -209,7 +209,7 @@ class MainActivity : FlutterActivity() {
             @Suppress("DEPRECATION")
             startActivityForResult(take, REQUEST_PHOTO)
         } catch (e: RuntimeException) {
-            fail(next, "camera", "This device has no camera app. Choose pictures you have instead.", e)
+            fail(next, "camera", "This device has no camera app. Choose existing pictures instead.", e)
         }
     }
 

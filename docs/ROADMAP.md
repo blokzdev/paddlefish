@@ -235,11 +235,11 @@ rest of the way, from the camera to a PDF that can be searched, kept and sent.
 ## Phase 30 – Less, and clearer
 The last phase before 1.1.0. Every screen and every word is looked at again, before the words are translated.
 - [ ] Testers use the whole app first, and once more at the end
-- [ ] Each screen has one clear main action. What is needed less often waits in a menu, a sheet or a second step
-- [ ] The same thing looks, is called and behaves the same everywhere: bars, sheets, lists, empty screens, errors, undo
-- [ ] A guide to the app's language: neutral, formal, short. One word for each thing, no small talk
-- [ ] Every text in the app follows it, and takes less room than before
-- [ ] So do the texts for Google Play and the installer, in all their languages
+- [x] Each screen has one clear main action. What is needed less often waits in a menu, a sheet or a second step
+- [x] The same thing looks, is called and behaves the same everywhere: bars, sheets, lists, empty screens, errors, undo
+- [x] A guide to the app's language: neutral, formal, short. One word for each thing, no small talk
+- [x] Every text in the app follows it, and takes less room than before
+- [x] So do the texts for Google Play and the installer, in all their languages
 - [ ] The website's guides and help use the new names, and say what 1.1.0 can do. They go into `main` last, as the website
       describes the version that is out
 

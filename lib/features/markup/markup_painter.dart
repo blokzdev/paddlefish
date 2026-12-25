@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import '../../engine/engine.dart';
+import '../viewer/night.dart';
 import '../viewer/page_spot.dart';
 
 /// Font family on screen for each font in the PDF. They are the same files, so nothing shifts when text lands.
@@ -23,13 +24,23 @@ TextStyle textStyleOf(Markup m, double zoom) => TextStyle(
 
 /// Draws one mark over the page the way the PDF will, while it is being made or moved.
 class DraftPainter extends CustomPainter {
-  DraftPainter(this.mark, this.spot, this.picture);
+  DraftPainter(this.mark, this.spot, this.picture, {this.night = false});
   final Markup mark;
   final PageSpot spot;
   final ui.Image? picture;
 
+  /// Whether the page is dark, where ink turns light.
+  final bool night;
+
   @override
   void paint(Canvas canvas, Size size) {
+    final isTurned = night && mark.type != MarkupType.image && mark.type != MarkupType.highlight;
+    if (isTurned) canvas.saveLayer(Offset.zero & size, Paint()..colorFilter = nightScan);
+    _draw(canvas);
+    if (isTurned) canvas.restore();
+  }
+
+  void _draw(Canvas canvas) {
     final m = mark, zoom = spot.zoom, box = spot.box(m.rect);
     final color = Color(0xFF000000 | m.color).withValues(alpha: m.opacity);
     final line = Paint()
@@ -42,8 +53,8 @@ class DraftPainter extends CustomPainter {
     switch (m.type) {
       case MarkupType.highlight:
         final paint = Paint()
-          ..color = color
-          ..blendMode = BlendMode.multiply;
+          ..color = night ? Color(0xFF000000 | nightOf(m.color >> 16, m.color >> 8 & 0xFF, m.color & 0xFF)) : color
+          ..blendMode = night ? BlendMode.screen : BlendMode.multiply;
         for (final q in m.quads) {
           canvas.drawRect(spot.box(q), paint);
         }

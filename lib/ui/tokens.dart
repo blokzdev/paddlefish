@@ -236,6 +236,14 @@ ThemeData _build(Brightness brightness) {
         borderRadius: BorderRadius.circular(Corner.m),
         borderSide: BorderSide(color: scheme.primary, width: 2),
       ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(Corner.m),
+        borderSide: BorderSide(color: scheme.error),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(Corner.m),
+        borderSide: BorderSide(color: scheme.error, width: 2),
+      ),
     ),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: scheme.surfaceContainerLow,

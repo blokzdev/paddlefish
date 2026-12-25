@@ -37,7 +37,7 @@ void main() {
     await stage.openDocument(stage.fixture('report'));
     await stage.tapText('Mark up');
     await stage.tapText('Comment');
-    expect(find.text('Tap where your comment goes'), findsOneWidget);
+    expect(find.text('Tap to place the comment'), findsOneWidget);
     await stage.shot('comment_hint');
     final at = onScreen(tester, 300, 300);
     await tester.tapAt(at);
@@ -138,7 +138,7 @@ void main() {
     await stage.tapText('Done');
     await stage.shot('marking_comment');
     expect(find.text('Check the level'), findsOneWidget);
-    await stage.tapText('Done');
+    await stage.tapText('Deselect');
     expect(viewer.markup.tool, MarkTool.highlight);
     await stage.tapText('Done');
 
@@ -223,6 +223,7 @@ void main() {
         expect(tester.getRect(find.byType(TextField)).bottom, lessThan(tester.getRect(find.byType(Dock)).top));
     await stage.type('Well done');
     isClear();
+    await stage.tapText('Style');
     for (var i = 0; i < 6; i++) {
       await stage.tap(find.byTooltip('Larger text'));
     }
@@ -306,9 +307,9 @@ void main() {
     // A right click offers what fits the mark, also with a tool in hand.
     await tester.tapAt(onScreen(tester, 100, 340), kind: PointerDeviceKind.mouse, buttons: kSecondaryButton);
     await stage.settle();
-    expect(find.text('Add a comment'), findsOneWidget);
+    expect(find.text('Add comment'), findsOneWidget);
     await stage.shot('marking_menu');
-    await stage.tapText('Add a comment');
+    await stage.tapText('Add comment');
     await stage.type('Too small');
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);

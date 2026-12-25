@@ -66,7 +66,7 @@ class DocumentStore(private val context: Context) {
         val arriving = File(folder, "arriving")
         try {
             input(uri).use { from -> arriving.outputStream().use { from.copyTo(it) } }
-            if (!arriving.renameTo(copy)) throw IOException("This document could not be kept.")
+            if (!arriving.renameTo(copy)) throw IOException("This document could not be stored.")
         } catch (e: Exception) {
             arriving.delete()
             // Started again from the list of recent apps, Android hands over the same document, but not the permission.
@@ -123,7 +123,7 @@ class DocumentStore(private val context: Context) {
                 .onSuccess { if (it != null) return it }
                 .onFailure { if (cause == null) cause = it }
         }
-        throw IOException("This place doesn't accept changes. Try Save a copy.", cause)
+        throw IOException("This location is read-only. Use \"Save a copy\".", cause)
     }
 
     /** Gives a document another name. Some places call it something else afterwards, so the way to it can change too. */
@@ -131,7 +131,7 @@ class DocumentStore(private val context: Context) {
         val uri = source.toUri()
         val renamed = runCatching { DocumentsContract.renameDocument(resolver, uri, safeName(name)) }.getOrElse {
             if (it is FileNotFoundException) throw it
-            throw IOException("Files in this place can't be renamed. Save a copy under another name.", it)
+            throw IOException("Files in this location cannot be renamed. Save a copy with another name.", it)
         } ?: uri
         if (renamed != uri) keepAccess(renamed)
         return describe(renamed, writable = true)
@@ -143,7 +143,7 @@ class DocumentStore(private val context: Context) {
         for ((name, path) in files) {
             // Where the name is taken, the system finds another.
             val made = DocumentsContract.createDocument(resolver, parent, mime, safeName(name))
-                ?: throw IOException("Nothing can be saved in that folder. Choose another.")
+                ?: throw IOException("This folder is read-only. Choose another.")
             fillNew(path, made)
         }
         return describe(parent, writable = false)["name"] as String
@@ -160,14 +160,14 @@ class DocumentStore(private val context: Context) {
     fun explain(error: Throwable): String = when (error) {
         is FileNotFoundException ->
             // Old apps hand over only the place of a file, where Android doesn't let us look.
-            if (error.comesFrom(OsConstants.EACCES)) "Android doesn't let Paddlefish see that file. Choose it with Open PDF."
-            else "That file has been moved or deleted."
-        is SecurityException -> "Paddlefish no longer has permission to open that file. Open it again to continue."
+            if (error.comesFrom(OsConstants.EACCES)) "Android does not allow access to this file. Choose it with \"Open PDF\"."
+            else "This file was moved or deleted."
+        is SecurityException -> "Permission to open this file has expired. Open it again."
         is IOException -> when {
-            error.comesFrom(OsConstants.ENOSPC) -> "There is not enough space left on this device."
-            else -> error.message?.takeIf { it.endsWith(".") } ?: "That file could not be read or written."
+            error.comesFrom(OsConstants.ENOSPC) -> "Not enough storage space on this device."
+            else -> error.message?.takeIf { it.endsWith(".") } ?: "This file could not be read or written."
         }
-        else -> "That file could not be reached."
+        else -> "This file could not be accessed."
     }
 
     private fun Throwable.comesFrom(number: Int) =

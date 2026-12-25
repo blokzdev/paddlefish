@@ -63,7 +63,7 @@ for name, code in {
     'Singapore': 'SG',
     'South Africa': 'ZA',
 }.items():
-    app, short, full = (words if code == 'CA' else words.replace('recognized', 'recognised') for _, words, _ in texts[:3])
+    app, short, full = (words.replace('colors', 'colours') for _, words, _ in texts[:3])
     translations += (
         f'\n=== English ({name}), en-{code} ===\n'
         f'\nApp name:\n{app}\n\nShort description:\n{short}\n\nFull description:\n{full}\n'

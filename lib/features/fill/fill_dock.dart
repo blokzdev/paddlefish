@@ -29,6 +29,8 @@ class FillDock extends StatelessWidget {
           ? null
           : model.options
           ? StyleOptions(model: model)
+          : tool == MarkTool.sign
+          ? DockHint('$tap to place the signature')
           : ToolHint(model: model, tool: tool),
       children: [
         if (form.hasFields)
@@ -100,7 +102,7 @@ class FillDock extends StatelessWidget {
           DockButton(
             icon: icon,
             label: label,
-            keys: hasKeyboard && !form.isTyping ? 'Space' : null,
+            keys: hasKeyboard && !form.isTyping && label != 'Clear' ? 'Space' : null,
             onPressed: () => actOn(context, viewer, field),
           ),
         if (field.type == FieldType.text && form.wantsSignature(field) && form.isBlank(field))
@@ -136,12 +138,12 @@ class _About extends StatelessWidget {
       final isHalf = form.isTyping && typed.length < pattern.length && !isOff;
       final doubt = isHalf ? null : field.rules.doubt(written, counts: form.isNumber(field));
       final status = switch (field.rules.datePattern) {
-        _ when over => 'Too long to show',
+        _ when over => 'Too long to display',
         _ when doubt != null => doubt,
         _ when form.isTyping && most != null && most - typed.length < 6 => '${typed.length} of $most',
         final pattern when form.isTyping && typed.isEmpty && pattern.isNotEmpty => pattern,
         _ when needed > 0 => '$needed required left',
-        _ => left == 0 ? 'All filled in' : '$left left',
+        _ => left == 0 ? 'Complete' : '$left left',
       };
       final isWrong = over || doubt != null, onward = !isWrong && status.endsWith(' left');
       final about = Padding(

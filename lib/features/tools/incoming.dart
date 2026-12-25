@@ -36,7 +36,7 @@ class Incoming {
     if (!context.mounted) return null;
     if (isPdf) return _pdf(context, source, path);
     final pictures = await preparePictures(await File(path).readAsBytes());
-    if (pictures.isEmpty) throw EngineException('Paddlefish can\'t read "${source.name}".');
+    if (pictures.isEmpty) throw EngineException('"${source.name}" cannot be read.');
     await services.engine.fromPictures(pictures, path);
     return Incoming(source.title, path, await PdfDocument.openFile(path), isPicture: true);
   }
@@ -74,28 +74,41 @@ class Incoming {
     return scan == null ? null : Incoming(scan.name, scan.path, await PdfDocument.openFile(scan.path));
   }
 
-  /// Lets the user pick PDFs and pictures, and takes them in.
+  /// Lets the user pick PDFs and pictures, and takes them in. Says which of them could not be.
   static Future<List<Incoming>> pick(BuildContext context) async {
     final sources = await context.services.files.pick(FileKind.pages, many: true);
     if (sources.isEmpty || !context.mounted) return const [];
-    return await attemptSlowly(context, 'Getting files', () => takeAll(context, sources)) ?? const [];
+    final missed = <String>[];
+    final taken = await attemptSlowly(context, 'Loading files', () => _takeAll(context, sources, missed));
+    if (missed.isNotEmpty && taken != null && context.mounted) {
+      await tell(
+        context,
+        title: missed.length == 1 ? 'One file cannot be added' : '${missed.length} files cannot be added',
+        body: missed.join('\n\n'),
+      );
+    }
+    return taken ?? const [];
   }
 
-  /// All of [sources], or none if one can't be read.
-  static Future<List<Incoming>> takeAll(BuildContext context, List<DocumentSource> sources) async {
+  /// Those of [sources] that can be read. The others end up in [missed] with the reason, unless there is nothing else.
+  static Future<List<Incoming>> _takeAll(
+    BuildContext context,
+    List<DocumentSource> sources,
+    List<String> missed,
+  ) async {
     final taken = <Incoming>[];
-    try {
-      for (final source in sources) {
-        if (!context.mounted) break;
+    for (final source in sources) {
+      if (!context.mounted) break;
+      try {
         if (await take(context, source) case final one?) taken.add(one);
+      } catch (e, stack) {
+        final reason = reasonFor(e);
+        if (reason == null || source == sources.last && taken.isEmpty) rethrow;
+        debugPrint('$e\n$stack');
+        missed.add(reason.contains(source.name) ? reason : '${source.name}: $reason');
       }
-      return taken;
-    } catch (_) {
-      for (final t in taken) {
-        await t.dispose();
-      }
-      rethrow;
     }
+    return taken;
   }
 
   Future<void> dispose() async {

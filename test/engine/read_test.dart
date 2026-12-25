@@ -89,7 +89,7 @@ void main() {
     expect((await after.pages[1].loadStructuredText()).fullText, contains('Invoice'));
     await expectLater(
       engine.addReadings(from: both, readings: readings.take(1).toList(), to: to),
-      throwsA(isA<EngineException>().having((e) => e.message, 'message', startsWith('Page 1 is built'))),
+      throwsA(isA<EngineException>().having((e) => e.message, 'message', startsWith('Page 1 cannot be edited'))),
     );
   });
 
@@ -198,19 +198,25 @@ void main() {
       expect(left, isNot(contains(w)));
     }
     expect(left, contains('The river was low'));
-    // The picture is black there too, not just covered.
+    // The picture is black there too, not just covered: wherever there was ink of these words.
     final page = await snap(after, 1, 'read-redacted', scale: 1.5);
+    final before = await snap(await PdfDocument.openFile(read), 1, 'read-unredacted', scale: 1.5);
     final truth = await real.pages.first.loadStructuredText(),
         k = after.pages.first.width / real.pages.first.width * 1.5;
     for (final w in words) {
       final at = truth.fullText.indexOf(w);
       for (final r in lineBoxes(truth, at, at + w.length)) {
-        for (final x in [r.left, r.center.x, r.right]) {
-          for (final y in [r.top, r.center.y, r.bottom]) {
-            final dot = page.getPixel((x * k).round(), ((real.pages.first.height - y) * k).round());
+        final high = real.pages.first.height;
+        var ink = 0;
+        for (var y = ((high - r.top) * k).ceil(); y < ((high - r.bottom) * k).floor(); y++) {
+          for (var x = (r.left * k).ceil(); x < (r.right * k).floor(); x++) {
+            final was = before.getPixel(x, y), dot = page.getPixel(x, y);
+            if (was.r + was.g + was.b > 600) continue;
+            ink++;
             expect(dot.r + dot.g + dot.b, lessThan(60), reason: '$w shows at $x, $y');
           }
         }
+        expect(ink, greaterThan(100), reason: 'nothing to hide in $w');
       }
     }
   });

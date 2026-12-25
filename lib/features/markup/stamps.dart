@@ -61,16 +61,16 @@ Future<Stamp?> pickStamp(BuildContext context, Settings settings) async {
         ),
         const SizedBox(height: Gap.l),
         TextButton.icon(
-          style: TextButton.styleFrom(alignment: Alignment.centerLeft),
+          style: TextButton.styleFrom(alignment: Alignment.centerLeft, padding: EdgeInsets.zero),
           onPressed: () => Navigator.pop(context, const Stamp('', _blue)),
           icon: const Icon(Icons.edit_outlined),
-          label: const Text('Write your own'),
+          label: const Text('Custom stamp'),
         ),
       ],
     ),
   );
   if (picked == null || picked.words.isNotEmpty || !context.mounted) return picked;
-  final words = await askText(context, title: 'Your stamp', action: 'Use', hint: 'Received');
+  final words = await askText(context, title: 'Custom stamp', action: 'Use', hint: 'Received');
   if (words == null || words.trim().isEmpty) return null;
   settings.keepStamp(words.trim());
   return Stamp(words.trim(), _blue);

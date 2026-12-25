@@ -135,7 +135,7 @@ class _Voice extends CustomPainter {
 
     for (final (spot, said) in pages) {
       final top = Rect.fromLTWH(spot.rect.left, spot.rect.top, spot.rect.width, 8);
-      say(top, said?.isEmpty ?? false ? 'Page ${spot.number}, no words to read out' : 'Page ${spot.number}');
+      say(top, said?.isEmpty ?? false ? 'Page ${spot.number}, no text' : 'Page ${spot.number}');
       for (final s in said ?? const <_Said>[]) {
         say(spot.box(s.box), s.words, isHeading: s.isHeading, onTap: s.link == null ? null : () => onLink(s.link!));
       }

@@ -20,6 +20,13 @@ final nightScan = ColorFilter.matrix([
 
 const _light = [0.299, 0.587, 0.114];
 
+/// What [nightScan] makes of one color, given and returned as 0xRRGGBB.
+int nightOf(int r, int g, int b) {
+  final shift = 255 * 0.93 - 0.86 * 2 * (_light[0] * r + _light[1] * g + _light[2] * b);
+  int turn(int v) => (0.86 * v + shift).round().clamp(0, 255);
+  return turn(r) << 16 | turn(g) << 8 | turn(b);
+}
+
 /// Whether the paper in [document] is part of a picture, as in a scan. Those pages stay bright when only text is
 /// recolored. Photos don't count: paper is light and even.
 Future<bool> isPaperPictured(PdfDocument document) async {

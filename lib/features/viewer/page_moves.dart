@@ -93,6 +93,24 @@ class PageMoves extends ChangeNotifier {
     return pdf.layout.spreads[pdf.layout.spreadIndexOf(page)].pageNumbers.toList();
   }
 
+  /// The page that takes up most of what can be seen, which need not be the one being read.
+  int get largest {
+    if (!pdf.isLaidOut) return _page;
+    final seen = pdf.visibleRect, zoom = pdf.currentZoom;
+    final clear = Rect.fromLTRB(
+      seen.left,
+      seen.top + covered.top / zoom,
+      seen.right,
+      seen.bottom - covered.bottom / zoom,
+    );
+    var most = 0.0, page = _page;
+    for (final (i, sheet) in pdf.layout.pageLayouts.indexed) {
+      final part = sheet.intersect(clear), size = part.isEmpty ? 0.0 : part.width * part.height;
+      if (size > most) (most, page) = (size, i + 1);
+    }
+    return page;
+  }
+
   Place get here => _here;
 
   /// The page we were asked to show, and where the view came to rest on it. It counts as the page being read until the
@@ -450,19 +468,21 @@ class PageMoves extends ChangeNotifier {
   Matrix4? _toType(InHand hand) {
     final InHand(:page, :area, :fontSize, :toLeft, :of) = hand;
     // With a real keyboard nothing will cover the page. Then whatever can be read is best left where it is.
-    if (fontSize > 0 && hasKeyboard) return _toShow(page, area);
+    if (fontSize > 0 && hasKeyboard) return _toShow(page, area, barely: true);
     final sheet = pdf.layout.pageLayouts[page - 1], view = pdf.viewSize;
     final box = area.toRectInDocument(page: pdf.pages[page - 1], pageRect: sheet);
     var zoom = pdf.currentZoom;
     if (fontSize > 0) {
       // Big enough to read and clear of the keyboard already? Then leave the page be.
       final clear = Rect.fromLTRB(0, covered.top, view.width, view.height * 0.5);
-      final most = max(18 / fontSize, view.width * 0.9 / max(box.width, 1));
-      if (fontSize * zoom >= 12 && zoom <= most && _shows(clear, box)) return null;
+      final fits = (view.width - Gap.l * 2) / max(box.width, 1);
+      // Letters may be a little smaller where the whole line fits that way.
+      final least = max(12 / fontSize, min(14 / fontSize, fits)), most = fits >= least ? fits : 20 / fontSize;
+      if (zoom >= least * 0.99 && zoom <= most * 1.01 && _shows(clear, box)) return null;
       zoom = min(zoom, most);
       // Leave room for what is printed beside it, but not at the price of text too small to read.
-      final easy = min(15 / fontSize, view.width * 0.62 / max(box.width, 1));
-      zoom = max(zoom, min(max(easy, 12 / fontSize), 3));
+      final easy = min(17 / fontSize, view.width * 0.62 / max(box.width, 1));
+      zoom = max(zoom, min(max(easy, least), 3));
     }
     // Labels usually sit to the left, so show the area at the right edge of the screen when that fits.
     final left = sheet.width * zoom <= view.width
@@ -475,8 +495,8 @@ class PageMoves extends ChangeNotifier {
     return _matrix(Offset(left, top - (covered.top + 56) / zoom), zoom);
   }
 
-  /// Where the pages have to go for [show], if they aren't there already.
-  Matrix4? _toShow(int page, PdfRect area) {
+  /// Where the pages have to go for [show], if they aren't there already. [barely] moves them no further than it takes.
+  Matrix4? _toShow(int page, PdfRect area, {bool barely = false}) {
     final sheet = pdf.layout.pageLayouts[page - 1], view = pdf.viewSize;
     final box = area.toRectInDocument(page: pdf.pages[page - 1], pageRect: sheet);
     final now = pdf.currentZoom;
@@ -491,6 +511,12 @@ class PageMoves extends ChangeNotifier {
             sheet.left - Gap.s / zoom,
             sheet.right - (view.width - Gap.s) / zoom,
           );
+    if (barely && zoom == now && box.height * zoom < clear.height - Gap.xxl * 2) {
+      final seen = pdf.visibleRect, up = seen.top + (clear.top + Gap.xxl) / zoom;
+      final down = seen.top + (clear.bottom - Gap.xxl) / zoom;
+      final by = box.top < up ? box.top - up : max(0.0, box.bottom - down);
+      return _matrix(Offset(sheet.width * zoom <= view.width ? seen.left : left, seen.top + by), zoom);
+    }
     final top = box.center.dy - (clear.top + clear.height / 3) / zoom;
     return _matrix(Offset(left, top), zoom);
   }
@@ -535,9 +561,17 @@ class PageMoves extends ChangeNotifier {
     return pdf.layout.pageLayouts[_page - 1].width * pdf.currentZoom / pdf.pages[_page - 1].width * 72 / 96;
   }
 
+  /// Stops on the way in and out, the same as in browsers.
+  static const _stops = [.25, .33, .5, .67, .75, .8, .9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0];
+
   /// One step in or out around the middle of the view.
   void zoom(int step) {
-    if (pdf.isLaidOut) step > 0 ? pdf.zoomUp() : pdf.zoomDown();
+    if (!pdf.isLaidOut) return;
+    final now = scale;
+    final next = step > 0
+        ? _stops.firstWhere((s) => s > now * 1.02, orElse: () => now)
+        : _stops.lastWhere((s) => s < now * 0.98, orElse: () => now);
+    if (next != now) unawaited(pdf.setZoom(pdf.centerPosition, pdf.currentZoom * next / now));
   }
 
   /// Makes the page as wide as the screen, or shows [whole] pages. Stays at the same spot in the text.

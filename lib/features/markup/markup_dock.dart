@@ -29,18 +29,16 @@ class MarkupDock extends StatelessWidget {
     if (model.typing != null) {
       return Dock(
         id: 'typing',
-        above: !context.isCramped || model.options ? StyleOptions(model: model) : null,
+        above: model.options ? StyleOptions(model: model) : null,
         children: [
           DockButton(icon: Dock.doneIcon, label: 'Done', selected: true, onPressed: model.finishText),
-          if (context.isCramped) ...[
-            const DockDivider(),
-            DockButton(
-              icon: Icons.palette_outlined,
-              label: 'Style',
-              selected: model.options,
-              onPressed: model.toggleOptions,
-            ),
-          ],
+          const DockDivider(),
+          DockButton(
+            icon: Icons.palette_outlined,
+            label: 'Style',
+            selected: model.options,
+            onPressed: model.toggleOptions,
+          ),
         ],
       );
     }
@@ -53,7 +51,7 @@ class MarkupDock extends StatelessWidget {
           ? null
           : model.options
           ? StyleOptions(model: model)
-          : tool == MarkTool.note
+          : tool == MarkTool.note || tool == MarkTool.text
           ? ToolHint(model: model, tool: tool)
           : null,
       children: [
@@ -66,7 +64,7 @@ class MarkupDock extends StatelessWidget {
                 label: group.tools.length > 1 && on ? shown.label : group.label,
                 selected: on,
                 tint: shown.type == null ? null : Color(0xFF000000 | model.styleOf(shown).color),
-                onPressed: () => model.take(shown, quietly: shown == MarkTool.note),
+                onPressed: () => model.take(shown, quietly: shown == MarkTool.note || shown == MarkTool.text),
               );
             },
           ),
@@ -75,14 +73,6 @@ class MarkupDock extends StatelessWidget {
           label: 'Insert',
           onOpen: (at) => _insert(context, viewer, from: at),
         ),
-        // Where people on a phone look first for a way to black something out. Larger screens show it beside this
-        // dock's own button.
-        if (!context.isRoomy)
-          DockButton(
-            icon: Icons.visibility_off_outlined,
-            label: 'Redact',
-            onPressed: () => viewer.enter(ViewerMode.redact),
-          ),
       ],
     );
   }
@@ -92,7 +82,7 @@ class MarkupDock extends StatelessWidget {
     final styled = _hasStyle(m);
     return Dock(
       id: 'picked',
-      onDone: () => model.select(null),
+      onClose: () => model.select(null),
       above: model.options && styled
           ? StyleOptions(model: model)
           : m.hasComment
@@ -205,9 +195,9 @@ List<SheetChoice<Function()>> markChoices(BuildContext context, ViewerModel view
         _isTheirs(viewer, m)
             ? 'Reply'
             : m.type == MarkupType.note
-            ? 'Edit note'
+            ? 'Edit comment'
             : m.text.isEmpty
-            ? 'Add a comment'
+            ? 'Add comment'
             : 'Edit comment',
       ),
     if (_hasStyle(m)) SheetChoice(model.showOptions, Icons.palette_outlined, 'Change style'),
@@ -238,7 +228,7 @@ Future<Picture?> choosePicture(BuildContext context) => attempt<Picture?>(contex
   final path = services.folders.workFile();
   await services.files.fetch(sources.first, path);
   final picture = await preparePicture(await File(path).readAsBytes());
-  if (picture == null) throw const EngineException("Paddlefish can't read this kind of picture.");
+  if (picture == null) throw const EngineException('This picture format is not supported.');
   return picture;
 });
 

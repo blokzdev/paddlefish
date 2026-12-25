@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/files.dart';
 import '../../core/library.dart';
 import '../../core/services.dart';
+import '../../engine/native.dart' show EngineException;
 import '../../ui/feedback.dart';
 import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
@@ -103,7 +104,7 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
       viewer.markup.onError = (e) => mounted ? say(context, explain(e)) : null;
       viewer.onNote = (note) => mounted ? say(context, note) : null;
       viewer.onCover = (redact) => mounted
-          ? say(context, 'This only hides what is below. It is still in the file.', action: 'Redact', onAction: redact)
+          ? say(context, 'The content below is covered, not removed.', action: 'Redact', onAction: redact)
           : null;
       viewer.onOpenAnother = _openAnother;
       viewer.onClose = _close;
@@ -135,9 +136,9 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
     if (boxes > 0) {
       final leave = await confirm(
         context,
-        title: 'Leave without redacting?',
-        body: '${count(boxes, 'box is', 'boxes are')} marked, but nothing has been removed yet.',
-        action: 'Leave',
+        title: 'Close without redacting?',
+        body: '${count(boxes, 'place is', 'places are')} marked but not redacted.',
+        action: 'Close',
       );
       if (!leave || !mounted) return false;
       _viewer!.redact.clear();
@@ -146,14 +147,14 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
     final isNew = session.source.isNew;
     final choice = await showChoices<Future<bool> Function()>(
       context,
-      title: isNew ? 'Save this new PDF?' : 'Save your changes?',
+      title: isNew ? 'Save new PDF?' : 'Save changes?',
       choices: [
         if (isNew)
           SheetChoice(
             () => _viewer!.save(context, leaving: true),
             Icons.save_outlined,
             'Save',
-            detail: 'You choose where',
+            detail: 'Choose a location',
           ),
         // Asks what to do with the original after redacting, so there is only one way to save here.
         if (session.source.canWrite && !session.isRedacted)
@@ -168,14 +169,14 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
             () => _viewer!.saveCopy(context, leaving: true),
             Icons.save_as_outlined,
             session.isRedacted ? 'Save a redacted copy' : 'Save a copy',
-            detail: 'Leaves the original as it was',
+            detail: 'Keeps the original',
           ),
         if (session.source.canWrite && session.isRedacted)
           SheetChoice(
             () => _viewer!.save(context, leaving: true, replacing: true),
             Icons.save_outlined,
             'Replace the original',
-            detail: 'What you redacted can never be brought back',
+            detail: 'Redacted content cannot be restored',
           ),
         SheetChoice(
           () async {
@@ -183,8 +184,8 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
             return true;
           },
           Icons.delete_outline_rounded,
-          isNew ? 'Throw it away' : "Don't save",
-          detail: isNew ? "It isn't kept anywhere else" : 'Your changes will be lost',
+          isNew ? 'Discard' : 'Discard changes',
+          detail: isNew ? 'No other copy exists' : null,
           danger: true,
         ),
       ],
@@ -216,7 +217,7 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
           ? const _Opening()
           : Notice(
               icon: Icons.report_gmailerrorred_rounded,
-              title: "This document won't open",
+              title: 'This document cannot be opened',
               body: explain(_error!),
               actions: [
                 if (entry != null)
@@ -225,9 +226,13 @@ class _DocumentPageState extends State<DocumentPage> with WidgetsBindingObserver
                       _services.library.remove(entry);
                       Navigator.pop(context);
                     },
-                    child: const Text('Remove from the list'),
+                    child: const Text('Remove from list'),
                   ),
-                FilledButton(onPressed: _open, child: const Text('Try again')),
+                // Another try helps with a file that is out of reach, not with one that is damaged.
+                if (_error is EngineException)
+                  FilledButton(onPressed: _openAnother, child: const Text('Open another PDF'))
+                else
+                  FilledButton(onPressed: _open, child: const Text('Try again')),
               ],
             ),
     );

@@ -78,7 +78,7 @@ R _withForm<R>(FPDF_DOCUMENT doc, R Function(FPDF_FORMHANDLE form) body) => usin
   final info = a<FPDF_FORMFILLINFO>();
   info.ref.version = 1;
   final form = pdf.FPDFDOC_InitFormFillEnvironment(doc, info);
-  if (form == nullptr) throw const EngineException("This form can't be filled in.");
+  if (form == nullptr) throw const EngineException('This form cannot be filled in.');
   try {
     return body(form);
   } finally {
@@ -269,7 +269,7 @@ const _staysOn = 1 << 14, _isRadio = 1 << 15;
 void _fill(FPDF_FORMHANDLE form, FPDF_PAGE page, FPDF_ANNOTATION annot, PdfField field, FieldChange change) {
   if (change.text case final text?) {
     if (pdf.FORM_SetFocusedAnnot(form, annot) == 0) {
-      throw EngineException('"${field.label}" can\'t be edited.');
+      throw EngineException('"${field.label}" cannot be edited.');
     }
     pdf.FORM_SelectAllText(form, page);
     using((a) => pdf.FORM_ReplaceSelection(form, page, a.wide(text)));
@@ -371,7 +371,7 @@ void flattenPages(FPDF_DOCUMENT doc, Iterable<int> pages, {bool forPrinter = fal
     });
     // They go in as a drawing at the end. A page cut off in the middle of an instruction swallows that.
     if (done == FLATTEN_FAIL || hasMore && !withPage(doc, n, _endsInDrawing)) {
-      throw EngineException("Page $n is damaged in a way that keeps it from being made final. Nothing was changed.");
+      throw EngineException('Page $n is damaged and cannot be made final. No changes were made.');
     }
   }
 }

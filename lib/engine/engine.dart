@@ -43,7 +43,7 @@ export 'page_engine.dart' show PageSlot;
 export 'page_parts.dart' show PagePicture, PageParts, TextBlock, TextLook;
 export 'print_engine.dart' show PrintKind, PrintPlace, PrintedWords, capHeight, layWords;
 export 'read_engine.dart' show Added, PageReading, ScanPicture, SeenWord;
-export 'redact_engine.dart' show Redaction, RedactionReport;
+export 'redact_engine.dart' show Redaction, RedactionReport, isOn;
 export 'word_gaps.dart' show takeApart;
 
 /// One reversible step: marks that go and marks that arrive. An id in both lists is an update.

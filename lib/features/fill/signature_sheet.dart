@@ -4,6 +4,7 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:collection/collection.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -123,7 +124,7 @@ class _SignatureSheetState extends State<_SignatureSheet> {
       return signature;
     });
     if (!mounted) return;
-    if (made == null) return setState(() => _problem = 'That was too small to use. Try again.');
+    if (made == null) return setState(() => _problem = 'The signature is too small. Try again.');
     Navigator.pop(context, made);
   }
 
@@ -177,16 +178,16 @@ class _SignatureSheetState extends State<_SignatureSheet> {
 
   @override
   Widget build(BuildContext context) => SheetBody(
-    title: _making ? 'Your signature' : 'Sign',
+    title: _making ? 'Signature' : 'Sign',
     trailing: !_making
         ? null
         : Row(
             mainAxisSize: .min,
             children: [
               if (_shelf.all.isNotEmpty)
-                TextButton(onPressed: () => setState(() => _making = false), child: const Text('Saved ones')),
+                TextButton(onPressed: () => setState(() => _making = false), child: const Text('Saved')),
               IconButton(
-                tooltip: 'What it counts for',
+                tooltip: 'About signatures',
                 onPressed: () => _explain(context),
                 icon: const Icon(Icons.info_outline_rounded),
               ),
@@ -199,13 +200,13 @@ class _SignatureSheetState extends State<_SignatureSheet> {
   static Future<void> _explain(BuildContext context) => showSheet<void>(
     context,
     builder: (context) => const SheetBody(
-      title: 'What it counts for',
+      title: 'About signatures',
       children: [
         Prose(
-          'Paddlefish puts a picture of your signature on the page. For many papers that is enough.\n\n'
-          "It isn't a certified digital signature, which proves who signed and that nothing has changed since. Some papers "
-          'need one of those, or ink, or a witness.\n\n'
-          "If you aren't sure, ask whoever wants your signature.",
+          'A picture of the signature is placed on the page. This is sufficient for many documents.\n\n'
+          'It is not a certified digital signature, which proves who signed and that nothing has changed since. Some '
+          'documents require one, or a signature in ink, or a witness.\n\n'
+          'If in doubt, ask the recipient.',
         ),
       ],
     ),
@@ -258,8 +259,8 @@ class _SignatureSheetState extends State<_SignatureSheet> {
   Future<void> _delete(Signature s) async {
     final sure = await confirm(
       context,
-      title: 'Delete this signature?',
-      body: 'Documents you already signed keep theirs.',
+      title: 'Delete signature?',
+      body: 'Signed documents are not affected.',
       action: 'Delete',
     );
     if (!sure || !mounted) return;
@@ -292,7 +293,7 @@ class _SignatureSheetState extends State<_SignatureSheet> {
       contentPadding: EdgeInsets.zero,
       value: _keep,
       onChanged: (v) => setState(() => _keep = v),
-      title: const Text('Keep for next time'),
+      title: const Text('Save signature'),
       subtitle: const Text('Stored only on this device'),
     ),
   ];
@@ -349,7 +350,7 @@ class _SignatureSheetState extends State<_SignatureSheet> {
         textCapitalization: TextCapitalization.words,
         maxLength: 40,
         onSubmitted: (_) => _ready ? unawaited(_use()) : null,
-        decoration: const InputDecoration(hintText: 'Your name or initials', counterText: ''),
+        decoration: const InputDecoration(hintText: 'Name or initials', counterText: ''),
         onChanged: (_) {
           setState(() => _problem = null);
           // Above a keyboard there may be room for the name and one signature. Nobody should have to type blind.
@@ -361,56 +362,62 @@ class _SignatureSheetState extends State<_SignatureSheet> {
       ),
     ),
     const SizedBox(height: Gap.m),
-    for (final (i, family) in _hands.indexed)
+    for (final row in _hands.indexed.slices(2))
       Padding(
-        key: i == _hand ? _chosen : null,
         padding: const EdgeInsets.only(bottom: Gap.s),
-        child: Semantics(
-          button: true,
-          selected: i == _hand,
-          label: 'Style ${i + 1}',
-          excludeSemantics: true,
-          child: _Paper(
-            selected: i == _hand,
-            onTap: () => setState(() => _hand = i),
-            child: SizedBox(
-              height: 64,
-              child: Center(
-                child: FittedBox(
-                  child: Padding(
-                    // Some of these reach well above and below their line.
-                    padding: const EdgeInsets.symmetric(horizontal: Gap.xl, vertical: Gap.m),
-                    child: Text(
-                      _name.text.trim().isEmpty ? 'Your name' : _name.text.trim(),
-                      style: TextStyle(
-                        fontFamily: family,
-                        fontSize: 34,
-                        height: 1.4,
-                        color: Color(0xFF000000 | _color).withValues(alpha: _name.text.trim().isEmpty ? 0.4 : 1),
-                      ),
-                    ),
-                  ),
+        child: Row(
+          spacing: Gap.s,
+          children: [
+            for (final (i, family) in row) Expanded(key: i == _hand ? _chosen : null, child: _style(i, family)),
+          ],
+        ),
+      ),
+    Align(alignment: Alignment.centerLeft, child: _inks()),
+  ];
+
+  Widget _style(int i, String family) => Semantics(
+    button: true,
+    selected: i == _hand,
+    label: 'Style ${i + 1}',
+    excludeSemantics: true,
+    child: _Paper(
+      selected: i == _hand,
+      onTap: () => setState(() => _hand = i),
+      child: SizedBox(
+        height: 64,
+        child: Center(
+          child: FittedBox(
+            child: Padding(
+              // Some of these reach well above and below their line.
+              padding: const EdgeInsets.symmetric(horizontal: Gap.xl, vertical: Gap.m),
+              child: Text(
+                _name.text.trim().isEmpty ? 'Name' : _name.text.trim(),
+                style: TextStyle(
+                  fontFamily: family,
+                  fontSize: 34,
+                  height: 1.4,
+                  color: Color(0xFF000000 | _color).withValues(alpha: _name.text.trim().isEmpty ? 0.4 : 1),
                 ),
               ),
             ),
           ),
         ),
       ),
-    Align(alignment: Alignment.centerLeft, child: _inks()),
-  ];
+    ),
+  );
 
   List<Widget> _photographing(BuildContext context) => [
     SizedBox(
       height: 190,
       child: _Paper(
         child: _busy
-            ? const Center(child: CircularProgressIndicator(semanticsLabel: 'Finding your signature'))
+            ? const Center(child: CircularProgressIndicator(semanticsLabel: 'Finding the signature'))
             : _picture == null
             ? const Center(
                 child: Padding(
                   padding: EdgeInsets.all(Gap.xl),
                   child: Text(
-                    'Sign plain paper, take a photo, and Paddlefish lifts the ink off the page.',
+                    'Sign on plain paper and take a photo. The background is removed.',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Color(0xFF45555B)),
                   ),
@@ -418,7 +425,7 @@ class _SignatureSheetState extends State<_SignatureSheet> {
               )
             : Padding(
                 padding: const EdgeInsets.all(Gap.l),
-                child: Image.memory(_picture!.png, semanticLabel: 'Your signature'),
+                child: Image.memory(_picture!.png, semanticLabel: 'Signature'),
               ),
       ),
     ),
@@ -426,7 +433,7 @@ class _SignatureSheetState extends State<_SignatureSheet> {
     TextButton.icon(
       onPressed: _busy ? null : _pickPicture,
       icon: const Icon(Icons.image_outlined),
-      label: Text(_picture == null ? 'Choose a picture' : 'Choose another picture'),
+      label: Text(_picture == null ? 'Choose picture' : 'Choose another picture'),
     ),
   ];
 

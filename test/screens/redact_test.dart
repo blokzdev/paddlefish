@@ -57,7 +57,7 @@ void main() {
     stage.files.nextSave = '${stage.root.path}/not yet.pdf';
     await stage.tapTip('More');
     await stage.tapText('Save a copy');
-    expect(find.text('5 boxes are not redacted yet'), findsOneWidget);
+    expect(find.text('5 marked places are not redacted'), findsOneWidget);
     await stage.shot('redact_warning');
     await tester.tapAt(const Offset(200, 100));
     await stage.settle();
@@ -89,18 +89,20 @@ void main() {
     final after = viewerOf(tester).redact.picked!.boxes.single;
     expect(after.width, greaterThan(before.width + 20));
     expect(after.left, closeTo(before.left, 0.5));
-    await stage.tapText('Done');
+    await stage.tapText('Deselect');
 
     await stage.tapText('Redact');
     await stage.waitFor(find.text('Redacted 5 places'));
     await stage.shot('redact_report');
-    await stage.tapText('Keep working');
+    await stage.tapText('Continue');
 
     // One undo brings back both the text and the boxes.
     await stage.tapTip('Undo: redact');
     await stage.settle(1500);
     expect(viewerOf(tester).redact.spots, hasLength(5));
-    await stage.tapTip('Redo: redact');
+    // While reading, search has the place of redo, which waits in the menu.
+    await stage.tapTip('More');
+    await stage.tapText('Redo');
     await stage.settle(1500);
     expect(viewerOf(tester).redact.spots, isEmpty);
 
@@ -150,15 +152,15 @@ void main() {
     await stage.tapText('Redact');
     await stage.waitFor(find.text('Redacted 1 place'));
     await stage.shot('redact_leftovers');
-    await stage.tapText('Mark those too');
+    await stage.tapText('Mark these');
     await stage.settle();
     await stage.shot('redact_again');
     expect(find.textContaining('marked'), findsWidgets);
     // Being done with marking isn't being done, and leaving asks first.
     await stage.tapText('Done');
-    expect(find.textContaining('nothing is removed yet'), findsOneWidget);
+    expect(find.textContaining('marked but not redacted'), findsOneWidget);
     await stage.shot('redact_not_done');
     await stage.tapTip('Back');
-    expect(find.text('Leave without redacting?'), findsOneWidget);
+    expect(find.text('Close without redacting?'), findsOneWidget);
   });
 }
