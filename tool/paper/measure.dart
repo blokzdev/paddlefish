@@ -1,4 +1,4 @@
-/// How well findPaper does on photos whose true corners are known.
+/// How well PaperFinder does on photos whose true corners are known.
 ///
 ///     dart run tool/paper/measure.dart folder    # with truth.json: [{file, corners: [[x, y] x 4]}]
 ///
@@ -12,7 +12,7 @@ import 'dart:isolate';
 import 'dart:math';
 
 import 'package:image/image.dart' as img;
-import 'package:paddlefish/engine/paper.dart';
+import 'package:paddlefish/engine/paper_finder.dart';
 
 Future<void> main(List<String> args) async {
   final folder = args.first, every = int.parse(args.elementAtOrNull(1) ?? '1');
@@ -21,7 +21,10 @@ Future<void> main(List<String> args) async {
   const parts = 4;
   final done = (await Future.wait([
     for (var part = 0; part < parts; part++)
-      Isolate.run(() => [for (var i = part; i < photos.length; i += parts) _one(folder, photos[i])]),
+      Isolate.run(() {
+        final finder = PaperFinder(File('assets/paper/corners.net').readAsBytesSync());
+        return [for (var i = part; i < photos.length; i += parts) _one(finder, folder, photos[i])];
+      }),
   ])).expand((r) => r).toList()..sort((a, b) => a.overlap.compareTo(b.overlap));
   final groups = <String, List<_Result>>{'all': done};
   for (final r in done) {
@@ -43,9 +46,9 @@ Future<void> main(List<String> args) async {
 
 typedef _Result = ({String file, bool isSure, double overlap, int time, String found});
 
-_Result _one(String folder, Map photo) {
+_Result _one(PaperFinder finder, String folder, Map photo) {
   final image = img.decodeImage(File('$folder/${photo['file']}').readAsBytesSync())!, watch = Stopwatch()..start();
-  final seen = findPaper(image), found = seen?.corners, w = image.width - 1, h = image.height - 1;
+  final seen = finder.find(image), found = seen?.corners, w = image.width - 1, h = image.height - 1;
   final time = watch.elapsedMilliseconds;
   final truth = [for (final [num x, num y] in (photo['corners'] as List).cast<List>()) Point(x / w, y / h)];
   return (

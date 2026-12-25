@@ -34,5 +34,6 @@ void main() {
     expect(of('PDFium').map((e) => e.paragraphs.first.text), containsAll(['PDFium', 'FreeType', 'ICU', 'OpenJPEG']));
     expect(of('Android libraries and Google ML Kit').length, greaterThan(100));
     expect(of('Homemade Apple'), hasLength(1));
+    expect(of('DocAligner'), hasLength(1));
   });
 }

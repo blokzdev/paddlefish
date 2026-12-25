@@ -4,8 +4,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// The licenses of what others made, for the page that Flutter fills with those of the Dart packages. Fonts, PDFium and
-/// Android's libraries don't come as such packages. See tool/licenses.py.
+/// The licenses of what others made, for the page that Flutter fills with those of the Dart packages. Fonts, the
+/// network that finds paper, PDFium and Android's libraries don't come as such packages. See tool/licenses.py.
 void registerLicenses() => LicenseRegistry.addLicense(() async* {
   yield LicenseEntryWithLineBreaks(const [
     'Bricolage Grotesque',
@@ -22,6 +22,7 @@ void registerLicenses() => LicenseRegistry.addLicense(() async* {
   yield LicenseEntryWithLineBreaks(const [
     'Homemade Apple',
   ], await rootBundle.loadString('assets/fonts/HomemadeApple-LICENSE.txt'));
+  yield LicenseEntryWithLineBreaks(const ['DocAligner'], await rootBundle.loadString('assets/paper/LICENSE.txt'));
   yield* _packed('PDFium', 'pdfium');
   if (defaultTargetPlatform == TargetPlatform.android) yield* _packed('Android libraries and Google ML Kit', 'android');
 });
