@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'keys.dart';
 import 'sheet.dart';
+import 'feedback.dart';
 import 'tokens.dart';
 
 /// The one floating bar at the bottom of a document. Whatever the reader is doing, its tools are here.
@@ -132,16 +133,8 @@ class _Shown extends StatefulWidget {
 }
 
 class _ShownState extends State<_Shown> {
-  double _height = 0;
-
-  /// A note already on the screen would lie over the options that open where it is.
-  bool _grown(SizeChangedLayoutNotification _) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final height = Dock.height, hasGrown = height > _height + Gap.l;
-      _height = height;
-      if (hasGrown) ScaffoldMessenger.maybeOf(context)?.removeCurrentSnackBar();
-    });
+  bool _changed(SizeChangedLayoutNotification _) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? MessageRoom.yieldTo(context, Dock.height) : null);
     return true;
   }
 
@@ -149,7 +142,6 @@ class _ShownState extends State<_Shown> {
   void initState() {
     super.initState();
     _Shown._all.add(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _height = mounted ? Dock.height : 0);
   }
 
   @override
@@ -160,7 +152,7 @@ class _ShownState extends State<_Shown> {
 
   @override
   Widget build(BuildContext context) => NotificationListener<SizeChangedLayoutNotification>(
-    onNotification: _grown,
+    onNotification: _changed,
     child: SizeChangedLayoutNotifier(child: widget.child),
   );
 }

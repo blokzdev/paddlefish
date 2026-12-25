@@ -76,11 +76,7 @@ void main() {
     await startEngine();
     final real = await PdfDocument.openFile('test/fixtures/report.pdf');
     await scanOf(real, 2);
-    final stage = await Stage.open(
-      tester,
-      reader: StageReader(real),
-      nextScan: ['build/shots/engine/read-source-1.png', 'build/shots/engine/read-source-2.png'],
-    );
+    final stage = await Stage.open(tester, reader: StageReader(real), nextScan: [scannedPage(1), scannedPage(2)]);
     await stage.tapText('Create PDF');
     await stage.shot('scan_make');
     await stage.tapText('Scan paper');
@@ -123,7 +119,7 @@ void main() {
       nextScan: ['test/fixtures/report.pdf'],
       before: (folders) {
         for (final n in [1, 2]) {
-          File('build/shots/engine/read-source-$n.png').copySync('${folders.scans}/1766000000000-000$n.jpg');
+          File(scannedPage(n)).copySync('${folders.scans}/1766000000000-000$n.jpg');
         }
       },
     );
@@ -159,7 +155,7 @@ void main() {
     await scanOf(real, 2);
     final stage = await Stage.open(tester, reader: StageReader(real), nextScan: const []);
     final photos = [
-      for (final n in [1, 2]) photoOfPaper('build/shots/engine/read-source-$n.png', '${stage.root.path}/IMG_$n.jpg'),
+      for (final n in [1, 2]) photoOfPaper(scannedPage(n), '${stage.root.path}/IMG_$n.jpg'),
     ];
     final folder = Directory(stage.services.folders.photos);
     // Backing out of the camera leaves a page that says what it is for.
@@ -255,7 +251,7 @@ void main() {
     await startEngine();
     final real = await PdfDocument.openFile('test/fixtures/report.pdf');
     await scanOf(real, 2);
-    final photo = photoOfPaper('build/shots/engine/read-source-1.png', 'build/shots/engine/IMG_1.jpg');
+    final photo = photoOfPaper(scannedPage(1), tempPath('IMG_1.jpg'));
     final stage = await Stage.open(
       tester,
       size: const Size(1280, 800),
@@ -339,7 +335,7 @@ void main() {
     final real = await PdfDocument.openFile('test/fixtures/report.pdf');
     await scanOf(real, 1);
     final stage = await Stage.open(tester, size: const Size(320, 568), reader: _Unhurried(real), nextScan: const []);
-    final sharp = photoOfPaper('build/shots/engine/read-source-1.png', '${stage.root.path}/IMG_1.jpg');
+    final sharp = photoOfPaper(scannedPage(1), '${stage.root.path}/IMG_1.jpg');
     final blurred = File('${stage.root.path}/IMG_2.jpg')
       ..writeAsBytesSync(img.encodeJpg(img.gaussianBlur(img.decodeJpg(sharp.readAsBytesSync())!, radius: 14)));
     final desk = File('${stage.root.path}/IMG_3.jpg')

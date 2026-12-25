@@ -99,6 +99,13 @@ class MessageRoom extends StatelessWidget {
   /// How tall the dock was when the last message came.
   static final _dock = ValueNotifier(kDockHeight);
 
+  /// Takes a message away when the dock below it grows to [height], as it would lie over the options that open there. At
+  /// once, or it would catch taps while it fades. A dock grows over many frames, so what counts is the height it had when
+  /// the message came.
+  static void yieldTo(BuildContext context, double height) {
+    if (height > _dock.value + Gap.l) ScaffoldMessenger.maybeOf(context)?.removeCurrentSnackBar();
+  }
+
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
     valueListenable: _dock,

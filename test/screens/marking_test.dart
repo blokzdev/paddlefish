@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -214,11 +215,13 @@ void main() {
 
     // The message about two fingers makes room for the options at once, or it would catch the next tap while it fades.
     expect(find.textContaining('two fingers'), findsOneWidget);
+    // Slowly, so that the dock grows by little at a time, as on a fast screen.
+    addTearDown(() => timeDilation = 1);
+    timeDilation = 8;
     await tester.tap(find.text('Pen').last);
-    for (var i = 0; i < 3; i++) {
-      await tester.pump(const Duration(milliseconds: 16));
-    }
+    await stage.settle(900);
     expect(find.textContaining('two fingers'), findsNothing);
+    timeDilation = 1;
     await stage.settle();
     await stage.tapText('Eraser');
     await tester.tapAt(onScreen(tester, 232, 541));

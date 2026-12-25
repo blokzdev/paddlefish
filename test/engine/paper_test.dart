@@ -16,11 +16,11 @@ void main() {
   setUpAll(() async {
     await startEngine();
     await scanOf(await PdfDocument.openFile('test/fixtures/report.pdf'), 1);
-    page = 'build/shots/engine/read-source-1.png';
+    page = scannedPage(1);
   });
 
   img.Image look(List<(double, double)> on, {(int, int, int) table = (112, 78, 52)}) =>
-      img.decodeJpg(photoOfPaper(page, 'build/shots/engine/paper.jpg', on: on, table: table).readAsBytesSync())!;
+      img.decodeJpg(photoOfPaper(page, tempPath('paper.jpg'), on: on, table: table).readAsBytesSync())!;
 
   void expectAt(Corners? found, List<(double, double)> on, {double within = 0.008}) {
     expect(found, isNotNull);

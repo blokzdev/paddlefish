@@ -338,6 +338,8 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   and on some BMPs. `tiff.dart` unpacks TIFFs before handing them over. It reads no file whose colors are stored apart.
 - `dart:ui` reads photos three times as fast with far less memory, turns them upright, and on Android 9 and up reads HEIC.
   It only works outside of an isolate, and knows no TIFF.
+- Frames in tests here are coarse, so an animation takes a few big steps, on a phone many small ones. What compares one frame
+  with the one before can work in tests and never on a device. `timeDilation = 8` shows it.
 - The app's words also stand in `tool/smoke/android.py` (and in `site/play.js` those of the website's demo). An old one costs
   half an hour of CI. `tool/smoke/words.py` finds words that are gone; it can't tell when two screens share one.
 - `PaperFinder` is measured with `tool/paper/measure.dart` on photos whose corners are known. The set is SmartDoc 2015,
