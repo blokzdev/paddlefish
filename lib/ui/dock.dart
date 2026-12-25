@@ -140,7 +140,7 @@ class _ShownState extends State<_Shown> {
       if (!mounted) return;
       final height = Dock.height, hasGrown = height > _height + Gap.l;
       _height = height;
-      if (hasGrown) ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
+      if (hasGrown) ScaffoldMessenger.maybeOf(context)?.removeCurrentSnackBar();
     });
     return true;
   }
