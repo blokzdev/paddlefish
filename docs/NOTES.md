@@ -320,22 +320,26 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   and on some BMPs. `tiff.dart` unpacks TIFFs before handing them over. It reads no file whose colors are stored apart.
 - `dart:ui` reads photos three times as fast with far less memory, turns them upright, and on Android 9 and up reads HEIC.
   It only works outside of an isolate, and knows no TIFF.
-- `findPaper` is measured with `tool/paper/measure.dart` on photos whose corners are known. The set is SmartDoc 2015,
+- `PaperFinder` is measured with `tool/paper/measure.dart` on photos whose corners are known. The set is SmartDoc 2015,
   challenge 1 (CC BY 4.0, on Zenodo): videos of 30 sheets on five tables, one of them full of pens and cables. It isn't in
-  the repository. Tune on every third photo and look at the rest. When comparing photos of a table without
-  a sheet and photos filled by a sheet belong to it: a rule that finds more paper also finds more where there is none.
-- Two signs together tell whether it's paper: how strong the sides are, and how much of them is there at all. White paper
-  on a white table has faint sides, but whole ones.
+  the repository. Photos of a table without a sheet and photos filled by a sheet belong to it: a rule that finds more paper
+  also finds more where there is none.
 - The shape of a sheet can only be worked out from a photo that wasn't cropped, as the middle of the photo has to be the
   middle of what the camera saw. Test photos must not be cut out of larger ones.
 - What is see-through in a picture is black in its colors. Mind `a` when looking for ink or light.
 - Make test pictures with `convert`, but check them with Pillow: `convert` wrote a color page with one bit per color.
 - A rule tuned on one set of photos says little about others. SmartDoc has six tables and six kinds of page: 95 % there was
-  38 % on the hand-checked photos of `mapo80/DocCornerDataset` (Hugging Face, `test_reviewed`), for models too. DocAligner
-  (Apache 2.0) claims 99 % on SmartDoc, which its maker lists among the data used, and gets 70 % on the others (LCNet100,
-  4.8 MB). Such models need a margin around the photo, or they miss corners near its edge: repeat the outermost pixels, a
-  tenth of the photo on each side.
-- Two finders that work in different ways and agree are right in 98 %, far more than either is when it feels sure.
+  38 % on the hand-checked photos of `mapo80/DocCornerDataset` (Hugging Face, `test_reviewed`), for models too. Keep those
+  485 as the exam: tune on photos of its `test` part that aren't among them.
+- What helped DocAligner's network find corners, by the share of right outlines among 686 photos: 60 % as it comes, 74 %
+  with a fifth of the photo as margin (repeat the outermost pixels) and each spot taken as the middle of its upper half,
+  79 % with a second look from closer up and edges between the spots as the judge. Its best is about 87 %. Mirrored looks,
+  a trained mixture of 17 signs and lines as further candidates brought nothing. A tenth of the "true" corners are wrong.
+- A network of plain steps needs no library: `net.dart` runs 640 million multiplications in 0.15 s on one core, four times
+  slower than ONNX Runtime, which would add 15 MB per processor. `Float32x4` is only fast when nothing stores it in an
+  object, so gather numbers into blocks first. Mixtures with weights in registers (`shuffle`) were the biggest step.
+- Moving sides to the strongest edge nearby helps by a hair and hurts further away, where the edge is print. Five dots of
+  1200 is far enough.
 
 ## Names and licenses
 

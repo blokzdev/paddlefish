@@ -229,7 +229,7 @@ rest of the way, from the camera to a PDF that can be searched, kept and sent.
 - [x] Words are found on tilted, creased, dim and closely printed pages, receipts and columns. A set of photos tests it
 - [x] Words that stand close are kept apart: "pump and" was read as "pumpand", and "hose, replaced" lost its space
 - [x] Testers go the whole way with a stack of paper, and what they stumble over is mended
-- [ ] The paper is found in photos of all kinds, not only on a clear table: receipts, cards, books, busy desks. A small model
+- [x] The paper is found in photos of all kinds, not only on a clear table: receipts, cards, books, busy desks. A small model
       proposes the sheet and the edges confirm it, all on the device
 
 ## Phase 30 – Less, and clearer

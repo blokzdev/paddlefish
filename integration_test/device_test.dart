@@ -8,6 +8,7 @@ import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:ffi/ffi.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:integration_test/integration_test.dart';
@@ -20,6 +21,7 @@ import 'package:paddlefish/core/services.dart';
 import 'package:paddlefish/core/settings.dart';
 import 'package:paddlefish/engine/engine.dart';
 import 'package:paddlefish/engine/paper.dart';
+import 'package:paddlefish/engine/paper_finder.dart';
 import 'package:paddlefish/engine/pictures.dart';
 import 'package:paddlefish/engine/windows_print.dart';
 import 'package:paddlefish/features/scan/scan_reader.dart';
@@ -145,9 +147,10 @@ void main() {
 
   testWidgets('finds the words on creased, dim, slanted and closely printed paper', (tester) async {
     await tester.runAsync(() async {
+      final finder = PaperFinder(Uint8List.sublistView(await rootBundle.load('assets/paper/corners.net')));
       final poor = <String>[];
       for (final paper in papers) {
-        final photo = await paper.photograph(), sheet = findPaper(photo), isSure = sheet?.isSure ?? false;
+        final photo = await paper.photograph(), sheet = finder.find(photo), isSure = sheet?.isSure ?? false;
         if (!isSure) poor.add('${paper.name}: no paper was found');
         final flat = flatten(photo, isSure ? sheet!.corners : wholePhoto), path = services.folders.workFile();
         await services.engine.fromPictures([

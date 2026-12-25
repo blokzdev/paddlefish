@@ -12,6 +12,7 @@ import '../../core/files.dart';
 import '../../core/services.dart';
 import '../../engine/native.dart' show EngineException, dropFile;
 import '../../engine/paper.dart';
+import '../../engine/paper_finder.dart';
 import '../../engine/pictures.dart';
 import '../../ui/dock.dart';
 import '../../ui/feedback.dart';
@@ -53,6 +54,9 @@ class _PaperPageState extends State<PaperPage> {
 
   /// One photo at a time: each takes a lot of memory.
   Future<void> _work = Future.value();
+
+  /// What finds the paper.
+  late final _network = rootBundle.load('assets/paper/corners.net').then(Uint8List.sublistView);
 
   Sheet? get _sheet => _sheets.elementAtOrNull(_shown);
 
@@ -170,7 +174,7 @@ class _PaperPageState extends State<PaperPage> {
           throw EngineException("${sheet.name ?? 'The photo'} can't be read. It was left out.");
         }
         final path = _services.folders.workFile('jpg');
-        final made = await _flat(photo, corners, clean: clean, to: path);
+        final made = await _flat(photo, corners, await _network, clean: clean, to: path);
         if (!isWanted()) return;
         _change(() {
           sheet
@@ -638,11 +642,12 @@ class _CloseLookState extends State<_CloseLook> {
 /// isn't certain, as cutting off words would be worse. A blurred page isn't made white at first, which would wipe it out.
 Future<({Corners at, Corners? found, bool isSure, bool isBlurred, bool isClean})> _flat(
   img.Image photo,
-  Corners? corners, {
+  Corners? corners,
+  Uint8List network, {
   required bool clean,
   required String to,
 }) => Isolate.run(() {
-  final found = corners == null ? findPaper(photo) : null, isSure = found?.isSure ?? false;
+  final found = corners == null ? PaperFinder(network).find(photo) : null, isSure = found?.isSure ?? false;
   final at = corners ?? (isSure ? found!.corners : wholePhoto);
   final page = flatten(photo, at, clean: false), isBlurred = looksBlurred(page);
   final isClean = clean && !(corners == null && isBlurred);
