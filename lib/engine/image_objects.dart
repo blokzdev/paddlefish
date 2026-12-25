@@ -19,7 +19,7 @@ FPDF_PAGEOBJECT newImageObject(FPDF_DOCUMENT doc, FPDF_PAGE page, Uint8List byte
   final decoded = img.decodeImage(bytes);
   if (decoded == null) {
     pdf.FPDFPageObj_Destroy(object);
-    throw const EngineException("That image is in a format Paddlefish can't read.");
+    throw const EngineException('This picture format is not supported.');
   }
   final rgba = img.bakeOrientation(decoded).convert(numChannels: 4);
   final w = rgba.width, h = rgba.height;
@@ -28,7 +28,7 @@ FPDF_PAGEOBJECT newImageObject(FPDF_DOCUMENT doc, FPDF_PAGE page, Uint8List byte
   final bitmap = pdf.FPDFBitmap_CreateEx(w, h, FPDFBitmap_BGRA, buffer.cast(), w * 4);
   try {
     if (pdf.FPDFImageObj_SetBitmap(pages, 1, object, bitmap) == 0) {
-      throw const EngineException('That image could not be added.');
+      throw const EngineException('The picture could not be added.');
     }
   } finally {
     pdf.FPDFBitmap_Destroy(bitmap);
@@ -136,7 +136,7 @@ PdfData pictureData(PlainPdf file, Uint8List bytes) {
     }
   }
   final decoded = img.decodeImage(bytes);
-  if (decoded == null) throw const EngineException("That image is in a format Paddlefish can't read.");
+  if (decoded == null) throw const EngineException('This picture format is not supported.');
   final image = img.bakeOrientation(decoded).convert(format: img.Format.uint8, numChannels: 4);
   final w = image.width, h = image.height;
   final pixels = image.getBytes(order: img.ChannelOrder.rgba), colors = Uint8List(w * h * 3), alpha = Uint8List(w * h);

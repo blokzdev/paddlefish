@@ -37,6 +37,8 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 - To screen readers it gives a page line by line, and its links without a name. `SpokenLayer` says it better, so what it
   says itself is left out (`ExcludeSemantics` around it).
 - With a key handler of its own it is an invisible stop for Tab. The app handles all keys, and switches that off.
+- A stand-in for a page has to extend `PdfPage` and implement `PdfPageSearchTextSource`, `PdfPageCancelableTextSource` and
+  `PdfPageStructTreeSource`. The package's own (`PdfPageProxy`, `PdfPageRotated`) are not exported.
 
 ## PDFium
 
@@ -51,6 +53,8 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 - It redraws the copies of a form field only on pages that are open. Open every page that shows one while filling it in.
 - It won't fill a read-only field or let go of a chosen round button. Take the flag off, make the change, put it back.
 - It draws form fields after all other annotations, so a field with a background hides any mark on it.
+- Its dark mode recolors what belongs to the page itself. Marks and form fields keep their colors: a signature vanishes, and
+  a highlight lights up. `NightDocument` puts that right.
 - A form's fields are drawn twice over: by the form filler from the answer, which is what the app shows, and from the look
   stored in the file, which is what flattening uses. Programs that fill in forms often leave the stored one old or empty.
   `flattenPages` has the form filler renew it first.
@@ -79,6 +83,10 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   pages are lifted first, which can be taken back, and that turns into scrolling only once everything rests (`Lift`).
   Scrolling at once goes too far, and the second tap of a double tap lands on something else.
 - `find.semantics.byLabel` finds several nodes. `isSemantics` wants one of them: `.evaluate().single`.
+- Never let a widget come and go around a whole screen (`isNight ? Theme(child: x) : x`). Everything below is built anew:
+  positions are lost, and the tree for screen readers trips over keys that moved ("identical(childRenderObject,
+  parentRenderObject)"). Always wrap, and change what is passed in.
+- A message that was said on a page may outlive it, and its `ScaffoldMessenger` too. Ask `mounted` before touching it.
 
 ## Test documents
 
@@ -109,6 +117,10 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 - `ViewerModel` has a method called `print`. To trace something in it, use `debugPrint`.
 - A program that a test starts has to be listened to until it ends. `process.stdout.first` stops listening after the first
   words, and the next ones end the program with "Broken pipe": here it let go of a lock, but only on a busy machine.
+- Files in `test/engine` that run at the same time in one folder share the pictures in `build/shots/engine`. A picture that is
+  empty or missing there is one test reading what another is still writing. Run them one after the other, or in a copy.
+- A test that waits for a text to be gone passes forever once that text is worded differently. After changing words, look
+  for `findsNothing` as well.
 
 ## Trying the app
 
@@ -198,6 +210,8 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   1.6 s and uses 73 MB, 86 with a document; Windows starts in 0.7 s and uses about 190 MB.
 - Look at the pictures too (`pictures-android`, `pictures-windows`). The Windows machine has a screen of 1024 × 768, and
   that is how we saw that our window was larger than a small laptop's screen. The script checks that now.
+- An emulator can hang while it starts (a load above 100, minutes later still). Nothing of ours has run by then. The script
+  starts it once more, and only then: whatever goes wrong afterwards is a reason to look.
 
 ## Windows
 
@@ -295,6 +309,10 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
 - Scanners write their hidden text in odd ways: a space of its own after each word, a word in two pieces, lines that run
   past the paper, and (an Epson, `indirect-rotation.pdf` of PyMuPDF) up to three quarters of the words beside their ink.
   `hasSlipped` counts how many lie on bare paper: 19% or more there, at most 3% in every other file.
+- The words behind a scan are where the program that read it guessed. Boxes around them left tops of letters, or a whole last
+  digit, in sight. `LetterCover` follows the ink: letters of one word stand closer than 14 % of its height, and a thin 1 is
+  only told apart from the next word by how wide the word should be. Whether words run up the page is told by their
+  letters, not by the shape of the box, which is as good as square around "12".
 - PDFium's flattening takes a page at its word: it ignores a page size stated once for all pages, honors a crop larger
   than the paper, and ticks a box whose state isn't stated. `_stateSize` and `flattenPages` settle all three first.
 - `FPDF_RenderPageBitmap` never draws the fields of a form, whatever flags it gets. That takes `FPDF_FFLDraw`, and Android's
@@ -320,10 +338,16 @@ one is for quirks. Add a line whenever something costs more than a few minutes. 
   and on some BMPs. `tiff.dart` unpacks TIFFs before handing them over. It reads no file whose colors are stored apart.
 - `dart:ui` reads photos three times as fast with far less memory, turns them upright, and on Android 9 and up reads HEIC.
   It only works outside of an isolate, and knows no TIFF.
+- Frames in tests here are coarse, so an animation takes a few big steps, on a phone many small ones. What compares one frame
+  with the one before can work in tests and never on a device. `timeDilation = 8` shows it.
+- The app's words also stand in `tool/smoke/android.py` (and in `site/play.js` those of the website's demo). An old one costs
+  half an hour of CI. `tool/smoke/words.py` finds words that are gone; it can't tell when two screens share one.
 - `PaperFinder` is measured with `tool/paper/measure.dart` on photos whose corners are known. The set is SmartDoc 2015,
   challenge 1 (CC BY 4.0, on Zenodo): videos of 30 sheets on five tables, one of them full of pens and cables. It isn't in
   the repository. Photos of a table without a sheet and photos filled by a sheet belong to it: a rule that finds more paper
   also finds more where there is none.
+- Where paper fills the photo, its writing looks like a sheet. An unsure guess is dropped if the color is the same on both
+  sides of one of its edges (`_goesOn`). Measured: 25 of 30 wrong guesses go, and 1 good one of 6 on difficult photos.
 - The shape of a sheet can only be worked out from a photo that wasn't cropped, as the middle of the photo has to be the
   middle of what the camera saw. Test photos must not be cut out of larger ones.
 - What is see-through in a picture is black in its colors. Mind `a` when looking for ink or light.

@@ -13,7 +13,7 @@ void main() {
     'text on the page': (
       'report',
       (stage) async {
-        await stage.tapText('Mark up');
+        await stage.tapText('Annotate');
         await stage.tapText('Text');
         await stage.tester.tapAt(spot);
       },
@@ -21,15 +21,16 @@ void main() {
     'an answer to a question': (
       'report',
       (stage) async {
-        await stage.tapText('Mark up');
+        await stage.tapText('Annotate');
         await stage.tapText('Text');
+        await stage.tapText('Style');
         await stage.tapText('12');
       },
     ),
     'a comment': (
       'report',
       (stage) async {
-        await stage.tapText('Mark up');
+        await stage.tapText('Annotate');
         await stage.tapText('Comment');
         await stage.tester.tapAt(spot);
       },
@@ -65,7 +66,7 @@ void main() {
       'claim',
       (stage) async {
         await stage.tapText('Fill & sign');
-        await stage.tapText('Fields');
+        await stage.tapText('Next field');
         for (var i = 0; i < 3; i++) {
           await stage.tapTip('Next field');
         }

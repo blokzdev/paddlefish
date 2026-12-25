@@ -154,10 +154,10 @@ class _ViewerSearchBarState extends State<ViewerSearchBar> {
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: Gap.m),
-                      child: Text("Words on the scanned pages can't be found yet.", style: context.text.bodyMedium),
+                      child: Text('Scanned pages are not searchable yet.', style: context.text.bodyMedium),
                     ),
                   ),
-                  TextButton(onPressed: _readScans, child: const Text('Read them')),
+                  TextButton(onPressed: _readScans, child: const Text('Recognize text')),
                 ],
               ),
             ),

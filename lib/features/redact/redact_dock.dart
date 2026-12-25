@@ -23,7 +23,7 @@ class RedactDock extends StatelessWidget {
     return Dock(
       id: 'redact',
       onDone: () => _done(context, viewer),
-      above: marked == 0 ? _Hint(model.tool, isReading: viewer.reader.isReading(viewer.page)) : _Marked(viewer),
+      above: marked == 0 ? DockHint(_hint(viewer)) : _Marked(viewer),
       children: [
         DockButton(icon: Icons.manage_search_rounded, label: 'Find', onPressed: () => showFind(context, viewer)),
         DockButton(
@@ -41,11 +41,17 @@ class RedactDock extends StatelessWidget {
         DockButton(
           icon: Icons.insert_drive_file_outlined,
           label: 'Page',
-          name: model.wholePage(viewer.page) == null ? 'Mark the whole page' : 'Take the page off',
-          onPressed: () => model.toggleWhole(viewer.page),
+          name: model.wholePage(viewer.moves.largest) == null ? 'Mark the whole page' : 'Unmark the page',
+          onPressed: () => model.toggleWhole(viewer.moves.largest),
         ),
       ],
     );
+  }
+
+  static String _hint(ViewerModel viewer) {
+    if (viewer.redact.tool == RedactTool.area) return 'Drag to mark an area';
+    if (viewer.reader.isReading(viewer.page)) return 'Recognizing the text on this page…';
+    return '$tap a word, or ${hasKeyboard ? 'drag' : 'swipe'} over several, to mark it';
   }
 
   /// What can be done with one box.
@@ -53,19 +59,19 @@ class RedactDock extends StatelessWidget {
     final model = viewer.redact;
     return Dock(
       id: 'redact-picked',
-      onDone: () => model.pick(null),
+      onClose: () => model.pick(null),
       children: [
         if (!spot.isBox)
           DockButton(
             icon: Icons.done_all_rounded,
-            label: 'Everywhere',
+            label: 'Mark all',
             name: 'Mark these words everywhere',
             onPressed: () => _markEverywhere(context, model, spot),
           )
         else if (viewer.session.pageCount > 1)
           DockButton(
             icon: Icons.copy_all_rounded,
-            label: 'Every page',
+            label: 'All pages',
             name: 'Mark this place on every page',
             onPressed: () {
               model.onEveryPage(spot);
@@ -73,10 +79,10 @@ class RedactDock extends StatelessWidget {
             },
           ),
         DockButton(
-          icon: Icons.close_rounded,
-          label: 'Take off',
+          icon: Icons.remove_circle_outline_rounded,
+          label: 'Unmark',
           keys: 'Delete',
-          name: 'Take the box off',
+          name: 'Unmark this place',
           onPressed: () => model.remove(spot),
         ),
       ],
@@ -90,8 +96,8 @@ class RedactDock extends StatelessWidget {
     say(
       context,
       others.isEmpty
-          ? 'Nowhere else in this document'
-          : 'Marked in ${count(others.length, 'more place')}. The same person or thing may also go by another name.',
+          ? 'No other occurrences'
+          : 'Marked in ${count(others.length, 'more place')}. Check for other spellings.',
     );
   }
 
@@ -101,30 +107,11 @@ class RedactDock extends StatelessWidget {
     if (marked == 0) return;
     say(
       stays,
-      '${count(marked, 'place is', 'places are')} marked, but nothing is removed yet.',
+      '${count(marked, 'place is', 'places are')} marked but not redacted.',
       action: 'Redact',
       onAction: () => applyRedactions(stays, viewer),
     );
   }
-}
-
-class _Hint extends StatelessWidget {
-  const _Hint(this.tool, {required this.isReading});
-  final RedactTool tool;
-  final bool isReading;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: Gap.l, vertical: Gap.m),
-    child: Text(
-      tool == RedactTool.text && isReading
-          ? 'Reading the words on this page…'
-          : tool == RedactTool.text
-          ? '${hasKeyboard ? 'Click' : 'Tap'} a word, or ${hasKeyboard ? 'drag' : 'swipe'} over more, to mark it.'
-          : 'Drag a box over anything to mark it.',
-      style: context.text.bodyMedium,
-    ),
-  );
 }
 
 /// How much is marked, and the button that everything here leads to.
@@ -169,7 +156,7 @@ Future<bool> applyRedactions(BuildContext context, ViewerModel viewer) async {
   context = Navigator.of(context).context;
   ScaffoldMessenger.of(context).hideCurrentSnackBar();
   final boxes = viewer.redact.spots.length;
-  final report = await attemptSlowly(context, 'Removing for good', viewer.redact.apply);
+  final report = await attemptSlowly(context, 'Redacting', viewer.redact.apply);
   if (report == null) return false;
   viewer.enter(ViewerMode.read);
   if (context.mounted) await _showReport(context, viewer, report, boxes);
@@ -180,75 +167,48 @@ Future<bool> applyRedactions(BuildContext context, ViewerModel viewer) async {
 Future<void> removeHiddenDetails(BuildContext context, ViewerModel viewer) async {
   final report = await attemptSlowly(
     context,
-    'Removing hidden details',
-    () => viewer.session.redact(const Redaction({}), label: 'Remove hidden details'),
+    'Removing hidden data',
+    () => viewer.session.redact(const Redaction({}), label: 'Remove hidden data'),
   );
   if (report == null || !context.mounted) return;
-  if (report.attachments > 0 || report.trimmed.isNotEmpty || report.pictured.isNotEmpty) {
+  if (report.attachments > 0 || report.links > 0 || report.trimmed.isNotEmpty || report.pictured.isNotEmpty) {
     return _showReport(context, viewer, report, 0);
   }
-  viewer.sayDone(context, 'Hidden details removed. Save to finish.');
+  viewer.sayDone(context, 'Hidden data removed. Save to finish.');
 }
 
 /// Says what is gone after redacting [boxes] places, or only removing hidden details.
 Future<void> _showReport(BuildContext context, ViewerModel viewer, RedactionReport report, int boxes) {
   final pages = report.pictured, elsewhere = report.elsewhere, trimmed = report.trimmed;
   final painted = report.painted.length, onPictures = report.painted.toSet().toList(), unsearched = report.unsearched;
+  final also = [
+    'Author, dates and other document data.',
+    if (report.attachments > 0) '${count(report.attachments, 'attached file')}.',
+    if (report.links > 0) '${count(report.links, 'link')} with a redacted word in the address.',
+    if (trimmed.isNotEmpty) 'Content outside the visible area of ${_pages(trimmed)}.',
+  ].join(' ');
   return showSheet<void>(
     context,
     builder: (sheet) => SheetBody(
-      title: boxes == 0 ? 'Hidden details removed' : 'Redacted ${count(boxes, 'place')}',
-      children: [
-        if (boxes > painted)
-          _Line(
-            Icons.verified_outlined,
-            'Checked',
-            'Paddlefish read the document again and found no text left under the boxes.',
-            color: sheet.palette.good,
-          ),
-        // Nothing here may look settled that only the reader can judge.
-        if (painted > 0)
-          _Line(
-            Icons.visibility_outlined,
-            'Take a look at ${_pages(onPictures)}',
-            '${painted == 1 ? 'One box covers' : '$painted boxes cover'} part of a picture. That part is gone for good, '
-                'but only you can see whether it was enough.',
-            color: sheet.palette.roeText,
-          ),
-        if (unsearched.isNotEmpty)
-          _Line(
-            Icons.image_search_rounded,
-            "Pictures weren't searched",
-            'Make sure that what you removed is not in a picture on ${_pages(unsearched)} as well.',
-            color: sheet.palette.roeText,
-          ),
-        _Line(
-          Icons.info_outline_rounded,
-          boxes == 0 ? 'About the file' : 'Hidden details removed too',
-          report.attachments == 0
-              ? 'Author, dates and other things the file said about itself.'
-              : 'Author, dates, and ${count(report.attachments, 'attached file')}.',
+      title: boxes == 0 ? 'Hidden data removed' : 'Redacted ${count(boxes, 'place')}',
+      // In sight however long the report is, as nothing is saved yet.
+      footer: FooterRow(
+        aside: TextButton(onPressed: () => Navigator.pop(sheet), child: const Text('Close')),
+        child: FilledButton(
+          onPressed: () {
+            Navigator.pop(sheet);
+            viewer.saveCopy(context);
+          },
+          child: Text(boxes == 0 ? 'Save a copy' : 'Save a redacted copy', textAlign: TextAlign.center),
         ),
-        if (trimmed.isNotEmpty)
-          _Line(
-            Icons.crop_rounded,
-            'Beyond the edges',
-            'Whatever was cropped off or hidden outside ${_pages(trimmed)}.',
-          ),
-        if (pages.isNotEmpty)
-          _Line(
-            Icons.image_outlined,
-            pages.length == 1 ? 'Page ${pages.single} is now a picture' : '${_cap(_pages(pages))} are now pictures',
-            'Parts could not be removed one by one. They look the same, but their text can no longer be selected.',
-          ),
+      ),
+      children: [
+        // What only the reader can judge comes first, and never looks settled.
         if (elsewhere.isNotEmpty) ...[
           _Line(
             Icons.error_outline_rounded,
-            elsewhere.length == 1 ? 'Some of it appears elsewhere' : '${elsewhere.length} things appear elsewhere',
-            elsewhere.entries
-                .take(4)
-                .map((e) => '"${e.key}" on page ${e.value.take(5).join(', ')}${e.value.length > 5 ? ' and more' : ''}')
-                .join('\n'),
+            'Also found elsewhere',
+            elsewhere.entries.take(4).map((e) => '"${e.key}" on ${_pages(e.value)}').join('\n'),
             color: sheet.palette.roeText,
           ),
           Padding(
@@ -263,21 +223,43 @@ Future<void> _showReport(BuildContext context, ViewerModel viewer, RedactionRepo
                   }
                   viewer.enter(ViewerMode.redact);
                 },
-                child: const Text('Mark those too'),
+                child: const Text('Mark these'),
               ),
             ),
           ),
         ],
-        const SizedBox(height: Gap.m),
-        FilledButton(
-          onPressed: () {
-            Navigator.pop(sheet);
-            viewer.saveCopy(context);
-          },
-          child: Text(boxes == 0 ? 'Save a copy' : 'Save a redacted copy'),
-        ),
-        const SizedBox(height: Gap.s),
-        TextButton(onPressed: () => Navigator.pop(sheet), child: const Text('Keep working')),
+        if (painted > 0)
+          _Line(
+            Icons.visibility_outlined,
+            'Check ${_pages(onPictures)}',
+            painted == 1
+                ? 'Part of a picture was removed. Make sure that nothing remains beside it.'
+                : 'Parts of $painted pictures were removed. Make sure that nothing remains beside them.',
+            color: sheet.palette.roeText,
+          ),
+        if (unsearched.isNotEmpty)
+          _Line(
+            Icons.image_search_rounded,
+            'Pictures and drawings were not searched',
+            'Make sure that the redacted content does not appear in them on ${_pages(unsearched)}.',
+            color: sheet.palette.roeText,
+          ),
+        if (boxes > painted)
+          _Line(
+            Icons.verified_outlined,
+            'Verified',
+            'No text remains in the redacted places.',
+            color: sheet.palette.good,
+          ),
+        _Line(Icons.info_outline_rounded, boxes == 0 ? 'Removed' : 'Also removed', also),
+        if (pages.isNotEmpty)
+          _Line(
+            Icons.image_outlined,
+            pages.length == 1
+                ? 'Page ${pages.single} was converted to a picture'
+                : '${_cap(_pages(pages))} were converted to pictures',
+            'The text of a picture cannot be selected or searched.',
+          ),
       ],
     ),
   );

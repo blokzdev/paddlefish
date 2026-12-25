@@ -7,56 +7,52 @@ import '../../ui/tokens.dart';
 const _shortcuts = {
   'Documents': {
     'Open a PDF': 'Ctrl O',
-    'Make a PDF': 'Ctrl N',
+    'Create PDF': 'Ctrl N',
     'Save': 'Ctrl S',
     'Save a copy': 'Ctrl Shift S',
     'Print': 'Ctrl P',
     'Close the document': 'Ctrl W',
   },
-  'Getting around': {
+  'Navigation': {
     'Next and previous screen': 'Space, Shift Space',
     'Next and previous page': 'Ctrl PgDn, Ctrl PgUp',
     'First and last page': 'Home, End',
-    'Go to a page': 'Ctrl G',
-    'Back to where you were': 'Alt ←',
+    'Go to page': 'Ctrl G',
+    'Previous view': 'Alt ←',
     'Search': 'Ctrl F',
     'Next and previous match': 'F3, Shift F3',
-    'Bookmark this page': 'Ctrl B',
-    'What can be done here': 'Shift F10',
+    'Add bookmark': 'Ctrl B',
+    'Open context menu': 'Shift F10',
+    'Switch between page and toolbars': 'F6',
   },
-  'Size': {
-    'Zoom in and out': 'Ctrl +, Ctrl −',
-    'Fit whole page': 'Ctrl 0',
-    'Actual size': 'Ctrl 1',
-    'Fit to width': 'Ctrl 2',
-  },
-  'Changes': {
+  'Zoom': {'Zoom in and out': 'Ctrl +, Ctrl −', 'Fit page': 'Ctrl 0', 'Actual size': 'Ctrl 1', 'Fit width': 'Ctrl 2'},
+  'Editing': {
     'Undo': 'Ctrl Z',
     'Redo': 'Ctrl Y',
-    'Copy words or a mark': 'Ctrl C',
-    'Paste a mark': 'Ctrl V',
-    'Move a mark': 'Arrows',
-    'Move it further': 'Shift and arrows',
-    'Delete a mark': 'Delete',
+    'Copy text or annotation': 'Ctrl C',
+    'Paste annotation': 'Ctrl V',
+    'Move annotation': 'Arrows',
+    'Move further': 'Shift and arrows',
+    'Delete annotation': 'Delete',
   },
   'Edit text and pictures': {
-    'Pick several': 'Shift click',
+    'Select several': 'Shift click',
     'Next and previous text': 'Tab, Shift Tab',
-    'Type into picked text': 'Enter',
+    'Edit selected text': 'Enter',
     'Bold and italic': 'Ctrl B, Ctrl I',
-    'Done typing': 'Esc',
-    'Move what is picked': 'Arrows',
+    'Finish typing': 'Esc',
+    'Move selection': 'Arrows',
   },
   'Organize pages': {
-    'Get around': 'Arrows, Home, End',
-    'Pick a page': 'Space',
-    'Pick a range': 'Shift and arrows, Shift click',
-    'Pick all': 'Ctrl A',
+    'Move between pages': 'Arrows, Home, End',
+    'Select a page': 'Space',
+    'Select a range': 'Shift and arrows, Shift click',
+    'Select all': 'Ctrl A',
     'Rotate right and left': 'Ctrl R, Ctrl Shift R',
     'Done': 'Ctrl S',
     'Delete': 'Delete',
   },
-  'Forms': {'Next and previous field': 'Tab, Shift Tab', 'Check, choose or sign': 'Space', 'Done with a field': 'Esc'},
+  'Forms': {'Next and previous field': 'Tab, Shift Tab', 'Check, choose or sign': 'Space', 'Leave a field': 'Esc'},
 };
 
 Future<void> showShortcuts(BuildContext context) => showSheet<void>(
@@ -71,7 +67,7 @@ Future<void> showShortcuts(BuildContext context) => showSheet<void>(
             for (final MapEntry(key: group, value: keys) in _shortcuts.entries) ...[
               Padding(
                 padding: EdgeInsets.only(top: group == _shortcuts.keys.first ? 0 : Gap.l, bottom: Gap.xs),
-                child: Text(group, style: context.text.labelMedium!.copyWith(color: context.colors.primary)),
+                child: GroupTitle(group),
               ),
               for (final MapEntry(key: does, value: keys) in keys.entries)
                 Padding(

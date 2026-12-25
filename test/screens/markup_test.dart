@@ -36,7 +36,7 @@ void main() {
     final stage = await Stage.open(tester);
     final path = stage.fixture('report', as: 'Riverside survey report');
     await stage.openDocument(path);
-    await stage.tapText('Mark up');
+    await stage.tapText('Annotate');
     await stage.shot('markup');
 
     await stage.tapText('Highlight');
@@ -79,10 +79,10 @@ void main() {
     await stage.shot('markup_moved');
     await tester.tap(find.byTooltip('Undo: move'));
     await stage.settle();
-    await stage.tapText('Done');
+    await stage.tapText('Deselect');
 
     await stage.tapText('Contents');
-    await stage.tapText('Marks');
+    await stage.tapText('Annotations');
     await stage.settle();
     await stage.shot('markup_list');
     expect(find.text('Ask Maya about this'), findsOneWidget);
@@ -108,14 +108,14 @@ void main() {
     final stage = await Stage.open(tester, theme: ThemeMode.dark);
     final path = stage.fixture('report', as: 'Contract');
     await stage.openDocument(path);
-    await stage.tapText('Mark up');
+    await stage.tapText('Annotate');
     await stage.tapText('Insert');
     await stage.tapText('Stamp');
     await stage.shot('markup_stamps');
     await stage.tap(find.bySemanticsLabel('Approved'));
     await stage.settle();
     await stage.shot('markup_stamped');
-    await stage.tapText('Done');
+    await stage.tapText('Deselect');
 
     final photo = File('${stage.root.path}/photo.jpg')
       ..writeAsBytesSync(
@@ -132,19 +132,19 @@ void main() {
 
     await stage.tapText('Draw');
     await stage.tapText('Eraser');
-    // Pictures are never brushed away. A tap picks them, and Done goes back to the eraser.
+    // Pictures are never brushed away. A tap picks them, and letting go of one goes back to the eraser.
     await drag(stage, const [Offset(120, 300), Offset(200, 330), Offset(280, 350)]);
     expect(find.byTooltip('Undo: delete picture'), findsOneWidget);
     await tester.tapAt(const Offset(197, 337));
     await stage.settle();
     expect(find.text('Duplicate'), findsOneWidget);
     await stage.tap(find.byTooltip('Undo: delete picture'));
-    await stage.tapText('Done');
+    await stage.tapText('Deselect');
     expect(find.text('Eraser'), findsWidgets);
 
     await stage.tapText('Done');
     await stage.tapTip('Back');
-    expect(find.text('Save your changes?'), findsOneWidget);
+    expect(find.text('Save changes?'), findsOneWidget);
     await stage.shot('leave_dark');
     await stage.tapText('Save');
     await stage.settle(1500);
@@ -157,11 +157,12 @@ void main() {
   testWidgets('a filled shape over words offers to redact them instead', (tester) async {
     final stage = await Stage.open(tester);
     await stage.openDocument(stage.fixture('report', as: 'Letter'));
-    await stage.tapText('Mark up');
+    await stage.tapText('Annotate');
     await stage.tapText('Shapes');
+    await stage.tapText('Adjust');
     await stage.tap(find.byType(Switch));
     await drag(stage, const [Offset(80, 160), Offset(160, 180), Offset(240, 200)]);
-    expect(find.textContaining('still in the file'), findsOneWidget);
+    expect(find.textContaining('covered, not removed'), findsOneWidget);
     await stage.shot('markup_cover');
     await stage.tapText('Redact');
     await stage.settle();
@@ -180,7 +181,7 @@ void main() {
       },
     );
     await stage.shot('recovered');
-    await stage.tapText('Continue');
+    await stage.tapText('Restore');
     await stage.waitFor(find.text('Save'));
     expect(find.text('Field notes'), findsOneWidget);
     // Going to another app and back keeps a copy, which must not outlive a change of mind.
@@ -197,8 +198,8 @@ void main() {
     await stage.settle(1500);
     expect(Directory(stage.services.folders.recovery).listSync(), isNotEmpty);
     await stage.tapTip('Back');
-    await stage.tapText("Don't save");
-    expect(find.text('Continue'), findsNothing);
+    await stage.tapText('Discard changes');
+    expect(find.text('Restore'), findsNothing);
     expect(Directory(stage.services.folders.recovery).listSync(), isEmpty);
   });
 
@@ -206,7 +207,7 @@ void main() {
   testWidgets('a pen writes with the hand resting on the page, and its other end rubs out', (tester) async {
     final stage = await Stage.open(tester, size: const Size(900, 1000));
     await stage.openDocument(stage.fixture('report'));
-    await stage.tapText('Mark up');
+    await stage.tapText('Annotate');
     await stage.tapText('Draw');
     final model = viewerOf(tester).markup, pdf = viewerOf(tester).pdf;
     int lines() => model.session.marksOn(1).fold(0, (n, m) => n + m.strokes.length);

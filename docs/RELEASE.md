@@ -32,6 +32,8 @@ changed or taken back afterwards: people have it, and its number is used up.
 2. Say what's new in `docs/CHANGES.md`, in 500 characters, in words of the people who use it.
 3. Read `docs/STORE.md` and `store/translations.txt` against what's new, and raise the version in `STORE.md`. The build
    stops without that.
+   Then `python3 tool/guide_names.py`: it lists buttons that the website's guides name and the app no longer has. What the
+   website and `docs/PRIVACY.md` say about new things goes in with this last change, since merging publishes it.
 4. Merge into `main`, and wait until its own run is green.
 
 **Publish**

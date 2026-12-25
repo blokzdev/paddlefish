@@ -66,7 +66,7 @@ Future<void> finishPdf(String path, {String? password, bool tight = false, bool 
   try {
     await Isolate.run(() {
       final pdf = PlainPdf.parse(File(path).readAsBytesSync());
-      if (pdf.trailer.containsKey('/Encrypt')) throw const EngineException('This document is locked already.');
+      if (pdf.trailer.containsKey('/Encrypt')) throw const EngineException('This document already has a password.');
       if (oneForm) {
         keepOneForm(pdf);
         pdf.dropUnused();
@@ -87,7 +87,7 @@ void _compare((String path, String made, String? password) m) {
   final (path, made, password) = m;
   final before = withFile(path, pdf.FPDF_GetPageCount),
       after = withFile(made, password: password, pdf.FPDF_GetPageCount);
-  if (before != after) throw const EngineException('This document could not be processed. Nothing was changed.');
+  if (before != after) throw const EngineException('This document could not be processed. No changes were made.');
 }
 
 final _random = Random.secure();

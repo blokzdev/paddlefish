@@ -109,7 +109,7 @@ class EditReport {
 }
 
 class _TooOdd extends EngineException {
-  const _TooOdd() : super("This part of the page is built in a way Paddlefish can't change yet. Nothing was changed.");
+  const _TooOdd() : super('This part of the page cannot be edited. No changes were made.');
 }
 
 const _still = Matrix(1, 0, 0, 1, 0, 0);
@@ -456,9 +456,7 @@ class _Editor {
     if (block == null || !code.hasText) throw const CannotFollow();
     final change = edit.look ?? was.look, text = (edit.text ?? was.text).replaceAll('\r\n', '\n').trimRight();
     if (text != was.text && text.isNotEmpty && !block.canType) {
-      throw const EngineException(
-        "Some of these letters can't be read from the document, so this text can't be changed.",
-      );
+      throw const EngineException('This text cannot be edited, because some of its characters cannot be read.');
     }
 
     // What there is now.
@@ -587,11 +585,11 @@ class _Editor {
       }
     }
     if (needsShaping(rune)) {
-      throw const EngineException("Paddlefish can't write this script into a page yet. Nothing was changed.");
+      throw const EngineException('This script is not supported. No changes were made.');
     }
     final Typeface type = ink.look.type;
     final face = FontShelf.instance.covering(rune, fonts.face(type, bold: ink.look.bold, italic: ink.look.italic));
-    if (face == null) throw EngineException('No font on this device has the letter "$text". Nothing was changed.');
+    if (face == null) throw EngineException('No font on this device contains "$text". No changes were made.');
     return _Glyph(ink, face.advance(rune) * ink.look.size, face: face.path, rune: rune);
   }
 
@@ -1124,7 +1122,7 @@ class _Editor {
     final block = edit.block, sheet = _scans[scan.picture] ??= _openScan(scan.picture);
     final text = (edit.text ?? block.text).replaceAll('\r\n', '\n').trimRight(), look = edit.look ?? block.look;
     if (text != block.text && text.isNotEmpty && !block.canType) {
-      throw const EngineException("Some of these letters can't be read, so this text can't be changed.");
+      throw const EngineException('This text cannot be edited, because some of its characters cannot be read.');
     }
     final words = text.isEmpty
         ? const <PlacedWord>[]
@@ -1214,10 +1212,8 @@ class _Editor {
 
   /// Puts [lines] of unseen text on the page, [instead] of some that is there. [clears] all blanks between that, too.
   void _say(List<UnseenLine> lines, {required List<ScanWord> instead, bool clears = false}) {
-    final modes = <int, int>{};
-    bool isUnseen(Letter l) =>
-        l.object != 0 &&
-        (modes[l.object] ??= pdf.FPDFTextObj_GetTextRenderMode(Pointer.fromAddress(l.object)).value) == 3;
+    final known = <int, bool>{};
+    bool isUnseen(Letter l) => l.object != 0 && (known[l.object] ??= isUnseenText(l.object));
     final said = {
       for (final l in letters)
         if (isUnseen(l) && (clears && l.isBlank || instead.any((w) => _isWithin(l.box, w.box)))) l,
@@ -1246,7 +1242,7 @@ class _Editor {
 
   ScanSheet _openScan(int index) {
     const layered = EngineException(
-      "The words on this page are part of a picture in layers, which Paddlefish can't change yet. You can add text on top.",
+      'The text on this page is part of a layered picture and cannot be edited. Text can be added on top.',
     );
     if (picturesOn(objects).length != code.pictures.length) throw const CannotFollow();
     final Drawn(:data, :pen) = code.pictures[index];

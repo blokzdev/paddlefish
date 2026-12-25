@@ -44,7 +44,7 @@ class _CommentSheetState extends State<_CommentSheet> {
           minLines: 3,
           maxLines: 8,
           textCapitalization: TextCapitalization.sentences,
-          decoration: const InputDecoration(hintText: 'Write something'),
+          decoration: const InputDecoration(hintText: 'Write a comment'),
           onChanged: widget.onChanged,
         ),
       ),

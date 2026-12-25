@@ -22,7 +22,7 @@ class EditDock extends StatelessWidget {
     return Dock(
       id: 'edit',
       onDone: () => viewer.enter(ViewerMode.read),
-      above: hint == null ? null : _Hint(hint),
+      above: hint == null ? null : DockHint(hint),
       children: [
         DockButton(
           icon: Icons.text_fields_rounded,
@@ -41,21 +41,21 @@ class EditDock extends StatelessWidget {
 
   /// What to do next, for those who haven't done it yet or tried something that can't be done.
   static String? _hint(ViewerModel viewer) {
-    final model = viewer.edit, tap = hasKeyboard ? 'Click' : 'Tap';
-    if (model.isPlacing) return '$tap where the text should start.';
+    final model = viewer.edit;
+    if (model.isPlacing) return '$tap to place the text';
     final parts = model.partsOn(viewer.page);
-    if (viewer.reader.isReading(viewer.page)) return 'Reading the words on this page…';
-    if (parts == null) return 'Reading the page…';
+    if (viewer.reader.isReading(viewer.page)) return 'Recognizing the text on this page…';
+    if (parts == null) return 'Preparing the page…';
     if (parts.texts.isEmpty) {
       if (viewer.reader.isBlank(viewer.page)) {
-        return 'No words could be made out on this page. You can add text on top.';
+        return 'No text was recognized on this page. Text can be added on top.';
       }
-      if (parts.pictures.isEmpty) return 'Nothing here can be changed, but you can add to it.';
+      if (parts.pictures.isEmpty) return 'This page has nothing to edit. Text and pictures can be added.';
     }
     return switch (model.miss) {
-      Miss.scan => 'No words could be made out there. You can add text on top.',
-      Miss.empty => 'Nothing to change there. $tap something with a frame.',
-      null => model.hasPicked ? null : '$tap text or a picture to change it.',
+      Miss.scan => 'No text was recognized there. Text can be added on top.',
+      Miss.empty => 'Nothing to edit there. $tap framed content.',
+      null => model.hasPicked ? null : '$tap text or a picture to edit it',
     };
   }
 
@@ -64,7 +64,9 @@ class EditDock extends StatelessWidget {
     above: model.options ? _TextOptions(model: model) : null,
     children: [
       DockButton(icon: Icons.close_rounded, label: 'Cancel', onPressed: model.isBusy ? null : viewer.cancelWords),
-      _DoneButton(model: model, label: model.typing!.block == null ? 'Add' : 'Done', onPressed: viewer.finishWords),
+      model.isBusy
+          ? const _Working()
+          : DockButton(icon: Dock.doneIcon, label: 'Done', selected: true, onPressed: viewer.finishWords),
       const DockDivider(),
       _styleButton(model),
     ],
@@ -78,12 +80,14 @@ class EditDock extends StatelessWidget {
     return Dock(
       id: 'edit picked',
       above: part == null
-          ? _Hint('${model.picks.length} picked. Drag one to move them all.')
+          ? DockHint('${model.picks.length} selected. Drag one to move all.')
           : model.options && text != null
           ? _TextOptions(model: model)
           : null,
       children: [
-        _DoneButton(model: model, label: 'Done', onPressed: () => model.pick(null)),
+        busy
+            ? const _Working()
+            : DockButton(icon: Icons.close_rounded, label: 'Deselect', onPressed: () => model.pick(null)),
         const DockDivider(),
         if (text != null) ...[
           if (text.canType)
@@ -103,39 +107,20 @@ class EditDock extends StatelessWidget {
   }
 }
 
-class _Hint extends StatelessWidget {
-  const _Hint(this.text);
-  final String text;
+/// Takes the place of a button while the document is being changed.
+class _Working extends StatelessWidget {
+  const _Working();
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: Gap.l, vertical: Gap.m),
-    child: Semantics(
-      liveRegion: true,
-      child: Text(text, style: context.text.bodyMedium, textAlign: TextAlign.center),
+  Widget build(BuildContext context) => Semantics(
+    label: 'Editing the page',
+    liveRegion: true,
+    child: const SizedBox(
+      width: 52,
+      height: 48,
+      child: Center(child: SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.5))),
     ),
   );
-}
-
-/// Turns into a spinner while the document is being changed.
-class _DoneButton extends StatelessWidget {
-  const _DoneButton({required this.model, required this.label, required this.onPressed});
-  final EditModel model;
-  final String label;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => model.isBusy
-      ? Semantics(
-          label: 'Changing the page',
-          liveRegion: true,
-          child: const SizedBox(
-            width: 52,
-            height: 48,
-            child: Center(child: SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.5))),
-          ),
-        )
-      : DockButton(icon: Dock.doneIcon, label: label, selected: model.typing != null, onPressed: onPressed);
 }
 
 /// Font, size and color of the text in hand.

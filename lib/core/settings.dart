@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart' show ThemeMode;
 import 'package:shared_preferences/shared_preferences.dart';
 
 enum PageLayout {
-  scroll('Scroll'),
-  single('One page'),
+  scroll('Continuous'),
+  single('Single page'),
   spread('Two pages');
 
   const PageLayout(this.label);
@@ -12,9 +12,9 @@ enum PageLayout {
 }
 
 enum PageTone {
-  paper('Paper'),
-  sepia('Warm'),
-  night('Night');
+  paper('White'),
+  sepia('Sepia'),
+  night('Dark');
 
   const PageTone(this.label);
   final String label;

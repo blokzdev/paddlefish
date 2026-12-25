@@ -29,12 +29,14 @@ class FillDock extends StatelessWidget {
           ? null
           : model.options
           ? StyleOptions(model: model)
+          : tool == MarkTool.sign
+          ? DockHint(hasKeyboard ? 'Click or press Enter to place the signature' : '$tap to place the signature')
           : ToolHint(model: model, tool: tool),
       children: [
         if (form.hasFields)
           DockButton(
             icon: Icons.checklist_rounded,
-            label: 'Fields',
+            label: 'Next field',
             keys: 'Tab',
             onPressed: () {
               model.take(null);
@@ -100,7 +102,7 @@ class FillDock extends StatelessWidget {
           DockButton(
             icon: icon,
             label: label,
-            keys: hasKeyboard && !form.isTyping ? 'Space' : null,
+            keys: hasKeyboard && !form.isTyping && label != 'Clear' ? 'Space' : null,
             onPressed: () => actOn(context, viewer, field),
           ),
         if (field.type == FieldType.text && form.wantsSignature(field) && form.isBlank(field))
@@ -128,6 +130,10 @@ class _About extends StatelessWidget {
       int count(List<PdfField> fields) => fields.where((f) => !(isAnswered && f.name == field.name)).length;
       final needed = count(form.missing),
           left = count(form.blanks),
+          // This one says so itself.
+          wrong = form.doubtful
+              .where((f) => f.name != field.name)
+              .length,
           over = form.overflows,
           most = field.maxLength,
           written = form.isTyping ? typed : field.value;
@@ -136,14 +142,16 @@ class _About extends StatelessWidget {
       final isHalf = form.isTyping && typed.length < pattern.length && !isOff;
       final doubt = isHalf ? null : field.rules.doubt(written, counts: form.isNumber(field));
       final status = switch (field.rules.datePattern) {
-        _ when over => 'Too long to show',
+        _ when over => 'Too long to display',
         _ when doubt != null => doubt,
-        _ when form.isTyping && most != null && most - typed.length < 6 => '${typed.length} of $most',
-        final pattern when form.isTyping && typed.isEmpty && pattern.isNotEmpty => pattern,
+        _ when form.isTyping && most != null && most - typed.length < 6 => '${typed.length} of $most characters',
+        final pattern when form.isTyping && typed.isEmpty && pattern.isNotEmpty => field.rules.dateHint,
         _ when needed > 0 => '$needed required left',
-        _ => left == 0 ? 'All filled in' : '$left left',
+        _ when left > 0 => '$left empty',
+        _ => wrong == 0 ? 'Complete' : '$wrong to correct',
       };
-      final isWrong = over || doubt != null, onward = !isWrong && status.endsWith(' left');
+      final isWrong = over || doubt != null;
+      final onward = !isWrong && RegExp(r'( left| empty| correct)$').hasMatch(status);
       final about = Padding(
         padding: const EdgeInsets.symmetric(horizontal: Gap.s),
         child: ConstrainedBox(
@@ -186,11 +194,11 @@ class _About extends StatelessWidget {
       return !onward
           ? about
           : Tooltip(
-              message: 'Go to the next empty field',
+              message: 'Go to the next field',
               excludeFromSemantics: true,
               child: Semantics(
                 button: true,
-                onTapHint: 'go to the next empty field',
+                onTapHint: 'go to the next field',
                 child: InkWell(borderRadius: BorderRadius.circular(Corner.m), onTap: form.goOn, child: about),
               ),
             );

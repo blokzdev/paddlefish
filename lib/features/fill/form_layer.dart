@@ -90,7 +90,7 @@ Future<void> actOn(BuildContext context, ViewerModel viewer, PdfField field) asy
     case FieldType.checkbox || FieldType.radio:
       await form.toggle(field);
     case FieldType.dropdown || FieldType.list:
-      if (field.options.isEmpty) return say(context, 'This field has nothing to choose from.');
+      if (field.options.isEmpty) return say(context, 'This field has no options.');
       final spot = PageSpot.of(viewer.pdf, field.page), corner = viewer.pdf.localToGlobal(Offset.zero);
       final pick = await pickOption(
         context,

@@ -12,12 +12,12 @@ alt: ["Choosing where the page numbers go, with a preview of the page they’ll 
 
 1. Open the PDF, then the three dots at the top, then **Tools** and **Page numbers**.
 2. Choose where they go and what they look like: just the number, or “Page 1 of 6”.
-3. If there’s a cover, switch on **Leave out the first page**.
-4. Choose **Add page numbers**, and save.
+3. If there’s a cover, switch on **Skip first page**.
+4. Choose **Add**, and save.
 
 ## Add a watermark
 
-In the same place, choose **Watermark** and type a word or two, like “Draft” or “Sample”. It goes across every page, slanted or straight. You choose the color and strength, and the preview shows the result.
+In the same place, choose **Watermark** and type a word or two, like “Draft” or “Sample”. It goes across every page, diagonal or horizontal. You choose the color and opacity, and the preview shows the result.
 
 ## Change or remove them
 

@@ -11,7 +11,7 @@ alt: ["The signature sheet, with a name typed in four different hands", "A sign-
 ## Fill in the form
 
 1. Open the PDF and choose **Fill & sign**.
-2. Tap a field and type. **Next field** takes you through the form, and **Fields** shows what is still empty.
+2. Tap a field and type. **Next field** takes you through the form.
 
 If the form has no fields, for example because it was scanned, choose **Text**, **Check** or **Date** and tap where it should go.
 
@@ -21,11 +21,11 @@ If the form has no fields, for example because it was scanned, choose **Text**, 
 2. **Draw** your signature with your finger, a pen or the mouse. Or **type** your name and pick a style. Or take a **picture** of your signature on paper, and Paddlefish removes the background.
 3. Choose **Use signature** and tap where it belongs. Drag it to move it, and pull the corner to resize it.
 
-**Keep for next time** saves the signature on your device for other documents.
+**Save** keeps the signature on your device for other documents.
 
 ## Send it
 
-1. Open the three dots at the top, then **Tools** and **Make final**. Your answers and signature become part of the page and can’t be changed like a form any more.
+1. Open the three dots at the top, then **Tools** and **Flatten**. Your answers and signature become part of the page and can’t be changed like a form any more.
 2. **Share** it.
 
 ## Is this signature valid?

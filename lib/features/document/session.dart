@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' show max;
 import 'dart:ui' show Rect;
 
 import 'package:collection/collection.dart';
@@ -94,7 +95,7 @@ class DocumentSession extends ChangeNotifier {
     } on PdfPasswordException {
       throw const PasswordNeeded();
     } on PdfException {
-      throw const EngineException("This file is damaged or isn't really a PDF.");
+      throw const EngineException('This file is damaged or is not a PDF.');
     }
   }
 
@@ -139,7 +140,7 @@ class DocumentSession extends ChangeNotifier {
   int get revision => _revision;
   int _revision = 0;
 
-  void _listen() => _events = _document.events.listen((_) => notifyListeners());
+  void _listen() => _events = _document.events.listen((_) => _notify());
 
   // Marks -------------------------------------------------------------------------------------------------------------
 
@@ -235,9 +236,9 @@ class DocumentSession extends ChangeNotifier {
             clear.add((f, FieldChange.option(o, checked: false)));
           }
         case FieldType.dropdown:
-          if (f.options.indexWhere((o) => o.trim().isEmpty) case final blank when blank >= 0) {
-            clear.add((f, FieldChange.option(blank)));
-          }
+          // Without an empty choice, the first is where such a list starts out, and often says "Choose one".
+          final start = max(0, f.options.indexWhere((o) => o.trim().isEmpty));
+          if (f.options.isNotEmpty && f.selected.firstOrNull != start) clear.add((f, FieldChange.option(start)));
         case FieldType.button || FieldType.signature:
           break;
       }
@@ -514,7 +515,7 @@ class DocumentSession extends ChangeNotifier {
 
   /// Puts text behind scanned pages. Returns how much of it was not there before. See [Engine.addReadings].
   Future<Added> addReadings(List<PageReading> readings) => _remake(
-    'Make searchable',
+    'Recognize text',
     (from, to) => engine.addReadings(from: from, password: _password, readings: readings, to: to),
     pagesStay: readings.every((r) => r.turns == _document.pages[r.page - 1].rotation.index),
     changed: (added) => added.words > 0,
@@ -775,14 +776,13 @@ class DocumentSession extends ChangeNotifier {
   String? get _currentPassword => _newLock == null ? _password : _newLock!.password;
 
   /// Makes new files out of this document. [work] gets an unlocked copy and returns the paths it wrote. They come back
-  /// with this document's password on them, if it has one. See [export] for [fixed], and [finishPdf] for [tight].
+  /// with this document's password on them, if it has one. See [finishPdf] for [tight].
   Future<List<String>> derive(
     Future<List<String>> Function(String from) work, {
     bool unlocked = false,
-    bool fixed = false,
     bool tight = false,
   }) async {
-    final from = await export(unlocked: true, fixed: fixed), made = <String>[];
+    final from = await export(unlocked: true), made = <String>[];
     try {
       made.addAll(await work(from));
       for (final path in made) {
@@ -932,7 +932,6 @@ class DocumentSession extends ChangeNotifier {
     _disposed = true;
     _recoveryTimer?.cancel();
     _events?.cancel();
-    final steps = [..._undo, ..._redo];
     unawaited(
       _queue.then((_) async {
         await dropRecovery();
@@ -940,7 +939,8 @@ class DocumentSession extends ChangeNotifier {
         await Future<void>.delayed(const Duration(milliseconds: 500));
         await _document.dispose();
         dropFile(_path);
-        for (final s in steps.whereType<_SnapshotStep>()) {
+        // Asked only now, as a change that was still under way may have added one.
+        for (final s in [..._undo, ..._redo].whereType<_SnapshotStep>()) {
           dropFile(s.file);
         }
         await _held;

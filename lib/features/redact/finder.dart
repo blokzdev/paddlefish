@@ -13,7 +13,7 @@ enum Detail {
   bank('Bank accounts', Icons.account_balance_outlined),
   id('ID and account numbers', Icons.badge_outlined),
   birth('Dates of birth', Icons.cake_outlined),
-  date('Other dates', Icons.event_outlined),
+  date('Dates', Icons.event_outlined),
   link('Web addresses', Icons.link_rounded);
 
   const Detail(this.label, this.icon);

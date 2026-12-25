@@ -7,17 +7,17 @@ import 'feedback.dart';
 Future<void> openLink(BuildContext context, Uri url) async {
   // Only kinds of link a document has a good reason to hold. Never file: or intent:.
   if (!const {'http', 'https', 'mailto', 'tel'}.contains(url.scheme)) {
-    say(context, "Paddlefish doesn't open this kind of link.");
+    say(context, 'This type of link is not supported.');
     return;
   }
   final (title, body, action) = switch (url.scheme) {
-    'mailto' => ('Write an email?', 'To ${Uri.decodeComponent(url.path)}, in your email app.', 'Write'),
+    'mailto' => ('Send an email?', 'To ${Uri.decodeComponent(url.path)}', 'Open email app'),
     'tel' => ('Call this number?', Uri.decodeComponent(url.path), 'Call'),
     _ => ('Open ${url.host}?', '$url', 'Open'),
   };
   final go = await confirm(context, title: title, body: body, action: action, danger: false);
   if (!go) return;
   if (!await launchUrl(url, mode: LaunchMode.externalApplication) && context.mounted) {
-    say(context, 'No app on this device can open that link.');
+    say(context, 'No app on this device can open this link.');
   }
 }

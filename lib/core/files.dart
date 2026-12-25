@@ -104,7 +104,7 @@ class FileAccessException implements Exception {
 
   /// What the system's side of the app said, or [otherwise] if that isn't meant for people: when our own code there
   /// breaks, Flutter passes on what the language has to say about it.
-  FileAccessException.from(PlatformException e, {String otherwise = 'Something went wrong. Please try again.'})
+  FileAccessException.from(PlatformException e, {String otherwise = 'An error occurred. Try again.'})
     : message = e.code == 'error' ? otherwise : e.message ?? otherwise;
 
   final String message;
@@ -124,7 +124,7 @@ extension Fullness on FileSystemException {
 
 abstract class Files {
   /// What to say when [Fullness.isFull]. The system's side of the app says the same.
-  static const noSpace = 'There is not enough space left on this device.';
+  static const noSpace = 'Not enough storage space on this device.';
 
   static Files create() => Platform.isAndroid ? AndroidFiles() : DesktopFiles();
 
@@ -169,9 +169,9 @@ abstract class Files {
 
   /// What is wrong with [name] for a file, if anything.
   static String? checkName(String name) => name.trim().isEmpty
-      ? 'Type a name.'
+      ? 'Enter a name.'
       : name.contains(_refused)
-      ? 'A name can\'t have any of these: \\ / : * ? " < > |'
+      ? 'A name cannot contain any of these characters: \\ / : * ? " < > |'
       : null;
 
   /// Differs from before once another window or app has changed [source]. Null if we can't tell.
@@ -185,7 +185,7 @@ abstract class Files {
   Future<String?> saveAll(List<NewFile> files, {required FileKind kind});
 
   Future<void> share(List<NewFile> files, {FileKind kind = FileKind.pdf}) async {
-    const unavailable = FileAccessException("Sharing isn't available on this device.");
+    const unavailable = FileAccessException('Sharing is not available on this device.');
     final named = await _underTheirNames(files);
     try {
       final result = await SharePlus.instance.share(
@@ -399,7 +399,7 @@ class DesktopFiles extends Files {
     final to = p.join(p.dirname(source.uri), name);
     // Only the size of its letters may differ, which on Windows is still the same file.
     if (to.toLowerCase() != source.uri.toLowerCase() && File(to).existsSync()) {
-      throw FileAccessException('There is another "$name" in that folder.');
+      throw FileAccessException('A file named "$name" already exists in that folder.');
     }
     await _guard(source, () => File(source.uri).rename(to));
     return DocumentSource.file(to);
@@ -412,7 +412,7 @@ class DesktopFiles extends Files {
       throw FileAccessException('"${source.name}" has been moved or deleted.');
     } on FileSystemException catch (e) {
       throw FileAccessException(
-        e.isFull ? Files.noSpace : '"${source.name}" can\'t be reached. It may be open in another app or read-only.',
+        e.isFull ? Files.noSpace : '"${source.name}" cannot be accessed. It may be read-only or open in another app.',
       );
     }
   }

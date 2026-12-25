@@ -15,8 +15,8 @@ export 'package:pdfrx_engine/pdfrx_engine.dart' show PdfPoint, PdfRect;
 enum MarkupType {
   highlight('Highlight'),
   underline('Underline'),
-  strikeout('Strike'),
-  squiggly('Squiggle'),
+  strikeout('Strikethrough'),
+  squiggly('Wavy line'),
   pen('Drawing'),
   marker('Marker'),
   rectangle('Box'),
@@ -30,7 +30,7 @@ enum MarkupType {
   signature('Signature'),
 
   /// Something another app made that we can show, move and delete, but not restyle.
-  other('Mark');
+  other('Annotation');
 
   const MarkupType(this.label);
   final String label;

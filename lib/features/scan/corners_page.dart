@@ -173,7 +173,7 @@ class _CornersPageState extends State<CornersPage> {
                 if (trouble != null) {
                   return Notice(
                     icon: Icons.report_gmailerrorred_rounded,
-                    title: "This photo won't open",
+                    title: 'This photo cannot be opened',
                     body: explain(trouble),
                     actions: [FilledButton(onPressed: _open, child: const Text('Try again'))],
                   );
@@ -242,7 +242,7 @@ class _CornersPageState extends State<CornersPage> {
               TextButton.icon(
                 onPressed: _corners == found ? null : () => setState(() => _corners = found),
                 icon: const Icon(Icons.document_scanner_outlined),
-                label: const Text('As found'),
+                label: const Text('Automatic'),
               ),
             TextButton.icon(
               onPressed: _corners == wholePhoto ? null : () => setState(() => _corners = wholePhoto),

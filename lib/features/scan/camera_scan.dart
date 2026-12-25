@@ -46,11 +46,11 @@ List<String> leftScans(Folders folders) =>
 Future<NewFile?> makeScan(BuildContext context, Future<List<String>> pages, {List<String> kept = const []}) async {
   final services = context.services;
   final now = DateTime.now().toString(), day = now.substring(0, 10);
-  return attemptInSteps(context, 'Making a PDF', stop: 'Skip', (progress) async {
+  return attemptInSteps(context, 'Creating PDF', stop: 'Skip', (progress) async {
     final pictures = <Picture>[];
     for (final path in await pages) {
       final picture = await preparePicture(await File(path).readAsBytes());
-      if (picture == null) throw const EngineException('The scanned pages could not be read. Please scan them again.');
+      if (picture == null) throw const EngineException('The scanned pages could not be read. Scan them again.');
       pictures.add(picture);
     }
     final path = services.folders.workFile();

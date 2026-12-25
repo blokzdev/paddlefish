@@ -51,7 +51,7 @@ void main() {
     await stage.tapText('Delete');
     await stage.tapText('Add pages');
     await stage.shot('pages_add');
-    await stage.tapText('Empty page');
+    await stage.tapText('Blank page');
     await stage.tapTip('Clear selection');
     await stage.tapText('Done');
     await stage.settle(1200);
@@ -89,10 +89,10 @@ void main() {
     await stage.settle();
     await stage.shot('pages_desktop');
     stage.files.nextSave = '${stage.root.path}/one.pdf';
-    await stage.tapText('Save as');
+    await stage.tapText('Extract');
     await stage.shot('pages_save_as');
     await stage.tapText('PDF');
-    await stage.waitFor(find.text('Your new file is ready'));
+    await stage.waitFor(find.text('File ready'));
     await stage.shot('handover_desktop');
     await stage.tapText('Save');
     await stage.waitFor(find.text('Saved as "one.pdf"'));
@@ -136,11 +136,19 @@ void main() {
     await stage.settle();
     await stage.shot('pages_keys');
     expect(find.text('3 selected'), findsOneWidget);
+    // The next selection starts where the cursor is by then, not where the last one did.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.sendKeyEvent(LogicalKeyboardKey.home);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await stage.settle();
+    expect(find.text('2 selected'), findsOneWidget);
 
     // Leaving asks first.
     await stage.tapTip('Clear selection');
     await stage.tapTip('Close');
-    await stage.tapText('Throw away');
+    await stage.tapText('Discard');
     expect(find.text('Contents'), findsOneWidget);
     expect(find.text('Save'), findsNothing);
   });
@@ -169,6 +177,7 @@ void main() {
     await stage.shot('pages_range');
     await stage.tapText('Done');
     await stage.settle(1200);
+    expect(find.text('1 / 8'), findsOneWidget, reason: 'Where the moved pages are now');
     await stage.tapText('Save');
     await stage.settle(1000);
     final now = await texts(path);
@@ -181,9 +190,9 @@ void main() {
     stage.files.nextFolder = '${stage.root.path}/Parts';
     await stage.tapTip('More');
     await stage.tapText('Tools');
-    await stage.tapText('Split into several PDFs');
+    await stage.tapText('Split');
     await stage.tapText('By chapter');
-    await stage.waitFor(find.text('4 PDFs are ready'));
+    await stage.waitFor(find.text('4 PDFs ready'));
     await stage.tapText('Save');
     await stage.waitFor(find.textContaining('saved in "Parts"'));
     final parts = [for (final f in Directory(stage.files.nextFolder!).listSync()) f.path]..sort();

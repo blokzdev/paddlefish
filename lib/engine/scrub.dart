@@ -1,6 +1,8 @@
 /// Removes what a finished file says without showing it.
 library;
 
+import 'dart:convert';
+
 import 'package:pdfrx_engine/pdfrx_engine.dart' show PdfOutlineNode;
 
 import 'plain_pdf.dart';
@@ -10,11 +12,13 @@ import 'tidy.dart';
 ///
 /// [covered] is what was redacted, by page, so descriptions written for screen readers go there too, and [chapters] that
 /// lead there lose the same words. Those among them that say something anywhere are [words]. They are blanked wherever
-/// the file has them outside its pages: in chapters, descriptions, and the names of fields, links and people.
-void scrub(
+/// the file has them outside its pages: in chapters, descriptions, and the names of fields, links and people. Links whose
+/// address holds one of them go, [parts] of names included, as nobody sees where a link leads. Returns how many did.
+int scrub(
   PlainPdf file, {
   Map<int, Set<String>> covered = const {},
   Set<String> words = const {},
+  Set<String> parts = const {},
   List<PdfOutlineNode> chapters = const [],
 }) {
   final root = file.root;
@@ -42,6 +46,7 @@ void scrub(
   // The second copy of a form has the answers as well.
   file.dictOf(root['/AcroForm'])?.remove('/XFA');
   keepOneForm(file);
+  final links = _telltaleLinks(file, _Addresses({...words, ...parts}));
 
   final numbers = {for (final (i, n) in file.pageNumbers.indexed) n: i + 1}, blanker = _Blanker(words);
   final onPages = {
@@ -59,6 +64,115 @@ void scrub(
     }
   }
   file.dropUnused();
+  return links;
+}
+
+/// Takes away whatever leads to an address that tells what was redacted: whole links, and what buttons and chapters do.
+int _telltaleLinks(PlainPdf file, _Addresses addresses) {
+  bool tells(Object? value) => _texts(file, value, {}).any(addresses.tell);
+  var gone = 0;
+  for (final n in file.pageNumbers) {
+    if (file.resolve(file.dictOf(PdfRef(n))!['/Annots']) case final List<Object> marks) {
+      final before = marks.length;
+      marks.removeWhere((m) {
+        final link = file.dictOf(m);
+        if ('${link?['/Subtype']}' != '/Link' || !_actions.any((key) => tells(link![key]))) return false;
+        _actions.forEach(link!.remove);
+        return true;
+      });
+      gone += before - marks.length;
+    }
+  }
+  for (final o in file.objects.values) {
+    if (o is! Map<String, Object>) continue;
+    for (final key in _actions) {
+      if (o.containsKey(key) && tells(o[key])) {
+        o.remove(key);
+        gone++;
+      }
+    }
+  }
+  if (tells(file.root['/URI'])) file.root.remove('/URI');
+  return gone;
+}
+
+/// Where a file keeps what happens on a tap, or when something is entered or left.
+const _actions = ['/A', '/AA', '/PA'];
+
+/// The addresses, files and places that [action] names, and those of the actions after it.
+Iterable<String> _texts(PlainPdf file, Object? action, Set<Object> seen) sync* {
+  final value = file.resolve(action);
+  if (value is PdfText) yield value.words;
+  if (value is List<Object>) {
+    for (final v in value) {
+      yield* _texts(file, v, seen);
+    }
+  }
+  if (value is! Map<String, Object> || !seen.add(value)) return;
+  final isAction = value.containsKey('/S');
+  for (final MapEntry(:key, value: v) in value.entries) {
+    // Only an action's own words, not the pages it points to.
+    final isNamed = const {'/URI', '/F', '/UF', '/Base', '/Win', '/Next', '/N', '/P', '/Desc'}.contains(key);
+    if (isNamed || file.resolve(v) is PdfText || !isAction && file.dictOf(v)?['/S'] is PdfAtom) {
+      yield* _texts(file, v, seen);
+    }
+  }
+}
+
+/// Finds words in addresses, which are written in their own way: "Bram.Otterbein@", "bram-otterbein", "tel:+15550132".
+class _Addresses {
+  _Addresses(Iterable<String> words)
+    : _words = [for (final w in words) Loose(w)],
+      _solid = [for (final w in words) Loose(w.replaceAll(_sign, ''))],
+      _numbers = [for (final w in words) w.replaceAll(RegExp(r'\D'), '')];
+  final List<Loose> _words, _solid;
+  final List<String> _numbers;
+  static final _sign = RegExp(r'[^\p{L}\p{N}]+', unicode: true);
+
+  bool tell(String address) {
+    // Whatever is written as "%20" or the like, even where it breaks the rules.
+    final plain = utf8.decode([
+      for (final m in RegExp('%([0-9a-fA-F]{2})|[^%]+|%').allMatches(address))
+        ...m[1] == null ? utf8.encode(m[0]!) : [int.parse(m[1]!, radix: 16)],
+    ], allowMalformed: true);
+    final spaced = plain.replaceAll(_sign, ' '), number = plain.replaceAll(RegExp(r'\D'), '');
+    return _words.any((w) => w.isIn(plain)) ||
+        _solid.any((w) => w.isIn(spaced)) ||
+        // A number may go without the code of its country.
+        plain.startsWith(RegExp('(tel|sms):', caseSensitive: false)) &&
+            number.length > 5 &&
+            _numbers.any((n) => n.endsWith(number));
+  }
+}
+
+/// What comments and form answers say, by page. It shows, but isn't part of the text of the page.
+Map<int, String> saidOnTop(PlainPdf file) => {
+  for (final (i, n) in file.pageNumbers.indexed)
+    if (file.resolve(file.dictOf(PdfRef(n))!['/Annots']) case final List<Object> marks)
+      i + 1: [
+        for (final m in marks)
+          if (file.dictOf(m) case final mark?)
+            for (final key in const ['/Contents', '/V'])
+              for (final text in _said(file, mark, key)) text,
+      ].join(' | '),
+};
+
+/// The value of [key], which a field may have from those above it.
+Iterable<String> _said(PlainPdf file, Map<String, Object> mark, String key) {
+  Map<String, Object>? at = mark;
+  for (var up = 0; at != null && up < 32; up++) {
+    final value = file.resolve(at[key]);
+    if (value is PdfText) return [value.words];
+    if (value is List<Object>) {
+      return [
+        for (final v in value.map(file.resolve))
+          if (v is PdfText) v.words,
+      ];
+    }
+    if (key != '/V') break;
+    at = file.dictOf(at['/Parent']);
+  }
+  return const [];
 }
 
 void _outline(
@@ -88,7 +202,7 @@ bool _isMostly(String title, String line) {
   return all.isNotEmpty && (gone.contains(all) || all.contains(gone) && gone.length > all.length * 0.7);
 }
 
-/// Blanks the names that forms, links and comments go by. They show in other apps, or to screen readers.
+/// Blanks the names that forms, links, layers and comments go by. They show in other apps, or to screen readers.
 void _names(Object? value, _Blanker blanker) {
   if (value is PdfData) return _names(value.dict, blanker);
   if (value is List<Object>) {
@@ -97,9 +211,12 @@ void _names(Object? value, _Blanker blanker) {
     }
   }
   if (value is! Map<String, Object>) return;
+  // What a comment says can be seen, and is reported. What a link says can't.
+  final isLink = '${value['/Subtype']}' == '/Link';
   for (final MapEntry(:key, value: v) in value.entries.toList()) {
     if (v is PdfText) {
-      if (const {'/T', '/TU', '/TM', '/Dest', '/D'}.contains(key)) value[key] = blanker.blank(v);
+      const names = {'/T', '/TU', '/TM', '/Dest', '/D', '/Name', '/P', '/Subj', '/Desc'};
+      if (names.contains(key) || isLink && key == '/Contents') value[key] = blanker.blank(v);
     } else if (v is List<Object> && const {'/Names', '/Limits'}.contains(key)) {
       value[key] = [for (final n in v) n is PdfText ? blanker.blank(n) : n];
     } else {

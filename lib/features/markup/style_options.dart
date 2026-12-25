@@ -3,12 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../engine/engine.dart';
 import '../../ui/dock.dart';
 import '../../ui/feedback.dart';
+import '../../ui/keys.dart';
 import '../../ui/labeled_slider.dart';
 import '../../ui/tokens.dart';
 import 'markup_model.dart';
 import 'tools.dart';
 
-/// Colour, thickness and the like for whatever is in hand. Shows only what that thing uses.
+/// Colour, thickness and the like for whatever is in hand. Shows only what that thing uses. A tool that comes in several
+/// kinds starts with those and its colors; the rest is behind a button.
 class StyleOptions extends StatelessWidget {
   const StyleOptions({super.key, required this.model});
   final MarkupModel model;
@@ -19,7 +21,8 @@ class StyleOptions extends StatelessWidget {
     final picked = model.selected, tick = picked == null ? null : MarkupModel.tickIn(picked);
     final kind = tick ?? tool, variants = model.typing == null && kind != null ? kind.group.tools : const <MarkTool>[];
     final pale = type == MarkupType.highlight || type == MarkupType.marker || type == MarkupType.note;
-    final sliders = type != null && type.hasStroke && kind?.group != ToolGroup.ticks;
+    final hasMore = variants.length > 1 && type != null && type.hasStroke && kind?.group != ToolGroup.ticks;
+    final sliders = type != null && type.hasStroke && kind?.group != ToolGroup.ticks && (!hasMore || model.isAdjusting);
     final kinds = [
       if (variants.length > 1)
         for (final t in variants)
@@ -33,6 +36,15 @@ class StyleOptions extends StatelessWidget {
                 ? model.take(t)
                 : model.turnTick(picked!, t),
           ),
+      if (hasMore) ...[
+        const DockDivider(),
+        DockButton(
+          icon: Icons.tune_rounded,
+          label: 'Adjust',
+          selected: model.isAdjusting,
+          onPressed: model.toggleAdjusting,
+        ),
+      ],
     ];
     // On a phone on its side they lie side by side, so that they don't cover half the page.
     final isLow = context.isLow, isTogether = isLow && kinds.isNotEmpty && type != null && type != MarkupType.text;
@@ -81,7 +93,7 @@ class StyleOptions extends StatelessWidget {
                       isLow ? Expanded(child: slider) : slider,
                   ],
                 ),
-              if (type.isShape)
+              if (type.isShape && sliders)
                 SizedBox(
                   height: 48,
                   child: Padding(
@@ -195,7 +207,7 @@ class SizeStepper extends StatelessWidget {
       action: 'Set',
       initial: _show(size),
       keyboard: const TextInputType.numberWithOptions(decimal: true),
-      check: (typed) => _read(typed) == null ? 'Type a size from 4 to 200.' : null,
+      check: (typed) => _read(typed) == null ? 'Enter a size from 4 to 200.' : null,
     );
     if (typed != null) onChanged(_read(typed)!);
   }
@@ -249,10 +261,12 @@ class OptionRow extends StatelessWidget {
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    padding: const EdgeInsets.symmetric(horizontal: Gap.s),
-    child: Row(mainAxisSize: MainAxisSize.min, children: children),
+  Widget build(BuildContext context) => FadingEdges(
+    child: SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: Gap.s),
+      child: Row(mainAxisSize: MainAxisSize.min, children: children),
+    ),
   );
 }
 
@@ -302,7 +316,7 @@ class InkSwatch extends StatelessWidget {
       onTap: onTap,
       radius: 24,
       child: SizedBox.square(
-        dimension: 44,
+        dimension: 48,
         child: Center(
           // A ring with a gap shows around every color, including ones close to its own.
           child: Container(
@@ -349,17 +363,14 @@ class ToolHint extends StatelessWidget {
           height: 48,
           child: Center(
             child: Text(switch (tool) {
-              MarkTool.sign => 'Tap where your signature goes',
-              MarkTool.date => 'Tap where the date goes',
-              MarkTool.note => 'Tap where your comment goes',
-              _ => 'Tap where you want to write',
+              MarkTool.date => '$tap to place the date',
+              MarkTool.note => '$tap to place the comment',
+              _ => '$tap to place the text',
             }, style: context.text.bodyMedium),
           ),
         ),
       ),
-    if (tool != MarkTool.sign) ...[
-      const DockDivider(),
-      DockButton(icon: Icons.palette_outlined, label: 'Style', onPressed: model.showOptions),
-    ],
+    const DockDivider(),
+    DockButton(icon: Icons.palette_outlined, label: 'Style', onPressed: model.showOptions),
   ]);
 }

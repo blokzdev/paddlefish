@@ -35,7 +35,7 @@ void main() {
 
     await stage.tapText('Fill & sign');
     await stage.shot('fill');
-    await stage.tapText('Fields');
+    await stage.tapText('Next field');
     await stage.type('Zoë Marchetti');
     await stage.shot('fill_typing');
     expect(find.text('Full name'), findsOneWidget);
@@ -70,11 +70,11 @@ void main() {
     await stage.shot('sign_drawn');
     await stage.tapText('Use signature');
     await stage.shot('sign_where');
-    expect(find.text('Tap where your signature goes'), findsOneWidget);
+    expect(find.text('Tap to place the signature'), findsOneWidget);
     await tester.tapAt(const Offset(200, 480));
     await stage.settle();
     await stage.shot('signed');
-    await stage.tapText('Done');
+    await stage.tapText('Deselect');
 
     await stage.tapText('Check');
     await tester.tapAt(const Offset(200, 560));
@@ -83,7 +83,7 @@ void main() {
     await tester.tapAt(const Offset(80, 600));
     await stage.settle();
     // One date is all anyone needs, so it is picked to be moved and the tool is down again.
-    await stage.tapText('Done');
+    await stage.tapText('Deselect');
     await stage.shot('fill_done');
 
     await stage.tapText('Save');
@@ -107,17 +107,17 @@ void main() {
     await stage.settle();
     expect(SignatureShelf(stage.services.folders).all, hasLength(2));
     await stage.shot('signed_typed');
-    await stage.tapText('Done');
+    await stage.tapText('Deselect');
 
     await stage.tapTip('More');
     await stage.tapText('Tools');
-    await stage.tapText('Make final');
+    await stage.tapText('Flatten');
     await stage.settle(1200);
-    expect(find.text('Fields'), findsNothing);
+    expect(find.text('Next field'), findsNothing);
     await stage.shot('flattened');
-    await stage.tapTip('Undo: make final');
+    await stage.tapTip('Undo: flatten');
     await stage.settle(1200);
-    expect(find.text('Fields'), findsOneWidget);
+    expect(find.text('Next field'), findsOneWidget);
   });
 
   testWidgets('goes through a form with the keyboard alone', variant: windows, (tester) async {
@@ -137,7 +137,7 @@ void main() {
     await tab();
     expect(find.text('Travel date'), findsOneWidget);
     // It says how the date is wanted until something is typed.
-    expect(find.text('mmm d, yyyy'), findsOneWidget);
+    expect(find.text('e.g. Jan 31, 2026'), findsOneWidget);
     await stage.type('Mar 4, 2026');
     await tab();
     expect(find.text('Return date (dd/mm/yyyy)'), findsOneWidget);
@@ -146,7 +146,7 @@ void main() {
     await stage.type('AB12345678');
     await stage.settle();
     expect(find.text('AB1234'), findsOneWidget, reason: 'the form takes six');
-    expect(find.text('6 of 6'), findsOneWidget);
+    expect(find.text('6 of 6 characters'), findsOneWidget);
     await tab();
     await tab();
     await stage.type('120.50');
@@ -176,10 +176,10 @@ void main() {
     await key(LogicalKeyboardKey.keyS, holding: LogicalKeyboardKey.controlLeft);
     await stage.settle(1000);
     // The first time, it says that the original is gone, and offers to keep it.
-    expect(find.text('Saved over the original'), findsOneWidget);
+    expect(find.text('Saved'), findsOneWidget);
     await stage.shot('saved_over');
     stage.files.nextSave = '${stage.root.path}/before.pdf';
-    await stage.tapText('Keep both');
+    await stage.tapText('Keep original');
     expect(stage.files.suggested, endsWith(' (original).pdf'));
     expect((await saved(stage, stage.files.nextSave!)).$1.where((f) => f.name == 'who').first.value, isEmpty);
 
@@ -198,6 +198,29 @@ void main() {
     expect(marks.single.rect.bottom, closeTo(signed.rect.bottom, 4), reason: 'it stands on the line');
   });
 
+  testWidgets('a signature can be placed and moved without a mouse', variant: windows, (tester) async {
+    final stage = await Stage.open(tester, size: desktop);
+    await stage.openDocument(stage.fixture('letter', as: 'Letter'));
+    await stage.tapText('Fill & sign');
+    // The button keeps the keys when it is pressed by one.
+    Focus.of(tester.element(find.text('Sign'))).requestFocus();
+    await stage.settle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await stage.settle(500);
+    await stage.tapText('Type');
+    await stage.type('M. Osei');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await stage.settle(500);
+    expect(find.text('Click or press Enter to place the signature'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await stage.settle(500);
+    final marks = viewerOf(tester).markup, placed = marks.selected!.rect;
+    expect(marks.selected!.type, MarkupType.signature);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await stage.settle();
+    expect(marks.selected!.rect.left, greaterThan(placed.left));
+  });
+
   testWidgets('what another window saved is not replaced without asking', (tester) async {
     final stage = await Stage.open(tester);
     final path = stage.fixture('claim', as: 'Claim');
@@ -212,7 +235,7 @@ void main() {
     await stage.shot('changed_elsewhere');
     stage.files.nextSave = '${stage.root.path}/mine.pdf';
     await stage.tapText('Save a copy');
-    await stage.waitFor(find.textContaining('You are now working in "mine.pdf"'));
+    await stage.waitFor(find.textContaining('"mine.pdf" is now open'));
     expect(File(path).readAsBytesSync(), theirs);
 
     // Nobody else touched that one, however often it is saved.
@@ -251,7 +274,7 @@ trailer<</Root 1 0 R>>
     await stage.shot('digital_signature');
     stage.files.nextSave = '${stage.root.path}/changed.pdf';
     await stage.tapText('Save a copy');
-    await stage.waitFor(find.textContaining('You are now working in "changed.pdf"'));
+    await stage.waitFor(find.textContaining('"changed.pdf" is now open'));
     expect(File(path).readAsBytesSync(), before);
     await stage.tapTip('Back');
 
@@ -261,7 +284,7 @@ trailer<</Root 1 0 R>>
     await viewerOf(tester).markup.add(mark);
     await stage.waitFor(find.text('Save'));
     await stage.tapText('Save');
-    await stage.waitFor(find.text('Saved over the original'));
+    await stage.waitFor(find.text('Saved'));
   });
 
   testWidgets('the original can still be kept after closing the document', (tester) async {
@@ -279,14 +302,14 @@ trailer<</Root 1 0 R>>
     }
     await stage.settle(400);
     await stage.tapText('Save');
-    await stage.waitFor(find.text('Saved over the original'));
+    await stage.waitFor(find.text('Saved'));
     await stage.tapTip('Back');
     await stage.settle(1200);
     expect(find.text('Open PDF'), findsOneWidget);
     await stage.shot('keep_both_home');
     stage.files.nextSave = '${stage.root.path}/before.pdf';
-    await stage.tapText('Keep both');
-    await stage.waitFor(find.text('The original is now in "before.pdf"'));
+    await stage.tapText('Keep original');
+    await stage.waitFor(find.text('Original kept as "before.pdf"'));
     expect((await saved(stage, stage.files.nextSave!)).$1.where((f) => !f.isEmpty && f.isFillable), isEmpty);
 
     // Offers that need the document go with it.
@@ -294,11 +317,11 @@ trailer<</Root 1 0 R>>
     await stage.tapTip('More');
     await stage.tapText('Tools');
     await stage.tapText('Page numbers');
-    await stage.tapText('Add page numbers');
+    await stage.tapText('Add');
     await stage.waitFor(find.text('Page numbers added'));
     expect(find.text('Undo'), findsOneWidget);
     await stage.tapTip('Back');
-    await stage.tapText("Don't save");
+    await stage.tapText('Discard changes');
     await stage.settle(1200);
     expect(find.text('Open PDF'), findsOneWidget);
     expect(find.text('Undo'), findsNothing);
@@ -316,7 +339,16 @@ trailer<</Root 1 0 R>>
     // It says what can't be right, but lets it stand.
     await stage.type('about eighty');
     await stage.shot('fill_doubt');
-    expect(find.text('Not a number'), findsOneWidget);
+    expect(find.text('Enter a number'), findsOneWidget);
+    await stage.type('80');
+    // An answer that can't be right is counted once nothing is empty any more, and saving says so too.
+    final form = viewerOf(tester).form, hotel = form.stops.firstWhere((f) => f.label == 'Hotel');
+    await stage.type('about eighty');
+    form.go(form.stops.firstWhere((f) => f.name != hotel.name));
+    await stage.settle();
+    expect([for (final f in form.doubtful) f.label], ['Hotel']);
+    form.go(hotel);
+    await stage.settle();
     await stage.type('80');
     // What is left leads to the next of them.
     await stage.tapText('2 required left');
@@ -329,14 +361,16 @@ trailer<</Root 1 0 R>>
 
     await stage.tapText('Save');
     await stage.settle(1000);
-    expect(find.text('Saved over the original. 2 required fields are still empty.'), findsOneWidget);
+    expect(find.text('Saved. 2 required fields are empty.'), findsOneWidget);
     await stage.shot('fill_missing');
-    await stage.tapText('Show');
-    expect(find.text('Claimant'), findsOneWidget);
+    // The file that was opened can still be had back.
+    expect(find.text('Keep original'), findsOneWidget);
+    await stage.tap(field('Claimant, required').first);
     await stage.type('Rosa');
     await stage.tapText('Done');
 
     // The date tool fills in the field it is tapped on, the way that field wants it.
+    await stage.tapText('Fill & sign');
     await stage.tapText('Date');
     await stage.shot('fill_date_hint');
     await stage.tap(field('Travel date'));
@@ -362,7 +396,7 @@ trailer<</Root 1 0 R>>
     await stage.tapTip('More');
     await stage.tapText('Share');
     await stage.shot('share_final');
-    await stage.tapText('A final copy');
+    await stage.tapText('Flattened copy');
     await stage.settle(1500);
     final sent = await PdfDocument.openFile(stage.files.shared.single);
     expect(await stage.services.engine.readFields(sent), isEmpty);

@@ -63,7 +63,7 @@ class _CombinePageState extends State<CombinePage> {
       if (f.isPicture) photos.add(n + 1);
       n += f.pageCount;
     }
-    final path = await attemptInSteps(context, 'Making a PDF', stop: 'Skip', (progress) async {
+    final path = await attemptInSteps(context, 'Creating PDF', stop: 'Skip', (progress) async {
       final to = services.folders.workFile();
       await services.engine.arrange(
         from: _files.first.path,
@@ -88,9 +88,9 @@ class _CombinePageState extends State<CombinePage> {
   Future<void> _leave() async {
     final sure = await confirm(
       context,
-      title: 'Throw away this list?',
-      body: 'The files themselves stay where they are.',
-      action: 'Throw away',
+      title: 'Discard this list?',
+      body: 'The files are not affected.',
+      action: 'Discard',
     );
     if (sure && mounted) Navigator.pop(context);
   }
@@ -103,7 +103,19 @@ class _CombinePageState extends State<CombinePage> {
   );
 
   Widget _page(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Combine files')),
+    appBar: AppBar(
+      title: const Text('Combine files'),
+      actions: [
+        Padding(
+          padding: const EdgeInsets.only(right: Gap.m),
+          child: FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
+            onPressed: _files.isEmpty ? null : _combine,
+            child: const Text('Create PDF'),
+          ),
+        ),
+      ],
+    ),
     body: Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 640),
@@ -113,8 +125,8 @@ class _CombinePageState extends State<CombinePage> {
               child: _files.isEmpty
                   ? const Notice(
                       icon: Icons.library_add_outlined,
-                      title: 'Nothing here yet',
-                      body: 'Add PDFs and pictures, then drag them into order.',
+                      title: 'No files added',
+                      body: 'Add PDFs and pictures, then drag to reorder.',
                     )
                   : ReorderableListView.builder(
                       padding: const EdgeInsets.symmetric(vertical: Gap.s),
@@ -135,18 +147,21 @@ class _CombinePageState extends State<CombinePage> {
                   children: [
                     if (_files.where((f) => f.wasLocked).firstOrNull case final locked?)
                       Text(
-                        '"${locked.name}" has a password, but the new PDF won\'t. You can set one under Tools.',
+                        '"${locked.name}" is protected with a password. The new PDF will not be.',
                         style: context.text.bodyMedium!.copyWith(color: context.palette.quiet),
                         textAlign: TextAlign.center,
                       ),
-                    // Side by side where there is room, which leaves more of the list in sight on a phone on its side.
-                    if (context.isRoomy)
-                      Row(
-                        spacing: Gap.m,
-                        children: [for (final button in _buttons()) Expanded(child: button)],
-                      )
-                    else
-                      ..._buttons(),
+                    if (_files.length > 1)
+                      Text(
+                        '${_files.length} files, $_pages pages',
+                        style: context.text.bodyMedium!.copyWith(color: context.palette.quiet),
+                        textAlign: TextAlign.center,
+                      ),
+                    OutlinedButton.icon(
+                      onPressed: _add,
+                      icon: const Icon(Icons.add_rounded),
+                      label: const Text('Add PDFs or pictures'),
+                    ),
                   ],
                 ),
               ),
@@ -156,22 +171,6 @@ class _CombinePageState extends State<CombinePage> {
       ),
     ),
   );
-
-  List<Widget> _buttons() => [
-    OutlinedButton.icon(
-      onPressed: _add,
-      icon: const Icon(Icons.add_rounded),
-      label: const Text('Add PDFs or pictures'),
-    ),
-    FilledButton(
-      onPressed: _files.isEmpty ? null : _combine,
-      child: Text(switch (_pages) {
-        0 => 'Make PDF',
-        1 => 'Make a PDF with 1 page',
-        _ => 'Make a PDF with $_pages pages',
-      }),
-    ),
-  ];
 }
 
 class _Row extends StatelessWidget {

@@ -21,7 +21,7 @@ Future<void> showSelectionMenu(ViewerModel viewer, Rect from) async {
     width: 260,
     choices: [
       if (!context.isWide)
-        SheetChoice(() => viewer.markSelection(MarkTool.strikeout), MarkTool.strikeout.icon, 'Strike out'),
+        SheetChoice(() => viewer.markSelection(MarkTool.strikeout), MarkTool.strikeout.icon, 'Strikethrough'),
       if (!context.isRoomy) SheetChoice(viewer.redactSelection, Icons.visibility_off_outlined, 'Redact'),
       ?_searchFor(viewer),
       SheetChoice(all, Icons.select_all_rounded, 'Select all text'),
@@ -92,11 +92,7 @@ Future<void> showPageMenu(ViewerModel viewer, Offset at) async {
             if (viewer.canBookmark)
               viewer.bookmarks.contains(page)
                   ? SheetChoice(() => viewer.toggleBookmark(page), Icons.bookmark_rounded, 'Remove bookmark')
-                  : SheetChoice(
-                      () => viewer.toggleBookmark(page),
-                      Icons.bookmark_outline_rounded,
-                      'Bookmark this page',
-                    ),
+                  : SheetChoice(() => viewer.toggleBookmark(page), Icons.bookmark_outline_rounded, 'Add bookmark'),
             SheetChoice(() => askPage(context, viewer), Icons.tag_rounded, 'Go to page'),
             SheetChoice(() => openReader(context, viewer), Icons.article_outlined, 'Reader view'),
             SheetChoice(viewer.pdf.textSelectionDelegate.selectAllText, Icons.select_all_rounded, 'Select all text'),

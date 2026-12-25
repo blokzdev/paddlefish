@@ -140,7 +140,7 @@ class _FindSheetState extends State<_FindSheet> {
     if (add.isEmpty && remove.isEmpty) return;
     final words = _words.text.trim();
     setState(() {
-      _did = add.isEmpty ? 'Took "$words" off' : 'Marked "$words" in ${count(add.length, 'place')}';
+      _did = add.isEmpty ? 'Unmarked "$words"' : 'Marked "$words" in ${count(add.length, 'place')}';
       _words.clear();
       _named = null;
       _ticked.addAll([
@@ -156,7 +156,7 @@ class _FindSheetState extends State<_FindSheet> {
     final rows = _isSearching ? _matches(context) : _details(context);
     final (add, remove) = _changes;
     return SheetBody.list(
-      title: 'Find what to redact',
+      title: 'Find text to redact',
       above: _isAllScans
           ? null
           : Padding(
@@ -169,7 +169,7 @@ class _FindSheetState extends State<_FindSheet> {
                 onEditingComplete: () {}, // Keeps the keyboard for the next name.
                 onSubmitted: (_) => _isSearching && _named != null ? _press() : null,
                 decoration: InputDecoration(
-                  hintText: 'A name, or any words',
+                  hintText: 'Name or other text',
                   prefixIcon: const Icon(Icons.search_rounded),
                   suffixIcon: _isSearching
                       ? IconButton(
@@ -187,14 +187,14 @@ class _FindSheetState extends State<_FindSheet> {
       count: rows.length,
       item: (_, i) => rows[i],
       footer: _isAllScans
-          ? FilledButton(onPressed: _read, child: const Text('Read the scan'))
+          ? FilledButton(onPressed: _read, child: const Text('Recognize text'))
           : FilledButton(
               onPressed: _isSearching && add.isEmpty && remove.isEmpty ? null : _press,
               child: Text(
                 add.isNotEmpty
                     ? 'Mark ${count(add.length, 'place')}'
                     : remove.isNotEmpty
-                    ? 'Take ${count(remove.length, 'place')} off'
+                    ? 'Unmark ${count(remove.length, 'place')}'
                     : !_isSearching
                     ? 'Done'
                     : (_named?.isNotEmpty ?? false)
@@ -227,13 +227,14 @@ class _FindSheetState extends State<_FindSheet> {
 
   List<Widget> _matches(BuildContext context) {
     final named = _named;
-    if (named == null) return [_waiting(context, 'Looking')];
+    if (named == null) return [_waiting(context, 'Searching')];
     if (named.isEmpty) {
-      return [_say(context, 'Not found. Try a part of it, such as only the last name.'), ..._scans(context)];
+      return [_say(context, 'Not found. Try a shorter term, such as a last name.'), ..._scans(context)];
     }
     return [
-      _padded(Text('${named.length} found', style: context.text.titleSmall)),
-      for (final s in named) SpotRow(s, value: _ticked.contains(s), onChanged: (on) => _tick([s], on)),
+      _padded(GroupTitle('${named.length} found')),
+      for (final s in named)
+        SpotRow(s, value: _ticked.contains(s), isMarked: model.markFor(s) != null, onChanged: (on) => _tick([s], on)),
       ..._scans(context),
     ];
   }
@@ -245,15 +246,15 @@ class _FindSheetState extends State<_FindSheet> {
         _say(
           context,
           '${unread == model.session.pageCount ? 'This document has' : '${count(unread, 'page')} '
-                    '${unread == 1 ? 'has' : 'have'}'} no text to search. '
-          'If it was scanned, Paddlefish can read it first.',
+                    '${unread == 1 ? 'has' : 'have'}'} no searchable text. '
+          'The text of scans can be recognized first.',
         ),
         if (!_isAllScans)
           _padded(
             TextButton(
               style: TextButton.styleFrom(padding: EdgeInsets.zero),
               onPressed: _read,
-              child: const Text('Read the scan'),
+              child: const Text('Recognize text'),
             ),
           ),
       ],
@@ -281,7 +282,7 @@ class _FindSheetState extends State<_FindSheet> {
       else ...[
         ..._scans(context),
         if (found.byKind.isNotEmpty) ...[
-          _padded(Text('Personal details', style: context.text.titleSmall), top: Gap.s),
+          _padded(const GroupTitle('Personal data'), top: Gap.s),
           for (final kind in Detail.values)
             if (found.byKind[kind] case final spots?) ...[
               _Group(
@@ -293,15 +294,21 @@ class _FindSheetState extends State<_FindSheet> {
                 onOpen: () => setState(() => _open.remove(kind) || _open.add(kind)),
               ),
               if (_open.contains(kind))
-                for (final s in spots) SpotRow(s, value: _ticked.contains(s), onChanged: (on) => _tick([s], on)),
+                for (final s in spots)
+                  SpotRow(
+                    s,
+                    value: _ticked.contains(s),
+                    isMarked: model.markFor(s) != null,
+                    onChanged: (on) => _tick([s], on),
+                  ),
             ],
           const SizedBox(height: Gap.s),
+          _say(context, 'Names and text in photos are not detected. Review the pages before sharing them.'),
+        ] else if (found.unread < model.session.pageCount)
           _say(
             context,
-            'Paddlefish can miss things, such as names and words in photos. Look through the pages before you share them.',
+            'No email addresses, phone numbers or other personal data found. Names are not detected. Search for them above.',
           ),
-        ] else if (found.unread < model.session.pageCount)
-          _say(context, 'No emails, phone numbers or other personal details found.'),
       ],
     ];
   }
@@ -348,9 +355,20 @@ class _Group extends StatelessWidget {
 
 /// A place in the document with the words around it, and whether it is marked.
 class SpotRow extends StatelessWidget {
-  const SpotRow(this.spot, {super.key, required this.value, required this.onChanged, this.onTap, this.fallback = ''});
+  const SpotRow(
+    this.spot, {
+    super.key,
+    required this.value,
+    required this.onChanged,
+    this.onTap,
+    this.isMarked = false,
+    this.fallback = '',
+  });
   final RedactSpot spot;
   final bool value;
+
+  /// Marked already, so that nobody wonders why the button counts fewer places than there are ticks.
+  final bool isMarked;
   final ValueChanged<bool> onChanged;
 
   /// What a tap beside the box does, if not the same.
@@ -384,7 +402,11 @@ class SpotRow extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: context.text.bodyMedium,
         ),
-        trailing: Text('Page ${spot.page}', style: context.text.bodySmall),
+        trailing: Text(
+          isMarked ? 'Marked\nPage ${spot.page}' : 'Page ${spot.page}',
+          textAlign: TextAlign.end,
+          style: context.text.bodySmall,
+        ),
         onTap: onTap ?? () => onChanged(!value),
       ),
     );
@@ -409,7 +431,7 @@ Future<void> showMarked(BuildContext context, ViewerModel viewer) {
                   final gone = model.spots;
                   model.clear();
                   Navigator.pop(sheet);
-                  say(context, 'Boxes cleared', action: 'Undo', onAction: () => model.add(gone));
+                  say(context, 'Marks cleared', action: 'Undo', onAction: () => model.add(gone));
                 },
           child: const Text('Clear all'),
         ),
@@ -419,7 +441,7 @@ Future<void> showMarked(BuildContext context, ViewerModel viewer) {
           return SpotRow(
             s,
             value: model.spots.contains(s),
-            fallback: under.isEmpty ? 'A box' : 'A box over "$under"',
+            fallback: under.isEmpty ? 'Area' : 'Area over "$under"',
             onChanged: (on) => on ? model.add([s]) : model.remove(s),
             onTap: () {
               Navigator.pop(sheet);

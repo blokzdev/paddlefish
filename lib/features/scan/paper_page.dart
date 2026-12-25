@@ -129,7 +129,7 @@ class _PaperPageState extends State<PaperPage> {
       }
       final picked = await files.pick(FileKind.image, many: true);
       if (picked.isEmpty || !mounted) return const <Sheet>[];
-      return attemptSlowly(context, 'Getting pictures', () async {
+      return attemptSlowly(context, 'Loading pictures', () async {
         final sheets = <Sheet>[];
         for (final one in picked) {
           final path = _draft.photoFile();
@@ -156,7 +156,7 @@ class _PaperPageState extends State<PaperPage> {
       _draft.arrange([..._sheets.take(_shown), ...added, ..._sheets.skip(insteadOf == null ? _shown : _shown + 1)]);
     });
     added.forEach(_develop);
-    if (insteadOf != null) _say('Page ${_shown + 1} was replaced');
+    if (insteadOf != null) _say('Page ${_shown + 1} replaced');
   }
 
   void _say(String what) => say(context, what, action: 'Undo', onAction: _takeBack);
@@ -171,7 +171,7 @@ class _PaperPageState extends State<PaperPage> {
       try {
         final photo = await readPicture(await File(sheet.photo).readAsBytes(), longest: 3000);
         if (photo == null) {
-          throw EngineException("${sheet.name ?? 'The photo'} can't be read. It was left out.");
+          throw EngineException('${sheet.name ?? 'The photo'} cannot be read and was skipped.');
         }
         final path = _services.folders.workFile('jpg');
         final made = await _flat(photo, corners, await _network, clean: clean, to: path);
@@ -208,7 +208,7 @@ class _PaperPageState extends State<PaperPage> {
       _draft.arrange([..._sheets]..remove(sheet));
       _stay();
     });
-    _say('Page $page was removed');
+    _say('Page $page removed');
   }
 
   Future<void> _setCorners() async {
@@ -234,7 +234,7 @@ class _PaperPageState extends State<PaperPage> {
   /// The finished pages, once the last of them is.
   Future<List<String>> _finished() async {
     await _work;
-    if (_sheets.isEmpty) throw const EngineException("These pictures can't be read.");
+    if (_sheets.isEmpty) throw const EngineException('These pictures cannot be read.');
     final pages = <String>[];
     for (final s in _sheets) {
       final page = s.page!;
@@ -253,11 +253,11 @@ class _PaperPageState extends State<PaperPage> {
     final one = _sheets.length == 1, isCopy = _sheets.any((s) => s.name != null);
     final sure = await confirm(
       context,
-      title: one ? 'Throw this photo away?' : 'Throw these photos away?',
+      title: one ? 'Discard this photo?' : 'Discard these photos?',
       body:
-          'There is no PDF of ${one ? 'it' : 'them'} yet.'
-          '${isCopy ? ' Your own pictures stay where they are.' : ''}',
-      action: 'Throw away',
+          '${one ? 'It has' : 'They have'} not been saved as a PDF.'
+          '${isCopy ? ' The original pictures are not affected.' : ''}',
+      action: 'Discard',
     );
     if (!sure || !mounted) return;
     Navigator.pop(context);
@@ -299,7 +299,7 @@ class _PaperPageState extends State<PaperPage> {
       backgroundColor: context.palette.desk,
       appBar: AppBar(
         titleSpacing: 0,
-        title: Text(_sheets.length > 1 ? '${_shown + 1} of ${_sheets.length}' : 'Photos of paper'),
+        title: Text(_sheets.length > 1 ? '${_shown + 1} of ${_sheets.length}' : 'Scan from photos'),
         actions: [
           if (isLow && sheet != null) ..._tools(sheet, compact: true),
           Padding(
@@ -307,7 +307,7 @@ class _PaperPageState extends State<PaperPage> {
             child: FilledButton(
               style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
               onPressed: sheet == null ? null : _make,
-              child: Text(widget.isMore ? 'Add' : 'Make PDF'),
+              child: Text(widget.isMore ? 'Add' : 'Create PDF'),
             ),
           ),
         ],
@@ -342,7 +342,7 @@ class _PaperPageState extends State<PaperPage> {
   Widget _empty() => Notice(
     icon: Icons.document_scanner_outlined,
     title: 'One photo for each page',
-    body: 'Paddlefish finds the paper in it, lays it flat and makes it white.',
+    body: 'Pages are cropped, straightened and cleaned.',
     actions: [
       if (_services.files.canTakePhotos)
         FilledButton.icon(
@@ -353,7 +353,7 @@ class _PaperPageState extends State<PaperPage> {
       (_services.files.canTakePhotos ? OutlinedButton.icon : FilledButton.icon)(
         onPressed: () => _add(PhotoSource.files),
         icon: const Icon(Icons.photo_library_outlined),
-        label: const Text('Choose pictures'),
+        label: const Text('Choose photos'),
       ),
     ],
   );
@@ -361,7 +361,7 @@ class _PaperPageState extends State<PaperPage> {
   /// The page that is shown, large. While it is made, the photo it is made of.
   Widget _stage(BuildContext context, Sheet sheet) => Semantics(
     label: 'Page ${_shown + 1} of ${_sheets.length}',
-    value: sheet.page == null ? 'Being made' : null,
+    value: sheet.page == null ? 'In progress' : null,
     container: true,
     child: Stack(
       alignment: Alignment.center,
@@ -380,7 +380,8 @@ class _PaperPageState extends State<PaperPage> {
           ),
         ),
         if (sheet.page == null)
-          const CircularProgressIndicator()
+          // Filling the stage. On its own, it would shrink the stage to its size, and the photo with it.
+          const Center(child: CircularProgressIndicator())
         else if (_advice(sheet) case (final icon, final words, final onPressed)?)
           Positioned(
             bottom: Gap.s,
@@ -401,11 +402,11 @@ class _PaperPageState extends State<PaperPage> {
   /// What would make a better page of [sheet], if anything.
   (IconData, String, VoidCallback)? _advice(Sheet sheet) => sheet.isBlurred
       ? _services.files.canTakePhotos
-            ? (Icons.replay_rounded, 'Blurred. Retake', () => _retake(sheet))
-            : (Icons.delete_outline_rounded, 'Too blurred to read', _remove)
+            ? (Icons.replay_rounded, 'Blurred photo. Retake', () => _retake(sheet))
+            : (Icons.delete_outline_rounded, 'Blurred photo. Remove', _remove)
       : sheet.isSettled
       ? null
-      : (Icons.crop_free_rounded, 'Set the corners', _setCorners);
+      : (Icons.crop_free_rounded, 'Check corners', _setCorners);
 
   void _retake(Sheet sheet) => _add(PhotoSource.camera, insteadOf: sheet);
 
@@ -428,15 +429,15 @@ class _PaperPageState extends State<PaperPage> {
       ),
       DockButton(
         icon: Icons.rotate_right_rounded,
-        label: 'Turn',
+        label: 'Rotate',
         compact: compact,
         keys: 'R',
         onPressed: () => _turn(sheet),
       ),
       DockButton(
         icon: Icons.auto_fix_high_outlined,
-        label: 'Clean',
-        name: 'Make the paper white',
+        label: 'Enhance',
+        name: 'Enhance the page',
         compact: compact,
         selected: sheet.isClean,
         onPressed: isReady
@@ -450,7 +451,7 @@ class _PaperPageState extends State<PaperPage> {
         DockButton(
           icon: Icons.replay_rounded,
           label: 'Retake',
-          name: 'Take this photo again',
+          name: 'Retake this photo',
           compact: compact,
           onPressed: () => _retake(sheet),
         ),
@@ -535,7 +536,7 @@ class _PaperPageState extends State<PaperPage> {
       child: Semantics(
         button: true,
         selected: isShown,
-        label: 'Page ${i + 1}${needsLook ? ', needs a look' : ''}',
+        label: 'Page ${i + 1}${needsLook ? ', check this page' : ''}',
         excludeSemantics: true,
         onTap: () => _show(i),
         child: GestureDetector(

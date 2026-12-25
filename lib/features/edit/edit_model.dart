@@ -154,11 +154,14 @@ class EditModel extends ChangeNotifier {
   }
 
   /// Picks the part after the picked one, or before it: in the order they are read.
-  void step(int by) {
-    final part = _picked.firstOrNull, parts = part == null ? null : partsOn(part.page);
+  /// To the next part, or to the first or last on page [from] if none is chosen.
+  void step(int by, {required int from}) {
+    final part = _picked.firstOrNull, page = part?.page ?? from, parts = partsOn(page);
     if (parts == null) return;
-    final all = inReadingOrder(part!.page, parts);
-    final next = all.elementAtOrNull(max(0, all.indexOf(part) + by));
+    final all = inReadingOrder(page, parts);
+    final next = part == null
+        ? (by > 0 ? all.firstOrNull : all.lastOrNull)
+        : all.elementAtOrNull(max(0, all.indexOf(part) + by));
     if (next != null) pick(next);
   }
 
@@ -260,7 +263,11 @@ class EditModel extends ChangeNotifier {
       return (Offset(at.dx.clamp(box.left, box.right), at.dy.clamp(box.top, box.bottom)) - at).distance;
     }
 
-    final near = (_parts[spot.number]?.texts ?? const <TextBlock>[]).sortedBy(away).firstOrNull;
+    // A footer is no example for what is written above it.
+    bool isAtEdge(double y) => ((y - spot.rect.top) / spot.rect.height - 0.5).abs() > 0.42;
+    final all = _parts[spot.number]?.texts ?? const <TextBlock>[];
+    final body = all.where((t) => isAtEdge(at.dy) || !isAtEdge(spot.box(t.rect).center.dy));
+    final near = (body.isEmpty ? all : body).sortedBy(away).firstOrNull;
     final look = near?.look ?? const TextLook();
     // The tap is where the middle of the letters should be.
     final base = at + Offset(0, look.size * 0.32 * spot.zoom), margin = 24 * spot.zoom;
@@ -458,12 +465,12 @@ class EditModel extends ChangeNotifier {
 
   void _note(EditReport report) {
     if (report.runsInto) {
-      onNote('This now runs into what is beside or below it. Make it smaller, or move it.');
+      onNote('The text overlaps other content. Reduce its size or move it.');
     } else if (report.otherFont) {
-      onNote("This document's font lacks some letters, so a close match was used.");
+      onNote('A similar font was used, because the original lacks some characters.');
     } else if (report.madeRoom && !_hasToldOfRoom) {
       _hasToldOfRoom = true;
-      onNote('What is below moved down to make room.');
+      onNote('The content below was moved down.');
     }
   }
 

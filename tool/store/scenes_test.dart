@@ -52,7 +52,7 @@ void main() {
     await stage.openDocument(stage.fixture('letter', as: 'Boat quote'));
     await stage.shot('store_read');
     final at = await boxes(stage, ['Thank you', r'$1,055', 'The patch']);
-    await stage.tapText('Mark up');
+    await stage.tapText('Annotate');
     await stage.tapText('Highlight');
     final patch = at['The patch']!;
     await draw(stage, [patch.topLeft + const Offset(2, 5), patch.topRight + const Offset(-4, 5)]);
@@ -164,7 +164,7 @@ void main() {
     final stage = await Stage.open(tester, size: desktop);
     await stage.openDocument(stage.fixture('claim', as: 'Expense claim'));
     await stage.tapText('Fill & sign');
-    await stage.tapText('Fields');
+    await stage.tapText('Next field');
     for (final answer in ['Maya Lindqvist', 'Oct 14, 2026', '17/10/2026', '4471']) {
       await stage.type(answer);
       await stage.tapTip('Next field');

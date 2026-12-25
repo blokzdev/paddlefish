@@ -5,11 +5,11 @@ import Prose from '../parts/Prose.astro';
 import { doc } from '../doc';
 const html = await doc('terms');
 ---
-<Base title="Terms of use: Paddlefish" description="What you may do with Paddlefish, what to check before you rely on it, what we answer for, and how to reach us.">
+<Base title="Terms of use: Paddlefish" description="The terms that govern the use of the Paddlefish app and website: license, restrictions, liability and governing law.">
   <Head title="Terms of use" />
   <div class="wrap page"><Prose><Fragment set:html={html} /></Prose></div>
 </Base>
 <style>
   .page { padding-bottom: clamp(4rem, 9vw, 7rem) }
-  .page :global(p:first-child) { font-size: 1.3rem; line-height: 1.5; margin-top: 0 }
+  .page :global(p:first-child) { margin-top: 0 }
 </style>

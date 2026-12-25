@@ -125,7 +125,7 @@ void main() {
 
   testWidgets('words in a scan can be highlighted', (tester) async {
     final stage = await openScan(tester);
-    await stage.tapText('Mark up');
+    await stage.tapText('Annotate');
     await stage.tapText('Highlight');
     // Quicker than the page can be read.
     await tester.tapAt((await seen(tester, 'Chapter')).center);
@@ -157,8 +157,8 @@ void main() {
     await stage.tapText('Redact');
     await stage.waitFor(find.text('Redacted 1 place'));
     await stage.shot('scan_redact_report');
-    expect(find.text('Checked'), findsOneWidget);
-    expect(find.textContaining('Take a look'), findsNothing);
+    expect(find.text('Verified'), findsOneWidget);
+    expect(find.textContaining('Check '), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -178,8 +178,8 @@ void main() {
     await stage.tapText('Redact');
     await stage.waitFor(find.text('Redacted 1 place'));
     await stage.shot('scan_redact_blind_report');
-    expect(find.text('Checked'), findsNothing);
-    expect(find.text('Take a look at page 1'), findsOneWidget);
+    expect(find.text('Verified'), findsNothing);
+    expect(find.text('Check page 1'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -197,7 +197,7 @@ void main() {
     await stage.shot('scan_added_text_held');
     expect(viewer.markup.selected?.text, 'Looks good');
     expect(find.text('Duplicate'), findsOneWidget);
-    expect(find.textContaining('Reading the words'), findsNothing);
+    expect(find.textContaining('Recognizing the text'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

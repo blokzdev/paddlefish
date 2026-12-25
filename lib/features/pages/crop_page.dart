@@ -112,7 +112,7 @@ class _CropPageState extends State<CropPage> {
   Future<bool> _fit() async {
     final count = _session.pageCount, forAll = _which == _Which.all && count > 1;
     final found = forAll
-        ? await attemptInSteps(context, 'Looking at all pages', (progress) async {
+        ? await attemptInSteps(context, 'Checking all pages', (progress) async {
             final found = await _session.findPrint([for (var n = 1; n <= count; n++) n], (page) {
               if (!progress.isStopped) progress.value = 'Page $page of $count';
               return !progress.isStopped;
@@ -197,7 +197,7 @@ class _CropPageState extends State<CropPage> {
                 if (trouble != null) {
                   return Notice(
                     icon: Icons.report_gmailerrorred_rounded,
-                    title: "This page won't open here",
+                    title: 'This page cannot be displayed',
                     body: explain(trouble),
                     actions: [FilledButton(onPressed: _open, child: const Text('Try again'))],
                   );
@@ -282,12 +282,12 @@ class _CropPageState extends State<CropPage> {
                                       _isFitted = false;
                                     }),
                               icon: const Icon(Icons.crop_free_rounded),
-                              label: const Text('Whole page'),
+                              label: const Text('Reset'),
                             ),
                           ],
                         ),
                         Text(
-                          'What you crop off is hidden, not deleted. You can bring it back here.',
+                          'Cropped content is hidden, not deleted. It can be restored here.',
                           style: context.text.bodySmall,
                           textAlign: TextAlign.center,
                         ),

@@ -8,13 +8,13 @@ screens: []
 alt: []
 ---
 
-## Make a smaller copy
+## Compress a PDF
 
-1. Open the PDF, then the three dots at the top, then **Tools** and **Make a smaller copy**.
-2. Choose what it’s for:
-   - **Good for printing** keeps photos sharp on paper.
-   - **Good for screens** is right for email and reading.
-   - **As small as possible** makes photos noticeably softer.
+1. Open the PDF, then the three dots at the top, then **Tools** and **Compress**.
+2. Choose how small it should be:
+   - **High quality** keeps photos sharp on paper.
+   - **Medium quality** is right for email and reading.
+   - **Smallest size** makes photos noticeably softer.
 3. Paddlefish shows the new size next to the old one. Save it or share it.
 
 The original stays as it was. Text stays sharp at every size.
@@ -22,5 +22,5 @@ The original stays as it was. Text stays sharp at every size.
 ## If it’s still too big
 
 - [Take out the pages](/guides/combine-pdfs) you don’t need.
-- Split it with **Split into several PDFs** and send it in parts.
+- Use **Split** and send it in parts.
 - If it hardly shrinks, its pictures were already small.

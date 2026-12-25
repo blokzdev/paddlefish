@@ -108,8 +108,7 @@ class Scene {
   }
 
   Future<void> redact() async {
-    if (wide) return stage.tapText('Redact');
-    await stage.tapTip('More');
+    if (find.text('Redact').evaluate().isEmpty) await stage.tapTip('More');
     await stage.tapText('Redact');
   }
 }

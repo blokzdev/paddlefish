@@ -1,17 +1,22 @@
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'keys.dart';
 import 'sheet.dart';
+import 'feedback.dart';
 import 'tokens.dart';
 
 /// The one floating bar at the bottom of a document. Whatever the reader is doing, its tools are here.
 class Dock extends StatelessWidget {
-  const Dock({super.key, required this.children, this.onDone, this.above, required this.id});
+  const Dock({super.key, required this.children, this.onDone, this.onClose, this.above, required this.id});
 
   final List<Widget> children;
 
   /// The way out of what the dock is for. Always first and always in sight, however many tools follow.
   final VoidCallback? onDone;
+
+  /// The way back from one thing that was picked, which stays in what the reader is doing.
+  final VoidCallback? onClose;
 
   /// Options for the active tool, shown over the bar.
   final Widget? above;
@@ -54,7 +59,11 @@ class Dock extends StatelessWidget {
                   ? const SizedBox.shrink()
                   : Padding(
                       padding: const EdgeInsets.only(bottom: Gap.s),
-                      child: FloatingSurface(child: above!),
+                      // Words only: what they cover can be tapped all the same.
+                      child: IgnorePointer(
+                        ignoring: above is DockHint,
+                        child: FloatingSurface(child: above!),
+                      ),
                     ),
             ),
             FloatingSurface(
@@ -72,11 +81,16 @@ class Dock extends StatelessWidget {
                         DockButton(icon: doneIcon, label: 'Done', onPressed: onDone),
                         const DockDivider(),
                       ],
+                      if (onClose != null) ...[
+                        const SizedBox(width: 6),
+                        DockButton(icon: Icons.close_rounded, label: 'Deselect', onPressed: onClose),
+                        const DockDivider(),
+                      ],
                       Flexible(
-                        child: _FadingEdges(
+                        child: FadingEdges(
                           child: SingleChildScrollView(
                             scrollDirection: Axis.horizontal,
-                            padding: EdgeInsets.only(left: onDone == null ? 6 : 0, right: 6),
+                            padding: EdgeInsets.only(left: onDone == null && onClose == null ? 6 : 0, right: 6),
                             child: Row(mainAxisSize: MainAxisSize.min, children: children),
                           ),
                         ),
@@ -93,6 +107,21 @@ class Dock extends StatelessWidget {
   }
 }
 
+/// What to do next, in a few words above the dock.
+class DockHint extends StatelessWidget {
+  const DockHint(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: Gap.l, vertical: Gap.m),
+    child: Semantics(
+      liveRegion: true,
+      child: Text(text, style: context.text.bodyMedium, textAlign: TextAlign.center),
+    ),
+  );
+}
+
 /// Remembers which docks there are, the one on top last.
 class _Shown extends StatefulWidget {
   const _Shown({required this.child});
@@ -104,16 +133,8 @@ class _Shown extends StatefulWidget {
 }
 
 class _ShownState extends State<_Shown> {
-  double _height = 0;
-
-  /// A note already on the screen would lie over the options that open where it is.
-  bool _grown(SizeChangedLayoutNotification _) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final height = Dock.height, hasGrown = height > _height + Gap.l;
-      _height = height;
-      if (hasGrown) ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
-    });
+  bool _changed(SizeChangedLayoutNotification _) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? MessageRoom.yieldTo(context, Dock.height) : null);
     return true;
   }
 
@@ -121,7 +142,6 @@ class _ShownState extends State<_Shown> {
   void initState() {
     super.initState();
     _Shown._all.add(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _height = mounted ? Dock.height : 0);
   }
 
   @override
@@ -132,24 +152,26 @@ class _ShownState extends State<_Shown> {
 
   @override
   Widget build(BuildContext context) => NotificationListener<SizeChangedLayoutNotification>(
-    onNotification: _grown,
+    onNotification: _changed,
     child: SizeChangedLayoutNotifier(child: widget.child),
   );
 }
 
 /// Fades out the side where there is more to scroll to.
-class _FadingEdges extends StatefulWidget {
-  const _FadingEdges({required this.child});
+class FadingEdges extends StatefulWidget {
+  const FadingEdges({super.key, required this.child});
   final Widget child;
 
   @override
-  State<_FadingEdges> createState() => _FadingEdgesState();
+  State<FadingEdges> createState() => _FadingEdgesState();
 }
 
-class _FadingEdgesState extends State<_FadingEdges> {
+class _FadingEdgesState extends State<FadingEdges> {
   bool _before = false, _after = false;
+  ScrollPosition? _at;
 
-  bool _look(ScrollMetrics m) {
+  bool _look(ScrollMetrics m, BuildContext? from) {
+    if (from != null) _at = Scrollable.maybeOf(from)?.position;
     final before = m.extentBefore > 1, after = m.extentAfter > 1;
     if (before != _before || after != _after) {
       setState(() {
@@ -162,9 +184,9 @@ class _FadingEdgesState extends State<_FadingEdges> {
 
   @override
   Widget build(BuildContext context) => NotificationListener<ScrollMetricsNotification>(
-    onNotification: (n) => _look(n.metrics),
+    onNotification: (n) => _look(n.metrics, n.context),
     child: NotificationListener<ScrollUpdateNotification>(
-      onNotification: (n) => _look(n.metrics),
+      onNotification: (n) => _look(n.metrics, n.context),
       child: ShaderMask(
         blendMode: BlendMode.dstIn,
         shaderCallback: (box) {
@@ -174,7 +196,22 @@ class _FadingEdgesState extends State<_FadingEdges> {
             stops: [0, edge, 1 - edge, 1],
           ).createShader(box);
         },
-        child: widget.child,
+        // A mouse has no finger to swipe with, and its wheel only turns up and down.
+        child: Listener(
+          onPointerSignal: (e) {
+            final at = _at;
+            if (e is! PointerScrollEvent || at == null || !(_before || _after)) return;
+            GestureBinding.instance.pointerSignalResolver.register(e, (_) {
+              final by = e.scrollDelta.dx + e.scrollDelta.dy;
+              at.jumpTo((at.pixels + by).clamp(at.minScrollExtent, at.maxScrollExtent));
+            });
+          },
+          child: ScrollConfiguration(
+            behavior: ScrollConfiguration.of(context)
+                .copyWith(dragDevices: PointerDeviceKind.values.toSet(), scrollbars: false),
+            child: widget.child,
+          ),
+        ),
       ),
     ),
   );
@@ -320,7 +357,8 @@ class DockButton extends StatelessWidget {
                           ),
                         ),
                       if (!compact) ...[
-                        SizedBox(height: tint == null ? 2 : 1),
+                        // The names line up, with or without a color above them.
+                        SizedBox(height: tint == null ? 5 : 1),
                         Text(label, maxLines: 1, style: context.text.labelSmall!.copyWith(color: color)),
                       ],
                     ],

@@ -38,7 +38,7 @@ Future<void> showEditMenu(ViewerModel viewer, Offset at, {EditPart? on}) async {
       ] else ...[
         if (spot != null) SheetChoice(() => model.startNew(spot, local), Icons.text_fields_rounded, 'Add text here'),
         SheetChoice(() => addPicture(context, viewer, at: local), Icons.add_photo_alternate_outlined, 'Add picture'),
-        if (paper != null) SheetChoice(() => model.pick(paper), Icons.wallpaper_rounded, 'Pick the page picture'),
+        if (paper != null) SheetChoice(() => model.pick(paper), Icons.wallpaper_rounded, 'Select the page picture'),
       ],
     ],
   );

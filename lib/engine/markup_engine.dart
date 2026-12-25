@@ -236,7 +236,7 @@ bool takeOff(FPDF_PAGE page, int index) => using((a) {
 /// Moves or resizes a mark whose contents we can't rebuild. PDF scales its appearance to the new box for us.
 void placeMarkup(FPDF_PAGE page, String id, PdfRect rect) {
   final annot = _find(page, id);
-  if (annot == nullptr) throw const EngineException('That mark is no longer on the page.');
+  if (annot == nullptr) throw const EngineException('This annotation is no longer on the page.');
   try {
     _setRect(annot, PageOrigin.of(page).toRaw(rect));
   } finally {
@@ -247,7 +247,7 @@ void placeMarkup(FPDF_PAGE page, String id, PdfRect rect) {
 /// Changes only the comment on a mark.
 void commentMarkup(FPDF_PAGE page, Markup m) => using((a) {
   final annot = _find(page, m.id);
-  if (annot == nullptr) throw const EngineException('That mark is no longer on the page.');
+  if (annot == nullptr) throw const EngineException('This annotation is no longer on the page.');
   try {
     void put(String key, String value) => pdf.FPDFAnnot_SetStringValue(annot, a.bytes(key), a.wide(value));
     put('Contents', m.text);
@@ -280,7 +280,7 @@ void writeMarkup(FPDF_DOCUMENT doc, FPDF_PAGE page, Markup m, FontPaths fonts) =
     MarkupType.other => throw StateError('Cannot rebuild a foreign mark.'),
   };
   final annot = pdf.FPDFPage_CreateAnnot(page, subtype);
-  if (annot == nullptr) throw const EngineException('That mark could not be added to this page.');
+  if (annot == nullptr) throw const EngineException('The annotation could not be added to this page.');
   try {
     void put(String key, String value) => pdf.FPDFAnnot_SetStringValue(annot, a.bytes(key), a.wide(value));
     put('NM', m.id);
@@ -348,7 +348,7 @@ void writeMarkup(FPDF_DOCUMENT doc, FPDF_PAGE page, Markup m, FontPaths fonts) =
     }
     final content = _appearance(m, origin, fonts);
     if (pdf.FPDFAnnot_SetAP(annot, FPDF_ANNOT_APPEARANCEMODE_NORMAL, a.wide(content)) == 0) {
-      throw const EngineException('That mark could not be drawn on this page.');
+      throw const EngineException('The annotation could not be added to this page.');
     }
   } finally {
     pdf.FPDFPage_CloseAnnot(annot);
@@ -484,7 +484,7 @@ void _appendPicture(FPDF_DOCUMENT doc, FPDF_PAGE page, FPDF_ANNOTATION annot, Ma
   }
   if (pdf.FPDFAnnot_AppendObject(annot, object) == 0) {
     pdf.FPDFPageObj_Destroy(object);
-    throw const EngineException('That image could not be added to this page.');
+    throw const EngineException('The picture could not be added to this page.');
   }
 }
 

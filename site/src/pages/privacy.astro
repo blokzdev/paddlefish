@@ -5,11 +5,11 @@ import Prose from '../parts/Prose.astro';
 import { doc } from '../doc';
 const html = await doc('privacy');
 ---
-<Base title="Privacy policy: Paddlefish" description="Paddlefish collects nothing. What stays on your device, what the app keeps, and the one thing to know about scanning.">
+<Base title="Privacy policy: Paddlefish" description="How Paddlefish handles information: what is stored on your device, which third-party services are involved, and your rights.">
   <Head title="Privacy policy" />
   <div class="wrap page"><Prose><Fragment set:html={html} /></Prose></div>
 </Base>
 <style>
   .page { padding-bottom: clamp(4rem, 9vw, 7rem) }
-  .page :global(p:first-child) { font-size: 1.3rem; line-height: 1.5; margin-top: 0 }
+  .page :global(p:first-child) { margin-top: 0 }
 </style>

@@ -44,7 +44,7 @@ void _import(FPDF_DOCUMENT into, FPDF_DOCUMENT from, List<int> pages, int at) =>
     indices[i] = p - 1;
   }
   if (pdf.FPDF_ImportPagesByIndex(into, from, indices, pages.length, at) == 0) {
-    throw const EngineException('Those pages could not be copied.');
+    throw const EngineException('The pages could not be copied.');
   }
 });
 
@@ -65,7 +65,7 @@ void arrangePages({required String from, String? password, required List<PageSlo
     for (final (i, slot) in plan.indexed) {
       if (slot.page == null) {
         final page = pdf.FPDFPage_New(doc, end, slot.width, slot.height);
-        if (page == nullptr) throw const EngineException('An empty page could not be added.');
+        if (page == nullptr) throw const EngineException('A blank page could not be added.');
         pdf.FPDF_ClosePage(page);
         order[i] = end++;
       } else if (slot.file == null && used.add(slot.page! - 1)) {
@@ -89,7 +89,7 @@ void arrangePages({required String from, String? password, required List<PageSlo
           indices[i] = at - gone.where((g) => g < at).length;
         }
         if (pdf.FPDF_MovePages(doc, indices, order.length, 0) == 0) {
-          throw const EngineException('The pages could not be put in that order.');
+          throw const EngineException('The pages could not be rearranged.');
         }
       });
       for (final (i, slot) in plan.indexed) {

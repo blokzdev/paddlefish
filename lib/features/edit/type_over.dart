@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../engine/engine.dart';
+import '../../ui/feedback.dart';
 import '../../ui/follows_caret.dart';
 import '../../ui/keys.dart';
 import '../../ui/takes_focus.dart';
@@ -104,13 +105,26 @@ class _TypeOverState extends State<TypeOver> with WidgetsBindingObserver, AboveD
     stayInSight();
   }
 
+  /// Someone who picked one word may expect only that to change.
+  void _noteReach() {
+    final picked = _text.selection;
+    if (picked.isCollapsed || picked.end - picked.start >= _text.text.length) return;
+    if (!viewer.settings.isNews('whole paragraph')) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) say(context, 'Style applies to the whole paragraph.');
+    });
+  }
+
   void _restyle(TextLook Function(TextLook) change) => model.restyle(change(typing.look));
 
   @override
   Widget build(BuildContext context) {
     final t = typing, spot = widget.spot, zoom = spot.zoom, block = t.block;
     final shown = (t.look, model.options);
-    if (_shown != null && _shown != shown) stayInSight();
+    if (_shown != null && _shown != shown) {
+      stayInSight();
+      if (_shown case (final TextLook before, _) when before != t.look) _noteReach();
+    }
     _shown = shown;
     final layout = BlockLayout(t), baseline = layout.baseline(zoom);
 

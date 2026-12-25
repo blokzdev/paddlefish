@@ -212,6 +212,10 @@ class RedactModel extends ChangeNotifier {
     // Too small to have been meant.
     final least = 6 / at.zoom;
     if (spot == null || spot.isBox && spot.boxes.single.width < least && spot.boxes.single.height < least) return null;
+    // Down past the words, thinner than a letter: someone tried to scroll.
+    if (_tool == RedactTool.text && spot.isBox && (_markup.textOf(at.number)?.fullText.isNotEmpty ?? false)) {
+      if (spot.boxes.single case final box when box.width < 14 && box.height > box.width * 2) return null;
+    }
     add([spot]);
     return spot;
   }
@@ -297,6 +301,17 @@ class RedactModel extends ChangeNotifier {
       before: before,
       after: after,
     );
+  }
+
+  /// The form fields that go with what is marked, whole even if a box covers only part of one.
+  Iterable<(int page, PdfRect rect)> get caught sync* {
+    final all = [..._spots, ?draft.value];
+    if (all.isEmpty) return;
+    for (final f in session.fields) {
+      if (all.any((s) => s.page == f.page && s.comment == null && s.boxes.any((box) => isOn(box, f.rect)))) {
+        yield (f.page, f.rect);
+      }
+    }
   }
 
   // Finding -----------------------------------------------------------------------------------------------------------

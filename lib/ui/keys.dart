@@ -8,6 +8,9 @@ bool get hasKeyboard => standInKeyboard ?? defaultTargetPlatform != TargetPlatfo
 @visibleForTesting
 bool? standInKeyboard;
 
+/// What people here do to point at something, as the first word of a hint.
+String get tap => hasKeyboard ? 'Click' : 'Tap';
+
 /// Whether a click now is meant to add to what is picked.
 bool get addsToPicks => HardwareKeyboard.instance.isShiftPressed || HardwareKeyboard.instance.isControlPressed;
 

@@ -72,27 +72,12 @@ class _LibraryPageState extends State<LibraryPage> {
     final start = await showChoices<VoidCallback>(
       context,
       from: from,
-      title: 'Make a PDF',
+      title: 'Create PDF',
       choices: [
         if (context.services.files.canScan)
-          SheetChoice(
-            () => _scan(scanPaper(context)),
-            Icons.document_scanner_outlined,
-            'Scan paper',
-            detail: 'With the camera',
-          ),
-        SheetChoice(
-          () => _scan(scanPhotos(context)),
-          Icons.photo_library_outlined,
-          'Photos of paper',
-          detail: 'Pages laid flat and made white',
-        ),
-        SheetChoice(
-          _combine,
-          Icons.library_add_outlined,
-          'Combine files',
-          detail: 'Join PDFs and pictures into one PDF',
-        ),
+          SheetChoice(() => _scan(scanPaper(context)), Icons.document_scanner_outlined, 'Scan paper'),
+        SheetChoice(() => _scan(scanPhotos(context)), Icons.photo_library_outlined, 'Scan from photos'),
+        SheetChoice(_combine, Icons.library_add_outlined, 'Combine files', detail: 'PDFs and pictures'),
       ],
     );
     if (mounted) start?.call();
@@ -149,105 +134,111 @@ class _LibraryPageState extends State<LibraryPage> {
             child: Focus(
               autofocus: true,
               skipTraversal: true,
-              child: Scaffold(
-                floatingActionButton: all.isEmpty || _searching
-                    ? null
-                    : Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Builder(
-                            builder: (button) => FloatingActionButton(
-                              heroTag: 'make',
-                              tooltip: 'Make a PDF',
-                              backgroundColor: context.palette.raised,
-                              foregroundColor: context.colors.primary,
-                              onPressed: () => _make(from: button.place),
-                              child: const Icon(Icons.add_rounded),
+              child: MessageRoom(
+                // The buttons lift messages above themselves.
+                foot: all.isEmpty || _searching ? MediaQuery.viewPaddingOf(context).bottom + Gap.l : Gap.l,
+                child: Scaffold(
+                  floatingActionButton: all.isEmpty || _searching
+                      ? null
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Builder(
+                              builder: (button) => FloatingActionButton(
+                                heroTag: 'make',
+                                tooltip: 'Create PDF',
+                                backgroundColor: context.palette.raised,
+                                foregroundColor: context.colors.primary,
+                                onPressed: () => _make(from: button.place),
+                                child: const Icon(Icons.add_rounded),
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: Gap.m),
-                          FloatingActionButton.extended(
-                            heroTag: 'open',
-                            onPressed: _pick,
-                            icon: const Icon(Icons.folder_open_rounded),
-                            label: const Text('Open PDF'),
-                          ),
-                        ],
-                      ),
-                body: SafeArea(
-                  bottom: false,
-                  child: CustomScrollView(
-                    slivers: [
-                      SliverToBoxAdapter(child: _searching ? _searchBar(context) : _header(context, all.isNotEmpty)),
-                      if (_scans.isNotEmpty) SliverToBoxAdapter(child: _scansCard()),
-                      for (final d in _drafts) SliverToBoxAdapter(child: _draftCard(d)),
-                      for (final r in _recovered) SliverToBoxAdapter(child: _recoveredCard(r)),
-                      if (all.isEmpty)
-                        SliverFillRemaining(
-                          hasScrollBody: false,
-                          child: Notice(
-                            leading: const PaddlefishMark(size: 112),
-                            title: 'Open your first PDF',
-                            body: 'Read it, mark it up, fill it in and sign it. Everything stays on this device.',
-                            actions: [
-                              FilledButton.icon(
-                                onPressed: _pick,
-                                icon: const Icon(Icons.folder_open_rounded),
-                                label: const Text('Open PDF'),
-                              ),
-                              Builder(
-                                builder: (button) => TextButton(
-                                  onPressed: () => _make(from: button.place),
-                                  child: const Text('Make a PDF'),
-                                ),
-                              ),
-                            ],
-                          ),
-                        )
-                      else ...[
-                        SliverToBoxAdapter(child: _filters(context)),
-                        if (shown.isEmpty)
+                            const SizedBox(width: Gap.m),
+                            FloatingActionButton.extended(
+                              heroTag: 'open',
+                              onPressed: _pick,
+                              icon: const Icon(Icons.folder_open_rounded),
+                              label: const Text('Open PDF'),
+                            ),
+                          ],
+                        ),
+                  body: SafeArea(
+                    bottom: false,
+                    child: CustomScrollView(
+                      slivers: [
+                        SliverToBoxAdapter(
+                          child: _searching ? _searchBar(context, shown) : _header(context, all.isNotEmpty),
+                        ),
+                        if (_scans.isNotEmpty) SliverToBoxAdapter(child: _scansCard()),
+                        for (final d in _drafts) SliverToBoxAdapter(child: _draftCard(d)),
+                        for (final r in _recovered) SliverToBoxAdapter(child: _recoveredCard(r)),
+                        if (all.isEmpty)
                           SliverFillRemaining(
                             hasScrollBody: false,
                             child: Notice(
-                              icon: words.isEmpty ? Icons.star_outline_rounded : Icons.search_off_rounded,
-                              title: words.isEmpty ? 'No starred documents' : 'No matches',
-                              body: words.isEmpty
-                                  ? 'Star the ones you come back to. They stay easy to find here.'
-                                  : 'Nothing you have opened has "${_query.text.trim()}" in its name.',
+                              leading: const PaddlefishMark(size: 112),
+                              title: 'No documents yet',
+                              body: 'Open a PDF to read, edit or sign it, or create a new one.',
+                              actions: [
+                                FilledButton.icon(
+                                  onPressed: _pick,
+                                  icon: const Icon(Icons.folder_open_rounded),
+                                  label: const Text('Open PDF'),
+                                ),
+                                Builder(
+                                  builder: (button) => TextButton(
+                                    onPressed: () => _make(from: button.place),
+                                    child: const Text('Create PDF'),
+                                  ),
+                                ),
+                              ],
                             ),
                           )
-                        else
-                          SliverPadding(
-                            padding: EdgeInsets.fromLTRB(
-                              Gap.l,
-                              Gap.s,
-                              Gap.l,
-                              Gap.xxl * 3 + MediaQuery.paddingOf(context).bottom,
+                        else ...[
+                          SliverToBoxAdapter(child: _filters(context)),
+                          if (shown.isEmpty)
+                            SliverFillRemaining(
+                              hasScrollBody: false,
+                              child: Notice(
+                                icon: words.isEmpty ? Icons.star_outline_rounded : Icons.search_off_rounded,
+                                title: words.isEmpty ? 'No starred documents' : 'No matches',
+                                body: words.isEmpty
+                                    ? 'To add one, open its menu and choose "Star".'
+                                    : 'No document name contains "${_query.text.trim()}".',
+                              ),
+                            )
+                          else
+                            SliverPadding(
+                              padding: EdgeInsets.fromLTRB(
+                                Gap.l,
+                                Gap.s,
+                                Gap.l,
+                                Gap.xxl * 3 + MediaQuery.paddingOf(context).bottom,
+                              ),
+                              sliver: SliverLayoutBuilder(
+                                builder: (context, space) {
+                                  final columns = (space.crossAxisExtent / (210 + Gap.l)).ceil();
+                                  final width = (space.crossAxisExtent - Gap.l * (columns - 1)) / columns;
+                                  return SliverGrid.builder(
+                                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                                      crossAxisCount: columns,
+                                      mainAxisSpacing: Gap.xl,
+                                      crossAxisSpacing: Gap.l,
+                                      mainAxisExtent: width / DocumentCard.shape + DocumentCard.captionHeight(context),
+                                    ),
+                                    itemCount: shown.length,
+                                    itemBuilder: (context, i) => DocumentCard(
+                                      entry: shown[i],
+                                      onOpen: () => _open(shown[i].source),
+                                      onMore: (from) => _more(shown[i], from),
+                                    ),
+                                  );
+                                },
+                              ),
                             ),
-                            sliver: SliverLayoutBuilder(
-                              builder: (context, space) {
-                                final columns = (space.crossAxisExtent / (210 + Gap.l)).ceil();
-                                final width = (space.crossAxisExtent - Gap.l * (columns - 1)) / columns;
-                                return SliverGrid.builder(
-                                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                                    crossAxisCount: columns,
-                                    mainAxisSpacing: Gap.xl,
-                                    crossAxisSpacing: Gap.l,
-                                    mainAxisExtent: width / DocumentCard.shape + DocumentCard.captionHeight(context),
-                                  ),
-                                  itemCount: shown.length,
-                                  itemBuilder: (context, i) => DocumentCard(
-                                    entry: shown[i],
-                                    onOpen: () => _open(shown[i].source),
-                                    onMore: (from) => _more(shown[i], from),
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -286,7 +277,7 @@ class _LibraryPageState extends State<LibraryPage> {
     ),
   );
 
-  Widget _searchBar(BuildContext context) => Padding(
+  Widget _searchBar(BuildContext context, List<LibraryEntry> shown) => Padding(
     padding: const EdgeInsets.fromLTRB(Gap.s, Gap.m, Gap.l, Gap.s),
     child: Row(
       children: [
@@ -299,6 +290,7 @@ class _LibraryPageState extends State<LibraryPage> {
                 controller: _query,
                 focusNode: focus,
                 textInputAction: TextInputAction.search,
+                onSubmitted: (_) => shown.length == 1 ? _open(shown.single.source) : null,
                 decoration: const InputDecoration(hintText: 'Search by name', isDense: true),
               ),
             ),
@@ -324,17 +316,17 @@ class _LibraryPageState extends State<LibraryPage> {
   );
 
   Widget _recoveredCard(RecoveredDocument r) => _keptCard(
-    r.source.isNew ? '"${r.source.title}" was not saved yet' : 'Unsaved changes to "${r.source.title}" were kept',
-    question: r.source.isNew ? 'Throw this PDF away?' : 'Throw these changes away?',
-    loss: r.source.isNew ? "It isn't kept anywhere else." : 'The original document stays as it was last saved.',
+    r.source.isNew ? '"${r.source.title}" was not saved' : 'Unsaved changes in "${r.source.title}"',
+    question: r.source.isNew ? 'Discard this PDF?' : 'Discard changes?',
+    loss: r.source.isNew ? 'No other copy exists.' : 'The last saved version is kept.',
     onDiscard: r.discard,
     onContinue: () => _open(r.source, recovered: r),
   );
 
   Widget _scansCard() => _keptCard(
-    _scans.length == 1 ? 'The page you scanned was kept' : 'The ${_scans.length} pages you scanned were kept',
-    question: _scans.length == 1 ? 'Throw this page away?' : 'Throw these pages away?',
-    loss: _scans.length == 1 ? "It isn't kept anywhere else." : "They aren't kept anywhere else.",
+    _scans.length == 1 ? '1 scanned page was not saved' : '${_scans.length} scanned pages were not saved',
+    question: _scans.length == 1 ? 'Discard this page?' : 'Discard these pages?',
+    loss: 'No other copy exists.',
     onDiscard: () {
       for (final path in _scans) {
         File(path).deleteSync();
@@ -346,9 +338,9 @@ class _LibraryPageState extends State<LibraryPage> {
   Widget _draftCard(PaperDraft draft) {
     final count = draft.sheets.length;
     return _keptCard(
-      count == 1 ? 'The photo of your page was kept' : 'The $count photos of your pages were kept',
-      question: count == 1 ? 'Throw this photo away?' : 'Throw these photos away?',
-      loss: 'There is no PDF of ${count == 1 ? 'it' : 'them'} yet.',
+      count == 1 ? '1 photo was not saved' : '$count photos were not saved',
+      question: count == 1 ? 'Discard this photo?' : 'Discard these photos?',
+      loss: '${count == 1 ? 'It has' : 'They have'} not been saved as a PDF.',
       onDiscard: draft.drop,
       onContinue: () => _scan(Navigator.push(context, PaperPage.route(draft: draft))),
     );
@@ -374,13 +366,13 @@ class _LibraryPageState extends State<LibraryPage> {
           children: [
             TextButton(
               onPressed: () async {
-                if (!await confirm(context, title: question, body: loss, action: 'Throw away') || !mounted) return;
+                if (!await confirm(context, title: question, body: loss, action: 'Discard') || !mounted) return;
                 onDiscard();
                 setState(_lookForLeftovers);
               },
-              child: const Text('Throw away'),
+              child: const Text('Discard'),
             ),
-            TextButton(onPressed: onContinue, child: const Text('Continue')),
+            TextButton(onPressed: onContinue, child: const Text('Restore')),
           ],
         ),
       ],
@@ -416,8 +408,8 @@ class _LibraryPageState extends State<LibraryPage> {
         const SheetChoice(
           'remove',
           Icons.playlist_remove_rounded,
-          'Remove from this list',
-          detail: 'Its bookmarks are forgotten. The file stays.',
+          'Remove from list',
+          detail: 'Deletes its bookmarks, not the file',
         ),
       ],
     );
@@ -439,7 +431,7 @@ class _LibraryPageState extends State<LibraryPage> {
         library.remove(e);
         say(
           context,
-          'Removed from the list',
+          'Removed from list',
           action: 'Undo',
           onAction: () {
             library.put(e);
@@ -484,71 +476,54 @@ class DocumentCard extends StatelessWidget {
           excludeSemantics: true,
           child: AspectRatio(
             aspectRatio: shape,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Material(
-                  color: context.palette.raised,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(Corner.m),
-                    side: BorderSide(color: context.palette.hairline),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Ink(
-                    // Saving draws a new picture under the old name. Without this the old one stays on the screen.
-                    key: ValueKey(cover.existsSync() ? cover.lastModifiedSync() : null),
-                    decoration: cover.existsSync()
-                        ? BoxDecoration(
-                            image: DecorationImage(
-                              image: FileImage(File(cover.path)),
-                              // Slides and drawings show whole. Longer pages show their top.
-                              fit: BoxFit.fitWidth,
-                              alignment: Alignment.topCenter,
-                            ),
-                          )
-                        : null,
-                    child: InkWell(
-                      onTap: onOpen,
-                      onLongPress: () => onMore(context.place),
-                      onSecondaryTapUp: (at) => onMore(at.globalPosition & Size.zero),
-                      child: cover.existsSync()
-                          ? null
-                          : Icon(
-                              entry.locked ? Icons.lock_outline_rounded : Icons.description_outlined,
-                              size: 36,
-                              color: context.palette.quiet,
-                            ),
-                    ),
+            child: Material(
+              color: context.palette.raised,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(Corner.m),
+                side: BorderSide(color: context.palette.hairline),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Ink(
+                // Saving draws a new picture under the old name. Without this the old one stays on the screen.
+                key: ValueKey(cover.existsSync() ? cover.lastModifiedSync() : null),
+                decoration: cover.existsSync()
+                    ? BoxDecoration(
+                        image: DecorationImage(
+                          image: FileImage(File(cover.path)),
+                          // Slides and drawings show whole. Longer pages show their top.
+                          fit: BoxFit.fitWidth,
+                          alignment: Alignment.topCenter,
+                        ),
+                      )
+                    : null,
+                child: InkWell(
+                  onTap: onOpen,
+                  onLongPress: () => onMore(context.place),
+                  onSecondaryTapUp: (at) => onMore(at.globalPosition & Size.zero),
+                  child: Stack(
+                    children: [
+                      if (!cover.existsSync())
+                        Center(
+                          child: Icon(
+                            entry.locked ? Icons.lock_outline_rounded : Icons.description_outlined,
+                            size: 36,
+                            color: context.palette.quiet,
+                          ),
+                        ),
+                      if (entry.pageCount > 1 && entry.page > 1)
+                        Align(
+                          alignment: Alignment.bottomCenter,
+                          child: LinearProgressIndicator(
+                            value: entry.page / entry.pageCount,
+                            minHeight: 4,
+                            color: context.palette.roe,
+                            backgroundColor: context.palette.hairline,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-                if (entry.starred)
-                  Positioned(
-                    top: Gap.s,
-                    left: Gap.s,
-                    child: IgnorePointer(
-                      child: Container(
-                        padding: const EdgeInsets.all(5),
-                        decoration: BoxDecoration(color: context.palette.raised, shape: BoxShape.circle),
-                        child: Icon(Icons.star_rounded, size: 18, color: context.palette.roe),
-                      ),
-                    ),
-                  ),
-                if (entry.pageCount > 1 && entry.page > 1)
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    child: ClipRRect(
-                      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(Corner.m)),
-                      child: LinearProgressIndicator(
-                        value: entry.page / entry.pageCount,
-                        minHeight: 4,
-                        color: context.palette.roe,
-                        backgroundColor: context.palette.hairline,
-                      ),
-                    ),
-                  ),
-              ],
+              ),
             ),
           ),
         ),
@@ -568,8 +543,20 @@ class DocumentCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _Name(entry.source.title),
-                      Text(
-                        line,
+                      Text.rich(
+                        TextSpan(
+                          children: [
+                            if (entry.starred)
+                              WidgetSpan(
+                                alignment: PlaceholderAlignment.middle,
+                                child: Padding(
+                                  padding: const EdgeInsets.only(right: Gap.xs),
+                                  child: Icon(Icons.star_rounded, size: 16, color: context.palette.roe),
+                                ),
+                              ),
+                            TextSpan(text: line),
+                          ],
+                        ),
                         maxLines: _isRoomy(context) ? 2 : 1,
                         overflow: TextOverflow.ellipsis,
                         style: context.text.bodySmall,

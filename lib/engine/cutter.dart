@@ -103,6 +103,9 @@ void wipe(img.Image picture, Matrix placed, PdfRect sheet) {
 ///
 /// Text is all that can hide more of itself, so shapes and pictures are only cut on the [first] pass.
 ///
+/// Behind a scan, letters nobody sees are not quite where the picture shows them. They only go where [areas] cover what
+/// [said] does, or the words beside a box would lose their first letter.
+///
 /// With [edges], [areas] are what lies beyond the page, so whatever is still partly in sight stays. Pictures are cut at
 /// the edge, unless they may [bleed] over it.
 int? cutPage(
@@ -113,10 +116,11 @@ int? cutPage(
   List<PdfRect> boxes, {
   required bool first,
   required Set<int> replaced,
+  List<PdfRect>? said,
   bool edges = false,
   bool bleed = false,
 }) {
-  final cutter = _Cutter(file, withTextPage(seen, lettersOf), areas, boxes, first, replaced, edges, bleed);
+  final cutter = _Cutter(file, withTextPage(seen, lettersOf), areas, said, boxes, first, replaced, edges, bleed);
   if (!first && cutter.struck.isEmpty) return 0;
   try {
     final made = cutter.work(PageCode.of(file, page), objectsOn(seen), 0);
@@ -235,7 +239,17 @@ PdfRect insideOf(List<PdfRect> outside) =>
 typedef _Code = ({Uint8List code, Map<String, Object> resources});
 
 class _Cutter {
-  _Cutter(this.file, this.letters, this.areas, this.boxes, this.first, this.replaced, this.edges, this.bleed) {
+  _Cutter(
+    this.file,
+    this.letters,
+    this.areas,
+    this.said,
+    this.boxes,
+    this.first,
+    this.replaced,
+    this.edges,
+    this.bleed,
+  ) {
     struck.addAll([
       for (final l in letters)
         if (_goes(l)) l.object,
@@ -245,10 +259,14 @@ class _Cutter {
   final PlainPdf file;
   final List<Letter> letters;
   final List<PdfRect> areas, boxes;
+  final List<PdfRect>? said;
   final bool first, edges, bleed;
   final Set<int> replaced;
 
-  bool _goes(Letter l) => edges ? l.isBeyond(areas) : l.isUnder(areas);
+  bool _goes(Letter l) => edges
+      ? l.isBeyond(areas)
+      : l.isUnder(areas) && (said == null || l.isUnder(said!) || !(_unseen[l.object] ??= isUnseenText(l.object)));
+  final _unseen = <int, bool>{};
 
   /// Text objects with a letter under a box, and those that were dealt with.
   final Set<int> struck = {}, handled = {};

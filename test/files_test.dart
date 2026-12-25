@@ -26,9 +26,9 @@ void main() {
   Future<Object?> read() => const TextReader().read(ScanPicture(1, Uint8List(4), 2, 2, 0));
 
   test('what our own code says reaches the reader', () async {
-    answer(files, () => throw PlatformException(code: 'file', message: 'That file has been moved or deleted.'));
+    answer(files, () => throw PlatformException(code: 'file', message: 'This file was moved or deleted.'));
     answer(reader, () => throw PlatformException(code: 'reader', message: 'There is not enough memory.'));
-    expect(await said(() => AndroidFiles().pick(FileKind.pdf)), 'That file has been moved or deleted.');
+    expect(await said(() => AndroidFiles().pick(FileKind.pdf)), 'This file was moved or deleted.');
     expect(await said(read), 'There is not enough memory.');
   });
 
@@ -41,10 +41,10 @@ void main() {
     var room = true, roomToKeep = true;
     messenger.setMockMethodCallHandler(files, (call) async {
       final path = (call.arguments as Map)['path'] as String;
-      const full = 'There is not enough space left on this device.';
+      const full = 'Not enough storage space on this device.';
       switch (call.method) {
         case 'fetch' when !theirs.existsSync():
-          throw PlatformException(code: 'file', message: 'That file has been moved or deleted.');
+          throw PlatformException(code: 'file', message: 'This file was moved or deleted.');
         case 'fetch' when !roomToKeep:
           throw PlatformException(code: 'file', message: full);
         case 'fetch':
@@ -79,7 +79,7 @@ void main() {
     // Flutter answers like this when our code on Android breaks.
     answer(files, () => throw PlatformException(code: 'error', message: java));
     answer(reader, () => throw PlatformException(code: 'error', message: java));
-    expect(await said(() => AndroidFiles().scan('/tmp')), 'Something went wrong. Please try again.');
+    expect(await said(() => AndroidFiles().scan('/tmp')), 'An error occurred. Try again.');
     expect(await said(read), 'The text on this page could not be read.');
   });
 

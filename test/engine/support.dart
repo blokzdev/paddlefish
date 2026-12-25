@@ -123,11 +123,16 @@ Future<img.Image> snap(PdfDocument doc, int page, String name, {double scale = 1
   return image;
 }
 
+/// The picture of page [n] that the last [scanOf] took. A file of its own, as other tests take theirs at the same time.
+String scannedPage(int n) => tempPath('read-source-$n.png');
+
 /// The first pages of [real] as pictures, in a document of their own.
 Future<String> scanOf(PdfDocument real, int pages, {double tilt = 0}) async {
   final path = tempPath('scan-$tilt.pdf'), pictures = <Picture>[];
   for (var n = 1; n <= pages; n++) {
-    var image = (await snap(real, n, 'read-source-$n', scale: 2)).convert(numChannels: 3);
+    final seen = await snap(real, n, 'read-source-$n', scale: 2);
+    File(scannedPage(n)).writeAsBytesSync(img.encodePng(seen));
+    var image = seen.convert(numChannels: 3);
     if (tilt != 0) {
       final w = image.width, h = image.height;
       image = img.copyRotate(image..backgroundColor = img.ColorRgb8(255, 255, 255), angle: tilt * 180 / pi);

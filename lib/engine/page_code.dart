@@ -18,7 +18,7 @@ import 'plain_pdf.dart';
 
 /// The page is put together in a way that can't be followed exactly, so nothing may be changed.
 class CannotFollow extends EngineException {
-  const CannotFollow() : super("This page is built in a way Paddlefish can't change. Nothing was changed.");
+  const CannotFollow() : super('This page cannot be edited. No changes were made.');
 }
 
 bool touch(PdfRect a, PdfRect b) => a.left < b.right && b.left < a.right && a.bottom < b.top && b.bottom < a.top;
@@ -73,6 +73,9 @@ class Letter {
   /// Whether nothing of it can be seen when [areas] are what lies outside the page.
   bool isBeyond(List<PdfRect> areas) => object != 0 && !isBlank && covered(box, areas) > 0.95;
 }
+
+/// Whether the text object at address [object] is there to be found but not to be seen, as behind a scan.
+bool isUnseenText(int object) => pdf.FPDFTextObj_GetTextRenderMode(Pointer.fromAddress(object)).value == 3;
 
 List<Letter> lettersOf(FPDF_TEXTPAGE text) => using((a) {
   final l = a<Double>(), r = a<Double>(), b = a<Double>(), t = a<Double>();

@@ -10,9 +10,9 @@ alt: ["All pages of a document as small pictures, ready to be rearranged"]
 
 ## Combine files
 
-1. On the first screen, tap **+**. On Android, then choose **Combine files**.
+1. On the first screen, tap **+** and choose **Combine files**.
 2. Add PDFs and [pictures](/guides/pictures-to-pdf), and drag them into order.
-3. Choose **Make a PDF with … pages**.
+3. Choose **Create PDF**.
 
 The files you add stay as they are.
 
@@ -21,15 +21,15 @@ The files you add stay as they are.
 Open the three dots at the top and choose **Organize pages**.
 
 - **Drag** a page to its new place. On a phone, press and hold it first.
-- **Pick** one page or several, then rotate, move, duplicate or delete them.
-- **Add pages** from another file or your camera, or add an empty one.
+- **Select** one page or several, then rotate, move, duplicate or delete them.
+- **Add pages** from another file, your camera or your photos, or add a blank one.
 
 Choose **Done** when you’re finished. The file changes only when you save.
 
 ## Take out a few pages
 
-Pick them in **Organize pages** and choose **Save as**. You get a new PDF, or pictures. The document keeps its pages.
+Select them in **Organize pages** and choose **Extract**. You get a new PDF, or pictures. The document keeps its pages.
 
 ## Split a PDF
 
-Open the three dots, then **Tools** and **Split into several PDFs**. Split it in two, every few pages, page by page, or by chapter.
+Open the three dots, then **Tools** and **Split**. Split it in two, every few pages, page by page, or by chapter.

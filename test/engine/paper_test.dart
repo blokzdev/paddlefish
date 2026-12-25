@@ -16,11 +16,11 @@ void main() {
   setUpAll(() async {
     await startEngine();
     await scanOf(await PdfDocument.openFile('test/fixtures/report.pdf'), 1);
-    page = 'build/shots/engine/read-source-1.png';
+    page = scannedPage(1);
   });
 
   img.Image look(List<(double, double)> on, {(int, int, int) table = (112, 78, 52)}) =>
-      img.decodeJpg(photoOfPaper(page, 'build/shots/engine/paper.jpg', on: on, table: table).readAsBytesSync())!;
+      img.decodeJpg(photoOfPaper(page, tempPath('paper.jpg'), on: on, table: table).readAsBytesSync())!;
 
   void expectAt(Corners? found, List<(double, double)> on, {double within = 0.008}) {
     expect(found, isNotNull);
@@ -102,6 +102,12 @@ void main() {
     expect(finder.find(img.Image(width: 40, height: 30)), isNull);
     // It can still be made into a page.
     expect(flatten(table, wholePhoto).width, 1200);
+  });
+
+  test('does not take writing for a sheet where paper fills the photo', () {
+    // The writing of a receipt, askew on paper that goes on to all sides.
+    final photo = img.decodeImage(File('tool/try/paper/2-receipt.jpg').readAsBytesSync())!;
+    expect(finder.find(photo), isNull);
   });
 
   test('knows which corners a sheet can have', () {

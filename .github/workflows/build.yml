@@ -31,6 +31,8 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
         if: matrix.part == 0
+      - run: python3 tool/smoke/words.py && python3 tool/guide_names.py
+        if: matrix.part == 0
       - run: flutter test --total-shards 3 --shard-index ${{ matrix.part }}
 
   android:

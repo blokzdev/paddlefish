@@ -269,8 +269,8 @@ void main() {
     await tester.tap(search);
     await waitFor(find.byType(TextField));
     await tester.enterText(find.byType(TextField), 'membership');
-    await waitFor(find.text('Read them'));
-    await tester.tap(find.text('Read them'));
+    await waitFor(find.text('Recognize text'));
+    await tester.tap(find.text('Recognize text'));
     await waitFor(find.text('1 of 1'));
     expect(tester.takeException(), isNull);
     await file.parent.delete(recursive: true);

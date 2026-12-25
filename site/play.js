@@ -31,7 +31,7 @@ export async function play(page, say, { touch, moves, audit }) {
   await take.focus();
   await page.keyboard.press('Enter');
   need(await page.evaluate(() => !!document.activeElement.closest('.dock')), 'loses the keyboard when the document is handed over');
-  await tool('Mark up');
+  await tool('Annotate');
   await press(word('hat'));
   need(await has(word('hat'), 'lit'), "doesn't highlight a word");
   await press(undo);
@@ -78,7 +78,7 @@ export async function play(page, say, { touch, moves, audit }) {
   need((await undo.isDisabled()) && (await redo.isDisabled()), 'could bring redacted words back');
 
   await tool('View');
-  await press(device.getByRole('button', { name: 'Night paper' }));
+  await press(device.getByRole('button', { name: 'Dark', exact: true }));
   need((await device.locator('.sheet').getAttribute('data-paper')) === 'night', "doesn't change the paper");
   // Below the surface the bar at the top is dark as well.
   const sea = page.locator('.more');
@@ -157,10 +157,10 @@ export async function play(page, say, { touch, moves, audit }) {
 const scenes = {
   'Fill & sign': ['Fill in a form and sign it', "doesn't fill in and sign", (d) => d.querySelectorAll('.line path').length === 2 && d.querySelector('.name').value === 'Robin Vale'],
   Edit: ['Change text right on the page', "doesn't fix the typo", (d) => /dry socks, a sun hat and/.test(d.innerText)],
-  'Mark up': ['Highlights, drawings and comments', "doesn't highlight", (d) => d.querySelectorAll('.yellow.word').length === 3 && d.querySelectorAll('.green.word').length === 3 && d.querySelectorAll('.pink.word').length === 2],
+  'Annotate': ['Highlights, drawings and comments', "doesn't highlight", (d) => d.querySelectorAll('.yellow.word').length === 3 && d.querySelectorAll('.green.word').length === 3 && d.querySelectorAll('.pink.word').length === 2],
   Redact: ['Black out', "doesn't redact", (d) => d.querySelectorAll('.word.box').length === 3 && !/555-0132|example\.com/.test(d.innerHTML)],
   Pages: ['Put pages in order', "doesn't put the pages in order", (d) => d.querySelector('.list i').textContent === '2' && d.querySelectorAll('.gone').length === 1],
-  Read: ['dark paper', "doesn't end on dark paper", (d) => d.querySelector('.sheet').dataset.paper === 'night'],
+  Read: ['dark pages', "doesn't end on dark pages", (d) => d.querySelector('.sheet').dataset.paper === 'night'],
 };
 export const names = Object.keys(scenes);
 

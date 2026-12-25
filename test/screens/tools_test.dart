@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
@@ -43,10 +42,10 @@ void main() {
     await stage.tapText('1 of 8');
     await stage.tapText('Right');
     await stage.shot('numbers');
-    await stage.tapText('Add page numbers');
+    await stage.tapText('Add');
     await tool(stage, 'Watermark');
     await stage.shot('watermark');
-    await stage.tapText('Add to every page');
+    await stage.tapText('Add');
     await stage.settle();
     await stage.shot('watermarked');
 
@@ -54,8 +53,8 @@ void main() {
     stage.files.nextFolder = '${stage.root.path}/Pictures';
     await tool(stage, 'Save as pictures');
     await stage.shot('pictures');
-    await stage.tapText('Every page');
-    await stage.waitFor(find.text('8 pictures are ready'));
+    await stage.tapText('All pages');
+    await stage.waitFor(find.text('8 pictures ready'));
     await stage.shot('handover');
     await stage.tapText('Save');
     await stage.waitFor(find.text('8 files saved in "Pictures"'));
@@ -64,10 +63,10 @@ void main() {
     expect(picture.parent.listSync(), hasLength(8));
 
     stage.files.nextFolder = '${stage.root.path}/Parts';
-    await tool(stage, 'Split into several PDFs');
+    await tool(stage, 'Split');
     await stage.shot('split');
     await stage.tapText('By chapter');
-    await stage.waitFor(find.textContaining('PDFs are ready'));
+    await stage.waitFor(find.textContaining('PDFs ready'));
     await stage.tapText('Save');
     await stage.waitFor(find.textContaining('saved in "Parts"'));
     expect((await texts('${stage.root.path}/Parts/River report, 1 Chapter 1.pdf')).first, contains('Chapter 1'));
@@ -75,18 +74,20 @@ void main() {
     stage.files.nextSave = '${stage.root.path}/words.txt';
     await tool(stage, 'Save as text');
     await stage.shot('text_ready');
-    await stage.waitFor(find.text('Your text file is ready'));
+    await stage.waitFor(find.text('Text file ready'));
     await stage.tapText('Save');
     await stage.waitFor(find.textContaining('words.txt'));
     expect(File(stage.files.nextSave!).readAsStringSync(), contains('Chapter 5'));
 
-    await tool(stage, 'Protect with a password');
+    await tool(stage, 'Set password');
     await stage.shot('password');
     await stage.type('trout');
-    await stage.tapText('Next');
+    // Enter leads to the second field, where a slip shows before it locks anybody out.
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await stage.settle(200);
     await stage.type('truot');
     await stage.tapText('Set password');
-    expect(find.text("That doesn't match"), findsOneWidget);
+    expect(find.text('The entries do not match'), findsOneWidget);
     await stage.type('trout');
     await stage.tapText('Set password');
     await stage.tapText('Save');
@@ -101,7 +102,7 @@ void main() {
     expect(await texts(path), hasLength(8));
   });
 
-  testWidgets('saves at once at a computer, and makes small copies that nobody can change', (tester) async {
+  testWidgets('saves at once at a computer, and in a final copy nobody can change an answer', (tester) async {
     final stage = await Stage.open(tester, size: desktop);
     await stage.openDocument(stage.fixture('claim', as: 'Claim'));
     stage.files.nextSave = '${stage.root.path}/claim.jpg';
@@ -112,22 +113,11 @@ void main() {
     await stage.shot('picture_saved_desktop');
     await stage.settle(5000);
 
-    await tool(stage, 'Make a smaller copy');
-    expect(find.text('Final copy'), findsNothing, reason: 'Nothing is filled in yet');
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await stage.settle(400);
     await stage.tap(find.bySemanticsLabel(RegExp('^Hotel')).last);
     await stage.type('80');
     await stage.tapText('Done');
-    await tool(stage, 'Make a smaller copy');
-    expect(find.text('Final copy'), findsOneWidget);
-    await stage.shot('smaller_final');
     final session = tester.widget<ViewerScope>(find.byType(ViewerScope).first).notifier!.session;
-    final made = await session.derive(
-      (from) async => [File(from).copySync('${stage.root.path}/made.pdf').path],
-      fixed: true,
-    );
-    final doc = await PdfDocument.openFile(made.single);
+    final doc = await PdfDocument.openFile(await session.export(fixed: true));
     expect(await session.engine.readFields(doc), isEmpty);
     expect((await doc.pages.first.loadStructuredText()).fullText, contains('80'));
     await doc.dispose();
@@ -143,7 +133,7 @@ void main() {
     final viewer = tester.widget<ViewerScope>(find.byType(ViewerScope).first).notifier!;
     double tall() => viewer.session.document.pages[4].height;
     final whole = tall();
-    bool bars() => find.text('Mark up').hitTestable().evaluate().isNotEmpty;
+    bool bars() => find.text('Annotate').hitTestable().evaluate().isNotEmpty;
 
     await tool(stage, 'Crop');
     await stage.tapText('Trim margins');
@@ -156,7 +146,7 @@ void main() {
     // The frame starts where the last crop left it, with the rest of the page around it.
     await tool(stage, 'Crop');
     await stage.shot('crop_again');
-    await stage.tapText('Whole page');
+    await stage.tapText('Reset');
     await stage.tap(find.widgetWithText(FilledButton, 'Crop'));
     await stage.settle();
     expect(tall(), closeTo(whole, 0.5));
@@ -191,17 +181,27 @@ void main() {
         img.encodePng(img.fill(img.Image(width: 300, height: 200), color: img.ColorRgb8(40, 120, 130))),
       );
     stage.files.nextPick = [stage.fixture('form', as: 'Sign-up'), stage.fixture('locked', as: 'Payslip')];
-    await stage.tapText('Make a PDF');
+    await stage.tapText('Create PDF');
     await stage.tapText('Combine files');
-    await stage.waitFor(find.text('This PDF is locked'));
+    await stage.waitFor(find.text('Password required'));
     await stage.type('river');
     await stage.tapText('Open');
     await stage.waitFor(find.text('Add PDFs or pictures'));
     stage.files.nextPick = [photo.path];
     await stage.tapText('Add PDFs or pictures');
     await stage.waitFor(find.text('Heron'));
-    expect(find.textContaining('"Payslip" has a password, but the new PDF won\'t'), findsOneWidget);
+    expect(find.textContaining('"Payslip" is protected with a password'), findsOneWidget);
     await stage.shot('combine');
+
+    // A file whose password isn't known is named, instead of just being missing.
+    stage.files.nextPick = [stage.fixture('locked', as: 'Contract'), stage.fixture('letter', as: 'Extra')];
+    await stage.tapText('Add PDFs or pictures');
+    await stage.waitFor(find.text('Password required'));
+    await stage.tapText('Cancel');
+    await stage.waitFor(find.text('One file cannot be added'));
+    expect(find.text('Contract: No password was entered.'), findsOneWidget);
+    await stage.tapText('OK');
+    await stage.tapTip('Remove Extra');
 
     // The list isn't lost by a slip.
     await stage.tapTip('Back');
@@ -209,7 +209,7 @@ void main() {
     await stage.tapText('Cancel');
 
     stage.files.nextSave = '${stage.root.path}/Together.pdf';
-    await stage.tap(find.textContaining('Make a PDF with'));
+    await stage.tapText('Create PDF');
     await stage.waitFor(find.byTooltip('Back'));
     await stage.settle(900);
     await stage.shot('combined');
@@ -228,7 +228,7 @@ void main() {
     await stage.tapText('Rename');
     await stage.type('a/b');
     await stage.tapText('Rename');
-    expect(find.textContaining("A name can't have"), findsOneWidget);
+    expect(find.textContaining("A name cannot contain"), findsOneWidget);
     await stage.type('Club papers');
     await stage.shot('home_rename');
     await stage.tapText('Rename');

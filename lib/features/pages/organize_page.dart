@@ -175,9 +175,9 @@ class _OrganizePageState extends State<OrganizePage> {
     final gap = await showChoices<Future<int?> Function()>(
       context,
       from: from,
-      title: one ? 'Move this page' : 'Move ${_picked.length} pages',
+      title: one ? 'Move page' : 'Move ${_picked.length} pages',
       choices: [
-        SheetChoice(() async => 0, Icons.first_page_rounded, 'To the front'),
+        SheetChoice(() async => 0, Icons.first_page_rounded, 'To the beginning'),
         SheetChoice(() async => count, Icons.last_page_rounded, 'To the end'),
         SheetChoice(
           () async {
@@ -187,17 +187,17 @@ class _OrganizePageState extends State<OrganizePage> {
             };
             final typed = await askText(
               context,
-              title: 'Before which page?',
+              title: 'Move before page',
               hint: 'From 1 to $count',
               action: 'Move',
               keyboard: TextInputType.number,
-              check: (typed) => place(typed) == null ? 'Choose a page from 1 to $count' : null,
+              check: (typed) => place(typed) == null ? 'Enter a number from 1 to $count' : null,
             );
             return typed == null ? null : place(typed)! - 1;
           },
           Icons.input_rounded,
           'Before another page',
-          detail: hasKeyboard ? 'Or drag them there' : 'Or hold and drag them there',
+          detail: hasKeyboard ? 'Pages can also be dragged' : 'Pages can also be held and dragged',
         ),
       ],
     );
@@ -218,20 +218,14 @@ class _OrganizePageState extends State<OrganizePage> {
       context,
       from: from,
       title: 'Add pages',
-      note: last < 0 ? 'At the end. Pick a page first to add them after it.' : 'After page $at',
+      note: last < 0 ? 'Added at the end. To add pages elsewhere, select a page first.' : 'Added after page $at',
       choices: [
         if (context.services.files.canScan)
-          SheetChoice(
-            () async => [?await Incoming.scan(context)],
-            Icons.document_scanner_outlined,
-            'Scan paper',
-            detail: 'With the camera',
-          ),
+          SheetChoice(() async => [?await Incoming.scan(context)], Icons.document_scanner_outlined, 'Scan paper'),
         SheetChoice(
           () async => [?await Incoming.scan(context, photos: true)],
           Icons.photo_library_outlined,
-          'Photos of paper',
-          detail: 'Pages laid flat and made white',
+          'Scan from photos',
         ),
         SheetChoice(
           () => Incoming.pick(context),
@@ -239,7 +233,7 @@ class _OrganizePageState extends State<OrganizePage> {
           'From files',
           detail: 'PDFs and pictures',
         ),
-        const SheetChoice(_noFiles, Icons.note_add_outlined, 'Empty page'),
+        const SheetChoice(_noFiles, Icons.note_add_outlined, 'Blank page'),
       ],
     );
     if (choice != null && mounted) await _addFrom(choice, at);
@@ -328,7 +322,7 @@ class _OrganizePageState extends State<OrganizePage> {
   Future<void> _done() async {
     if (!_changed) return Navigator.pop(context);
     final viewer = widget.viewer, leaves = _leaves;
-    final ok = await attemptSlowly(context, 'Arranging pages', () async {
+    final ok = await attemptSlowly(context, 'Updating pages', () async {
       await _session.rearrange('Organize pages', [for (final l in leaves) l.slot]);
       return true;
     });
@@ -341,17 +335,19 @@ class _OrganizePageState extends State<OrganizePage> {
 
     final marks = [for (final b in viewer.bookmarks) ?now(b)]..sort();
     context.services.library.update(_session.source, (e) => e.copyWith(bookmarks: marks));
-    // Turned and added pages can change the widest page, so fit the view again.
-    viewer.startAfreshAt(now(viewer.page) ?? viewer.page);
+    // Goes on with the pages just added or chosen, or else where the reader was. Turned and added pages can change the
+    // widest page, so fit the view again.
+    final chosen = leaves.indexWhere((l) => _picked.contains(l.id));
+    viewer.startAfreshAt(chosen >= 0 ? chosen + 1 : now(viewer.page) ?? viewer.page);
     Navigator.pop(context);
   }
 
   Future<void> _leave() async {
     final sure = await confirm(
       context,
-      title: 'Throw away this arrangement?',
-      body: 'The document stays as it was.',
-      action: 'Throw away',
+      title: 'Discard page changes?',
+      body: 'The document remains as it was.',
+      action: 'Discard',
     );
     if (sure && mounted) Navigator.pop(context);
   }
@@ -430,7 +426,11 @@ class _OrganizePageState extends State<OrganizePage> {
     final to = next.clamp(0, _leaves.length - 1);
     setState(() {
       _cursor = _leaves[to].id;
-      if (!HardwareKeyboard.instance.isShiftPressed) return;
+      // Shift goes on from wherever the cursor was without it.
+      if (!HardwareKeyboard.instance.isShiftPressed) {
+        _anchor = _cursor;
+        return;
+      }
       _anchor ??= _leaves[start < 0 ? to : start].id;
       _pickTo(_cursor!);
     });
@@ -446,8 +446,14 @@ class _OrganizePageState extends State<OrganizePage> {
     }
   }
 
+  /// With nothing chosen, there is nothing to choose on from either.
+  void _letGo() {
+    _picked.clear();
+    _anchor = null;
+  }
+
   void _pickAll() => setState(() {
-    _picked.length == _leaves.length ? _picked.clear() : _picked.addAll(_leaves.map((l) => l.id));
+    _picked.length == _leaves.length ? _letGo() : _picked.addAll(_leaves.map((l) => l.id));
     _isDealt = false;
   });
 
@@ -466,7 +472,7 @@ class _OrganizePageState extends State<OrganizePage> {
       canPop: !_changed && !some,
       onPopInvokedWithResult: (popped, _) {
         if (popped) return;
-        some ? setState(_picked.clear) : _leave();
+        some ? setState(_letGo) : _leave();
       },
       child: CallbackShortcuts(
         bindings: {
@@ -491,10 +497,12 @@ class _OrganizePageState extends State<OrganizePage> {
                 icon: const Icon(Icons.close_rounded),
               ),
               titleSpacing: Gap.xs,
-              // With undo and redo beside it, a small phone has room for smaller letters, but not for fewer.
-              title: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(some ? '${_picked.length} selected' : 'Organize pages'),
+              title: LayoutBuilder(
+                builder: (context, box) => FittedBox(
+                  fit: BoxFit.scaleDown,
+                  // With undo and redo beside it, a small phone has room for one word.
+                  child: Text(some ? '${_picked.length} selected' : (box.maxWidth < 130 ? 'Pages' : 'Organize pages')),
+                ),
               ),
               actions: [
                 if (_past.isNotEmpty || _future.isNotEmpty) ...[
@@ -558,7 +566,7 @@ class _OrganizePageState extends State<OrganizePage> {
             DockButton(icon: Icons.delete_outline_rounded, label: 'Delete', onPressed: _delete),
             DockButton(
               icon: Icons.file_copy_outlined,
-              label: 'Save as',
+              label: 'Extract',
               name: 'Save or share these pages',
               onOpen: (at) => _export(from: at),
             ),
@@ -603,7 +611,7 @@ class _OrganizePageState extends State<OrganizePage> {
   Widget _grid() => LayoutBuilder(
     key: _gridKey,
     builder: (context, box) {
-      _columns = max(2, (box.maxWidth - Gap.s * 2) ~/ 150);
+      _columns = max(2, (box.maxWidth - Gap.s * 2) ~/ (context.isWide ? 200 : 150));
       final width = (box.maxWidth - Gap.s * 2) / _columns;
       _row = width * 1.3 + 28;
       return GridView.builder(

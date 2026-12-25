@@ -44,7 +44,8 @@ void main() {
     'settings': (stage) => stage.tapTip('Settings'),
     'privacy': (stage) async {
       await stage.tapTip('Settings');
-      await stage.tapText('Your documents stay on this device');
+      await stage.tester.scrollUntilVisible(find.text('Privacy policy'), 100);
+      await stage.tapText('Privacy policy');
     },
     'reading': report,
     'view': (stage) async {
@@ -72,7 +73,7 @@ void main() {
     },
     'marking': (stage) async {
       await report(stage);
-      await stage.tapText('Mark up');
+      await stage.tapText('Annotate');
       await stage.tapText('Draw');
     },
     'filling': (stage) async {

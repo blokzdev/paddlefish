@@ -31,7 +31,7 @@ void main() {
   Rect clear(WidgetTester tester) {
     final ratio = tester.view.devicePixelRatio;
     final view = Offset.zero & tester.view.physicalSize / ratio;
-    final dock = find.text('Mark up').hitTestable();
+    final dock = find.text('Annotate').hitTestable();
     final bottom = tester.view.viewInsets.bottom > 0
         ? view.bottom - tester.view.viewInsets.bottom / ratio
         : dock.evaluate().isEmpty
@@ -50,7 +50,7 @@ void main() {
     final stage = await Stage.open(tester, size: folded);
     await stage.openDocument(stage.fixture('form', as: 'Volunteer form'));
     await stage.tapText('Fill & sign');
-    await stage.tapText('Fields');
+    await stage.tapText('Next field');
     await resize(stage, folded, keyboard: 290);
     await stage.type('Zoë');
     final form = viewerOf(tester).form, name = form.current!;
@@ -82,7 +82,7 @@ void main() {
     stage.services.settings.layout = PageLayout.single;
     await stage.openDocument(stage.fixture('claim', as: 'Claim'));
     await stage.tapText('Fill & sign');
-    await stage.tapText('Fields');
+    await stage.tapText('Next field');
     final form = viewerOf(tester).form, seen = <String>{};
     for (var i = 0; i < 40 && seen.add('${form.current?.name} ${form.current?.index}'); i++) {
       final field = form.current!;
@@ -139,7 +139,7 @@ void main() {
     await stage.shot('resizing/contents beside the pages');
     expect(viewer.panel, isTrue);
     expect(find.text('Chapters').hitTestable(), findsOne);
-    expect(find.text('Mark up').hitTestable(), findsOne);
+    expect(find.text('Annotate').hitTestable(), findsOne);
     await stage.resize(folded);
     expect(find.text('Chapters').hitTestable(), findsNothing);
   }, variant: android);
@@ -200,16 +200,16 @@ void main() {
         .add(const Markup(id: 'one', type: MarkupType.rectangle, page: 1, rect: PdfRect(100, 500, 200, 400)));
     await stage.settle(300);
     await stage.tapText('Save');
-    await stage.waitFor(find.text('Keep both'));
+    await stage.waitFor(find.text('Keep original'));
     for (final size in [folded, onItsSide, unfolded]) {
       await stage.resize(size);
       await stage.shot('resizing/message ${size.width.round()}');
-      final box = tester.getRect(find.ancestor(of: find.text('Keep both'), matching: find.byType(Material)).at(1));
+      final box = tester.getRect(find.ancestor(of: find.text('Keep original'), matching: find.byType(Material)).at(1));
       expect(box.left, greaterThanOrEqualTo(8), reason: '$size');
       expect(box.right, lessThanOrEqualTo(size.width - 8), reason: '$size');
       expect(box.width, lessThanOrEqualTo(600), reason: '$size');
-      expect(find.text('Keep both').hitTestable(), findsOneWidget, reason: '$size');
-      expect(find.text('Mark up').hitTestable(), findsOneWidget, reason: '$size');
+      expect(find.text('Keep original').hitTestable(), findsOneWidget, reason: '$size');
+      expect(find.text('Annotate').hitTestable(), findsOneWidget, reason: '$size');
     }
   }, variant: android);
 }

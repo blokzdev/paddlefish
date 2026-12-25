@@ -51,6 +51,12 @@ class RedactLayer extends StatelessWidget {
                         child: const _Box(),
                       ),
                     ),
+            for (final (page, box) in model.caught)
+              if (PageSpot.of(pdf, page)?.box(box) case final r? when r.overlaps(screen))
+                Positioned.fromRect(
+                  rect: r.inflate(1.5),
+                  child: const IgnorePointer(child: _Box()),
+                ),
             if (draft != null)
               for (final box in draft.boxes)
                 if (PageSpot.of(pdf, draft.page)?.box(box) case final r?)

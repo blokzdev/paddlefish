@@ -2,7 +2,7 @@
 
 ![Paddlefish](store/feature.png)
 
-Read, mark up, sign, edit and redact PDFs on Android and Windows. It all happens on your own device: the Android app
+Read, annotate, sign, edit and redact PDFs on Android and Windows. It all happens on your own device: the Android app
 doesn't even ask for internet access.
 
 <p>
@@ -12,8 +12,8 @@ doesn't even ask for internet access.
 <img src="store/phone/6-private.jpg" width="24%" alt="The list of documents, in the dark theme">
 </p>
 
-- **Read** smoothly, with night paper, chapters, search and a reader view that turns any page into one easy column.
-- **Mark up** with highlights, drawings, comments, shapes and stamps that other apps understand.
+- **Read** smoothly, with dark pages, chapters, search and a reader view that turns any page into one easy column.
+- **Annotate** with highlights, drawings, comments, shapes and stamps that other apps understand.
 - **Fill in and sign** forms, with dates and sums worked out for you.
 - **Edit** the text and pictures of a page, even of a scanned one.
 - **Redact** for real: what you black out is deleted from the file, and checked.

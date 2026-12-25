@@ -16,10 +16,13 @@ import 'viewer_model.dart';
 /// How pages look, turn and fit.
 Future<void> showViewOptions(BuildContext context, {Rect? from}) async {
   final viewer = context.viewer, settings = viewer.settings, roomy = context.isRoomy;
+  final app = Navigator.of(context, rootNavigator: true).context;
   final read = await showSheet<bool>(
     context,
     from: from,
     width: 380,
+    // A sheet that chooses night should be dark with it.
+    look: (on: settings, theme: () => settings.tone == PageTone.night ? darkTheme : Theme.of(app)),
     builder: (context) => ListenableBuilder(
       listenable: settings,
       builder: (context, _) {
@@ -35,7 +38,7 @@ Future<void> showViewOptions(BuildContext context, {Rect? from}) async {
                 leading: Icon(Icons.article_outlined, color: context.colors.onPrimaryContainer),
                 title: const Text('Reader view'),
                 subtitle: Text(
-                  'Just the words, as large as you like',
+                  'Text only, in any size',
                   style: context.text.bodySmall!.copyWith(color: context.colors.onPrimaryContainer),
                 ),
                 onTap: () => Navigator.pop(context, true),
@@ -43,7 +46,7 @@ Future<void> showViewOptions(BuildContext context, {Rect? from}) async {
             ),
             const SizedBox(height: Gap.xl),
             if (roomy) ...[
-              Text('Size', style: context.text.titleMedium),
+              Text('Zoom', style: context.text.titleMedium),
               const SizedBox(height: Gap.s),
               _ZoomRow(viewer),
               const SizedBox(height: Gap.xl),
@@ -66,8 +69,6 @@ Future<void> showViewOptions(BuildContext context, {Rect? from}) async {
               value: settings.tone,
               onChanged: (v) => settings.tone = v,
             ),
-            const SizedBox(height: Gap.s),
-            Text('Only changes what you see here, not the document.', style: context.text.bodySmall),
           ],
         );
       },
@@ -113,8 +114,8 @@ class _ZoomRow extends StatelessWidget {
         Row(
           children: [
             for (final (label, keys, fit) in [
-              ('Fit to width', 'Ctrl 2', moves.fit),
-              ('Fit whole page', 'Ctrl 0', () => moves.fit(whole: true)),
+              ('Fit width', 'Ctrl 2', moves.fit),
+              ('Fit page', 'Ctrl 0', () => moves.fit(whole: true)),
             ]) ...[
               if (keys != 'Ctrl 2') const SizedBox(width: Gap.s),
               Expanded(
@@ -140,8 +141,14 @@ Future<void> organizePages(BuildContext context, ViewerModel viewer) async {
   if (await viewer.finishTyping() && context.mounted) await Navigator.push(context, OrganizePage.route(viewer));
 }
 
-/// Everything about the document as a whole. [crowded] when the top bar had no room for its usual buttons.
-Future<void> showViewerMenu(BuildContext context, {Rect? from, bool crowded = false}) async {
+/// Everything about the document as a whole, and what the top bar had no room for.
+Future<void> showViewerMenu(
+  BuildContext context, {
+  Rect? from,
+  bool search = false,
+  bool bookmark = false,
+  bool redo = false,
+}) async {
   final viewer = context.viewer, session = viewer.session;
   final choice = await showChoices<Future<void> Function()>(
     context,
@@ -149,31 +156,25 @@ Future<void> showViewerMenu(BuildContext context, {Rect? from, bool crowded = fa
     // With enough room it opens right under the name.
     title: context.isRoomy ? null : session.source.title,
     choices: [
-      if (crowded) ...[
-        SheetChoice(() async => viewer.search.open(), Icons.search_rounded, 'Search in document'),
-        if (viewer.canBookmark)
-          viewer.isBookmarked
-              ? SheetChoice(() async => viewer.toggleBookmark(), Icons.bookmark_rounded, 'Remove bookmark')
-              : SheetChoice(() async => viewer.toggleBookmark(), Icons.bookmark_outline_rounded, 'Bookmark this page'),
-      ],
+      if (redo) SheetChoice(() => attempt(context, viewer.redo), Icons.redo_rounded, 'Redo'),
+      if (search) SheetChoice(() async => viewer.search.open(), Icons.search_rounded, 'Search in document'),
+      if (bookmark)
+        viewer.isBookmarked
+            ? SheetChoice(() async => viewer.toggleBookmark(), Icons.bookmark_rounded, 'Remove bookmark')
+            : SheetChoice(() async => viewer.toggleBookmark(), Icons.bookmark_outline_rounded, 'Add bookmark'),
       SheetChoice(() => organizePages(context, viewer), Icons.grid_view_rounded, 'Organize pages'),
       if (!context.isRoomy)
-        SheetChoice(
-          () async => viewer.enter(ViewerMode.redact),
-          Icons.visibility_off_outlined,
-          'Redact',
-          detail: 'Remove private details for good',
-        ),
+        SheetChoice(() async => viewer.enter(ViewerMode.redact), Icons.visibility_off_outlined, 'Redact'),
       SheetChoice(
         () => showTools(context, viewer, from: from),
         Icons.construction_rounded,
         'Tools',
-        detail: 'Crop, watermark, password, ${session.pageCount > 1 ? 'split' : 'smaller copy'} and more',
+        detail: 'Crop, watermark, password, ${session.pageCount > 1 ? 'split' : 'compress'} and more',
       ),
       SheetChoice(() => viewer.share(context), Icons.ios_share_rounded, 'Share'),
       if (context.services.files.canPrint) SheetChoice(() => viewer.print(context), Icons.print_outlined, 'Print'),
       SheetChoice(() => viewer.saveCopy(context), Icons.save_as_outlined, 'Save a copy'),
-      SheetChoice(() => _showDetails(context, viewer), Icons.info_outline_rounded, 'Document details'),
+      SheetChoice(() => _showDetails(context, viewer), Icons.info_outline_rounded, 'Properties'),
       if (hasKeyboard) SheetChoice(() => showShortcuts(context), Icons.keyboard_outlined, 'Keyboard shortcuts'),
     ],
   );
@@ -189,7 +190,7 @@ Future<void> _showDetails(BuildContext context, ViewerModel viewer) async {
   await showSheet<void>(
     context,
     builder: (context) => SheetBody(
-      title: 'Document details',
+      title: 'Properties',
       children: [
         SelectionArea(
           child: Column(
@@ -197,11 +198,13 @@ Future<void> _showDetails(BuildContext context, ViewerModel viewer) async {
             children: [
               for (final (label, value) in [
                 ('File', session.source.name),
-                if (session.source.folder case final folder?) ('Folder', folder),
-                ('Size', session.source.isNew ? '${fileSize(session.size)}, not saved yet' : fileSize(session.size)),
-                ('Pages', '${session.pageCount}, first is ${inches(first.width)} × ${inches(first.height)} in'),
+                if (session.source.folder case final folder?) ('Location', folder),
+                ('Size', session.source.isNew ? '${fileSize(session.size)}, not saved' : fileSize(session.size)),
+                ('Pages', '${session.pageCount}'),
+                ('Page size', '${inches(first.width)} × ${inches(first.height)} in'),
                 ('Password', session.needsPassword ? 'Yes' : 'No'),
-                ...details.entries.map((e) => (e.key, e.value)),
+                for (final MapEntry(:key, :value) in details.entries)
+                  (key, key == 'Created' ? _day(context, value) : value),
               ])
                 _Detail(label, value),
             ],
@@ -210,6 +213,11 @@ Future<void> _showDetails(BuildContext context, ViewerModel viewer) async {
       ],
     ),
   );
+}
+
+String _day(BuildContext context, String written) {
+  final day = DateTime.tryParse(written);
+  return day == null ? written : MaterialLocalizations.of(context).formatShortDate(day);
 }
 
 class _Detail extends StatelessWidget {

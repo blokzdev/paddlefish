@@ -2,7 +2,7 @@
 order: 6
 name: Scan paper
 title: How to scan paper to a PDF you can search
-description: Turn paper into a searchable PDF with your Android phone, or run OCR on an old scan on a PC.
+description: Turn paper into a searchable PDF with your Android phone, or from photos on a PC, and run OCR on old scans.
 lead: Turn paper into a PDF you can search, copy from and sign.
 screens: [phone-scan]
 alt: ["An old typed recipe, scanned. A search has found the word butter in it twice"]
@@ -14,17 +14,21 @@ alt: ["An old typed recipe, scanned. A search has found the word butter in it tw
 2. Hold the phone over the page. The scanner finds the edges and takes the picture. Continue with the next page, then finish.
 3. Paddlefish reads the words and makes the PDF. Give it a name when you save it.
 
-The camera part is Google’s scanner, which works on your phone. The [privacy policy](/privacy) says what Google learns from it.
+The camera part is Google’s scanner, which works on your phone. The [privacy policy](/privacy) says what Google learns from it. On a phone without it, your camera app takes the photos, and Paddlefish finds the paper in them.
 
-## Make a PDF from photos
+## Use photos you already have
 
-Tap **+** and choose **Combine files**, then add your photos and drag them into order. This works on Windows too.
+This works on Windows too.
 
-[More about pictures and PDFs](/guides/pictures-to-pdf)
+1. On the first screen, tap **+** and choose **Scan from photos**. Add your photos.
+2. Look through the pages. Each one is cut out, straightened and cleaned. If an edge is off, choose **Corners** and move it. Drag the small pictures to change the order.
+3. Choose **Create PDF**. You can search it right away.
+
+To keep photos as they are, [combine them](/guides/pictures-to-pdf) instead.
 
 ## Make an old scan searchable
 
-If you can’t select any words in a PDF, its pages are pictures. Open the three dots at the top, then **Tools** and **Make scans searchable**.
+If you can’t select any words in a PDF, its pages are pictures. Open the three dots at the top, then **Tools** and **Recognize text**.
 
 Then you can search it, copy from it, redact it and [edit it](/guides/edit-a-pdf). Other apps call this OCR, or text recognition.
 

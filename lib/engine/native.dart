@@ -132,8 +132,8 @@ R withFile<R>(String path, R Function(FPDF_DOCUMENT doc) body, {String? password
   if (doc == nullptr) {
     throw EngineException(
       pdf.FPDF_GetLastError() == FPDF_ERR_PASSWORD
-          ? 'That PDF is locked with a password.'
-          : "That file isn't a PDF Paddlefish can read.",
+          ? 'This PDF is protected with a password.'
+          : 'This file is not a readable PDF.',
     );
   }
   try {
@@ -196,7 +196,7 @@ void saveDocument(FPDF_DOCUMENT doc, String path, {bool keepSecurity = true, boo
     if (!ok || failure != null) {
       throw EngineException(
         failure is FileSystemException
-            ? 'There may not be enough free space to save this file.'
+            ? 'There may not be enough storage space to save this file.'
             : 'This document could not be saved.',
       );
     }

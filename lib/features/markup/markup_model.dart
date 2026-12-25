@@ -87,6 +87,14 @@ class MarkupModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Whether the options go into thickness and opacity too. Stays open from one tool to the next.
+  bool _isAdjusting = false;
+  bool get isAdjusting => _isAdjusting;
+  void toggleAdjusting() {
+    _isAdjusting = !_isAdjusting;
+    notifyListeners();
+  }
+
   void hideOptions() {
     if (!_options) return;
     _options = false;
@@ -115,7 +123,7 @@ class MarkupModel extends ChangeNotifier {
     } else if (selected case final m?) {
       var next = style.applyTo(m);
       if (m.type == MarkupType.text) next = await fitText(next);
-      await _change('Restyle', MarkupChange(remove: [m], add: [next]));
+      await _change('Change style', MarkupChange(remove: [m], add: [next]));
     } else {
       notifyListeners();
     }
@@ -182,11 +190,13 @@ class MarkupModel extends ChangeNotifier {
   Markup? markAt(Offset at) {
     final spot = PageSpot.under(pdf, at);
     if (spot == null) return null;
-    return session.marksOn(spot.number).reversed.where((m) => touches(m, spot, at)).firstOrNull;
+    final marks = session.marksOn(spot.number).reversed;
+    // One that is right there goes before one that is only close, such as a circle around it.
+    return marks.where((m) => touches(m, spot, at, slack: 0)).firstOrNull ??
+        marks.where((m) => touches(m, spot, at)).firstOrNull;
   }
 
-  static bool touches(Markup m, PageSpot spot, Offset at) {
-    const slack = 10.0;
+  static bool touches(Markup m, PageSpot spot, Offset at, {double slack = 10}) {
     if (m.hasComment && m.type != MarkupType.note && commentSignOf(m, spot).inflate(6).contains(at)) return true;
     if (m.type.isTextMark) return m.quads.any((q) => spot.box(q).inflate(2).contains(at));
     if (!spot.box(m.rect).inflate(slack).contains(at)) return false;
@@ -491,7 +501,7 @@ class MarkupModel extends ChangeNotifier {
     if (run != null) {
       final (start, end) = wholeWords(text!, run.$1, run.$2);
       quads = lineBoxes(text, start, end);
-    } else if ((to - from).distance > 6) {
+    } else if ((to - from).distance > 24) {
       // Swiping along a line of a picture is meant for that line, so the box is never thinner than one.
       final box = Rect.fromPoints(from, to), line = 13 * spot.zoom;
       final tall = box.height >= line

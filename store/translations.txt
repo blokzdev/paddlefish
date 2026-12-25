@@ -6,51 +6,49 @@ App name:
 Paddlefish: edita y firma PDF
 
 Short description:
-Lee, firma, edita, escanea y censura PDF, todo en tu propio dispositivo.
+Leer, firmar, editar, escanear y censurar documentos PDF en el dispositivo.
 
 Full description:
-Toca un PDF y se abre. Léelo, fírmalo, corrige una errata o tacha lo que nadie más debe ver.
-
-Paddlefish lleva a tu teléfono lo que esperarías de un gran programa de computadora. Y sin subir nada: la app de Android ni siquiera tiene permiso para conectarse a internet.
+Paddlefish es un visor y editor de PDF. Los documentos se abren, editan y guardan en el dispositivo, sin conexión a internet.
 
 LEER
-• Desplazamiento fluido, páginas lado a lado, papel cálido y nocturno
-• La vista de lectura convierte una página en una cómoda columna de texto
-• Búsqueda, capítulos, marcadores y un camino de vuelta después de cada salto
+• Desplazamiento continuo, páginas individuales o dos páginas lado a lado
+• Vista de lectura: el texto de la página en una columna, en cualquier tamaño
+• Búsqueda, capítulos, marcadores y colores de página blanco, sepia y oscuro
 
 ANOTAR
-• Resalta, subraya, dibuja, comenta y agrega formas, sellos e imágenes
-• Todo se puede cambiar o deshacer, y se ve en otras apps de PDF
+• Resaltados, dibujos, comentarios, formas, sellos e imágenes
+• Cada anotación se puede modificar más tarde y aparece en otras apps de PDF
 
 RELLENAR Y FIRMAR
-• Rellena formularios, con fechas y sumas calculadas por ti
-• Dibuja tu firma, escríbela o tómala de una foto de un papel
-• Deja el formulario definitivo antes de enviarlo
+• Formularios con totales calculados y calendario para las fechas
+• Firmas dibujadas, escritas o tomadas de una foto
+• Los formularios completados se pueden bloquear antes de enviarlos
 
 EDITAR
-• Toca una línea y escribe. Los párrafos se acomodan, y las listas y tablas conservan sus márgenes
-• Cambia, mueve, gira y ajusta el tamaño de las imágenes
-• Incluso las palabras de un escaneo
+• Edición del texto en la propia página, con párrafos que se reajustan
+• Reemplazo, desplazamiento, cambio de tamaño y rotación de imágenes
+• Corrección del texto de páginas escaneadas
 
-CENSURAR DE VERDAD
-• Encuentra por ti correos, teléfonos, tarjetas y cuentas bancarias
-• Lo que tachas se borra del archivo, no solo queda tapado
+CENSURAR
+• Detecta correos electrónicos y números de teléfono, de tarjeta y de cuenta bancaria
+• El contenido censurado se elimina del archivo, no solo se cubre
 
 ESCANEAR
-• Convierte papel en un PDF limpio
-• El texto se reconoce en tu dispositivo, así que puedes buscar y copiar en lo escaneado
+• Creación de PDF a partir de papel, con la cámara o con fotos existentes
+• El reconocimiento de texto permite buscar en los escaneos
 
 PÁGINAS Y HERRAMIENTAS
-• Ordena, gira, recorta, agrega, quita y separa páginas
-• Combina archivos, haz una copia más liviana, agrega números de página o una marca de agua
-• Protege con contraseña, quita datos ocultos, guarda páginas como imágenes
+• Reordenar, rotar, recortar, agregar, eliminar y dividir páginas
+• Combinar archivos, comprimir y agregar números de página o una marca de agua
+• Establecer una contraseña, eliminar datos ocultos y guardar páginas como imágenes
 
-PRIVADA POR DISEÑO
-• Tus documentos se quedan en tu dispositivo hasta que tú los envíes
-• Todo funciona sin internet y sin cuenta
-• Cualquiera puede leer el código
+PRIVACIDAD
+• Sin cuenta y sin permiso para usar internet
+• Los documentos permanecen en el dispositivo mientras no se compartan
+• El código fuente es público
 
-Por ahora, la app está en inglés.
+Por ahora, la app está disponible en inglés.
 
 === Español (España), es-ES ===
 
@@ -58,51 +56,49 @@ App name:
 Paddlefish: edita y firma PDF
 
 Short description:
-Lee, firma, edita, escanea y censura PDF, todo en tu propio dispositivo.
+Leer, firmar, editar, escanear y censurar documentos PDF en el dispositivo.
 
 Full description:
-Toca un PDF y se abre. Léelo, fírmalo, corrige una errata o tacha lo que nadie más debe ver.
-
-Paddlefish lleva a tu móvil lo que esperarías de un gran programa de ordenador. Y sin subir nada: la app de Android ni siquiera tiene permiso para conectarse a internet.
+Paddlefish es un visor y editor de PDF. Los documentos se abren, editan y guardan en el dispositivo, sin conexión a internet.
 
 LEER
-• Desplazamiento fluido, páginas lado a lado, papel cálido y nocturno
-• La vista de lectura convierte una página en una cómoda columna de texto
-• Búsqueda, capítulos, marcadores y un camino de vuelta después de cada salto
+• Desplazamiento continuo, páginas individuales o dos páginas lado a lado
+• Vista de lectura: el texto de la página en una columna, en cualquier tamaño
+• Búsqueda, capítulos, marcadores y colores de página blanco, sepia y oscuro
 
 ANOTAR
-• Resalta, subraya, dibuja, comenta y añade formas, sellos e imágenes
-• Todo se puede cambiar o deshacer, y se ve en otras apps de PDF
+• Resaltados, dibujos, comentarios, formas, sellos e imágenes
+• Cada anotación se puede modificar más tarde y aparece en otras apps de PDF
 
 RELLENAR Y FIRMAR
-• Rellena formularios, con fechas y sumas calculadas por ti
-• Dibuja tu firma, escríbela o cógela de una foto de un papel
-• Deja el formulario definitivo antes de enviarlo
+• Formularios con totales calculados y calendario para las fechas
+• Firmas dibujadas, escritas o tomadas de una foto
+• Los formularios completados se pueden bloquear antes de enviarlos
 
 EDITAR
-• Toca una línea y escribe. Los párrafos se ajustan, y las listas y tablas conservan sus márgenes
-• Cambia, mueve, gira y ajusta el tamaño de las imágenes
-• Incluso las palabras de un escaneo
+• Edición del texto en la propia página, con párrafos que se reajustan
+• Reemplazo, desplazamiento, cambio de tamaño y rotación de imágenes
+• Corrección del texto de páginas escaneadas
 
-CENSURAR DE VERDAD
-• Encuentra por ti correos, teléfonos, tarjetas y cuentas bancarias
-• Lo que tachas se borra del archivo, no solo queda tapado
+CENSURAR
+• Detecta correos electrónicos y números de teléfono, de tarjeta y de cuenta bancaria
+• El contenido censurado se elimina del archivo, no solo se cubre
 
 ESCANEAR
-• Convierte papel en un PDF limpio
-• El texto se reconoce en tu dispositivo, así que puedes buscar y copiar en lo escaneado
+• Creación de PDF a partir de papel, con la cámara o con fotos existentes
+• El reconocimiento de texto permite buscar en los escaneos
 
 PÁGINAS Y HERRAMIENTAS
-• Ordena, gira, recorta, añade, quita y separa páginas
-• Combina archivos, haz una copia más ligera, añade números de página o una marca de agua
-• Protege con contraseña, quita datos ocultos, guarda páginas como imágenes
+• Reordenar, rotar, recortar, añadir, eliminar y dividir páginas
+• Combinar archivos, comprimir y añadir números de página o una marca de agua
+• Establecer una contraseña, eliminar datos ocultos y guardar páginas como imágenes
 
-PRIVADA POR DISEÑO
-• Tus documentos se quedan en tu dispositivo hasta que tú los envíes
-• Todo funciona sin internet y sin cuenta
-• Cualquiera puede leer el código
+PRIVACIDAD
+• Sin cuenta y sin permiso para usar internet
+• Los documentos permanecen en el dispositivo mientras no se compartan
+• El código fuente es público
 
-Por ahora, la app está en inglés.
+Por ahora, la app está disponible en inglés.
 
 === Português (Brasil), pt-BR ===
 
@@ -110,51 +106,49 @@ App name:
 Paddlefish: edite e assine PDF
 
 Short description:
-Leia, assine, edite, digitalize e tarje PDFs, tudo no seu próprio aparelho.
+Ler, assinar, editar, digitalizar e tarjar documentos PDF no aparelho.
 
 Full description:
-Toque em um PDF e ele abre. Leia, assine, corrija um erro de digitação ou tarje o que ninguém mais deve ver.
-
-O Paddlefish leva para o seu celular o que você esperaria de um grande programa de computador. E sem enviar nada: o app para Android nem tem permissão para acessar a internet.
+O Paddlefish é um visualizador e editor de PDF. Os documentos são abertos, editados e salvos no aparelho, sem conexão com a internet.
 
 LER
-• Rolagem suave, páginas lado a lado, papel em tom quente e noturno
-• O modo de leitura transforma a página em uma coluna de texto confortável
-• Busca, capítulos, marcadores e um caminho de volta depois de cada salto
+• Rolagem contínua, páginas individuais ou duas páginas lado a lado
+• Modo de leitura: o texto da página em uma coluna, em qualquer tamanho
+• Pesquisa, capítulos, marcadores e cores de página branca, sépia e escura
 
 ANOTAR
-• Destaque, sublinhe, desenhe, comente e adicione formas, carimbos e imagens
-• Tudo pode ser alterado ou desfeito, e aparece em outros apps de PDF
+• Destaques, desenhos, comentários, formas, carimbos e imagens
+• Cada anotação pode ser alterada depois e aparece em outros apps de PDF
 
 PREENCHER E ASSINAR
-• Preencha formulários, com datas e somas calculadas para você
-• Desenhe sua assinatura, digite ou tire de uma foto do papel
-• Deixe o formulário definitivo antes de enviar
+• Formulários com totais calculados e calendário para datas
+• Assinaturas desenhadas, digitadas ou extraídas de uma foto
+• Formulários preenchidos podem ser bloqueados antes do envio
 
 EDITAR
-• Toque em uma linha e digite. Os parágrafos se ajustam, e listas e tabelas mantêm suas margens
-• Troque, mova, redimensione e gire imagens
-• Até as palavras de uma digitalização
+• Edição do texto na própria página, com parágrafos que se ajustam
+• Substituição, movimentação, redimensionamento e rotação de imagens
+• Correção do texto de páginas digitalizadas
 
-TARJAR DE VERDADE
-• Encontra para você e-mails, telefones, cartões e contas bancárias
-• O que você tarja é apagado do arquivo, não só coberto
+TARJAR
+• Detecta endereços de e-mail e números de telefone, de cartão e de conta bancária
+• O conteúdo tarjado é excluído do arquivo, não apenas coberto
 
 DIGITALIZAR
-• Transforme papel em um PDF limpo
-• O texto é reconhecido no seu aparelho, para você pesquisar e copiar o que digitalizou
+• Criação de PDFs a partir de papel, com a câmera ou com fotos existentes
+• O reconhecimento de texto permite pesquisar nas digitalizações
 
 PÁGINAS E FERRAMENTAS
-• Reordene, gire, corte, adicione, retire e separe páginas
-• Junte arquivos, faça uma cópia menor, adicione números de página ou marca-d'água
-• Proteja com senha, remova dados ocultos, salve páginas como imagens
+• Reordenar, girar, cortar, adicionar, excluir e dividir páginas
+• Combinar arquivos, comprimir e adicionar números de página ou uma marca-d'água
+• Definir uma senha, remover dados ocultos e salvar páginas como imagens
 
-PRIVADO DESDE O INÍCIO
-• Seus documentos ficam no seu aparelho até você enviá-los para algum lugar
-• Tudo funciona sem internet e sem conta
-• Qualquer pessoa pode ler o código
+PRIVACIDADE
+• Sem conta e sem permissão para usar a internet
+• Os documentos permanecem no aparelho enquanto não forem compartilhados
+• O código-fonte é público
 
-Por enquanto, o app está em inglês.
+Por enquanto, o app está disponível em inglês.
 
 === Português (Portugal), pt-PT ===
 
@@ -162,51 +156,49 @@ App name:
 Paddlefish: editar PDF
 
 Short description:
-Leia, assine, edite, digitalize e rasure PDF, tudo no seu próprio dispositivo.
+Ler, assinar, editar, digitalizar e rasurar documentos PDF no dispositivo.
 
 Full description:
-Toque num PDF e ele abre. Leia-o, assine-o, corrija uma gralha ou rasure o que mais ninguém deve ver.
-
-O Paddlefish traz para o seu telemóvel o que esperaria de um grande programa de computador. E sem enviar nada: a aplicação para Android nem sequer tem permissão para aceder à Internet.
+O Paddlefish é um visualizador e editor de PDF. Os documentos são abertos, editados e guardados no dispositivo, sem ligação à Internet.
 
 LER
-• Deslocamento suave, páginas lado a lado, papel em tom quente e noturno
-• O modo de leitura transforma a página numa coluna de texto confortável
-• Pesquisa, capítulos, marcadores e um caminho de volta depois de cada salto
+• Deslocamento contínuo, páginas individuais ou duas páginas lado a lado
+• Modo de leitura: o texto da página numa coluna, em qualquer tamanho
+• Pesquisa, capítulos, marcadores e cores de página branca, sépia e escura
 
 ANOTAR
-• Realce, sublinhe, desenhe, comente e adicione formas, carimbos e imagens
-• Tudo pode ser alterado ou anulado, e aparece noutras aplicações de PDF
+• Realces, desenhos, comentários, formas, carimbos e imagens
+• Cada anotação pode ser alterada mais tarde e aparece noutras aplicações de PDF
 
 PREENCHER E ASSINAR
-• Preencha formulários, com datas e somas calculadas por si
-• Desenhe a sua assinatura, escreva-a ou tire-a de uma fotografia do papel
-• Torne o formulário definitivo antes de o enviar
+• Formulários com totais calculados e calendário para datas
+• Assinaturas desenhadas, escritas ou retiradas de uma fotografia
+• Os formulários preenchidos podem ser bloqueados antes do envio
 
 EDITAR
-• Toque numa linha e escreva. Os parágrafos ajustam-se, e as listas e tabelas mantêm as margens
-• Troque, mova, redimensione e rode imagens
-• Até as palavras de uma digitalização
+• Edição do texto na própria página, com parágrafos que se ajustam
+• Substituição, deslocação, redimensionamento e rotação de imagens
+• Correção do texto de páginas digitalizadas
 
-RASURAR A SÉRIO
-• Encontra por si endereços de e-mail e números de telefone, de cartão e de conta bancária
-• O que rasura é eliminado do ficheiro, não fica apenas tapado
+RASURAR
+• Deteta endereços de e-mail e números de telefone, de cartão e de conta bancária
+• O conteúdo rasurado é eliminado do ficheiro, não apenas tapado
 
 DIGITALIZAR
-• Transforme papel num PDF limpo
-• O texto é reconhecido no seu dispositivo, para poder pesquisar e copiar o que digitalizou
+• Criação de PDF a partir de papel, com a câmara ou com fotografias existentes
+• O reconhecimento de texto permite pesquisar nas digitalizações
 
 PÁGINAS E FERRAMENTAS
-• Reordene, rode, recorte, adicione, retire e separe páginas
-• Junte ficheiros, faça uma cópia mais pequena, adicione números de página ou uma marca de água
-• Proteja com palavra-passe, remova dados ocultos, guarde páginas como imagens
+• Reordenar, rodar, recortar, adicionar, eliminar e dividir páginas
+• Juntar ficheiros, comprimir e adicionar números de página ou uma marca de água
+• Definir uma palavra-passe, remover dados ocultos e guardar páginas como imagens
 
-PRIVADO DE RAIZ
-• Os seus documentos ficam no seu dispositivo até os enviar para algum lado
-• Tudo funciona sem Internet e sem conta
-• Qualquer pessoa pode ler o código
+PRIVACIDADE
+• Sem conta e sem permissão para usar a Internet
+• Os documentos permanecem no dispositivo enquanto não forem partilhados
+• O código-fonte é público
 
-Por enquanto, a aplicação está em inglês.
+Por enquanto, a aplicação está disponível em inglês.
 
 === Français (France), fr-FR ===
 
@@ -214,51 +206,49 @@ App name:
 Paddlefish : éditeur de PDF
 
 Short description:
-Lisez, signez, modifiez, numérisez et caviardez vos PDF, sur votre appareil.
+Lire, signer, modifier, numériser et caviarder des documents PDF sur l'appareil.
 
 Full description:
-Touchez un PDF et il s'ouvre. Lisez-le, signez-le, corrigez une faute ou noircissez ce que personne d'autre ne doit voir.
-
-Paddlefish apporte à votre téléphone ce que vous attendez d'un grand logiciel de bureau. Rien n'est envoyé pour cela : l'appli Android n'a même pas l'autorisation d'aller en ligne.
+Paddlefish est une visionneuse et un éditeur de PDF. Les documents sont ouverts, modifiés et enregistrés sur l'appareil, sans connexion internet.
 
 LIRE
-• Défilement fluide, pages côte à côte, papier chaud ou de nuit
-• Le mode lecture transforme une page en une colonne de texte confortable
-• Recherche, chapitres, signets, et un retour possible après chaque saut
+• Défilement continu, pages seules ou deux pages côte à côte
+• Mode lecture : le texte de la page en une colonne, à la taille voulue
+• Recherche, chapitres, signets, et couleurs de page blanche, sépia ou sombre
 
 ANNOTER
-• Surlignez, soulignez, dessinez, commentez, ajoutez formes, tampons et images
-• Tout peut être modifié ou annulé, et s'affiche dans les autres applis PDF
+• Surlignages, dessins, commentaires, formes, tampons et images
+• Chaque annotation reste modifiable et s'affiche dans les autres applis PDF
 
 REMPLIR ET SIGNER
-• Remplissez des formulaires, avec dates et totaux calculés pour vous
-• Dessinez votre signature, tapez-la ou reprenez-la d'une photo sur papier
-• Rendez un formulaire définitif avant de l'envoyer
+• Formulaires avec totaux calculés et calendrier pour les dates
+• Signatures dessinées, tapées ou reprises d'une photo
+• Les formulaires remplis peuvent être verrouillés avant l'envoi
 
 MODIFIER
-• Touchez une ligne et écrivez. Les paragraphes suivent, listes et tableaux gardent leurs marges
-• Remplacez, déplacez, redimensionnez et tournez les images
-• Même les mots d'un document numérisé
+• Modification du texte directement sur la page, avec des paragraphes qui s'adaptent
+• Remplacement, déplacement, redimensionnement et rotation des images
+• Correction du texte des pages numérisées
 
-CAVIARDER POUR DE BON
-• Trouve pour vous adresses e-mail, numéros de téléphone, de carte et de compte bancaire
-• Ce que vous noircissez est supprimé du fichier, pas seulement recouvert
+CAVIARDER
+• Détecte les adresses e-mail et les numéros de téléphone, de carte et de compte bancaire
+• Le contenu caviardé est supprimé du fichier, pas seulement recouvert
 
 NUMÉRISER
-• Transformez le papier en PDF bien net
-• Le texte est reconnu sur votre appareil : vos numérisations peuvent être fouillées et copiées
+• Création de PDF à partir de papier, avec l'appareil photo ou des photos existantes
+• La reconnaissance de texte permet la recherche dans les documents numérisés
 
 PAGES ET OUTILS
-• Réorganisez, tournez, rognez, ajoutez, retirez et séparez des pages
-• Fusionnez des fichiers, faites une copie plus légère, ajoutez numéros de page ou filigrane
-• Protégez par mot de passe, retirez les informations cachées, enregistrez des pages en images
+• Réorganiser, faire pivoter, rogner, ajouter, supprimer et séparer des pages
+• Fusionner des fichiers, compresser, ajouter des numéros de page ou un filigrane
+• Définir un mot de passe, supprimer les données masquées, enregistrer des pages en images
 
-PRIVÉ PAR CONCEPTION
-• Vos documents restent sur votre appareil jusqu'à ce que vous les envoyiez
-• Tout fonctionne sans internet et sans compte
-• Le code peut être lu par tout le monde
+CONFIDENTIALITÉ
+• Aucun compte, aucune autorisation d'accès à internet
+• Les documents restent sur l'appareil tant qu'ils ne sont pas partagés
+• Le code source est public
 
-Pour l'instant, l'appli est en anglais.
+L'appli est pour l'instant disponible en anglais.
 
 === Français (Canada), fr-CA ===
 
@@ -266,51 +256,49 @@ App name:
 Paddlefish : éditeur de PDF
 
 Short description:
-Lisez, signez, modifiez, numérisez et caviardez vos PDF, sur votre appareil.
+Lire, signer, modifier, numériser et caviarder des documents PDF sur l'appareil.
 
 Full description:
-Touchez un PDF, il s'ouvre. Lisez-le, signez-le, corrigez une faute ou noircissez ce que personne d'autre ne doit voir.
-
-Paddlefish apporte à votre téléphone ce que vous attendez d'un grand logiciel de bureau. Rien n'est envoyé pour cela : l'application Android n'a même pas l'autorisation d'aller en ligne.
+Paddlefish est une visionneuse et un éditeur de PDF. Les documents sont ouverts, modifiés et enregistrés sur l'appareil, sans connexion Internet.
 
 LIRE
-• Défilement fluide, pages côte à côte, papier chaud ou de nuit
-• Le mode lecture transforme une page en une colonne de texte confortable
-• Recherche, chapitres, signets, et un retour possible après chaque saut
+• Défilement continu, pages seules ou deux pages côte à côte
+• Mode lecture : le texte de la page en une colonne, à la taille voulue
+• Recherche, chapitres, signets, et couleurs de page blanche, sépia ou sombre
 
 ANNOTER
-• Surlignez, soulignez, dessinez, commentez, ajoutez formes, tampons et images
-• Tout peut être modifié ou annulé, et s'affiche dans les autres applications PDF
+• Surlignages, dessins, commentaires, formes, tampons et images
+• Chaque annotation reste modifiable et s'affiche dans les autres applications PDF
 
 REMPLIR ET SIGNER
-• Remplissez des formulaires, avec dates et totaux calculés pour vous
-• Dessinez votre signature, tapez-la ou reprenez-la d'une photo sur papier
-• Rendez un formulaire définitif avant de l'envoyer
+• Formulaires avec totaux calculés et calendrier pour les dates
+• Signatures dessinées, tapées ou reprises d'une photo
+• Les formulaires remplis peuvent être verrouillés avant l'envoi
 
 MODIFIER
-• Touchez une ligne et écrivez. Les paragraphes suivent, listes et tableaux gardent leurs marges
-• Remplacez, déplacez, redimensionnez et tournez les images
-• Même les mots d'un document numérisé
+• Modification du texte directement sur la page, avec des paragraphes qui s'adaptent
+• Remplacement, déplacement, redimensionnement et rotation des images
+• Correction du texte des pages numérisées
 
-CAVIARDER POUR DE BON
-• Trouve pour vous adresses courriel, numéros de téléphone, de carte et de compte bancaire
-• Ce que vous noircissez est supprimé du fichier, pas seulement recouvert
+CAVIARDER
+• Détecte les adresses courriel et les numéros de téléphone, de carte et de compte bancaire
+• Le contenu caviardé est supprimé du fichier, pas seulement recouvert
 
 NUMÉRISER
-• Transformez le papier en PDF bien net
-• Le texte est reconnu sur votre appareil : vos numérisations peuvent être fouillées et copiées
+• Création de PDF à partir de papier, avec l'appareil photo ou des photos existantes
+• La reconnaissance de texte permet la recherche dans les documents numérisés
 
 PAGES ET OUTILS
-• Réorganisez, tournez, rognez, ajoutez, retirez et séparez des pages
-• Fusionnez des fichiers, faites une copie plus légère, ajoutez numéros de page ou filigrane
-• Protégez par mot de passe, retirez les informations cachées, enregistrez des pages en images
+• Réorganiser, faire pivoter, rogner, ajouter, supprimer et séparer des pages
+• Fusionner des fichiers, compresser, ajouter des numéros de page ou un filigrane
+• Définir un mot de passe, supprimer les données masquées, enregistrer des pages en images
 
-PRIVÉ PAR CONCEPTION
-• Vos documents restent sur votre appareil jusqu'à ce que vous les envoyiez
-• Tout fonctionne sans Internet et sans compte
-• Le code peut être lu par tout le monde
+CONFIDENTIALITÉ
+• Aucun compte, aucune autorisation d'accès à Internet
+• Les documents restent sur l'appareil tant qu'ils ne sont pas partagés
+• Le code source est public
 
-Pour l'instant, l'application est en anglais.
+L'application est pour l'instant disponible en anglais.
 
 === Deutsch, de-DE ===
 
@@ -318,51 +306,49 @@ App name:
 Paddlefish: PDF bearbeiten
 
 Short description:
-PDFs lesen, unterschreiben, bearbeiten, scannen, schwärzen. Auf deinem Gerät.
+PDF-Dokumente lesen, unterschreiben, bearbeiten, scannen und schwärzen.
 
 Full description:
-Tippe auf ein PDF, und es ist offen. Lies es, unterschreibe es, korrigiere einen Tippfehler oder schwärze, was sonst niemand sehen soll.
-
-Paddlefish bringt auf dein Handy, was du von einem großen Programm am PC erwartest. Hochgeladen wird dafür nichts: Die Android-App darf nicht einmal ins Internet.
+Paddlefish ist ein Programm zum Anzeigen und Bearbeiten von PDFs. Dokumente werden auf dem Gerät geöffnet, bearbeitet und gespeichert, ohne Internetverbindung.
 
 LESEN
-• Weiches Scrollen, Seiten nebeneinander, warmes Papier und Nachtpapier
-• Die Leseansicht macht aus einer Seite eine bequeme Textspalte
-• Suche, Kapitel, Lesezeichen und nach jedem Sprung ein Weg zurück
+• Fortlaufendes Scrollen, Einzelseiten oder zwei Seiten nebeneinander
+• Leseansicht: der Text einer Seite in einer Spalte, in beliebiger Größe
+• Suche, Kapitel, Lesezeichen sowie die Seitenfarben Weiß, Sepia und Dunkel
 
 MARKIEREN
-• Hervorheben, unterstreichen, zeichnen, kommentieren, Formen, Stempel und Bilder einfügen
-• Alles lässt sich ändern oder rückgängig machen und ist auch in anderen PDF-Apps zu sehen
+• Hervorhebungen, Zeichnungen, Kommentare, Formen, Stempel und Bilder
+• Jede Anmerkung lässt sich später ändern und erscheint auch in anderen PDF-Apps
 
 AUSFÜLLEN UND UNTERSCHREIBEN
-• Formulare ausfüllen, Daten und Summen werden für dich berechnet
-• Unterschrift zeichnen, tippen oder vom Foto eines Blattes übernehmen
-• Formular endgültig machen, bevor du es verschickst
+• Formulare mit berechneten Summen und Kalender für Datumsfelder
+• Unterschriften gezeichnet, getippt oder aus einem Foto übernommen
+• Ausgefüllte Formulare lassen sich vor dem Versand sperren
 
 BEARBEITEN
-• Zeile antippen und schreiben. Absätze fließen mit, Listen und Tabellen behalten ihre Ränder
-• Bilder austauschen, verschieben, drehen und in der Größe ändern
-• Sogar die Wörter in einem Scan
+• Textbearbeitung direkt auf der Seite, Absätze werden neu umbrochen
+• Bilder ersetzen, verschieben, drehen und in der Größe ändern
+• Korrektur von Text auf gescannten Seiten
 
-RICHTIG SCHWÄRZEN
-• Findet E-Mail-Adressen, Telefon-, Karten- und Kontonummern für dich
-• Was du schwärzt, wird aus der Datei gelöscht und nicht nur überdeckt
+SCHWÄRZEN
+• Findet E-Mail-Adressen sowie Telefon-, Karten- und Kontonummern
+• Geschwärzte Inhalte werden aus der Datei gelöscht, nicht nur überdeckt
 
 SCANNEN
-• Aus Papier wird ein sauberes PDF
-• Text wird auf deinem Gerät erkannt, so kannst du Scans durchsuchen und daraus kopieren
+• PDFs aus Papier erstellen, mit der Kamera oder aus vorhandenen Fotos
+• Texterkennung macht Scans durchsuchbar
 
 SEITEN UND WERKZEUGE
-• Seiten ordnen, drehen, zuschneiden, hinzufügen, herausnehmen und aufteilen
-• Dateien zusammenfügen, eine kleinere Kopie machen, Seitenzahlen oder Wasserzeichen ergänzen
-• Mit Passwort schützen, versteckte Angaben entfernen, Seiten als Bilder speichern
+• Seiten ordnen, drehen, zuschneiden, hinzufügen, löschen und aufteilen
+• Dateien zusammenfügen, komprimieren, Seitenzahlen oder Wasserzeichen ergänzen
+• Passwort festlegen, verborgene Daten entfernen, Seiten als Bilder speichern
 
-VON GRUND AUF PRIVAT
-• Deine Dokumente bleiben auf deinem Gerät, bis du sie verschickst
-• Alles funktioniert ohne Internet und ohne Konto
-• Den Code kann jeder lesen
+DATENSCHUTZ
+• Kein Konto und keine Berechtigung für das Internet
+• Dokumente bleiben auf dem Gerät, solange sie nicht geteilt werden
+• Der Quellcode ist öffentlich
 
-Die App selbst ist vorerst auf Englisch.
+Die App ist vorerst auf Englisch verfügbar.
 
 === Italiano, it-IT ===
 
@@ -370,51 +356,49 @@ App name:
 Paddlefish: editor e firma PDF
 
 Short description:
-Leggi, firma, modifica, scansiona e oscura PDF, tutto sul tuo dispositivo.
+Leggere, firmare, modificare, scansionare e oscurare documenti PDF.
 
 Full description:
-Tocca un PDF e si apre. Leggilo, firmalo, correggi un refuso o oscura ciò che nessun altro deve vedere.
-
-Paddlefish porta sul tuo telefono quello che ti aspetti da un grande programma per computer. Senza caricare nulla: l'app per Android non ha nemmeno il permesso di andare online.
+Paddlefish è un visualizzatore ed editor di PDF. I documenti vengono aperti, modificati e salvati sul dispositivo, senza connessione a internet.
 
 LEGGERE
-• Scorrimento fluido, pagine affiancate, carta calda e notturna
-• La vista lettura trasforma una pagina in una comoda colonna di testo
-• Ricerca, capitoli, segnalibri e una via di ritorno dopo ogni salto
+• Scorrimento continuo, pagine singole o due pagine affiancate
+• Vista lettura: il testo della pagina in una colonna, a qualsiasi dimensione
+• Ricerca, capitoli, segnalibri e colori della pagina bianco, seppia e scuro
 
 ANNOTARE
-• Evidenzia, sottolinea, disegna, commenta, aggiungi forme, timbri e immagini
-• Tutto si può cambiare o annullare, e si vede nelle altre app per PDF
+• Evidenziazioni, disegni, commenti, forme, timbri e immagini
+• Ogni annotazione si può modificare in seguito e appare nelle altre app per PDF
 
 COMPILARE E FIRMARE
-• Compila moduli, con date e somme calcolate per te
-• Disegna la tua firma, scrivila o prendila dalla foto di un foglio
-• Rendi definitivo un modulo prima di inviarlo
+• Moduli con totali calcolati e calendario per le date
+• Firme disegnate, digitate o ricavate da una foto
+• I moduli compilati si possono bloccare prima dell'invio
 
 MODIFICARE
-• Tocca una riga e scrivi. I paragrafi si adattano, elenchi e tabelle mantengono i margini
-• Sostituisci, sposta, ridimensiona e ruota le immagini
-• Persino le parole di una scansione
+• Modifica del testo direttamente sulla pagina, con paragrafi che si adattano
+• Sostituzione, spostamento, ridimensionamento e rotazione delle immagini
+• Correzione del testo delle pagine scansionate
 
-OSCURARE DAVVERO
-• Trova per te indirizzi e-mail, numeri di telefono, di carta e di conto bancario
-• Ciò che oscuri viene eliminato dal file, non solo coperto
+OSCURARE
+• Rileva indirizzi e-mail e numeri di telefono, di carta e di conto bancario
+• Il contenuto oscurato viene eliminato dal file, non solo coperto
 
 SCANSIONARE
-• Trasforma la carta in un PDF pulito
-• Il testo viene riconosciuto sul tuo dispositivo, così puoi cercare e copiare nelle scansioni
+• Creazione di PDF dalla carta, con la fotocamera o da foto esistenti
+• Il riconoscimento del testo rende le scansioni ricercabili
 
 PAGINE E STRUMENTI
-• Riordina, ruota, ritaglia, aggiungi, togli e dividi le pagine
-• Unisci file, crea una copia più leggera, aggiungi numeri di pagina o una filigrana
-• Proteggi con password, rimuovi i dati nascosti, salva le pagine come immagini
+• Riordinare, ruotare, ritagliare, aggiungere, eliminare e dividere le pagine
+• Unire file, comprimere e aggiungere numeri di pagina o una filigrana
+• Impostare una password, rimuovere i dati nascosti, salvare le pagine come immagini
 
-PRIVATA PER SCELTA
-• I tuoi documenti restano sul tuo dispositivo finché non li invii tu
-• Tutto funziona senza internet e senza account
-• Il codice può leggerlo chiunque
+PRIVACY
+• Nessun account e nessuna autorizzazione a usare internet
+• I documenti restano sul dispositivo finché non vengono condivisi
+• Il codice sorgente è pubblico
 
-Per ora l'app è in inglese.
+Per ora l'app è disponibile in inglese.
 
 === Nederlands, nl-NL ===
 
@@ -422,51 +406,49 @@ App name:
 Paddlefish: pdf bewerken
 
 Short description:
-Pdf's lezen, ondertekenen, bewerken, scannen en zwartlakken op je toestel.
+Pdf-documenten lezen, ondertekenen, bewerken, scannen en zwartlakken.
 
 Full description:
-Tik op een pdf en hij gaat open. Lees hem, onderteken hem, verbeter een typefout of maak zwart wat niemand anders mag zien.
-
-Paddlefish brengt naar je telefoon wat je van een groot programma op de computer verwacht. Er wordt niets voor geüpload: de Android-app mag niet eens online.
+Paddlefish is een programma om pdf's te bekijken en te bewerken. Documenten worden op het apparaat geopend, bewerkt en opgeslagen, zonder internetverbinding.
 
 LEZEN
-• Soepel scrollen, pagina's naast elkaar, warm papier en nachtpapier
-• De leesweergave maakt van een pagina één prettige kolom tekst
-• Zoeken, hoofdstukken, bladwijzers en een weg terug na elke sprong
+• Doorlopend scrollen, losse pagina's of twee pagina's naast elkaar
+• Leesweergave: de tekst van een pagina in één kolom, in elke grootte
+• Zoeken, hoofdstukken, bladwijzers en de paginakleuren wit, sepia en donker
 
 MARKEREN
-• Markeer, onderstreep, teken, geef commentaar, voeg vormen, stempels en afbeeldingen toe
-• Alles kun je wijzigen of ongedaan maken, en het is ook te zien in andere pdf-apps
+• Markeringen, tekeningen, opmerkingen, vormen, stempels en afbeeldingen
+• Elke annotatie kan later worden gewijzigd en is zichtbaar in andere pdf-apps
 
 INVULLEN EN ONDERTEKENEN
-• Vul formulieren in, met datums en totalen die voor je worden berekend
-• Teken je handtekening, typ hem of haal hem van een foto van papier
-• Maak een formulier definitief voordat je het verstuurt
+• Formulieren met berekende totalen en een kalender voor datums
+• Handtekeningen getekend, getypt of overgenomen van een foto
+• Ingevulde formulieren kunnen voor verzending worden vergrendeld
 
 BEWERKEN
-• Tik op een regel en typ. Alinea's lopen door, lijsten en tabellen houden hun marges
-• Vervang, verplaats en draai afbeeldingen, of verander hun grootte
-• Zelfs de woorden in een scan
+• Tekst direct op de pagina bewerken, waarbij alinea's meelopen
+• Afbeeldingen vervangen, verplaatsen, draaien en van grootte veranderen
+• Tekst op gescande pagina's corrigeren
 
-ECHT ONLEESBAAR MAKEN
-• Vindt e-mailadressen, telefoon-, kaart- en rekeningnummers voor je
-• Wat je zwart maakt, wordt uit het bestand verwijderd en niet alleen bedekt
+ZWARTLAKKEN
+• Vindt e-mailadressen en telefoon-, kaart- en rekeningnummers
+• Zwartgelakte inhoud wordt uit het bestand verwijderd, niet alleen bedekt
 
 SCANNEN
-• Maak van papier een nette pdf
-• Tekst wordt op je toestel herkend, zodat je in scans kunt zoeken en eruit kunt kopiëren
+• Pdf's maken van papier, met de camera of van bestaande foto's
+• Tekstherkenning maakt scans doorzoekbaar
 
 PAGINA'S EN GEREEDSCHAP
-• Orden, draai, snijd bij, voeg toe, haal weg en splits pagina's
-• Voeg bestanden samen, maak een kleinere kopie, zet er paginanummers of een watermerk op
-• Beveilig met een wachtwoord, verwijder verborgen gegevens, bewaar pagina's als afbeelding
+• Pagina's ordenen, draaien, bijsnijden, toevoegen, verwijderen en splitsen
+• Bestanden samenvoegen, comprimeren, paginanummers of een watermerk toevoegen
+• Wachtwoord instellen, verborgen gegevens verwijderen, pagina's opslaan als afbeelding
 
-PRIVÉ VANAF HET BEGIN
-• Je documenten blijven op je toestel tot je ze zelf ergens heen stuurt
-• Alles werkt zonder internet en zonder account
-• Iedereen kan de code lezen
+PRIVACY
+• Geen account en geen toestemming om internet te gebruiken
+• Documenten blijven op het apparaat zolang ze niet worden gedeeld
+• De broncode is openbaar
 
-De app zelf is voorlopig in het Engels.
+De app is voorlopig beschikbaar in het Engels.
 
 === Polski, pl-PL ===
 
@@ -474,51 +456,49 @@ App name:
 Paddlefish: edytor PDF, podpis
 
 Short description:
-Czytaj, podpisuj, edytuj, skanuj i zaczerniaj pliki PDF na swoim urządzeniu.
+Czytanie, podpisywanie, edycja, skanowanie i zaczernianie dokumentów PDF.
 
 Full description:
-Dotknij pliku PDF, a się otworzy. Przeczytaj go, podpisz, popraw literówkę albo zaczernij to, czego nikt inny nie powinien widzieć.
-
-Paddlefish przenosi na telefon to, czego oczekujesz od dużego programu na komputer. Niczego przy tym nie wysyła: aplikacja na Androida nie ma nawet uprawnienia do łączenia się z internetem.
+Paddlefish to przeglądarka i edytor plików PDF. Dokumenty są otwierane, edytowane i zapisywane na urządzeniu, bez połączenia z internetem.
 
 CZYTANIE
-• Płynne przewijanie, strony obok siebie, ciepły i nocny papier
-• Widok czytania zamienia stronę w jedną wygodną kolumnę tekstu
-• Wyszukiwanie, rozdziały, zakładki i droga powrotna po każdym skoku
+• Ciągłe przewijanie, pojedyncze strony lub dwie strony obok siebie
+• Widok czytania: tekst strony w jednej kolumnie, w dowolnym rozmiarze
+• Wyszukiwanie, rozdziały, zakładki oraz kolory stron: biały, sepia i ciemny
 
-ZAZNACZANIE
-• Wyróżniaj, podkreślaj, rysuj, komentuj, dodawaj kształty, pieczątki i obrazy
-• Wszystko można zmienić lub cofnąć i widać to w innych aplikacjach PDF
+ADNOTACJE
+• Wyróżnienia, rysunki, komentarze, kształty, pieczątki i obrazy
+• Każdą adnotację można później zmienić; jest też widoczna w innych aplikacjach PDF
 
 WYPEŁNIANIE I PODPISYWANIE
-• Wypełniaj formularze, a daty i sumy policzą się same
-• Narysuj podpis, wpisz go lub przenieś ze zdjęcia kartki
-• Zatwierdź formularz na stałe, zanim go wyślesz
+• Formularze z obliczanymi sumami i kalendarzem dla dat
+• Podpisy rysowane, wpisywane lub przeniesione ze zdjęcia
+• Wypełnione formularze można zablokować przed wysłaniem
 
 EDYCJA
-• Dotknij wiersza i pisz. Akapity się dopasowują, a listy i tabele zachowują marginesy
-• Wymieniaj, przesuwaj i obracaj obrazy oraz zmieniaj ich rozmiar
-• Nawet słowa na skanie
+• Edycja tekstu bezpośrednio na stronie, z dopasowaniem akapitów
+• Zamiana, przesuwanie, obracanie i zmiana rozmiaru obrazów
+• Poprawianie tekstu na zeskanowanych stronach
 
-PRAWDZIWE ZACZERNIANIE
-• Znajduje za Ciebie adresy e-mail oraz numery telefonów, kart i kont bankowych
-• To, co zaczernisz, znika z pliku, a nie jest tylko zakryte
+ZACZERNIANIE
+• Wykrywa adresy e-mail oraz numery telefonów, kart i kont bankowych
+• Zaczerniona treść jest usuwana z pliku, a nie tylko zakrywana
 
 SKANOWANIE
-• Zamień papier w czysty plik PDF
-• Tekst jest rozpoznawany na urządzeniu, więc skany można przeszukiwać i kopiować z nich tekst
+• Tworzenie plików PDF z papieru, aparatem lub z istniejących zdjęć
+• Rozpoznawanie tekstu umożliwia przeszukiwanie skanów
 
 STRONY I NARZĘDZIA
-• Układaj, obracaj, przycinaj, dodawaj, wyjmuj i rozdzielaj strony
-• Łącz pliki, twórz mniejsze kopie, dodawaj numery stron lub znak wodny
-• Zabezpiecz hasłem, usuń ukryte dane, zapisz strony jako obrazy
+• Porządkowanie, obracanie, przycinanie, dodawanie, usuwanie i dzielenie stron
+• Łączenie plików, kompresja, dodawanie numerów stron lub znaku wodnego
+• Ustawianie hasła, usuwanie ukrytych danych, zapisywanie stron jako obrazów
 
-PRYWATNOŚĆ OD PODSTAW
-• Dokumenty zostają na Twoim urządzeniu, dopóki ich nie wyślesz
-• Wszystko działa bez internetu i bez konta
-• Kod może przeczytać każdy
+PRYWATNOŚĆ
+• Bez konta i bez uprawnienia do korzystania z internetu
+• Dokumenty pozostają na urządzeniu, dopóki nie zostaną udostępnione
+• Kod źródłowy jest publiczny
 
-Sama aplikacja jest na razie po angielsku.
+Aplikacja jest na razie dostępna w języku angielskim.
 
 === Bahasa Indonesia, id ===
 
@@ -526,51 +506,49 @@ App name:
 Paddlefish: editor PDF
 
 Short description:
-Baca, tanda tangani, edit, pindai, dan hitamkan PDF di perangkat Anda sendiri.
+Baca, tanda tangani, edit, pindai, dan hitamkan dokumen PDF di perangkat.
 
 Full description:
-Ketuk PDF dan langsung terbuka. Baca, tanda tangani, perbaiki salah ketik, atau hitamkan hal yang tidak boleh dilihat orang lain.
-
-Paddlefish membawa kemampuan program komputer yang besar ke ponsel Anda. Tidak ada yang diunggah: aplikasi Android ini bahkan tidak punya izin untuk terhubung ke internet.
+Paddlefish adalah penampil dan editor PDF. Dokumen dibuka, diedit, dan disimpan di perangkat, tanpa koneksi internet.
 
 BACA
-• Gulir yang mulus, halaman berdampingan, kertas hangat dan kertas malam
-• Tampilan baca mengubah halaman menjadi satu kolom teks yang nyaman
-• Pencarian, bab, markah, dan jalan kembali setelah setiap lompatan
+• Gulir berkelanjutan, halaman tunggal, atau dua halaman berdampingan
+• Tampilan baca: teks halaman dalam satu kolom, dengan ukuran apa pun
+• Pencarian, bab, markah, serta warna halaman putih, sepia, dan gelap
 
 TANDAI
-• Sorot, garis bawahi, gambar, beri komentar, tambahkan bentuk, stempel, dan gambar
-• Semuanya bisa diubah atau dibatalkan, dan terlihat di aplikasi PDF lain
+• Sorotan, gambar tangan, komentar, bentuk, stempel, dan gambar
+• Setiap anotasi dapat diubah kemudian dan terlihat di aplikasi PDF lain
 
 ISI DAN TANDA TANGANI
-• Isi formulir, dengan tanggal dan jumlah yang dihitungkan untuk Anda
-• Gambar tanda tangan, ketik, atau ambil dari foto di atas kertas
-• Jadikan formulir final sebelum dikirim
+• Formulir dengan total yang dihitung dan kalender untuk tanggal
+• Tanda tangan yang digambar, diketik, atau diambil dari foto
+• Formulir yang telah diisi dapat dikunci sebelum dikirim
 
 EDIT
-• Ketuk satu baris lalu ketik. Paragraf menyesuaikan, daftar dan tabel tetap rapi
-• Ganti, pindahkan, putar, dan ubah ukuran gambar
-• Bahkan kata-kata di hasil pindaian
+• Pengeditan teks langsung di halaman, dengan paragraf yang menyesuaikan
+• Penggantian, pemindahan, pengubahan ukuran, dan pemutaran gambar
+• Perbaikan teks pada halaman hasil pindaian
 
-HITAMKAN DENGAN BENAR
-• Menemukan alamat email serta nomor telepon, kartu, dan rekening bank untuk Anda
-• Yang Anda hitamkan dihapus dari file, bukan sekadar ditutupi
+HITAMKAN
+• Menemukan alamat email serta nomor telepon, kartu, dan rekening bank
+• Konten yang dihitamkan dihapus dari file, bukan hanya ditutupi
 
 PINDAI
-• Ubah kertas menjadi PDF yang bersih
-• Teks dikenali di perangkat Anda, jadi hasil pindaian bisa dicari dan disalin
+• Pembuatan PDF dari kertas, dengan kamera atau dari foto yang ada
+• Pengenalan teks membuat hasil pindaian dapat dicari
 
 HALAMAN DAN ALAT
-• Urutkan, putar, pangkas, tambah, keluarkan, dan pisahkan halaman
-• Gabungkan file, buat salinan yang lebih kecil, tambahkan nomor halaman atau tanda air
-• Kunci dengan kata sandi, hapus detail tersembunyi, simpan halaman sebagai gambar
+• Urutkan, putar, pangkas, tambah, hapus, dan pisahkan halaman
+• Gabungkan file, kompres, serta tambahkan nomor halaman atau tanda air
+• Tetapkan kata sandi, hapus data tersembunyi, simpan halaman sebagai gambar
 
-PRIVAT SEJAK AWAL
-• Dokumen tetap di perangkat sampai Anda sendiri mengirimkannya
-• Semuanya berfungsi tanpa internet dan tanpa akun
-• Kodenya bisa dibaca siapa saja
+PRIVASI
+• Tanpa akun dan tanpa izin untuk menggunakan internet
+• Dokumen tetap di perangkat selama tidak dibagikan
+• Kode sumbernya terbuka untuk umum
 
-Untuk saat ini, aplikasinya berbahasa Inggris.
+Untuk saat ini, aplikasi tersedia dalam bahasa Inggris.
 
 === Türkçe, tr-TR ===
 
@@ -578,48 +556,46 @@ App name:
 Paddlefish: PDF düzenleyici
 
 Short description:
-PDF'leri kendi cihazınızda okuyun, imzalayın, düzenleyin, tarayın ve karartın.
+PDF belgelerini cihazda okuma, imzalama, düzenleme, tarama ve karartma.
 
 Full description:
-Bir PDF'ye dokunun, hemen açılsın. Okuyun, imzalayın, bir yazım hatasını düzeltin ya da başkasının görmemesi gerekeni karartın.
-
-Paddlefish, büyük bir masaüstü programından beklediklerinizi telefonunuza getirir. Bunun için hiçbir şey yüklenmez: Android uygulamasının internete bağlanma izni bile yoktur.
+Paddlefish bir PDF görüntüleyici ve düzenleyicidir. Belgeler cihazda, internet bağlantısı olmadan açılır, düzenlenir ve kaydedilir.
 
 OKUMA
-• Akıcı kaydırma, yan yana sayfalar, sıcak ve gece kâğıdı
-• Okuma görünümü, sayfayı tek ve rahat bir metin sütununa dönüştürür
-• Arama, bölümler, yer imleri ve her atlayıştan sonra geri dönüş yolu
+• Sürekli kaydırma, tek sayfa veya yan yana iki sayfa
+• Okuma görünümü: sayfanın metni tek sütunda, istenen boyutta
+• Arama, bölümler, yer imleri ve beyaz, sepya ve koyu sayfa renkleri
 
 İŞARETLEME
-• Vurgulayın, altını çizin, çizim yapın, yorum yazın, şekil, damga ve resim ekleyin
-• Her şey değiştirilebilir veya geri alınabilir, diğer PDF uygulamalarında da görünür
+• Vurgular, çizimler, yorumlar, şekiller, damgalar ve resimler
+• Her ek açıklama sonradan değiştirilebilir ve diğer PDF uygulamalarında görünür
 
 DOLDURMA VE İMZALAMA
-• Formları doldurun, tarihler ve toplamlar sizin için hesaplansın
-• İmzanızı çizin, yazın veya kâğıttaki imzanın fotoğrafından alın
-• Göndermeden önce formu kesinleştirin
+• Hesaplanan toplamlar ve tarihler için takvim içeren formlar
+• Çizilen, yazılan veya fotoğraftan alınan imzalar
+• Doldurulan formlar gönderilmeden önce kilitlenebilir
 
 DÜZENLEME
-• Bir satıra dokunup yazın. Paragraflar uyum sağlar, listeler ve tablolar kenarlarını korur
-• Resimleri değiştirin, taşıyın, döndürün, yeniden boyutlandırın
-• Taranmış bir sayfadaki sözcükler bile
+• Metni doğrudan sayfada düzenleme, paragraflar yeniden akar
+• Resimleri değiştirme, taşıma, döndürme ve yeniden boyutlandırma
+• Taranmış sayfalardaki metni düzeltme
 
-GERÇEKTEN KARARTMA
-• E-posta adreslerini, telefon, kart ve banka hesap numaralarını sizin için bulur
-• Kararttığınız şey dosyadan silinir, yalnızca üstü örtülmez
+KARARTMA
+• E-posta adreslerini, telefon, kart ve banka hesap numaralarını bulur
+• Karartılan içerik dosyadan silinir, yalnızca üstü örtülmez
 
 TARAMA
-• Kâğıdı temiz bir PDF'ye dönüştürün
-• Metin cihazınızda tanınır, böylece taramalarda arama yapabilir ve metin kopyalayabilirsiniz
+• Kâğıttan, kamerayla veya mevcut fotoğraflardan PDF oluşturma
+• Metin tanıma, taramaları aranabilir hâle getirir
 
 SAYFALAR VE ARAÇLAR
-• Sayfaları sıralayın, döndürün, kırpın, ekleyin, çıkarın ve bölün
-• Dosyaları birleştirin, daha küçük bir kopya oluşturun, sayfa numarası veya filigran ekleyin
-• Parolayla kilitleyin, gizli bilgileri kaldırın, sayfaları resim olarak kaydedin
+• Sayfaları sıralama, döndürme, kırpma, ekleme, silme ve bölme
+• Dosyaları birleştirme, sıkıştırma, sayfa numarası veya filigran ekleme
+• Parola belirleme, gizli verileri kaldırma, sayfaları resim olarak kaydetme
 
-BAŞTAN SONA GİZLİ
-• Belgeleriniz, siz bir yere gönderene kadar cihazınızda kalır
-• Her şey internetsiz ve hesapsız çalışır
-• Kodu herkes okuyabilir
+GİZLİLİK
+• Hesap gerekmez, internet kullanma izni yoktur
+• Belgeler paylaşılmadığı sürece cihazda kalır
+• Kaynak kodu herkese açıktır
 
-Uygulama şimdilik İngilizcedir.
+Uygulama şimdilik İngilizce olarak kullanılabilir.

@@ -129,10 +129,7 @@ class _NumbersState extends State<_Numbers> {
     return SheetBody(
       title: 'Page numbers',
       trailing: widget.isThere ? const _Remove() : null,
-      footer: FilledButton(
-        onPressed: _finish,
-        child: Text(widget.isThere ? 'Change page numbers' : 'Add page numbers'),
-      ),
+      footer: FilledButton(onPressed: _finish, child: Text(widget.isThere ? 'Apply' : 'Add')),
       children: [
         _Preview(
           document: viewer.session.document,
@@ -161,7 +158,7 @@ class _NumbersState extends State<_Numbers> {
         if (count > 1)
           SwitchListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: Gap.xs),
-            title: const Text('Leave out the first page'),
+            title: const Text('Skip first page'),
             value: _skipFirst,
             onChanged: (v) => setState(() => _skipFirst = v),
           ),
@@ -241,7 +238,7 @@ class _WatermarkState extends State<_Watermark> {
         trailing: widget.isThere ? const _Remove() : null,
         footer: FilledButton(
           onPressed: _text.text.trim().isEmpty ? null : _finish,
-          child: Text(widget.isThere ? 'Change on every page' : 'Add to every page'),
+          child: Text(widget.isThere ? 'Apply' : 'Add'),
         ),
         children: [
           _Preview(document: viewer.session.document, number: viewer.page, words: _words),
@@ -250,11 +247,11 @@ class _WatermarkState extends State<_Watermark> {
             controller: _text,
             maxLength: 60,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(hintText: 'Words to print', counterText: ''),
+            decoration: const InputDecoration(hintText: 'Watermark text', counterText: ''),
           ),
           const SizedBox(height: Gap.s),
           Segments(
-            options: const {true: 'Slanted', false: 'Straight'},
+            options: const {true: 'Diagonal', false: 'Horizontal'},
             value: _slanted,
             onChanged: (v) => setState(() => _slanted = v),
           ),
@@ -269,7 +266,7 @@ class _WatermarkState extends State<_Watermark> {
             ),
           ),
           LabeledSlider(
-            label: 'Strength',
+            label: 'Opacity',
             value: _strength,
             min: _weakest,
             max: _strongest,

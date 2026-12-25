@@ -38,7 +38,7 @@ void main() {
     await stage.shot('selection');
     await stage.tapText('Copy');
     expect(copied, isNotEmpty);
-    expect(find.text('Mark up'), findsOneWidget);
+    expect(find.text('Annotate'), findsOneWidget);
 
     // A tap clears everything away but the page.
     await tester.tapAt(const Offset(150, 500));
@@ -47,7 +47,7 @@ void main() {
     await tester.tapAt(const Offset(150, 500));
     await stage.settle(900);
 
-    await stage.tapTip('Bookmark this page');
+    await stage.tapTip('Add bookmark');
     await stage.tapText('Contents');
     await stage.shot('contents_chapters');
     await stage.tapText('Pages');
@@ -82,7 +82,7 @@ void main() {
 
     await stage.tapTip('More');
     await stage.shot('viewer_menu');
-    await stage.tapText('Document details');
+    await stage.tapText('Properties');
     await stage.shot('details');
     await tester.tapAt(const Offset(200, 60));
     await stage.settle();
@@ -109,23 +109,23 @@ void main() {
     semantics.dispose();
     await stage.tapTip('Settings');
     await stage.shot('settings');
-    expect(find.textContaining('Version ${versionOf(File('pubspec.yaml'))}.'), findsOneWidget);
+    expect(find.text(versionOf(File('pubspec.yaml'))), findsOneWidget);
     // Out to the browser, but never without asking.
-    await stage.tapText('Help and new versions');
+    await stage.tapText('Help');
     await stage.waitFor(find.text('Open www.paddlefish.app?'));
     await stage.tapText('Cancel');
-    await stage.tapText('Your documents stay on this device');
-    await stage.waitFor(find.text('What never leaves your device'));
+    await stage.tapText('Privacy policy');
+    await stage.waitFor(find.text('1. Summary'));
     await stage.shot('privacy');
     await stage.tapTip('Back');
     await stage.tapText('Terms of use');
-    await stage.waitFor(find.text('Your documents are yours'));
+    await stage.waitFor(find.text('1. Acceptance'));
     await stage.shot('terms');
     // What is bold in the file is bold here, without its stars.
     expect(find.textContaining('**', findRichText: true), findsNothing);
     await tester.scrollUntilVisible(find.text('hello@paddlefish.app'), 600, scrollable: find.byType(Scrollable).last);
     await stage.tapText('hello@paddlefish.app');
-    await stage.waitFor(find.text('Write an email?'));
+    await stage.waitFor(find.text('Send an email?'));
     await stage.tapText('Cancel');
     await stage.tapTip('Back');
   });
@@ -134,10 +134,10 @@ void main() {
     final stage = await Stage.open(tester, theme: ThemeMode.dark);
     stage.files.nextPick = [stage.fixture('locked')];
     await stage.tapText('Open PDF');
-    await stage.waitFor(find.text('This PDF is locked'));
+    await stage.waitFor(find.text('Password required'));
     await stage.type('nope');
     await stage.tapText('Open');
-    await stage.waitFor(find.text("That password didn't work"));
+    await stage.waitFor(find.text('Incorrect password'));
     await stage.shot('password_dark');
     await stage.type('river');
     await stage.tapText('Open');
@@ -148,7 +148,7 @@ void main() {
     final broken = File('${stage.root.path}/broken.pdf')..writeAsStringSync('not a pdf at all');
     stage.files.nextPick = [broken.path];
     await stage.tapText('Open PDF');
-    await stage.waitFor(find.text("This document won't open"));
+    await stage.waitFor(find.text('This document cannot be opened'));
     await stage.shot('broken_dark');
   });
 
